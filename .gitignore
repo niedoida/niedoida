@@ -138,3 +138,4 @@ external_packages/
 tests/niedoida/__pycache__/
 tests/niedoida/*.log
 docs/*/_build/**
+docs/**/__pycache__/**

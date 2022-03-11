@@ -10,7 +10,7 @@ import re
 
 from sphinx import addnodes
 from sphinx.domains import Domain, ObjType
-from sphinx.locale import l_, _
+from sphinx.locale import _
 from sphinx.directives import ObjectDescription
 from sphinx.roles import XRefRole
 from sphinx.util.nodes import make_refnode
@@ -87,12 +87,12 @@ class YAMLItem(YAMLMarkup):
     """
 
 #    doc_field_types = [
-#        TypedField('parameter', label=l_('Parameters'),
+#        TypedField('parameter', label=_('Parameters'),
 #                   names=('param', 'parameter', 'arg', 'argument',
 #                          'keyword', 'kwarg', 'kwparam'),
 #                   typerolename='obj', typenames=('paramtype', 'type'),
 #                   can_collapse=True),
-#        TypedField('variable', label=l_('Variables'), rolename='obj',
+#        TypedField('variable', label=_('Variables'), rolename='obj',
 #                   names=('var', 'ivar', 'cvar'),
 #                   typerolename='obj', typenames=('vartype',),
 #                   can_collapse=True),
@@ -147,8 +147,8 @@ class YAMLDomain(Domain):
     label = 'YAML'
 
     object_types = {
-        'item': ObjType(l_('item'), 'item'),
-        'section': ObjType(l_('section'), 'section'),
+        'item': ObjType(_('item'), 'item'),
+        'section': ObjType(_('section'), 'section'),
     }
     directives = {
         'item': YAMLItem,

@@ -31,7 +31,7 @@ namespace niedoida {
 
             _os << "timing:" << _t.format(5);
 #if !defined(_WIN32) && !defined(__APPLE__)
-            struct mallinfo malloc_info = mallinfo();
+            struct mallinfo2 malloc_info = mallinfo2();
             _os << "memory: " << malloc_info.uordblks / 1048576.0 << " MB \n";
 #endif
             _os << std::endl;

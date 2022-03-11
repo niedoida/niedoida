@@ -137,3 +137,4 @@ $RECYCLE.BIN/
 external_packages/
 tests/niedoida/__pycache__/
 tests/niedoida/*.log
+docs/*/_build/**

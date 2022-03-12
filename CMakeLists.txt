@@ -28,54 +28,44 @@ elseif (${MSVC})
 endif ()
 
 if (NOT WIN32)
+    set (EXTERNAL_PACKAGES_ROOT "${CMAKE_SOURCE_DIR}/external_packages")
+
+    include_directories (BEFORE SYSTEM "${EXTERNAL_PACKAGES_ROOT}/include")
+
     find_package (OpenSSL REQUIRED)
-endif ()
 
-set (EXTERNAL_PACKAGES_ROOT "${CMAKE_SOURCE_DIR}/external_packages")
-
-if (NOT WIN32)
-    include (external_packages/share/Armadillo/CMake/ArmadilloConfig.cmake)
+    include (${EXTERNAL_PACKAGES_ROOT}/share/Armadillo/CMake/ArmadilloConfig.cmake)
     get_target_property(ARMADILLO_DEPENDENCIES armadillo INTERFACE_LINK_LIBRARIES)
     if (NOT APPLE)
         list (APPEND ARMADILLO_DEPENDENCIES gfortran)
     endif ()
     set (LA_LIBRARIES ${ARMADILLO_LIBRARIES} ${ARMADILLO_DEPENDENCIES})
-else ()
-	find_library (ARMADILLO_LIBRARY armadillo PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
-    find_library (F77BLAS_LIBRARY libf2cblas PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
-    find_library (LAPACK_LIBRARY libf2clapack PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
-	set (LA_LIBRARIES "${ARMADILLO_LIBRARY}" "${LAPACK_LIBRARY}" "${F77BLAS_LIBRARY}")
-endif ()
-
-
-if (WIN32)
-    find_package (MPI)
-    include_directories (${MPI_INCLUDE_PATH})
-else ()
     find_library (MPI_LIBRARIES mpi PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
     if (APPLE)
         find_library (PMPI_LIB pmpi PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
         list (APPEND MPI_LIBRARIES ${PMPI_LIB})
     endif ()
-endif ()
-
-if (NOT WIN32)
     find_library (PETSC_LIBRARY petsc PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
     find_library (YAML_CPP_LIBRARY yaml-cpp PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
+
+    set (BOOST_ROOT "${EXTERNAL_PACKAGES_ROOT}")
+    set (Boost_NO_SYSTEM_PATHS   ON)
+    set (Boost_USE_STATIC_LIBS   ON)
 else ()
+    set (EXTERNAL_PACKAGES_ROOT "${CMAKE_SOURCE_DIR}/external_packages")
+    include_directories ("${EXTERNAL_PACKAGES_ROOT}/include")
+    find_package(Armadillo CONFIG REQUIRED)
+    set (LA_LIBRARIES "${ARMADILLO_LIBRARIES}")
+    find_package (MPI)
+    include_directories (${MPI_INCLUDE_PATH})
     find_library (PETSC_LIBRARY libpetsc PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
-    find_library (YAML_CPP_LIBRARY libyaml-cppmd PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
+    find_package(yaml-cpp CONFIG REQUIRED)
+    set (YAML_CPP_LIBRARY yaml-cpp)
 endif ()
 
-
-set (BOOST_ROOT "${EXTERNAL_PACKAGES_ROOT}")
-set (Boost_NO_SYSTEM_PATHS   ON)
-set (Boost_USE_STATIC_LIBS   ON)
 set (Boost_USE_MULTITHREADED ON)
 set (Boost_NO_BOOST_CMAKE ON)
 find_package(Boost REQUIRED filesystem mpi program_options thread timer system unit_test_framework regex)
-
-include_directories (BEFORE SYSTEM "${EXTERNAL_PACKAGES_ROOT}/include")
 
 find_program (YACAS yacas REQUIRED PATHS "${EXTERNAL_PACKAGES_ROOT}/bin" NO_DEFAULT_PATH)
 

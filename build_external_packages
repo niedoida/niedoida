@@ -9,7 +9,7 @@ export CMAKE_VERSION=$CMAKE_RELEASE.1
 export CMAKE=cmake-$CMAKE_VERSION
 export BOOST_VERSION=1.68.0
 export BOOST=boost_1_68_0
-export MPICH_VERSION=3.3.2
+export MPICH_VERSION=3.4.2
 export MPI=mpich-$MPICH_VERSION
 export HYDRA=hydra-$MPICH_VERSION
 export OPENBLAS_VERSION=0.3.10
@@ -20,7 +20,7 @@ export YAML_CPP=yaml-cpp-0.6.2
 export HDF_RELEASE=1.10
 export HDF_VERSION=$HDF_RELEASE.1
 export HDF=hdf5-$HDF_VERSION
-export YACAS_VERSION=1.6.1
+export YACAS_VERSION=1.8.0
 export YACAS=yacas-$YACAS_VERSION
 
 cd external_packages
@@ -179,9 +179,9 @@ rm -rf $MPI
 tar xzf $MPI.tar.gz
 cd $MPI
 if [[ "$OSTYPE" == "linux-gnu" ]]; then
-    ./configure --prefix=$EP_PATH --enable-fast=all --disable-shared --enable-fortran=yes --enable-cxx=yes --enable-romio --enable-threads=multiple CFLAGS=-fPIC CXXFLAGS=-fPIC FFLAGS="-fPIC -fallow-argument-mismatch" FCFLAGS="-fPIC -fallow-argument-mismatch"
+    ./configure --prefix=$EP_PATH --with-device=ch4:ofi --enable-fast=all --disable-shared --enable-fortran=yes --enable-cxx=yes --enable-romio --enable-threads=multiple CFLAGS=-fPIC CXXFLAGS=-fPIC FFLAGS="-fPIC" FCFLAGS="-fPIC" FFLAGS=-fallow-argument-mismatch
 elif [[ "$OSTYPE" == "darwin"* ]]; then
-    CC=/usr/bin/cc CXX=/usr/bin/c++ ./configure --prefix=$EP_PATH --enable-fast=all --disable-shared --enable-fortran=no --enable-cxx=yes --enable-romio --enable-threads=multiple CFLAGS=-fPIC CXXFLAGS=-fPIC
+    CC=/usr/bin/cc CXX=/usr/bin/c++ ./configure --prefix=$EP_PATH --with-device=ch4:ofi --enable-fast=all --disable-shared --enable-fortran=no --enable-cxx=yes --enable-romio --enable-threads=multiple CFLAGS=-fPIC CXXFLAGS=-fPIC 
 fi
 make -j $jobs
 make install
@@ -296,7 +296,6 @@ rm -rf $HDF
 rm -rf $YACAS
 tar xzf $YACAS.tar.gz
 cd $YACAS
-patch -p0 < ../yacas-1.6.1.patch
 mkdir build
 cd build
 cmake -DCMAKE_INSTALL_PREFIX:PATH=$EP_PATH -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_FRAMEWORK_PREFIX=$EP_PATH -DENABLE_CYACAS_GUI=no -DENABLE_CYACAS_KERNEL=no -DCMAKE_BUILD_TYPE=Release ..

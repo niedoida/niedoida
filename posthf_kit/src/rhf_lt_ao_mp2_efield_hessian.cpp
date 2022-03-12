@@ -2195,7 +2195,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_d2(std::size_t ib,
                                           Integrals& d2)
 {
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo0 = mallinfo();
+    struct mallinfo2 minfo0 = mallinfo2();
 #endif
 
     arma::mat AD2(ie - ib, m_n);
@@ -2293,7 +2293,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_d2(std::size_t ib,
         }
     }
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo1 = mallinfo();
+    struct mallinfo2 minfo1 = mallinfo2();
 
     Log::instance().write("tree size (MB)",
                           (minfo1.uordblks - minfo0.uordblks) / 1048576.0);
@@ -2307,7 +2307,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d3(std::size_t ib,
                                                   Integrals& d3)
 {
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo0 = mallinfo();
+    struct mallinfo2 minfo0 = mallinfo2();
 #endif
 
     d3.roots.resize(m_n, 0);
@@ -2379,7 +2379,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d3(std::size_t ib,
     }
 
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo1 = mallinfo();
+    struct mallinfo2 minfo1 = mallinfo2();
 
     Log::instance().write("tree size (MB)",
                           (minfo1.uordblks - minfo0.uordblks) / 1048576.0);
@@ -2393,7 +2393,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d3up(std::size_t ib,
                                                     Integrals& d3)
 {
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo0 = mallinfo();
+    struct mallinfo2 minfo0 = mallinfo2();
 #endif
 
     d3.roots.resize(m_n, 0);
@@ -2465,7 +2465,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d3up(std::size_t ib,
     }
 
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo1 = mallinfo();
+    struct mallinfo2 minfo1 = mallinfo2();
 
     Log::instance().write("tree size (MB)",
                           (minfo1.uordblks - minfo0.uordblks) / 1048576.0);
@@ -2479,7 +2479,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d4(std::size_t ib,
                                                   Integrals& d4)
 {
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo0 = mallinfo();
+    struct mallinfo2 minfo0 = mallinfo2();
 #endif
 
     d4.roots.resize(m_n, 0);
@@ -2551,7 +2551,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d4(std::size_t ib,
     }
 
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo1 = mallinfo();
+    struct mallinfo2 minfo1 = mallinfo2();
 
     Log::instance().write("tree size (MB)",
                           (minfo1.uordblks - minfo0.uordblks) / 1048576.0);
@@ -2565,7 +2565,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d4up(std::size_t ib,
                                                     Integrals& d4)
 {
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo0 = mallinfo();
+    struct mallinfo2 minfo0 = mallinfo2();
 #endif
 
     d4.roots.resize(m_n, 0);
@@ -2637,7 +2637,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d4up(std::size_t ib,
     }
 
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo1 = mallinfo();
+    struct mallinfo2 minfo1 = mallinfo2();
 
     Log::instance().write("tree size (MB)",
                           (minfo1.uordblks - minfo0.uordblks) / 1048576.0);
@@ -2651,7 +2651,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d4dn(std::size_t ib,
                                                     Integrals& d4)
 {
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo0 = mallinfo();
+    struct mallinfo2 minfo0 = mallinfo2();
 #endif
 
     d4.roots.resize(m_n, 0);
@@ -2723,7 +2723,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d4dn(std::size_t ib,
     }
 
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo1 = mallinfo();
+    struct mallinfo2 minfo1 = mallinfo2();
 
     Log::instance().write("tree size (MB)",
                           (minfo1.uordblks - minfo0.uordblks) / 1048576.0);
@@ -2737,7 +2737,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d5up(std::size_t ib,
                                                     Integrals& d5)
 {
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo0 = mallinfo();
+    struct mallinfo2 minfo0 = mallinfo2();
 #endif
 
     d5.roots.resize(m_n, 0);
@@ -2809,7 +2809,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d5up(std::size_t ib,
     }
 
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo1 = mallinfo();
+    struct mallinfo2 minfo1 = mallinfo2();
 
     Log::instance().write("tree size (MB)",
                           (minfo1.uordblks - minfo0.uordblks) / 1048576.0);
@@ -3398,7 +3398,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d_sh(Integrals_sh& d_sh,
                                                     const Integrals& d4)
 {
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo0 = mallinfo();
+    struct mallinfo2 minfo0 = mallinfo2();
 #endif
     d_sh.roots.resize(m_no_shells, 0);
     std::vector<std::size_t> tmp_sh(m_n);
@@ -3526,7 +3526,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d_sh(Integrals_sh& d_sh,
         }
     }
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo1 = mallinfo();
+    struct mallinfo2 minfo1 = mallinfo2();
 
     Log::instance().write("tree size (MB)",
                           (minfo1.uordblks - minfo0.uordblks) / 1048576.0);
@@ -3537,7 +3537,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d_sh_up(Integrals_sh& d_sh,
                                                        const Integrals& d4)
 {
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo0 = mallinfo();
+    struct mallinfo2 minfo0 = mallinfo2();
 #endif
     d_sh.roots.resize(m_no_shells);
     std::vector<std::size_t> tmp_sh(m_n);
@@ -3672,7 +3672,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d_sh_up(Integrals_sh& d_sh,
         }
     }
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo1 = mallinfo();
+    struct mallinfo2 minfo1 = mallinfo2();
 
     Log::instance().write("tree size (MB)",
                           (minfo1.uordblks - minfo0.uordblks) / 1048576.0);
@@ -3683,7 +3683,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d_sh_dn(Integrals_sh& d_sh,
                                                        const Integrals& d4)
 {
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo0 = mallinfo();
+    struct mallinfo2 minfo0 = mallinfo2();
 #endif
     d_sh.roots.resize(m_no_shells);
     std::vector<std::size_t> tmp_sh(m_n);
@@ -3821,7 +3821,7 @@ void RHF_LT_AO_MP2_EFieldHessian::make_partial_d_sh_dn(Integrals_sh& d_sh,
         }
     }
 #ifdef HAVE_MALLINFO
-    struct mallinfo minfo1 = mallinfo();
+    struct mallinfo2 minfo1 = mallinfo2();
 
     Log::instance().write("tree size (MB)",
                           (minfo1.uordblks - minfo0.uordblks) / 1048576.0);

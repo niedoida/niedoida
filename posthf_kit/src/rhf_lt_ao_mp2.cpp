@@ -715,7 +715,7 @@ namespace niedoida {
         RHF_LT_AO_MP2::make_d2(std::size_t ib, std::size_t ie, Integrals& d2)
         {
 #ifdef HAVE_MALLINFO
-            struct mallinfo minfo0 = mallinfo();
+            struct mallinfo2 minfo0 = mallinfo2();
 #endif
 
             unsigned long long counter_ints = 0;
@@ -818,7 +818,7 @@ namespace niedoida {
                 }
             }
 #ifdef HAVE_MALLINFO
-            struct mallinfo minfo1 = mallinfo();
+            struct mallinfo2 minfo1 = mallinfo2();
 
             niedoida::io::Log::instance().write(
                 niedoida::io::Logger::DEBUG,
@@ -834,7 +834,7 @@ namespace niedoida {
                                             Integrals& d3)
         {
 #ifdef HAVE_MALLINFO
-            struct mallinfo minfo0 = mallinfo();
+            struct mallinfo2 minfo0 = mallinfo2();
 #endif
 
             d3.roots.resize(m_n, 0);
@@ -907,7 +907,7 @@ namespace niedoida {
             }
 
 #ifdef HAVE_MALLINFO
-            struct mallinfo minfo1 = mallinfo();
+            struct mallinfo2 minfo1 = mallinfo2();
 
             niedoida::io::Log::instance().write(
                 niedoida::io::Logger::DEBUG,
@@ -923,7 +923,7 @@ namespace niedoida {
                                             Integrals& d4)
         {
 #ifdef HAVE_MALLINFO
-            struct mallinfo minfo0 = mallinfo();
+            struct mallinfo2 minfo0 = mallinfo2();
 #endif
 
             d4.roots.resize(m_n, 0);
@@ -997,7 +997,7 @@ namespace niedoida {
             }
 
 #ifdef HAVE_MALLINFO
-            struct mallinfo minfo1 = mallinfo();
+            struct mallinfo2 minfo1 = mallinfo2();
 
             niedoida::io::Log::instance().write(
                 niedoida::io::Logger::DEBUG,
@@ -1241,7 +1241,7 @@ namespace niedoida {
                                               const Integrals& d4)
         {
 #ifdef HAVE_MALLINFO
-            struct mallinfo minfo0 = mallinfo();
+            struct mallinfo2 minfo0 = mallinfo2();
 #endif
             d_sh.roots.resize(m_no_shells, 0);
             std::vector<std::size_t> tmp_sh(m_n);
@@ -1369,7 +1369,7 @@ namespace niedoida {
                 }
             }
 #ifdef HAVE_MALLINFO
-            struct mallinfo minfo1 = mallinfo();
+            struct mallinfo2 minfo1 = mallinfo2();
 
             niedoida::io::Log::instance().write(
                 niedoida::io::Logger::DEBUG,

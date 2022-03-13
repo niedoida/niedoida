@@ -7,7 +7,7 @@
 
 #include "xc_kit/xc_functional_data.hpp"
 
-#include <boost/variant.hpp>
+#include <variant>
 
 namespace niedoida {
     namespace xc {
@@ -26,7 +26,7 @@ namespace niedoida {
             double gammabb,
             unsigned n);
         
-        typedef boost::variant<
+        typedef std::variant<
             xc::NoneXCFunctional,
             xc::LocalXCFunctional,
             xc::GGAXCFunctional> XCFunctional;

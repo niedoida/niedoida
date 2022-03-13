@@ -306,12 +306,12 @@ namespace niedoida {
                 }
             } else if (input_data.td_params.type == InputData::TDParams::TDA) {
 
-                if (dft_method->xc_functional.which() == 0)
+                if (dft_method->xc_functional.index() == 0)
                     xc_kernel_gen.reset(new td::XCMultiKernelGenerator(
                         system,
                         grid_factory->make(system),
                         ao_value_engine_factory,
-                        boost::get<xc::LocalXCFunctional>(
+                        std::get<xc::LocalXCFunctional>(
                             dft_method->xc_functional),
                         1024));
                 else
@@ -319,7 +319,7 @@ namespace niedoida {
                         system,
                         grid_factory->make(system),
                         ao_value_engine_factory,
-                        boost::get<xc::GGAXCFunctional>(
+                        std::get<xc::GGAXCFunctional>(
                             dft_method->xc_functional),
                         1024));
 

@@ -7,7 +7,7 @@
 namespace niedoida {
     std::shared_ptr<const core::QuasiOneElectronIntegralEngineFactory>
     create_xc_ie_factory(const InputData& input_data,
-                         boost::variant<xc::NoneXCFunctional,
+                         std::variant<xc::NoneXCFunctional,
                                         xc::LocalXCFunctional,
                                         xc::GGAXCFunctional> xc_functional,
                          std::shared_ptr<const grid::GridFactory> grid_factory,
@@ -20,17 +20,17 @@ namespace niedoida {
         const std::size_t ao_cache_size =
             input_data.grid_params.cache_size * storage_unit_factor(input_data);
 
-        if (boost::get<xc::LocalXCFunctional>(&xc_functional)) {
+        if (std::get_if<xc::LocalXCFunctional>(&xc_functional)) {
             xc_ie_factory.reset(new gto::XCIntegralEngineFactory(
                 grid_factory,
                 ao_value_engine_factory,
-                boost::get<xc::LocalXCFunctional>(xc_functional),
+                std::get<xc::LocalXCFunctional>(xc_functional),
                 ao_cache_size));
-        } else if (boost::get<xc::GGAXCFunctional>(&xc_functional)) {
+        } else if (std::get_if<xc::GGAXCFunctional>(&xc_functional)) {
             xc_ie_factory.reset(new gto::XCIntegralEngineFactory(
                 grid_factory,
                 ao_value_engine_factory,
-                boost::get<xc::GGAXCFunctional>(xc_functional),
+                std::get<xc::GGAXCFunctional>(xc_functional),
                 ao_cache_size));
         }
 

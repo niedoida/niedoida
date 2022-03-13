@@ -7,7 +7,7 @@
 namespace niedoida {
     std::shared_ptr<const grid::GridFactory>
     create_grid_factory(const InputData& input_data,
-                        boost::variant<xc::NoneXCFunctional,
+                        std::variant<xc::NoneXCFunctional,
                                        xc::LocalXCFunctional,
                                        xc::GGAXCFunctional> xc_functional,
                         std::shared_ptr<const core::AOValueEngineFactory>
@@ -50,22 +50,22 @@ namespace niedoida {
             break;
         }
 
-        if (boost::get<xc::LocalXCFunctional>(&xc_functional)) {
+        if (std::get_if<xc::LocalXCFunctional>(&xc_functional)) {
             grid_factory.reset(new grid::GridFactory(
                 ao_value_engine_factory,
                 &gto::gto_shell_range,
-                boost::get<xc::LocalXCFunctional>(xc_functional),
+                std::get<xc::LocalXCFunctional>(xc_functional),
                 grid_type,
                 angular_grid_type,
                 input_data.grid_params.accuracy,
                 input_data.grid_params.max_no_radial_points,
                 input_data.grid_params.max_no_angular_points));
 
-        } else if (boost::get<xc::GGAXCFunctional>(&xc_functional)) {
+        } else if (std::get_if<xc::GGAXCFunctional>(&xc_functional)) {
             grid_factory.reset(new grid::GridFactory(
                 ao_value_engine_factory,
                 &gto::gto_shell_range,
-                boost::get<xc::GGAXCFunctional>(xc_functional),
+                std::get<xc::GGAXCFunctional>(xc_functional),
                 grid_type,
                 angular_grid_type,
                 input_data.grid_params.accuracy,

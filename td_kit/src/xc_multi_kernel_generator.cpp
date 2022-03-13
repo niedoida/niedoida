@@ -384,7 +384,7 @@ namespace niedoida {
             _density_integral = 0;
 
             // calculate the integrals
-            if (_xc_functional.which() == 2)
+            if (_xc_functional.index() == 2)
                 if (_polarized)
                     update_block_gga_polarized(*block, *data);
                 else
@@ -551,7 +551,7 @@ namespace niedoida {
             _density_integral = 0;
 
             // calculate the integrals
-            if (_xc_functional.which() == 2)
+            if (_xc_functional.index() == 2)
                 if (_polarized)
                     update_block_gradient_gga_polarized(
                         atoms, state, *block, *data);
@@ -661,7 +661,7 @@ namespace niedoida {
                     rho = 0;
 
                 const xc::XCFunctionalData functional =
-                    boost::get<xc::LocalXCFunctional>(_xc_functional)(
+                    std::get<xc::LocalXCFunctional>(_xc_functional)(
                         rho, rho, 2);
 
                 _density_integral += 2 * rho * block.weights[p];
@@ -775,7 +775,7 @@ namespace niedoida {
                 double gamma = rho_x * rho_x + rho_y * rho_y + rho_z * rho_z;
 
                 const xc::XCFunctionalData functional =
-                    boost::get<xc::GGAXCFunctional>(_xc_functional)(
+                    std::get<xc::GGAXCFunctional>(_xc_functional)(
                         rho, rho, gamma, gamma, gamma, 2);
 
                 for (std::size_t k = 0; k < _no_matrices; ++k) {
@@ -918,7 +918,7 @@ namespace niedoida {
                     rho = 0;
 
                 const xc::XCFunctionalData functional =
-                    boost::get<xc::LocalXCFunctional>(_xc_functional)(
+                    std::get<xc::LocalXCFunctional>(_xc_functional)(
                         rho, rho, 3);
 
                 _density_integral += 2 * rho * block.weights[p];
@@ -1028,7 +1028,7 @@ namespace niedoida {
                 }
 
                 return block_ao_data(
-                    *block, threshold, _xc_functional.which() == 2 ? 1 : 0);
+                    *block, threshold, _xc_functional.index() == 2 ? 1 : 0);
             }
 
             // slow path with synchronization and an attempt to cache new data
@@ -1049,11 +1049,11 @@ namespace niedoida {
 
             std::shared_ptr<const GridIntegralImplementation::BlockAOData>
                 data = block_ao_data(
-                    *block, threshold, _xc_functional.which() == 2 ? 1 : 0);
+                    *block, threshold, _xc_functional.index() == 2 ? 1 : 0);
 
             const std::size_t n =
                 data->no_contractions *
-                ((_xc_functional.which() == 2 ? 4 : 1) * sizeof(double) +
+                ((_xc_functional.index() == 2 ? 4 : 1) * sizeof(double) +
                  sizeof(std::size_t));
 
             // put the data to cache if possible

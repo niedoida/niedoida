@@ -416,7 +416,7 @@ int main(int argc, char* argv[])
                 create_dft_method(input_data);
             std::shared_ptr<const grid::GridFactory> grid_factory;
 
-            if (dft_method->xc_functional.which() != 0) {
+            if (dft_method->xc_functional.index() != 0) {
                 grid_factory = create_grid_factory(input_data,
                                                    dft_method->xc_functional,
                                                    ao_value_engine_factory);

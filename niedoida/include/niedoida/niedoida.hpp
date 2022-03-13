@@ -66,13 +66,13 @@ namespace niedoida {
 
     std::shared_ptr<const grid::GridFactory> create_grid_factory(
         const InputData& input_data,
-        boost::variant<xc::NoneXCFunctional, xc::LocalXCFunctional, xc::GGAXCFunctional> xc_functional,
+        std::variant<xc::NoneXCFunctional, xc::LocalXCFunctional, xc::GGAXCFunctional> xc_functional,
         std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory );
 
     std::shared_ptr<const core::QuasiOneElectronIntegralEngineFactory>
     create_xc_ie_factory(
         const InputData& input_data,
-        boost::variant<xc::NoneXCFunctional, xc::LocalXCFunctional, xc::GGAXCFunctional> xc_functional,
+        std::variant<xc::NoneXCFunctional, xc::LocalXCFunctional, xc::GGAXCFunctional> xc_functional,
         std::shared_ptr<const grid::GridFactory> grid_factory,
         std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory );
 

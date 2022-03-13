@@ -11,7 +11,6 @@ include_directories (
                      ${Boost_INCLUDE_DIRS}
                      ${CMAKE_SOURCE_DIR}/include/gto_d1_kit
                      )
-add_definitions (-DBOOST_TEST_STATIC_LINK)
 add_executable (gto_d1_kit_test src/gto_d1_kit_test.cpp
   src/overlap_test.cpp
   src/kinetic_test.cpp

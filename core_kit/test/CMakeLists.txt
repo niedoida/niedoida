@@ -14,7 +14,6 @@ include_directories (
     ${CMAKE_SOURCE_DIR}/include/compat_kit
     ${CMAKE_SOURCE_DIR}/include/gto_kit)
 
-add_definitions (-DBOOST_TEST_STATIC_LINK)
 add_executable (core_kit_test src/core_kit_test.cpp
     src/HF_dFock_core.cpp
     src/DFT_LDA_dFock_core.cpp

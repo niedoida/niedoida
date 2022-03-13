@@ -113,7 +113,7 @@ std::shared_ptr<const niedoida::core::FockMatrixGeneratorFactory> create_simple_
         new grid::GridFactory(
             ao_value_engine_factory,
             &gto::gto_shell_range,
-            boost::get<xc::LocalXCFunctional>( dft_method->xc_functional ),
+            std::get<xc::LocalXCFunctional>( dft_method->xc_functional ),
             grid_type,
             angular_grid_type,
             1e-6, //grid_params.accuracy
@@ -124,7 +124,7 @@ std::shared_ptr<const niedoida::core::FockMatrixGeneratorFactory> create_simple_
                 new gto::XCIntegralEngineFactory(
                     grid_factory,
                     ao_value_engine_factory,
-                    boost::get<xc::LocalXCFunctional>(dft_method->xc_functional),
+                    std::get<xc::LocalXCFunctional>(dft_method->xc_functional),
                     64)); //ao_cache_size      
 
         std::shared_ptr<const core::JMatrixGeneratorFactory> jm_gen_factory;

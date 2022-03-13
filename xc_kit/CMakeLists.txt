@@ -51,3 +51,6 @@ target_include_directories (xc_kit PUBLIC include)
 if (${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL "Clang" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL "AppleClang")
     target_compile_options(xc_kit PRIVATE -Wno-unused-variable)
 endif ()
+
+enable_testing ()
+add_subdirectory (test)

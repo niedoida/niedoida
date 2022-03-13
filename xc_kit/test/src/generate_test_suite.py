@@ -14,16 +14,23 @@ def generate_check(ff, t, fun, name, index):
 def generate_test_routine(functional, fname, lda):
     ff = open('check_%s.cpp' % functional, 'w');
     ff.write(
-"""#include <boost/test/floating_point_comparison.hpp>
+"""#include <boost/test/tools/floating_point_comparison.hpp>
 #include <boost/test/test_tools.hpp>    
 #include <boost/test/unit_test.hpp>
 
 #include "xc_kit/xc_functionals.hpp"
-    
+
+using namespace niedoida::xc;
+using namespace boost::unit_test; 
+
+BOOST_AUTO_TEST_SUITE(xc_kit_b3lyp_xc_functional_test_suite)
+
+BOOST_AUTO_TEST_CASE(check_b3lyp_xc_functional)
+
 """);
 
-    subroutine = 'check_%s' % functional
-    ff.write('void %s()\n' % subroutine);
+    ff.write('BOOST_AUTO_TEST_SUITE(xc_kit_%s_functional_test_suite)\n' % functional)
+    ff.write('BOOST_AUTO_TEST_CASE(check_%s_functional)\n' % functional)
     ff.write('{\n')
     ff.write('    const double eps = %s;\n' % epsilon)
     ff.write('    XCFunctionalData xc;\n')
@@ -74,6 +81,7 @@ def generate_test_routine(functional, fname, lda):
     f.close()
 
     ff.write('}\n\n')
+    ff.write('BOOST_AUTO_TEST_SUITE_END()\n')
     ff.close()
 
 epsilon = '1e-7'

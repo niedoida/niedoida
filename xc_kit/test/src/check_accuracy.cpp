@@ -2,11 +2,16 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-#include <boost/test/floating_point_comparison.hpp>
+#include <boost/test/tools/floating_point_comparison.hpp>
 #include <boost/test/test_tools.hpp>    
 #include <boost/test/unit_test.hpp>
 
 #include "xc_kit/xc_functionals.hpp"
+
+using namespace niedoida::xc;
+using namespace boost::unit_test; 
+
+BOOST_AUTO_TEST_SUITE(xc_kit_accuracy_test_suite)
 
 namespace {
     const char* const slater_x_data[] = {
@@ -192,22 +197,24 @@ namespace {
     }
 };
 
-void check_slater_x_functional_accuracy()
+BOOST_AUTO_TEST_CASE(check_slater_x_functional_accuracy)
 {
     check_lda_functional(slater_x_data, slater_x_functional);
 }
 
-void check_vwn3_c_functional_accuracy()
+BOOST_AUTO_TEST_CASE(check_vwn3_c_functional_accuracy)
 {
     check_lda_functional(vwn3_c_data, vwn3_c_functional);
 }
 
-void check_vwn_c_functional_accuracy()
+BOOST_AUTO_TEST_CASE(check_vwn_c_functional_accuracy)
 {
     check_lda_functional(vwn_c_data, vwn_c_functional);
 }
 
-void check_pw92_c_functional_accuracy()
+BOOST_AUTO_TEST_CASE(check_pw92_c_functional_accuracy)
 {
     check_lda_functional(pw92_c_data, pw92_c_functional);
 }
+
+BOOST_AUTO_TEST_SUITE_END()

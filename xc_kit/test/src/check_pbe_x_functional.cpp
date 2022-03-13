@@ -2,12 +2,14 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-#include <boost/test/floating_point_comparison.hpp>
+#include <boost/test/tools/floating_point_comparison.hpp>
 #include <boost/test/test_tools.hpp>    
 #include <boost/test/unit_test.hpp>
 
 #include "xc_kit/xc_functionals.hpp"
-    
+
+using namespace niedoida::xc;
+
 void check_pbe_x_functional()
 {
     const double eps = 1e-7;

@@ -2,13 +2,18 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-#include <boost/test/floating_point_comparison.hpp>
+#include <boost/test/tools/floating_point_comparison.hpp>
 #include <boost/test/test_tools.hpp>    
 #include <boost/test/unit_test.hpp>
 
 #include "xc_kit/xc_functionals.hpp"
-    
-void check_b3_x_functional()
+
+using namespace niedoida::xc;
+using namespace boost::unit_test; 
+
+BOOST_AUTO_TEST_SUITE(xc_kit_b3_x_functional_test_suite)
+
+BOOST_AUTO_TEST_CASE(check_b3_x_functional)
 {
     const double eps = 1e-7;
     XCFunctionalData xc;
@@ -520,3 +525,4 @@ void check_b3_x_functional()
     BOOST_CHECK_CLOSE(xc.d2e_dgbbgbb, 0.178736912276E+02, eps);
 }
 
+BOOST_AUTO_TEST_SUITE_END()

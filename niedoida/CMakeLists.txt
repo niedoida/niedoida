@@ -85,3 +85,25 @@ target_link_libraries (niedoida
 target_compile_definitions(niedoida PRIVATE -DNIEDOIDA_VERSION="${PROJECT_VERSION}")
 
 install (TARGETS niedoida RUNTIME DESTINATION bin)
+
+if (WIN32)
+    install (CODE [[
+        file (GET_RUNTIME_DEPENDENCIES
+            EXECUTABLES
+                "$<TARGET_FILE:niedoida>"
+            RESOLVED_DEPENDENCIES_VAR _r_deps
+            UNRESOLVED_DEPENDENCIES_VAR _u_deps
+        )
+        foreach (_file ${_r_deps})
+            string (TOLOWER ${_file} _file_lower)
+            if (NOT ${_file_lower} MATCHES "[\\/]windows[\\/]system32.*")
+                file (INSTALL
+                    DESTINATION "${CMAKE_INSTALL_PREFIX}/bin"
+                    TYPE SHARED_LIBRARY
+                    FOLLOW_SYMLINK_CHAIN
+                    FILES "${_file}"
+                )
+            endif ()
+        endforeach ()
+    ]] )
+endif ()

@@ -399,11 +399,11 @@ namespace niedoida {
             std::vector<boost::tuple<double, double, unsigned>> q;
             unsigned nf;
 
-            boost::function<std::pair<double, unsigned>(double)> f;
+            std::function<std::pair<double, unsigned>(double)> f;
 
-            f = std::bind1st(
-                std::mem_fun(&RAdaptiveProductGrid::adapt_spherical_grid),
-                this);
+            f = std::bind(
+                std::mem_fn(&RAdaptiveProductGrid::adapt_spherical_grid),
+                this, std::placeholders::_1);
 
             const unsigned no_electrons =
                 _system->atoms[a]->isotope->element->atomic_number;

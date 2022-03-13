@@ -195,9 +195,7 @@ namespace niedoida {
                 double max_int;
             };
 
-            struct CompareEntries: 
-                public std::binary_function<const Entry&, const Entry&, bool>
-            {
+            struct CompareEntries {
                 bool operator ()(const Entry& lhs, const Entry& rhs) const
                     {
                         return std::abs(lhs.max_int) > std::abs(rhs.max_int);

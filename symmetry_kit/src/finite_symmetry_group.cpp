@@ -15,7 +15,7 @@
 
 namespace {
 
-    class matrix_approx_eq : public std::unary_function<arma::mat, bool> {
+    class matrix_approx_eq {
         arma::mat m_x;
         double m_eps;
 

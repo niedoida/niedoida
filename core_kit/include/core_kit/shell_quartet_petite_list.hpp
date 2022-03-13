@@ -131,8 +131,7 @@ namespace niedoida {
             };
             std::vector<index> m_indices;
 
-            class vector_eq : 
-                public std::unary_function<std::vector<unsigned>, bool> {
+            class vector_eq {
             private:
                 std::vector<unsigned> m_v;
             public:

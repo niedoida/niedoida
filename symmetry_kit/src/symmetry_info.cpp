@@ -61,7 +61,7 @@ namespace {
         int fold;
     };
 
-    struct fp_less : std::binary_function<double, double, bool> {
+    struct fp_less {
 
         explicit fp_less(double eps) : eps(eps) {}
 
@@ -78,8 +78,7 @@ namespace {
         double eps;
     };
 
-    struct compare_vecs
-        : std::binary_function<const arma::vec&, const arma::vec&, bool> {
+    struct compare_vecs {
 
         explicit compare_vecs(double eps) : comp(eps) {}
 
@@ -92,9 +91,7 @@ namespace {
         fp_less comp;
     };
 
-    struct compare_axes : std::binary_function<const SymmetryElement&,
-                                               const SymmetryElement&,
-                                               bool> {
+    struct compare_axes {
 
         explicit compare_axes(double eps) : vec_compare(eps) {}
 

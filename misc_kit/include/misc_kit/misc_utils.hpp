@@ -11,9 +11,7 @@
 
 namespace niedoida {
     namespace misc {
-        struct lt_string_nocase: 
-            public std::binary_function<const std::string&, const std::string&, bool> {
-
+        struct lt_string_nocase {
             bool operator ()(const std::string& a, const std::string& b) const
             {
                 using namespace boost::algorithm;

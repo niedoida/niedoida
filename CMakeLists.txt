@@ -75,6 +75,7 @@ find_program (YACAS yacas REQUIRED PATHS "${EXTERNAL_PACKAGES_ROOT}/bin" NO_DEFA
 enable_testing()
 
 add_subdirectory (docs)
+add_subdirectory (external_packages)
 add_subdirectory (io_kit)
 add_subdirectory (misc_kit)
 add_subdirectory (compat_kit)

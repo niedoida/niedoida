@@ -4,8 +4,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-export CMAKE_RELEASE=3.19
-export CMAKE_VERSION=$CMAKE_RELEASE.1
+export CMAKE_RELEASE=3.21
+export CMAKE_VERSION=$CMAKE_RELEASE.6
 export CMAKE=cmake-$CMAKE_VERSION
 export BOOST_VERSION=1.68.0
 export BOOST=boost_1_68_0
@@ -121,9 +121,9 @@ fi
 
 if [ ! -f $CMAKE-*.tar.gz ]; then
     if [[ "$OSTYPE" == "linux-gnu" ]]; then
-        wget -o- https://cmake.org/files/v$CMAKE_RELEASE/$CMAKE-Linux-x86_64.tar.gz
+        wget -o- https://cmake.org/files/v$CMAKE_RELEASE/$CMAKE-linux-x86_64.tar.gz
     elif [[ "$OSTYPE" == "darwin"* ]]; then
-        wget -o- https://cmake.org/files/v$CMAKE_RELEASE/$CMAKE-Darwin-x86_64.tar.gz
+        wget -o- https://cmake.org/files/v$CMAKE_RELEASE/$CMAKE-macos-x86_64.tar.gz
     fi
 fi
 
@@ -169,9 +169,9 @@ fi
 
 # install pre-compiled cmake
 if [[ "$OSTYPE" == "linux-gnu" ]]; then
-    tar xzf $CMAKE-Linux-x86_64.tar.gz --strip-components=1
+    tar xzf $CMAKE-linux-x86_64.tar.gz --strip-components=1
 elif [[ "$OSTYPE" == "darwin"* ]]; then
-    tar xzf $CMAKE-Darwin-x86_64.tar.gz --strip-components=3
+    tar xzf $CMAKE-macos-x86_64.tar.gz --strip-components=3
 fi
 
 # build MPICH2

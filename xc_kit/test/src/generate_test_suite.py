@@ -21,7 +21,7 @@ def generate_test_routine(functional, fname, lda):
 #include "xc_kit/xc_functionals.hpp"
 
 using namespace niedoida::xc;
-using namespace boost::unit_test; 
+using namespace boost::unit_test;
 
 BOOST_AUTO_TEST_SUITE(xc_kit_b3lyp_xc_functional_test_suite)
 

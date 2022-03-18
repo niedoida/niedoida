@@ -28,7 +28,7 @@ namespace niedoida {
         class G94BasisSetBuilder : public virtual core::BasisSetBuilder {
 
         public:
-            G94BasisSetBuilder(std::istream&);
+            explicit G94BasisSetBuilder(std::istream&);
 
             void build_atomic_basis_set(core::AtomicBasisSet& abs) override;
 

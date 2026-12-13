@@ -101,7 +101,7 @@ namespace niedoida {
             double partial_e2 = 0;
 
             for (std::size_t i = 0; i < no_threads; ++i)
-                m_workhorses.push_back(new WorkHorse(0,
+                m_workhorses.emplace_back(0,
                                                      m_dc,
                                                      0,
                                                      0,
@@ -113,7 +113,7 @@ namespace niedoida {
                                                      m_e,
                                                      m_no_occ,
                                                      m_no_frozen,
-                                                     m_C_virt));
+                                                     m_C_virt);
 
             for (std::size_t i = 0; i < no_threads; ++i) {
                 const unsigned pairs_per_thread = no_pairs / no_threads;
@@ -121,8 +121,7 @@ namespace niedoida {
                 const unsigned last =
                     (i == no_threads - 1 ? no_pairs
                                          : (i + 1) * pairs_per_thread);
-                m_workhorses_13.push_back(
-                    new WorkHorse_13(0,
+                m_workhorses_13.emplace_back(0,
                                      first,
                                      last,
                                      0,
@@ -147,7 +146,7 @@ namespace niedoida {
                                      m_trans_pool.get(),
                                      m_no_virt,
                                      m_batch,
-                                     m_chunk_size));
+                                     m_chunk_size);
             }
 
             {

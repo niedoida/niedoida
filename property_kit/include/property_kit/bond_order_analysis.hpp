@@ -6,15 +6,17 @@
 #define NIEDOIDA_PROPERTY_KIT_BOND_ORDER_ANALYSIS_HPP
 
 #include <armadillo>
-#include <boost/noncopyable.hpp>
 
 /**
  * @ingroup property_kit
  *
  * @brief Base class for any bond order analysis
  */
-class BondOrderAnalysis: public boost::noncopyable {
+class BondOrderAnalysis {
 public:
+    BondOrderAnalysis() = default;
+    BondOrderAnalysis(const BondOrderAnalysis&) = delete;
+    BondOrderAnalysis& operator=(const BondOrderAnalysis&) = delete;
     virtual ~BondOrderAnalysis () {}
     virtual const arma::mat& bond_orders() const = 0;
 };

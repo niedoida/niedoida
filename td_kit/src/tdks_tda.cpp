@@ -5,11 +5,7 @@
 #include "td_kit/tdks_tda.hpp"
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
 
-#include <boost/ref.hpp>
 
-#include <boost/lambda/algorithm.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/lambda.hpp>
 
 #include "io_kit/logger.hpp"
 #include "misc_kit/blackbox.hpp"

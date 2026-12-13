@@ -5,14 +5,16 @@
 #ifndef NIEDOIDA_POSTHF_KIT_MP2_BASE_HPP
 #define NIEDOIDA_POSTHF_KIT_MP2_BASE_HPP
 
-#include <boost/noncopyable.hpp>
 
 namespace niedoida {
 
     namespace posthf {
 
-        class MP2: public boost::noncopyable {
+        class MP2 {
         public:
+            MP2() = default;
+            MP2(const MP2&) = delete;
+            MP2& operator=(const MP2&) = delete;
             virtual ~MP2() {}
 
             virtual double energy_correction() const = 0;

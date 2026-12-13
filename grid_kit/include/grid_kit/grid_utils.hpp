@@ -8,11 +8,12 @@
 #include "core_kit/ao_value_engine.hpp"
 #include "core_kit/grid.hpp"
 #include "core_kit/system.hpp"
+#include <memory>
 
 namespace niedoida {
     namespace grid {
 //        ublas::symmetric_matrix<double> overlap(
-//            boost::shared_ptr<const System>, 
+//            std::shared_ptr<const System>,
 //            std::unique_ptr<AOValueEngine>, 
 //            const Grid&);
 

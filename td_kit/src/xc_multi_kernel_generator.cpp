@@ -35,8 +35,7 @@ namespace niedoida {
         {
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
-                m_integrators.push_back(
-                    new Integrator(system,
+                m_integrators.emplace_back(system,
                                    *m_grid,
                                    xc_functional,
                                    ao_value_engine_factory->make(system),
@@ -44,7 +43,7 @@ namespace niedoida {
                                    m_fake_P,
                                    m_cache,
                                    m_queue,
-                                   m_result));
+                                   m_result);
         }
 
         void XCMultiKernelGenerator::set_density_matrix(

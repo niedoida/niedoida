@@ -13,11 +13,12 @@
 #include "core_kit/grid.hpp"
 #include "xc_kit/xc_functional.hpp"
 
+#include <memory>
 #include <map>
 #include <mutex>
 #include <queue>
 
-#include <boost/ptr_container/ptr_vector.hpp>
+#include <deque>
 
 namespace niedoida {
     namespace gto {
@@ -115,8 +116,8 @@ namespace niedoida {
                     b2g_map(new std::size_t [no_contractions]),
                     indices(new std::size_t [no_contractions]) {}
 
-                boost::scoped_array<std::size_t> b2g_map;
-                boost::scoped_array<std::size_t> indices;
+                std::unique_ptr<std::size_t[]> b2g_map;
+                std::unique_ptr<std::size_t[]> indices;
                 arma::mat P[2];
                 arma::mat P_for_CPHF[2];
                 arma::mat xc_ints[2];
@@ -189,7 +190,7 @@ namespace niedoida {
                 unsigned _cycle;
             };
 
-            boost::ptr_vector<Integrator> m_integrators;
+            std::deque<Integrator> m_integrators;
 
             Cache m_cache;
             Queue m_queue;

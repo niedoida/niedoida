@@ -7,7 +7,6 @@
 
 #include <cmath>
 
-#include <boost/math/special_functions/gamma.hpp>
 
 #include "misc_kit/special_functions.hpp"
 

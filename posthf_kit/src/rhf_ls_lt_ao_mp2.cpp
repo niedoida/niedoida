@@ -12,7 +12,8 @@
 #include "posthf_kit/lt_mp2_utils.hpp"
 #include "scf_kit/scf_kit.hpp"
 
-#include <boost/math/constants/constants.hpp>
+#include <numbers>
+#include <iterator>
 #include <boost/math/special_functions/factorials.hpp>
 
 #include <utility>
@@ -31,7 +32,7 @@ namespace niedoida {
                 if (k & 1)
                     return boost::math::factorial<double>(k / 2) /
                            (2.0 * std::pow(alpha, int(k / 2 + 1)));
-                return std::sqrt(boost::math::constants::pi<double>()) *
+                return std::sqrt(std::numbers::pi) *
                        boost::math::double_factorial<double>(k - 1) /
                        (std::pow(2.0, int(k / 2 + 1)) *
                         std::pow(alpha, k / 2 + 0.5));
@@ -42,9 +43,9 @@ namespace niedoida {
                            const double K,
                            const double X_P_A)
             {
-                return (2.0 * boost::math::constants::pi<double>() *
+                return (2.0 * std::numbers::pi *
                             integrate_exponent(n + 3, p) +
-                        4.0 * boost::math::constants::pi<double>() *
+                        4.0 * std::numbers::pi *
                             std::abs(X_P_A) * integrate_exponent(n + 2, p)) *
                        K;
             }
@@ -55,13 +56,13 @@ namespace niedoida {
                                 const double X_P_A,
                                 const double X_P_B)
             {
-                return ((4.0 / 3.0) * boost::math::constants::pi<double>() *
+                return ((4.0 / 3.0) * std::numbers::pi *
                             integrate_exponent(n + 4, p) +
-                        2.0 * boost::math::constants::pi<double>() *
+                        2.0 * std::numbers::pi *
                             (std::abs(X_P_A) + std::abs(X_P_B)) *
                             integrate_exponent(n + 3, p) +
                         std::abs(X_P_A * X_P_B) * 4.0 *
-                            boost::math::constants::pi<double>() *
+                            std::numbers::pi *
                             integrate_exponent(n + 2, p)) *
                        K;
             }
@@ -73,10 +74,10 @@ namespace niedoida {
                                    const double Y_P_B)
             {
                 return ((8.0 / 3.0) * integrate_exponent(n + 4, p) +
-                        2.0 * boost::math::constants::pi<double>() *
+                        2.0 * std::numbers::pi *
                             (std::abs(X_P_A) + std::abs(Y_P_B)) *
                             integrate_exponent(n + 3, p) +
-                        4.0 * boost::math::constants::pi<double>() *
+                        4.0 * std::numbers::pi *
                             std::abs(X_P_A * Y_P_B) *
                             integrate_exponent(n + 2, p)) *
                        K;
@@ -105,7 +106,7 @@ namespace niedoida {
                         sum += c1 * c2 * integral;
                     }
                 }
-                return 4 * boost::math::constants::pi<double>() * K * sum;
+                return 4 * std::numbers::pi * K * sum;
             }
         }
 
@@ -1550,7 +1551,7 @@ namespace niedoida {
 
                     const std::size_t no_requests = m_requests.size();
                     if (no_requests == m_max_no_requests ||
-                        boost::next(b) == b_end) {
+                        std::next(b) == b_end) {
                         m_2ei->calc(m_requests);
 
                         for (std::size_t j = 0; j < no_requests; ++j) {
@@ -2616,7 +2617,7 @@ namespace niedoida {
                            m_shell_sizes[sqi[2]] * m_shell_sizes[sqi[3]];
 
                 if (m_requests.size() == m_max_no_requests ||
-                    boost::next(i) == i_end) {
+                    std::next(i) == i_end) {
                     m_2ei->calc(m_requests);
 
                     for (std::size_t j = 0; j < m_requests.size(); ++j) {

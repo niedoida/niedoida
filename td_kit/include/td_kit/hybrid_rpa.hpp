@@ -5,7 +5,7 @@
 #ifndef HYBRID_RPA_HPP
 #define HYBRID_RPA_HPP
 
-#include <boost/shared_ptr.hpp>
+#include <memory>
 #include <boost/numeric/ublas/vector.hpp>
 #include <boost/numeric/ublas/matrix.hpp>
 
@@ -24,30 +24,30 @@ typedef RestrictedTD Base;
 public:
     HYBRID_RPA(
         Multiplicity multiplicity,
-        boost::shared_ptr<const System> system,
+        std::shared_ptr<const System> system,
         const ublas::matrix<double> C,
         const ublas::vector<double> eps,
-        boost::shared_ptr<const TwoElectronIntegralEngineFactory>,
+        std::shared_ptr<const TwoElectronIntegralEngineFactory>,
         unsigned no_frozen,
         unsigned no_deleted,
         unsigned no_states,
         unsigned no_iterations,
         double diagonalization_threshold,
-        boost::shared_ptr<XCKernelGenerator> generator,
+        std::shared_ptr<XCKernelGenerator> generator,
         double hf_exchange_contribution = 0.0);
 
 private:
     class Sigma: public Base::Sigma {
     public:
         Sigma(
-            boost::shared_ptr<const System> system,
+            std::shared_ptr<const System> system,
             const ublas::matrix<double>& mo_coeffs,
             const ublas::vector<double>& eps,
             std::size_t no_frozen,
             std::size_t no_deleted,
             Multiplicity mult,
             PseudoFockMatrixGenerator& fm,
-            boost::shared_ptr<XCKernelGenerator> generator,
+            std::shared_ptr<XCKernelGenerator> generator,
             double hf_exchange_contribution);
         
         ublas::vector<double> operator()(const ublas::vector<double>& cv) const;
@@ -55,7 +55,7 @@ private:
     protected:
         ublas::matrix<double> calc(ublas::matrix<double>&) const;
         PseudoFockMatrixGenerator* m_fock_matrix_generator;
-        boost::shared_ptr<XCKernelGenerator> m_xc_kernel_generator;
+        std::shared_ptr<XCKernelGenerator> m_xc_kernel_generator;
     };
 };
 

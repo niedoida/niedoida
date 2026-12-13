@@ -5,9 +5,9 @@
 #include "core_kit/os1_integral_gradient_engine.hpp"
 #include "gto_d1_kit/gto_d1_kit.hpp"
 
+#include <cmath>
 #include <cstring>
 
-#include <boost/math/special_functions/gamma.hpp>
 #include <boost/numeric/ublas/matrix_proxy.hpp>
 
 #include "misc_kit/special_functions.hpp"
@@ -77,7 +77,7 @@ namespace niedoida {
                         const unsigned l = As.l;
                         for (unsigned q = 0; q < As.coeffs.size(); ++q)
                             As.coeffs[q] *=
-                                std::sqrt(2 / boost::math::tgamma(1.5 + l)) *
+                                std::sqrt(2 / std::tgamma(1.5 + l)) *
                                 std::pow(2 * As.exps[q], 0.75 + l / 2.0) *
                                 std::sqrt((2 * l + 1) / (4 * M_PI));
 

@@ -3,7 +3,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include <boost/test/unit_test.hpp>
-#include <boost/filesystem.hpp>
 #include "core_kit/core_kit.hpp"
 #include "core_kit/system.hpp"
 #include "scf_kit/scf_kit.hpp"

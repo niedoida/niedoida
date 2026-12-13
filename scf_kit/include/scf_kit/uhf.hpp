@@ -5,9 +5,9 @@
 #ifndef NIEDOIDA_SCF_KIT_UHF_HPP
 #define NIEDOIDA_SCF_KIT_UHF_HPP
 
+#include <optional>
 #include <memory>
 
-#include <boost/optional.hpp>
 
 #include "scf_kit/scf.hpp"
 #include "scf_kit/diagonalize_fock_matrix.hpp"
@@ -32,7 +32,7 @@ namespace niedoida {
                 std::unique_ptr<const DiagonalizeFockMatrix> diagonalize_fock_matrix,
                 std::unique_ptr<ConvergenceAccelerator> convergence_accelerator,
                 bool incremental,
-                boost::optional<double> shift_1, boost::optional<double> shift_2,
+                std::optional<double> shift_1, std::optional<double> shift_2,
                 double energy_threshold = 1e-2, double density_threshold = 1e-2);
 
             bool is_restricted() const { return false; }
@@ -91,8 +91,8 @@ namespace niedoida {
             bool m_incremental;
             arma::vec m_epsilons[2];
             std::shared_ptr<const core::System> m_system;
-            boost::optional<double> m_shift_1;
-            boost::optional<double> m_shift_2;
+            std::optional<double> m_shift_1;
+            std::optional<double> m_shift_2;
             bool m_first_iteration;
         };
 

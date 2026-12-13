@@ -18,7 +18,6 @@
 #include <utility>
 #include <vector>
 
-#include <boost/math/special_functions/gamma.hpp>
 #include <boost/numeric/ublas/io.hpp>
 
 #include "misc_kit/special_functions.hpp"

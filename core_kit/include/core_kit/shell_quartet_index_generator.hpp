@@ -9,7 +9,6 @@
 #include <cassert>
 #include <map>
 
-#include <boost/array.hpp>
 
 #include "core_kit/shell_quartet.hpp"
 

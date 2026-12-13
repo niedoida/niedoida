@@ -5,6 +5,7 @@
 #ifndef INPUT_DATA_YAML_CONVERSIONS_HPP
 #define INPUT_DATA_YAML_CONVERSIONS_HPP
 
+#include <optional>
 #include<yaml-cpp/yaml.h>
 
 #include<niedoida/input_data.hpp>
@@ -267,8 +268,8 @@ namespace YAML {
     };
 
     template<>
-    struct convert<boost::optional<double>> {
-        static bool decode( const Node& n, boost::optional<double>& v )
+    struct convert<std::optional<double>> {
+        static bool decode( const Node& n, std::optional<double>& v )
         {
 	  try {
 	    v = n.as<double>();

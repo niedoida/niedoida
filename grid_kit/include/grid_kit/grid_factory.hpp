@@ -10,7 +10,7 @@
 #include "core_kit/ao_value_engine_factory.hpp"
 #include "xc_kit/xc_functional.hpp"
 
-#include <boost/function.hpp>
+#include <functional>
 
 #include <map>
 
@@ -34,7 +34,7 @@ namespace niedoida {
 
             GridFactory(
                 std::shared_ptr<const core::AOValueEngineFactory> aove_factory,
-                boost::function<double (const core::Shell&, double)> shell_range,
+                std::function<double (const core::Shell&, double)> shell_range,
                 xc::LocalXCFunctional,
                 GridType grid_type,
                 AngularGridType angular_grid_type,
@@ -44,7 +44,7 @@ namespace niedoida {
 
             GridFactory(
                 std::shared_ptr<const core::AOValueEngineFactory> aove_factory,
-                boost::function<double (const core::Shell&, double)> shell_range,
+                std::function<double (const core::Shell&, double)> shell_range,
                 xc::GGAXCFunctional, 
                 GridType grid_type,
                 AngularGridType angular_grid_type,
@@ -59,7 +59,7 @@ namespace niedoida {
                 std::shared_ptr<const core::System>, 
                 std::shared_ptr<core::Grid> > SystemGridMap;
             std::shared_ptr<const core::AOValueEngineFactory> _aove_factory;
-            boost::function<double (const core::Shell&, double)> _shell_range;
+            std::function<double (const core::Shell&, double)> _shell_range;
             xc::LocalXCFunctional _lda;
             xc::GGAXCFunctional _gga;
             GridType _grid_type;

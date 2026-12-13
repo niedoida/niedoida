@@ -4,10 +4,10 @@
 
 #include "gto_kit/os1_integral_engine.hpp"
 
+#include <numbers>
 #include <algorithm>
 #include <cmath>
 
-#include <boost/math/constants/constants.hpp>
 
 #include "gto_kit/gto_utils.hpp"
 #include "misc_kit/phys_consts.hpp"
@@ -191,7 +191,7 @@ namespace niedoida {
                     }
 
                     const double prefactor = 2 *
-                                             boost::math::double_constants::pi /
+                                             std::numbers::pi /
                                              p * std::exp(-mu * R_AB_2);
 
                     if (prefactor < 1e-20)
@@ -492,7 +492,7 @@ namespace niedoida {
                             es2.atom->coords[k];
 
                         AA[i][j][0][0][k] =
-                            std::sqrt(boost::math::double_constants::pi / p) *
+                            std::sqrt(std::numbers::pi / p) *
                             std::exp(-(mu * R_AB_2[k]));
                     }
                     for (unsigned jj = 1; jj <= m; ++jj)

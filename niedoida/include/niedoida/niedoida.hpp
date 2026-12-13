@@ -5,11 +5,11 @@
 #ifndef NIEDOIDA_NIEDOIDA_HPP
 #define NIEDOIDA_NIEDOIDA_HPP
 
+#include <optional>
 #include <memory>
 
 #include <armadillo>
 
-#include <boost/variant.hpp>
 
 #include "compat_kit/molden_file_builder.hpp"
 #include "core_kit/ao_value_engine_factory.hpp"
@@ -177,7 +177,7 @@ namespace niedoida {
     void do_scf( scf::SCF& scf,
                  double energy_unit,
                  unsigned max_no_iterations,
-                 boost::optional<compat::MoldenFileBuilder> molden_file_builder );
+                 std::optional<compat::MoldenFileBuilder> molden_file_builder );
 
 
 

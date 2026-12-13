@@ -4,8 +4,8 @@
 
 #include "core_kit/integral_engine_factory.hpp"
 
-#include <boost/filesystem.hpp>
-#include <boost/lexical_cast.hpp>
+#include <filesystem>
+#include <format>
 
 namespace niedoida {
 
@@ -14,7 +14,7 @@ namespace niedoida {
         TwoElectronDiskIntegralEngineFactory::
             TwoElectronDiskIntegralEngineFactory(
                 TwoElectronDiskIntegralEngine::StorageType storage_type,
-                const boost::filesystem::path& path,
+                const std::filesystem::path& path,
                 std::shared_ptr<const TwoElectronIntegralEngineFactory>
                     ints_factory,
                 double threshold) :
@@ -37,12 +37,12 @@ namespace niedoida {
             }
 
             const std::string id =
-                boost::lexical_cast<std::string>(this) +
-                boost::lexical_cast<std::string>(system.get());
+                std::format("{}{}", static_cast<const void*>(this),
+                            static_cast<const void*>(system.get()));
             const std::string extension = _path.extension().string();
             const std::string basename = _path.stem().string();
             const std::string fname = basename + id + extension;
-            const boost::filesystem::path path = _path.parent_path() / fname;
+            const std::filesystem::path path = _path.parent_path() / fname;
 
             TwoElectronDiskIntegralEngine ie(_storage_type,
                                              path,

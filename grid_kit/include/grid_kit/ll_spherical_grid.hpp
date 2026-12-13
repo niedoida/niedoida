@@ -6,6 +6,7 @@
 #define NIEDOIDA_GRID_KIT_LL_SPHERICAL_GRID_HPP
 
 #include "grid_kit/simple_spherical_grid.hpp"
+#include <functional>
 
 namespace niedoida {
     namespace grid {
@@ -13,7 +14,7 @@ namespace niedoida {
         public:
             LLSphericalGrid(
                 std::shared_ptr<const core::System> system,
-                boost::function<double (const core::Shell&, double)> shell_range);
+                std::function<double (const core::Shell&, double)> shell_range);
 
             const std::vector<std::size_t> allowed_sizes() const;
 

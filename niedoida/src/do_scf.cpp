@@ -5,12 +5,13 @@
 #include "niedoida/niedoida.hpp"
 
 #include "io_kit/log.hpp"
+#include <optional>
 
 namespace niedoida {
     void do_scf(scf::SCF& scf,
                 double energy_unit,
                 unsigned max_no_iterations,
-                boost::optional<compat::MoldenFileBuilder> molden_file_builder)
+                std::optional<compat::MoldenFileBuilder> molden_file_builder)
     {
         double Ee = 0;
         arma::mat P_alpha = scf.density_matrix(core::SPIN_ALPHA);

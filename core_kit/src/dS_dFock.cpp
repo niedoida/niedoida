@@ -15,7 +15,6 @@
 #include <string>
 #include <vector>
 
-#include <boost/math/special_functions/gamma.hpp>
 #include <boost/numeric/ublas/matrix_proxy.hpp>
 
 #include "core_kit/basis_set_info.hpp"

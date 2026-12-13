@@ -55,8 +55,7 @@ namespace niedoida {
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
-                m_workhorses.push_back(
-                    new WorkHorse(system,
+                m_workhorses.emplace_back(system,
                                   two_e_ie_factory->make(system),
                                   *m_system->integral_cache,
                                   m_cache_mutex,
@@ -65,7 +64,7 @@ namespace niedoida {
                                   m_delta_P,
                                   m_max_P_shells,
                                   m_batch,
-                                  m_bs_info));
+                                  m_bs_info);
         }
 
         void StandardJMatrixGenerator::set_density_matrix(

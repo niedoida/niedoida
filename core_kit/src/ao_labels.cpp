@@ -6,7 +6,7 @@
 
 #include <algorithm>
 
-#include <boost/format.hpp>
+#include <format>
 
 namespace niedoida {
 
@@ -42,19 +42,16 @@ namespace niedoida {
                         switch (l) {
                         case 0:
                             labels.push_back(
-                                (boost::format("%1c%2s") % shell_symbol % "  ")
-                                    .str());
+                                std::format("{}{:>2}", shell_symbol, ""));
                             break;
                         case 1:
                             labels.push_back(
-                                (boost::format("%1c%2c") % shell_symbol %
-                                 static_cast<char>('y' + m))
-                                    .str());
+                                std::format("{}{:>2}", shell_symbol,
+                                            static_cast<char>('y' + m)));
                             break;
                         default:
                             labels.push_back(
-                                (boost::format("%1c%2d") % shell_symbol % m)
-                                    .str());
+                                std::format("{}{:>2}", shell_symbol, m));
                             break;
                         }
                     }

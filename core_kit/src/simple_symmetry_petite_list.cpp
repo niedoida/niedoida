@@ -6,7 +6,7 @@
 
 #include "symmetry_kit/symmetry_utils.hpp"
 
-#include <boost/next_prior.hpp>
+#include <iterator>
 
 #include <algorithm>
 #include <iostream>
@@ -60,7 +60,7 @@ namespace niedoida {
             std::vector<unsigned> first_shell_in_atom;
             first_shell_in_atom.push_back(0);
             std::partial_sum(no_shells_in_atom.begin(),
-                             boost::prior(no_shells_in_atom.end()),
+                             std::prev(no_shells_in_atom.end()),
                              std::back_inserter(first_shell_in_atom));
 
             // collect unique atom permutations
@@ -159,7 +159,7 @@ namespace niedoida {
             // cache indices of first contraction in each shell
             m_first_cntrn_in_shell.push_back(0);
             std::partial_sum(m_shell_sizes.begin(),
-                             boost::prior(m_shell_sizes.end()),
+                             std::prev(m_shell_sizes.end()),
                              std::back_inserter(m_first_cntrn_in_shell));
         }
 

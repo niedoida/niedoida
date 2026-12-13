@@ -6,7 +6,6 @@
 #define NIEDOIDA_SYMMETRY_KIT_SYMMETRY_GROUP_HPP
 
 #include <armadillo>
-#include <boost/noncopyable.hpp>
 #include <map>
 #include <string>
 #include <vector>
@@ -66,8 +65,10 @@ namespace niedoida {
         const FiniteSymmetryGroup&
         largest_abelian_subgroup(const FiniteSymmetryGroup&);
 
-        class SymmetryGroups : boost::noncopyable {
+        class SymmetryGroups {
         public:
+            SymmetryGroups(const SymmetryGroups&) = delete;
+            SymmetryGroups& operator=(const SymmetryGroups&) = delete;
             ~SymmetryGroups();
 
             static SymmetryGroups& instance();

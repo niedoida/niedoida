@@ -4,7 +4,7 @@
 
 #include<string>
 #include<el_stat_prop_kit/simple_system_adapter.hpp>
-#include<boost/range/numeric.hpp>
+#include<numeric>
 
 #define FORMAL_ARGUMENT_VALIDATOR_EQ(LHS, RHS) \
 if ( ! ((LHS) == (RHS)) ) {\
@@ -143,7 +143,7 @@ namespace el_stat_prop {
 
     SimpleSystemAdapter& SimpleSystemAdapter::set_atomic_basis_sizes(const std::vector<unsigned>& atomic_basis_sizes) {
         FORMAL_ARGUMENT_VALIDATOR_EQ(atomic_basis_sizes.size(), n_atoms());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(boost::accumulate(atomic_basis_sizes, 0u), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(std::accumulate(atomic_basis_sizes.begin(), atomic_basis_sizes.end(), 0u), n_basis());
         // variables: range_begin and range_end are in inclusive-exclusive stl-like convention.
         m_atomic_basis_span = std::make_shared<std::vector < arma::span >> ();
         m_atomic_basis_span->reserve(n_atoms());

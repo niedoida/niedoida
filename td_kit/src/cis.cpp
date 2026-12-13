@@ -11,7 +11,6 @@
 #include "misc_kit/blackbox.hpp"
 #include "misc_kit/dispatcher.hpp"
 
-#include <boost/ref.hpp>
 #include <functional>
 
 #include <cmath>

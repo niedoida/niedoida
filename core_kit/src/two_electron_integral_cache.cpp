@@ -4,9 +4,11 @@
 
 #include "core_kit/integral_engine.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <tuple>
 #include <cstring>
 
-#include <boost/lambda/bind.hpp>
 
 #include "io_kit/io_kit.hpp"
 
@@ -68,7 +70,7 @@ namespace niedoida {
             for (std::vector<Request>::iterator r = requests.begin(); r != requests.end(); ++r)
                 if (!(*r).done) {
                     IndexIntsMap::const_iterator i = 
-                        m_index_ints_map.find(boost::make_tuple((*r).shells[0], 
+                        m_index_ints_map.find(std::make_tuple((*r).shells[0],
                                                                 (*r).shells[1], 
                                                                 (*r).shells[2], 
                                                                 (*r).shells[3]));
@@ -110,17 +112,15 @@ namespace niedoida {
                     m_shell_sizes[request.shells[2]] *  
                     m_shell_sizes[request.shells[3]];
 
-                double (*dabs)(double) = &std::abs;
-
                 const double max_int =
                     *std::max_element(request.results, request.results + no_ints,
-                                      boost::lambda::bind(dabs, boost::lambda::_1) < boost::lambda::bind(dabs, boost::lambda::_2));
+                                      [](double a, double b) { return std::abs(a) < std::abs(b); });
 
                 // we cache everything if there's free space
                 if (m_max_size >= m_size + no_ints * sizeof (double)) {
 
                     const ShellQuartetIndex index = 
-                        boost::make_tuple(request.shells[0],
+                        std::make_tuple(request.shells[0],
                                           request.shells[1],
                                           request.shells[2],
                                           request.shells[3]);
@@ -154,7 +154,7 @@ namespace niedoida {
                         m_smallest.pop();
 
                         const ShellQuartetIndex index = 
-                            boost::make_tuple(request.shells[0],
+                            std::make_tuple(request.shells[0],
                                               request.shells[1],
                                               request.shells[2],
                                               request.shells[3]);
@@ -193,7 +193,7 @@ namespace niedoida {
                                 m_index_ints_map.erase(top_entries[i].index);
 
                             const ShellQuartetIndex index = 
-                                boost::make_tuple(request.shells[0],
+                                std::make_tuple(request.shells[0],
                                                   request.shells[1],
                                                   request.shells[2],
                                                   request.shells[3]);
@@ -237,7 +237,7 @@ namespace niedoida {
                  ++r)
                 if (!(*r).done) {
                     IndexIntsMap::const_iterator i = m_index_ints_map.find(
-                        boost::make_tuple((*r).shells[0],
+                        std::make_tuple((*r).shells[0],
                                           (*r).shells[1],
                                           (*r).shells[2],
                                           (*r).shells[3]));
@@ -283,7 +283,7 @@ namespace niedoida {
                 if (m_max_size >= m_size + no_ints * sizeof(double)) {
 
                     const ShellQuartetIndex index =
-                        boost::make_tuple(request.shells[0],
+                        std::make_tuple(request.shells[0],
                                           request.shells[1],
                                           request.shells[2],
                                           request.shells[3]);

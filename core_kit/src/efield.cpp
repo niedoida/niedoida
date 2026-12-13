@@ -4,7 +4,6 @@
 
 #include "core_kit/efield.hpp"
 
-#include <boost/foreach.hpp>
 
 #include <cmath>
 

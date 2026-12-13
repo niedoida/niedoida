@@ -5,11 +5,11 @@
 #ifndef NIEDOIDA_CORE_KIT_SHELL_ACD_INDEX_GENERATOR_HPP
 #define NIEDOIDA_CORE_KIT_SHELL_ACD_INDEX_GENERATOR_HPP
 
+#include <array>
 #include <iterator>
 #include <cassert>
 #include <map>
 
-#include <boost/array.hpp>
 
 namespace niedoida {
 
@@ -43,7 +43,7 @@ namespace niedoida {
  * @brief Information about a shell ACD
  *
  */
-        typedef boost::array<unsigned, 3> ShellACDIndex;
+        typedef std::array<unsigned, 3> ShellACDIndex;
 
 /**
  * @brief Iterator over permutationally-unique shell ACDs 

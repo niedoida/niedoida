@@ -8,6 +8,7 @@
 #include "scf_kit/scf_utils.hpp"
 
 #include "misc/math_consts.hpp"
+#include <memory>
 #include <cstdio>
 
 #include <cmath>
@@ -15,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include <boost/math/special_functions/gamma.hpp>
 #include <boost/numeric/ublas/io.hpp>
 #include <boost/numeric/ublas/matrix_proxy.hpp>
 #include <boost/numeric/ublas/vector.hpp>
@@ -40,7 +40,7 @@ static arma::mat multiply_by_vector(const arma::mat& mat, const arma::vec& vec)
 }
 
 void calc_u_matrices_from_cphf(
-    boost::shared_ptr<const System> system,
+    std::shared_ptr<const System> system,
     const arma::mat& C,
     const arma::vec& eps,
     const std::vector<std::size_t>& atoms,
@@ -59,8 +59,8 @@ void calc_u_matrices_from_cphf(
     std::vector<arma::mat>& psFx,
     std::vector<arma::mat>& psFy,
     std::vector<arma::mat>& psFz,
-    boost::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
-    boost::shared_ptr<const FockMatrixGeneratorFactory> fm_gen)
+    std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
+    std::shared_ptr<const FockMatrixGeneratorFactory> fm_gen)
 {
     psFx.clear();
     psFy.clear();

@@ -18,8 +18,8 @@ namespace niedoida {
                 std::getline(is, line);
                 boost::algorithm::trim(line);
 
-                if (line.empty() || boost::algorithm::starts_with(line, "!") ||
-                    boost::algorithm::starts_with(line, "BASIS="))
+                if (line.empty() || line.starts_with("!") ||
+                    line.starts_with("BASIS="))
                     continue;
 
                 std::vector<std::string> tokens;

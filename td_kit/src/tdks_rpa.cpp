@@ -5,12 +5,10 @@
 #include "td_kit/tdks_rpa.hpp"
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
 
+#include <functional>
+#include <memory>
 #include <boost/numeric/ublas/matrix.hpp>
-#include <boost/ref.hpp>
 
-#include <boost/lambda/algorithm.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/lambda.hpp>
 #include <boost/numeric/ublas/matrix_proxy.hpp>
 
 #include "io_kit/logger.hpp"
@@ -30,14 +28,14 @@
 
 #include <ext/numeric>
 
-TDKS_RPA::Sigma::Sigma(boost::shared_ptr<const System> system,
+TDKS_RPA::Sigma::Sigma(std::shared_ptr<const System> system,
                        const arma::mat& mo_coeffs,
                        const arma::vec& eps,
                        std::size_t no_frozen,
                        std::size_t no_deleted,
                        Multiplicity mult,
                        PseudoFockMatrixGenerator& fm_gen,
-                       boost::shared_ptr<XCKernelGenerator> generator,
+                       std::shared_ptr<XCKernelGenerator> generator,
                        double hf_exchange_contribution) :
     Base::Sigma(system,
                 mo_coeffs,
@@ -117,17 +115,17 @@ namespace {
 
 TDKS_RPA::TDKS_RPA(
     Multiplicity multiplicity,
-    boost::shared_ptr<const System> system,
+    std::shared_ptr<const System> system,
     const arma::mat mo_coeffs,
     const arma::vec eps,
-    boost::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
+    std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
     unsigned no_frozen,
     unsigned no_deleted,
     unsigned no_states,
     unsigned no_roots,
     unsigned no_iterations,
     double diagonalization_threshold,
-    boost::shared_ptr<XCKernelGenerator> generator,
+    std::shared_ptr<XCKernelGenerator> generator,
     double hf_exchange_contribution) :
     RestrictedTD(system, eps, no_frozen, no_deleted, no_roots)
 {
@@ -151,7 +149,7 @@ TDKS_RPA::TDKS_RPA(
                        generator,
                        hf_exchange_contribution);
 
-        boost::function<arma::vec(const arma::vec&)> igs(boost::ref(ig_sigma));
+        std::function<arma::vec(const arma::vec&)> igs(std::ref(ig_sigma));
 
         davidson_liu_diagonalize(igs,
                                  m_ig_delta_eps,
@@ -194,7 +192,7 @@ TDKS_RPA::TDKS_RPA(
             delta_eps(i * (m_no_virt - no_deleted) + a - m_no_occ) =
                 eps(a) - eps(i + no_frozen);
 
-    boost::function<arma::vec(const arma::vec&)> s(boost::ref(sigma));
+    std::function<arma::vec(const arma::vec&)> s(std::ref(sigma));
 
     m_no_states_converged = davidson_liu_diagonalize(s,
                                                      delta_eps,

@@ -5,10 +5,10 @@
 #ifndef NIEDOIDA_CONFIG_HPP
 #define NIEDOIDA_CONFIG_HPP
 
+#include <filesystem>
 #include <map>
 #include <string>
 
-#include <boost/filesystem/path.hpp>
 
 namespace niedoida {
 
@@ -16,18 +16,18 @@ namespace niedoida {
     
     class Config {
     public:
-        Config(const boost::filesystem::path& work_dir, const std::string& job_name);
+        Config(const std::filesystem::path& work_dir, const std::string& job_name);
         ~Config();
 
         std::string job_name() const;
-        boost::filesystem::path data_dir() const;
-        boost::filesystem::path scratch_dir() const;
+        std::filesystem::path data_dir() const;
+        std::filesystem::path scratch_dir() const;
 
         std::string basis_set_format(const std::string& id) const;
-        boost::filesystem::path basis_set_path(const std::string& id) const;
+        std::filesystem::path basis_set_path(const std::string& id) const;
 
     private:
-        void init(const boost::filesystem::path& work_dir, const std::string& job_name);
+        void init(const std::filesystem::path& work_dir, const std::string& job_name);
 
         ConfigData* _data;
     };

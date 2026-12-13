@@ -4,7 +4,7 @@
 
 #include "misc_kit/special_functions.hpp"
 
-#include <boost/math/constants/constants.hpp>
+#include <numbers>
 #include <boost/math/special_functions/factorials.hpp>
 
 #include <cassert>
@@ -15,7 +15,7 @@ namespace niedoida {
         double lambert_W(double x)
         {
             using boost::math::factorial;
-            using boost::math::double_constants::e;
+            using std::numbers::e;
 
             using std::log;
             using std::pow;

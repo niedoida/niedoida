@@ -6,9 +6,6 @@
 
 #include <algorithm>
 
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/construct.hpp>
-#include <boost/lambda/lambda.hpp>
 
 namespace niedoida {
 
@@ -22,11 +19,8 @@ namespace niedoida {
 
         AtomicBasisSet::~AtomicBasisSet()
         {
-            using namespace boost::lambda;
-
-            std::for_each(m_valence_shells.begin(),
-                          m_valence_shells.end(),
-                          bind(delete_ptr(), _1));
+            for (auto* p : m_valence_shells)
+                delete p;
         }
 
         Shell& AtomicBasisSet::add_valence_shell()

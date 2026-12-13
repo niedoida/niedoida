@@ -6,7 +6,6 @@
 #include "io_kit/io_kit.hpp"
 #include "misc_kit/dispatcher.hpp"
 #include "posthf_kit/canonical_mp2.hpp"
-#include <boost/format.hpp>
 
 #include <cstring>
 

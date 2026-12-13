@@ -8,9 +8,6 @@
 #include <iterator>
 #include <numeric>
 
-#include <boost/lambda/algorithm.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/lambda.hpp>
 
 namespace niedoida {
 
@@ -18,8 +15,6 @@ namespace niedoida {
 
         BasisSetInfo::BasisSetInfo(const BasisSet& basis_set)
         {
-            using namespace boost::lambda;
-
             std::vector<const Shell*> shells;
             for (auto abs : basis_set.atomic_basis_sets())
                 for (auto shell : abs->valence_shells())

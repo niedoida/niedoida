@@ -10,6 +10,7 @@
 #include "gto_kit/vr.hpp"
 
 #include "misc_kit/special_functions.hpp"
+#include <numbers>
 
 namespace niedoida {
     namespace gto {
@@ -209,7 +210,7 @@ namespace niedoida {
                     const double Y_PA = -c / p * Y_AC;
                     const double Z_PA = -c / p * Z_AC;
                     const double prefactor =
-                        sqrt(boost::math::double_constants::pi / p);
+                        sqrt(std::numbers::pi / p);
                     Ax[0] = prefactor * exp(-mu * X_AC_2);
                     Ay[0] = prefactor * exp(-mu * Y_AC_2);
                     Az[0] = prefactor * exp(-mu * Z_AC_2);
@@ -299,8 +300,7 @@ namespace niedoida {
                                                   Bx[i_x * B_s + j_x] *
                                                       By[i_y * B_s + j_y] *
                                                       D2z[i_z * D2_s + j_z]) /
-                                                (4 * boost::math::
-                                                         double_constants::pi);
+                                                (4 * std::numbers::pi);
                                         }
                             }
                     general_contraction(
@@ -531,7 +531,7 @@ namespace niedoida {
                     const double Y_PA = -c / p * Y_AC;
                     const double Z_PA = -c / p * Z_AC;
                     const double prefactor =
-                        sqrt(boost::math::double_constants::pi / p);
+                        sqrt(std::numbers::pi / p);
                     Ax[0] = prefactor * exp(-mu * X_AC_2);
                     Ay[0] = prefactor * exp(-mu * Y_AC_2);
                     Az[0] = prefactor * exp(-mu * Z_AC_2);
@@ -839,7 +839,7 @@ namespace niedoida {
                         const double a_plus_q = a + q;
                         const double alpha = a * q / a_plus_q;
                         const double prefactor =
-                            sqrt(boost::math::double_constants::pi / (a + q));
+                            sqrt(std::numbers::pi / (a + q));
                         const double X_AQ =
                             es1.atom->coords[0] - (c * es3.atom->coords[0] +
                                                    d * es4.atom->coords[0]) /

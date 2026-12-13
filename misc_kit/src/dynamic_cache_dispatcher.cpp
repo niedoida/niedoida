@@ -4,9 +4,9 @@
 
 #include "misc_kit/dispatcher.hpp"
 
+#include <optional>
 #include <armadillo>
 
-#include <boost/bind.hpp>
 
 #include "io_kit/log.hpp"
 
@@ -187,17 +187,17 @@ namespace niedoida {
                     return true;
 
             // the current bundle is empty, retire it
-            current_bundle = boost::optional<Bundle>();
+            current_bundle = std::optional<Bundle>();
 
             // try to find a task in the next bundle, if any
             return _tasks_available();
         }
 
-        boost::optional<Dispatcher::Range>
+        std::optional<Dispatcher::Range>
         DynamicCacheDispatcher::_get_task(std::size_t hint)
         {
             if (!_tasks_available())
-                return boost::optional<Dispatcher::Range>();
+                return std::optional<Dispatcher::Range>();
 
             std::size_t k = hint;
 
@@ -210,8 +210,8 @@ namespace niedoida {
                     }
             }
 
-            boost::optional<Dispatcher::Range> t = (*current_bundle)[k];
-            (*current_bundle)[k] = boost::optional<Dispatcher::Range>();
+            std::optional<Dispatcher::Range> t = (*current_bundle)[k];
+            (*current_bundle)[k] = std::optional<Dispatcher::Range>();
 
             return t;
         }

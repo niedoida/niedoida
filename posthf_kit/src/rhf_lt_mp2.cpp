@@ -8,6 +8,7 @@
 #include "posthf_kit/lt_mp2.hpp"
 #include "posthf_kit/lt_mp2_utils.hpp"
 
+#include <iterator>
 #include <cstring>
 
 #include <ext/numeric>
@@ -35,7 +36,7 @@ namespace niedoida {
 
             m_first_contraction_in_shell.push_back(0);
             std::partial_sum(m_shell_sizes.begin(),
-                             boost::prior(m_shell_sizes.end()),
+                             std::prev(m_shell_sizes.end()),
                              back_inserter(m_first_contraction_in_shell));
 
             m_max_no_requests = m_2ei->preferred_no_requests();

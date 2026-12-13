@@ -5,11 +5,11 @@
 #ifndef NIEDOIDA_IO_KIT_LOGGER_HPP
 #define NIEDOIDA_IO_KIT_LOGGER_HPP
 
+#include <optional>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include <boost/optional.hpp>
 
 #include <armadillo>
 
@@ -32,13 +32,13 @@ namespace niedoida {
             
             struct VectorFormatInfo {
                 std::string element_format;
-                boost::optional<std::vector<std::string> > labels;
+                std::optional<std::vector<std::string> > labels;
             };
 
             struct MatrixFormatInfo {
                 std::string element_format;
-                boost::optional<std::vector<std::string> > row_labels;
-                boost::optional<std::vector<std::string> > column_labels;
+                std::optional<std::vector<std::string> > row_labels;
+                std::optional<std::vector<std::string> > column_labels;
             };
 
             static const std::string DEFAULT_STRING_FORMAT;

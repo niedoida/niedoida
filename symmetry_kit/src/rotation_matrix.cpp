@@ -4,7 +4,7 @@
 
 #include "symmetry_kit/rotation_matrix.hpp"
 
-#include <boost/math/constants/constants.hpp>
+#include <numbers>
 
 #include <cassert>
 #include <limits>
@@ -46,7 +46,7 @@ namespace niedoida {
 
         arma::mat33 rotation_matrix(const int n, const arma::vec& vec)
         {
-            using namespace boost::math::double_constants;
+            using namespace std::numbers;
 
             const double angle = 2 * pi / std::abs(n);
 

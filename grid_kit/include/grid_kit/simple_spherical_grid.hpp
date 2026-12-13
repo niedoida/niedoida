@@ -7,6 +7,7 @@
 
 #include "grid_kit/product_grid.hpp"
 
+#include <functional>
 #include <armadillo>
 
 namespace niedoida {
@@ -18,7 +19,7 @@ namespace niedoida {
                 std::function<double (const core::Shell&, double)> shell_range);
 
         protected:
-            boost::function<double (const core::Shell&, double)> _shell_range;
+            std::function<double (const core::Shell&, double)> _shell_range;
 
             std::vector<std::size_t> _allowed_sizes;
 

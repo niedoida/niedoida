@@ -4,16 +4,17 @@
 
 #include "grid_kit/s_adaptive_grid.hpp"
 
+#include <memory>
 #include <limits>
 
 namespace niedoida {
     namespace grid {
         RhoAdaptiveGrid::RhoAdaptiveGrid(
-            boost::shared_ptr<const System> system,
+            std::shared_ptr<const System> system,
             std::unique_ptr<PartitionFunction> pf,
             std::unique_ptr<RadialGrid> rg,
             std::unique_ptr<SphericalGrid> sg,
-            boost::shared_ptr<const AOValueEngineFactory>
+            std::shared_ptr<const AOValueEngineFactory>
                 ao_value_engine_factory,
             std::size_t spherical_grid_size) :
             ProductGrid(system, pf, rg, sg, ao_value_engine_factory),
@@ -53,7 +54,7 @@ namespace niedoida {
                 start = std::max(
                     2, static_cast<int>(std::sqrt(_prev_grid_size / 8.0)));
             for (int i = start; i < n; ++i) {
-                boost::shared_ptr<Grid::Block> block =
+                std::shared_ptr<Grid::Block> block =
                     sg(a, r, i * i * 2, 1e-10);
                 const std::size_t bs = block->size;
                 double* coords = &(block->coords[0][0]);

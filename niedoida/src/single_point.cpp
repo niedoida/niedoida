@@ -9,6 +9,7 @@
 #include "core_kit/mo_symmetry.hpp"
 #include "io_kit/log.hpp"
 #include "misc_kit/phys_consts.hpp"
+#include <optional>
 
 namespace niedoida {
 
@@ -76,7 +77,7 @@ namespace niedoida {
             do_scf(*scf,
                    energy_unit,
                    input_data.scf_params.max_no_iterations,
-                   boost::optional<compat::MoldenFileBuilder>(
+                   std::optional<compat::MoldenFileBuilder>(
                        molden_file_builder));
 
             io::Log::instance().write(

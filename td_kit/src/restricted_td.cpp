@@ -8,7 +8,6 @@
 #include "io_kit/log.hpp"
 #include "misc_kit/dispatcher.hpp"
 
-#include <boost/ref.hpp>
 #include <cmath>
 
 namespace niedoida {

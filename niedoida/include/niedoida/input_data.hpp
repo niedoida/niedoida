@@ -12,10 +12,10 @@
 #ifndef INPUT_DATA_HPP
 #define INPUT_DATA_HPP
 
+#include <optional>
 #include<vector> // user request header
 #include<string> // user request header
 #include<armadillo> // user request header
-#include<boost/optional.hpp> // user request header
 #include<core_kit/periodic_table.hpp> // user request header
 #include<io_kit/logger.hpp> // user request header
 
@@ -114,11 +114,11 @@ namespace niedoida {
             double energy_threshold=1e-6; // fill-strategy: optional-scalar, yaml-key: "energy_threshold"
             double density_threshold=1e-6; // fill-strategy: optional-scalar, yaml-key: "density_threshold"
             ConvergenceAccelerator convergence_accelerator=DIIS_CONVERGENCE_ACCELERATOR; // fill-strategy: optional-scalar, yaml-key: "convergence_accelerator"
-            boost::optional<double> shift_1; // fill-strategy: optional-scalar, yaml-key: "shift_1"
-            boost::optional<double> shift_2; // fill-strategy: optional-scalar, yaml-key: "shift_2"
+            std::optional<double> shift_1; // fill-strategy: optional-scalar, yaml-key: "shift_1"
+            std::optional<double> shift_2; // fill-strategy: optional-scalar, yaml-key: "shift_2"
             double threshold_linear_independence=0; // fill-strategy: optional-scalar, yaml-key: "threshold_linear_independence"
             Occupations occupations=OCCUPATIONS_AUFBAU; // fill-strategy: optional-scalar, yaml-key: "occupations"
-            boost::optional<double> degeneracy_threshold; // fill-strategy: optional-scalar, yaml-key: "degeneracy_threshold"
+            std::optional<double> degeneracy_threshold; // fill-strategy: optional-scalar, yaml-key: "degeneracy_threshold"
             double smear= 0.001; // fill-strategy: optional-scalar, yaml-key: "smear"
             SymmetryLevel symmetry_level=SYMMETRY_LEVEL_NONE; // fill-strategy: optional-scalar, yaml-key: "symmetry"
         };

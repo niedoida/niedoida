@@ -4,13 +4,13 @@
 
 #include "grid_kit/radial_grids.hpp"
 
-#include <boost/math/special_functions/atanh.hpp>
+#include <functional>
 #include <cmath>
 
 namespace niedoida {
     namespace grid {
         misc::Quadrature logm_radial_grid(
-            boost::function<misc::Quadrature(double, double, std::size_t)> q,
+            std::function<misc::Quadrature(double, double, std::size_t)> q,
             std::size_t n,
             unsigned no_electrons)
         {

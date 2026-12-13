@@ -8,7 +8,6 @@
 
 #include <cmath>
 
-#include <boost/math/special_functions/gamma.hpp>
 
 #include "gto_d2_kit/d2_overlap_matrix.hpp"
 #include "misc_kit/special_functions.hpp"

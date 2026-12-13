@@ -7,8 +7,8 @@
 #include "symmetry_kit/decomposition.hpp"
 #include "symmetry_kit/symmetry_operation_info.hpp"
 
-#include <boost/optional.hpp>
 
+#include <optional>
 #include <cassert>
 #include <list>
 #include <set>
@@ -315,10 +315,10 @@ namespace {
     arma::mat sort_character_table(const arma::mat& character_table,
                                    unsigned ecc,
                                    unsigned pacc,
-                                   boost::optional<unsigned> icc,
-                                   boost::optional<unsigned> c2hcc,
-                                   boost::optional<unsigned> shcc,
-                                   boost::optional<unsigned> svcc)
+                                   std::optional<unsigned> icc,
+                                   std::optional<unsigned> c2hcc,
+                                   std::optional<unsigned> shcc,
+                                   std::optional<unsigned> svcc)
     {
         std::vector<arma::rowvec> t(character_table.n_rows);
         for (size_t i = 0; i < character_table.n_rows; ++i)
@@ -500,20 +500,20 @@ namespace niedoida {
             _real_character_table(build_real_character_table(_character_table))
         {
             unsigned eidx; // identity (always first, but just in case)
-            boost::optional<unsigned> iidx;   // inversion
-            boost::optional<unsigned> c2hidx; // c_2h
-            boost::optional<unsigned> shidx;  // sigma_h
-            boost::optional<unsigned> svidx;  // sigma_v
-            boost::optional<unsigned> sdidx;  // sigma_d
+            std::optional<unsigned> iidx;   // inversion
+            std::optional<unsigned> c2hidx; // c_2h
+            std::optional<unsigned> shidx;  // sigma_h
+            std::optional<unsigned> svidx;  // sigma_v
+            std::optional<unsigned> sdidx;  // sigma_d
 
             // Variables used to determine principal axis
-            boost::optional<unsigned> piaidx;
+            std::optional<unsigned> piaidx;
             unsigned piafold = 0; // principal improper axis fold
-            boost::optional<unsigned> ppaidx;
+            std::optional<unsigned> ppaidx;
             unsigned ppafold = 0; // principal proper axis fold
 
-            boost::optional<unsigned> cubic_c3idx;
-            boost::optional<unsigned> cubic_c5idx;
+            std::optional<unsigned> cubic_c3idx;
+            std::optional<unsigned> cubic_c5idx;
 
             for (unsigned i = 0; i < _elements.size(); ++i) {
                 const SymmetryOperationInfo e(_elements[i]);
@@ -586,10 +586,10 @@ namespace niedoida {
                     (!iidx && piaidx && piafold == 2 * ppafold) ? *piaidx : *ppaidx;
 
             unsigned ecc;
-            boost::optional<unsigned> icc;
-            boost::optional<unsigned> c2hcc;
-            boost::optional<unsigned> shcc;
-            boost::optional<unsigned> svcc;
+            std::optional<unsigned> icc;
+            std::optional<unsigned> c2hcc;
+            std::optional<unsigned> shcc;
+            std::optional<unsigned> svcc;
             unsigned pacc;
 
             for (unsigned i = 0; i < _conjugacy_classes.size(); ++i) {

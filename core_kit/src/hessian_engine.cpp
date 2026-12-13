@@ -4,10 +4,9 @@
 
 #include "core_kit/hessian_engine.hpp"
 
+#include <numbers>
 #include <cmath>
 
-#include <boost/math/constants/constants.hpp>
-#include <boost/math/special_functions/gamma.hpp>
 
 namespace niedoida {
     namespace core {
@@ -24,7 +23,7 @@ namespace niedoida {
             _no_contractions(system->basis_set.real_size()),
             _charge(std::vector<unsigned int>(system->atoms.size()))
         {
-            using namespace boost::math::double_constants;
+            using namespace std::numbers;
 
             for (std::size_t C = 0; C < _no_atoms; ++C) {
                 const arma::vec coords = system->atoms[C]->coords;
@@ -72,7 +71,7 @@ namespace niedoida {
 
                         for (unsigned q = 0; q < As.coeffs.n_cols; ++q)
                             As.coeffs(p, q) *=
-                                std::sqrt(2 / boost::math::tgamma(1.5 + l)) *
+                                std::sqrt(2 / std::tgamma(1.5 + l)) *
                                 std::pow(2 * As.exps[q], 0.75 + l / 2.0) *
                                 std::sqrt((2 * l + 1) / (4 * pi));
                     }

@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <array>
 #include <boost/test/unit_test.hpp>
 #include "gto_d1_kit/gto_d1.hpp"
 #include <boost/multi_array.hpp>
@@ -338,7 +339,7 @@ const double bs[] = { 0.7, 1.3, 1.5, 1.1, 0.8, 0.2, 0.15, 0.12, 0.1, 0.05};
                                           1e-5)
 
 #define GENERATE_TEST_CASE(k, l, m, n, a, d)                                 \
-    const boost::array<unsigned, 5> extents = {                              \
+    const std::array<unsigned, 5> extents = {                              \
         {3, 2 * k + 1, 2 * l + 1, 2 * m + 1, 2 * n + 1}                      \
     };                                                                       \
     boost::multi_array<double, 5> grad(extents);                             \

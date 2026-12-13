@@ -4,20 +4,15 @@
 
 #include "niedoida/config.hpp"
 
+#include <filesystem>
 #include <yaml-cpp/yaml.h>
 
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
 
-#include <boost/format.hpp>
 
-#include <boost/filesystem/convenience.hpp>
-#include <boost/filesystem/fstream.hpp>
-#include <boost/filesystem/operations.hpp>
-#include <boost/filesystem/path.hpp>
 
-#include <boost/algorithm/string/erase.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
 #include <iostream>
@@ -50,7 +45,7 @@ extern "C" {
 
 namespace niedoida {
 
-    namespace fs = boost::filesystem;
+    namespace fs = std::filesystem;
 
     struct ConfigData {
         std::string job_name;

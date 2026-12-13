@@ -23,7 +23,7 @@
 #include <map>
 #include <mutex>
 
-#include <boost/ptr_container/ptr_vector.hpp>
+#include <deque>
 
 namespace niedoida {
     namespace td {
@@ -197,7 +197,7 @@ namespace niedoida {
                 std::size_t _no_matrices;
             };
 
-            boost::ptr_vector<Integrator> m_integrators;
+            std::deque<Integrator> m_integrators;
         };
 
         class XCMultiKernelGeneratorFactory: 

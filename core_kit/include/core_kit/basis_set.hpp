@@ -8,7 +8,6 @@
 #include <memory>
 #include <vector>
 
-#include <boost/noncopyable.hpp>
 #include <armadillo>
 #include "atom.hpp"
 
@@ -30,8 +29,10 @@ namespace niedoida {
         class BasisSet;
         class SchwartzEstimator;
 
-        class Shell: public boost::noncopyable {
+        class Shell {
         public:
+            Shell(const Shell&) = delete;
+            Shell& operator=(const Shell&) = delete;
 
             void fill(const std::vector<unsigned>& l,
                       const arma::vec& primitive_exps,
@@ -67,8 +68,10 @@ namespace niedoida {
  * The class represents the basis set of an atom.
  * 
  */
-        class AtomicBasisSet: public boost::noncopyable {
+        class AtomicBasisSet {
         public:
+            AtomicBasisSet(const AtomicBasisSet&) = delete;
+            AtomicBasisSet& operator=(const AtomicBasisSet&) = delete;
             ~AtomicBasisSet();
 
             const BasisSet& basis_set() const;
@@ -100,8 +103,11 @@ namespace niedoida {
  * The class represents the basis set of a whole system.
  * 
  */
-        class BasisSet: public boost::noncopyable {
+        class BasisSet {
         public:
+            BasisSet() = default;
+            BasisSet(const BasisSet&) = delete;
+            BasisSet& operator=(const BasisSet&) = delete;
             ~BasisSet();
 
             const std::vector<AtomicBasisSet*>& atomic_basis_sets() const;

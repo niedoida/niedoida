@@ -63,7 +63,7 @@ namespace niedoida {
 
     /* Implementacja interfejsu CPHF_linearResponse dla wersji otwartopowlokowej:
      */
-    class CPHF_linearResponse_UHF : public CPHF_linearResponse, boost::noncopyable  {
+    class CPHF_linearResponse_UHF: public CPHF_linearResponse {
     private:
       const unsigned N;
       const unsigned Nocc_alpha;
@@ -100,7 +100,7 @@ namespace niedoida {
 
     /* Implementacja interfejsu CPHF_linearResponse dla wersji zamknietopowlokowej:
      */
-    class CPHF_linearResponse_RHF : public CPHF_linearResponse, boost::noncopyable {
+    class CPHF_linearResponse_RHF: public CPHF_linearResponse {
     private:
       const unsigned N;
       const unsigned Nocc;

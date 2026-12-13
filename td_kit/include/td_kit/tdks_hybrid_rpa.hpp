@@ -5,7 +5,7 @@
 #ifndef TDKS_HYBRID_RPA_HPP
 #define TDKS_HYBRID_RPA_HPP
 
-#include <boost/shared_ptr.hpp>
+#include <memory>
 #include <boost/numeric/ublas/vector.hpp>
 #include <boost/numeric/ublas/matrix.hpp>
 
@@ -24,16 +24,16 @@ typedef RestrictedTD Base;
 public:
     TDKS_HybridRPA(
         Multiplicity multiplicity,
-        boost::shared_ptr<const System> system,
+        std::shared_ptr<const System> system,
         const arma::mat C,
         const arma::vec eps,
-        boost::shared_ptr<const TwoElectronIntegralEngineFactory>,
+        std::shared_ptr<const TwoElectronIntegralEngineFactory>,
         unsigned no_frozen,
         unsigned no_deleted,
         unsigned no_states,
         unsigned no_iterations,
         double diagonalization_threshold,
-        boost::shared_ptr<XCKernelGenerator> generator,
+        std::shared_ptr<XCKernelGenerator> generator,
         std::string job_name,
         double hf_exchange_contribution = 0.0);
 
@@ -41,14 +41,14 @@ private:
     class Sigma: public Base::Sigma {
     public:
         Sigma(
-            boost::shared_ptr<const System> system,
+            std::shared_ptr<const System> system,
             const arma::mat& mo_coeffs,
             const arma::vec& eps,
             std::size_t no_frozen,
             std::size_t no_deleted,
             Multiplicity mult,
             PseudoFockMatrixGenerator& fm,
-            boost::shared_ptr<XCKernelGenerator> generator,
+            std::shared_ptr<XCKernelGenerator> generator,
             double hf_exchange_contribution);
         
     protected:
@@ -56,7 +56,7 @@ private:
         arma::mat calc_AplusB(const arma::mat&) const;
         arma::mat calc_AminusB(const arma::mat&) const;
         PseudoFockMatrixGenerator* m_fock_matrix_generator;
-        boost::shared_ptr<XCKernelGenerator> m_xc_kernel_generator;
+        std::shared_ptr<XCKernelGenerator> m_xc_kernel_generator;
     };
 };
 

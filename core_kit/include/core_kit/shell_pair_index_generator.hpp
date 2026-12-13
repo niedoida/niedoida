@@ -5,10 +5,10 @@
 #ifndef NIEDOIDA_CORE_KIT_SHELL_PAIR_INDEX_GENERATOR_HPP
 #define NIEDOIDA_CORE_KIT_SHELL_PAIR_INDEX_GENERATOR_HPP
 
+#include <array>
 #include <iterator>
 #include <cassert>
 
-#include <boost/array.hpp>
 
 
 namespace niedoida {
@@ -26,7 +26,7 @@ namespace niedoida {
  * @brief Information about a shell pair
  *
  */
-        typedef boost::array<unsigned, 2> ShellPairIndex;
+        typedef std::array<unsigned, 2> ShellPairIndex;
 
 /**
  * @brief Iterator over permutationally-unique diagonal shell pairs

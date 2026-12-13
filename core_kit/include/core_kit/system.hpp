@@ -7,7 +7,6 @@
 
 #include <vector>
 
-#include <boost/noncopyable.hpp>
 
 #include "core_kit/atom.hpp"
 #include "core_kit/charge.hpp"
@@ -35,8 +34,10 @@ namespace niedoida {
         class IntegralCache;
         class ACDIntegralCache;
 
-        class System: public boost::noncopyable {
+        class System {
         public:
+            System(const System&) = delete;
+            System& operator=(const System&) = delete;
             System();
             ~System();
 

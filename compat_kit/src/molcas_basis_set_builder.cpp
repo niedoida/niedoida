@@ -44,7 +44,7 @@ namespace niedoida {
                     do {
                         std::getline(is, line);
                         boost::algorithm::trim(line);
-                    } while (boost::algorithm::starts_with(line, "*"));
+                    } while (line.starts_with("*"));
 
                     boost::algorithm::split(tokens,
                                             line,

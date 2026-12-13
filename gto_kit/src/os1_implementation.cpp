@@ -4,7 +4,8 @@
 
 #include "gto_kit/os1_integral_engine.hpp"
 
-#include <boost/math/special_functions/gamma.hpp>
+#include <numbers>
+#include <cmath>
 
 namespace niedoida {
     namespace gto {
@@ -59,7 +60,7 @@ namespace niedoida {
                          ++k) {
                         s_type_primitive_norms[k] =
                             pow(2 * primitive_exps[k] /
-                                    boost::math::double_constants::pi,
+                                    std::numbers::pi,
                                 0.75) *
                             max(1.0,
                                 pow(4 * primitive_exps[k],
@@ -85,12 +86,12 @@ namespace niedoida {
                              q < prenormed_contraction_coeffs.n_cols;
                              ++q)
                             prenormed_contraction_coeffs(p, q) *=
-                                std::sqrt(2 / boost::math::tgamma(1.5 + l[p])) *
+                                std::sqrt(2 / std::tgamma(1.5 + l[p])) *
                                 std::pow(2 * primitive_exps[q],
                                          0.75 + l[p] / 2.0) *
                                 std::sqrt(
                                     (2 * l[p] + 1) /
-                                    (4 * boost::math::double_constants::pi));
+                                    (4 * std::numbers::pi));
 
                     Shell es = {true,
                                 shell_exps_min,

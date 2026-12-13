@@ -2,8 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <cassert>
 #include "core_kit/occupations.hpp"
 #include "io_kit/io_kit.hpp"
+#include <optional>
 
 namespace niedoida {
 
@@ -12,7 +14,7 @@ namespace niedoida {
         AufbauOccupations::AufbauOccupations(unsigned no_basis_functions,
                                              unsigned no_electrons,
                                              unsigned multiplicity,
-                                             boost::optional<double> tresh) :
+                                             std::optional<double> tresh) :
             m_tresh(tresh)
         {
             m_occ[SPIN_ALPHA] = arma::zeros<arma::vec>(no_basis_functions);
@@ -149,7 +151,7 @@ namespace niedoida {
             AufbauOccupations(overlap_matrix.n_rows,
                               no_electrons,
                               multiplicity,
-                              boost::optional<double>()),
+                              std::optional<double>()),
             m_S(overlap_matrix)
         {
             assert(initial_mocoeffs_alpha.n_rows ==

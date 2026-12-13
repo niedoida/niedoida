@@ -5,11 +5,11 @@
 #ifndef NIEDOIDA_MISC_KIT_SPECIAL_FUNCTIONS_HPP
 #define NIEDOIDA_MISC_KIT_SPECIAL_FUNCTIONS_HPP
 
+#include <numbers>
 #include <cassert>
 #include <cmath>
 #include <memory>
 
-#include <boost/math/constants/constants.hpp>
 #include <boost/multi_array.hpp>
 
 namespace niedoida {
@@ -58,7 +58,7 @@ namespace niedoida {
         {
             assert(_b.get());
             
-            using boost::math::double_constants::pi;
+            using std::numbers::pi;
 
             double f;
             if (x <= _limit) {
@@ -87,7 +87,7 @@ namespace niedoida {
         {
             assert(_b.get());
 
-            using boost::math::double_constants::pi;
+            using std::numbers::pi;
             
             if (x <= _limit) {
                 assert(n < _b->shape()[0]);

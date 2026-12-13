@@ -7,7 +7,6 @@
 #include "symmetry_kit/rotation_matrix.hpp"
 #include "symmetry_kit/symmetry_utils.hpp"
 
-#include <boost/math/constants/constants.hpp>
 #include <boost/math/quaternion.hpp>
 
 #include <algorithm>

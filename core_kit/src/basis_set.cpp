@@ -6,20 +6,14 @@
 
 #include <algorithm>
 
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/construct.hpp>
-#include <boost/lambda/lambda.hpp>
 
 namespace niedoida {
 
     namespace core {
         BasisSet::~BasisSet()
         {
-            using namespace boost::lambda;
-
-            std::for_each(m_atomic_basis_sets.begin(),
-                          m_atomic_basis_sets.end(),
-                          bind(delete_ptr(), _1));
+            for (auto* p : m_atomic_basis_sets)
+                delete p;
         }
 
         AtomicBasisSet& BasisSet::add_atomic_basis_set(Atom& atom)

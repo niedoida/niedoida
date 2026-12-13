@@ -7,8 +7,8 @@
 
 #include "system.hpp"
 #include "spin.hpp"
+#include <optional>
 
-#include <boost/optional.hpp>
 
 namespace niedoida {
 
@@ -42,7 +42,7 @@ namespace niedoida {
             AufbauOccupations(unsigned /*no_basis_functions*/,
                               unsigned /*no_electrons*/,
                               unsigned /*multiplicity*/,
-                              boost::optional<double> /*tresh*/);
+                              std::optional<double> /*tresh*/);
 
             const arma::vec& occupation_numbers(
                 const arma::vec& /*epsilons*/, 
@@ -50,7 +50,7 @@ namespace niedoida {
                 Spin /*s*/);
 
         protected:
-            boost::optional<double> m_tresh;
+            std::optional<double> m_tresh;
             arma::vec m_occ[NO_SPINS];
             unsigned m_n[NO_SPINS]; 
         };

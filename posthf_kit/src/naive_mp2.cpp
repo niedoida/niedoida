@@ -9,7 +9,6 @@
 #include <cassert>
 #include <numeric>
 
-#include <boost/utility.hpp>
 
 namespace niedoida {
 

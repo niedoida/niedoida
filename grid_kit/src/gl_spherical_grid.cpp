@@ -4,7 +4,8 @@
 
 #include "grid_kit/gl_spherical_grid.hpp"
 
-#include <boost/math/constants/constants.hpp>
+#include <numbers>
+#include <functional>
 
 namespace {
     inline double diff_norm(const arma::vec3& p, const arma::vec3& q)
@@ -21,7 +22,7 @@ namespace niedoida {
     namespace grid {
         GLSphericalGrid::GLSphericalGrid(
             std::shared_ptr<const core::System> system,
-            boost::function<double(const core::Shell&, double)> shell_range) :
+            std::function<double(const core::Shell&, double)> shell_range) :
             SimpleSphericalGrid(system, shell_range)
         {
             for (std::size_t t = 5; t < 120; ++t)
@@ -60,7 +61,7 @@ namespace niedoida {
             }
 
             misc::Quadrature phi_g = misc::simple_quadrature(
-                0, 2 * boost::math::double_constants::pi, no_phi_points);
+                0, 2 * std::numbers::pi, no_phi_points);
 
             const std::size_t block_size = no_theta_points * no_phi_points;
             std::shared_ptr<core::Grid::Block> block(

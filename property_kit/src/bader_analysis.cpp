@@ -6,12 +6,11 @@
 
 #include "core_kit/atom.hpp"
 
+#include <optional>
 #include <algorithm>
 #include <stack>
 
 #include <boost/multi_array.hpp>
-#include <boost/optional.hpp>
-#include <boost/utility.hpp>
 
 namespace {
     using namespace niedoida;
@@ -48,7 +47,7 @@ namespace {
         int dz;
     };
 
-    boost::optional<Direction>
+    std::optional<Direction>
     the_right_direction(const boost::multi_array<double, 3>& cube,
                         const Position& position)
     {
@@ -260,7 +259,7 @@ namespace {
         const double max_gradient = *max_gradient_iter;
 
         if (max_gradient < 0)
-            return boost::optional<Direction>();
+            return std::optional<Direction>();
 
         return directions[std::distance(gradients.begin(), max_gradient_iter)];
     }
@@ -482,7 +481,7 @@ namespace niedoida {
                             backtrace.push(current_position);
 
                             // find the right way to go
-                            boost::optional<Direction> where_to_go =
+                            std::optional<Direction> where_to_go =
                                 the_right_direction(cube, current_position);
 
                             // if there's no path to follow, we just reached a

@@ -5,15 +5,14 @@
 #ifndef NIEDOIDA_CORE_KIT_INTEGRAL_ENGINE_HPP
 #define NIEDOIDA_CORE_KIT_INTEGRAL_ENGINE_HPP
 
+#include <filesystem>
+#include <tuple>
 #include <algorithm>
 #include <map>
 #include <memory>
 #include <queue>
 #include <vector>
 
-#include <boost/tuple/tuple.hpp>
-#include <boost/tuple/tuple_comparison.hpp>
-#include <boost/filesystem/path.hpp>
 
 #include "core_kit/system.hpp"
 #include "core_kit/shell_quartet_index_generator.hpp"
@@ -187,7 +186,7 @@ namespace niedoida {
             void calc(std::vector<Request>&) const;
 
         private:
-            typedef boost::tuple<unsigned, unsigned, unsigned, unsigned> ShellQuartetIndex;
+            typedef std::tuple<unsigned, unsigned, unsigned, unsigned> ShellQuartetIndex;
             typedef std::map<ShellQuartetIndex, std::vector<double> > IndexIntsMap;
             struct Entry {
                 ShellQuartetIndex index;
@@ -226,13 +225,13 @@ namespace niedoida {
             };
 
             TwoElectronDiskIntegralEngine(StorageType,
-                                          const boost::filesystem::path&,
+                                          const std::filesystem::path&,
                                           std::shared_ptr<const System>,
                                           std::unique_ptr<TwoElectronIntegralEngine>,
                                           double treshold);
 
             TwoElectronDiskIntegralEngine(StorageType,
-                                          const boost::filesystem::path&, 
+                                          const std::filesystem::path&,
                                           const BasisSet&);
 
             ~TwoElectronDiskIntegralEngine();

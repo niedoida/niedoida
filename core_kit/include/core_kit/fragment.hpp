@@ -7,7 +7,6 @@
 
 #include <string>
 #include <armadillo>
-#include <boost/noncopyable.hpp>
 #include "core_kit/spin.hpp"
 
 namespace niedoida {
@@ -18,8 +17,10 @@ namespace niedoida {
  * @brief Abstract base class for implementing any kind of fragment
  *
  */
-        class Fragment: public boost::noncopyable {
+        class Fragment {
         public:
+            Fragment(const Fragment&) = delete;
+            Fragment& operator=(const Fragment&) = delete;
             virtual ~Fragment() {};
     
             /**

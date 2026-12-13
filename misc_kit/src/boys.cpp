@@ -4,6 +4,7 @@
 
 #include "misc_kit/special_functions.hpp"
 
+#include <cmath>
 #include <boost/math/special_functions/gamma.hpp>
 
 namespace niedoida {
@@ -16,7 +17,7 @@ namespace niedoida {
                 x = 1e-20;
             const double n5 = n + 0.5;
 
-            return 0.5 * std::pow(x, -n5) * boost::math::tgamma(n5) *
+            return 0.5 * std::pow(x, -n5) * std::tgamma(n5) *
                    boost::math::gamma_p(n5, x);
         }
 

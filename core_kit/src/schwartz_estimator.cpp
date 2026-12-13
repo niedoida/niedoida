@@ -4,8 +4,8 @@
 
 #include "core_kit/schwartz_estimator.hpp"
 
+#include <iterator>
 #include <boost/multi_array.hpp>
-#include <boost/next_prior.hpp>
 
 #include "misc_kit/dispatcher.hpp"
 
@@ -36,7 +36,7 @@ namespace niedoida {
             std::vector<std::size_t> first_contraction_in_shell;
             first_contraction_in_shell.push_back(0);
             std::partial_sum(shell_sizes.begin(),
-                             boost::prior(shell_sizes.end()),
+                             std::prev(shell_sizes.end()),
                              back_inserter(first_contraction_in_shell));
 
             m_max_diagonal_ints = arma::zeros<arma::mat>(no_shells, no_shells);

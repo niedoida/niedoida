@@ -7,11 +7,13 @@
 #include "misc_kit/quadratures.hpp"
 #include "misc_kit/special_functions.hpp"
 
+#include <numbers>
+#include <functional>
 #include <cmath>
 
 namespace {
 
-    using boost::math::double_constants::pi;
+    using std::numbers::pi;
     using namespace niedoida;
 
     double _h(double R, int m)
@@ -78,7 +80,7 @@ namespace {
 namespace niedoida {
     namespace grid {
         misc::Quadrature lindh_radial_grid(
-            boost::function<misc::Quadrature(double, double, std::size_t)> q,
+            std::function<misc::Quadrature(double, double, std::size_t)> q,
             const core::AtomicBasisSet& abs,
             double R)
         {

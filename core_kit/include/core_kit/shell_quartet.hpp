@@ -5,7 +5,7 @@
 #ifndef NIEDOIDA_CORE_KIT_SHELL_QUARTET_HPP
 #define NIEDOIDA_CORE_KIT_SHELL_QUARTET_HPP
 
-#include <boost/array.hpp>
+#include <array>
 
 
 namespace niedoida {
@@ -48,7 +48,7 @@ namespace niedoida {
             }
         }
 
-        typedef boost::array<unsigned, 4> ShellQuartetIndex;
+        typedef std::array<unsigned, 4> ShellQuartetIndex;
 
         template <class SQIG = ShellQuartetIndexGenerator>
         class ShellQuartetIndexGeneratorCache {

@@ -6,7 +6,6 @@
 #define NIEDOIDA_CORE_KIT_INITIAL_GUESS
 
 #include "core_kit/promolecule.hpp"
-#include <boost/optional.hpp>
 #include "core_kit/basis_set.hpp"
 #include "core_kit/atom.hpp"
 

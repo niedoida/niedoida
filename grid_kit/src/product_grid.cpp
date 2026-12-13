@@ -4,10 +4,7 @@
 
 #include "grid_kit/product_grid.hpp"
 
-#include <boost/lambda/algorithm.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/lambda.hpp>
-#include <boost/math/constants/constants.hpp>
+#include <numbers>
 
 #include <algorithm>
 #include <cmath>
@@ -52,7 +49,7 @@ namespace niedoida {
             double v = 0;
             for (misc::Quadrature::const_iterator i = rg.begin(); i != rg.end();
                  ++i)
-                v += 4 * boost::math::double_constants::pi * (*i).first *
+                v += 4 * std::numbers::pi * (*i).first *
                      (*i).first * (*i).second;
 
             const double max_P = 10;

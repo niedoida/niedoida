@@ -4,7 +4,7 @@
 
 #include "misc_kit/quadratures.hpp"
 
-#include <boost/math/constants/constants.hpp>
+#include <numbers>
 #include <cmath>
 
 namespace niedoida {
@@ -17,7 +17,7 @@ namespace niedoida {
 
             std::vector<std::pair<double, double>> grid(n);
 
-            const double t = boost::math::double_constants::pi / (n + 1);
+            const double t = std::numbers::pi / (n + 1);
             const double d = (x2 - x1) / 2;
 
             for (std::size_t i = 0; i < n; ++i) {

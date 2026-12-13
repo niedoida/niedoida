@@ -5,12 +5,10 @@
 #include "td_kit/tdks_hybrid_rpa.hpp"
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
 
+#include <functional>
+#include <memory>
 #include <boost/numeric/ublas/matrix.hpp>
-#include <boost/ref.hpp>
 
-#include <boost/lambda/algorithm.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/lambda.hpp>
 #include <boost/numeric/ublas/matrix_proxy.hpp>
 
 #include "io_kit/logger.hpp"
@@ -31,14 +29,14 @@
 
 #include <ext/numeric>
 
-TDKS_HybridRPA::Sigma::Sigma(boost::shared_ptr<const System> system,
+TDKS_HybridRPA::Sigma::Sigma(std::shared_ptr<const System> system,
                              const arma::mat& mo_coeffs,
                              const arma::vec& eps,
                              std::size_t no_frozen,
                              std::size_t no_deleted,
                              Multiplicity mult,
                              PseudoFockMatrixGenerator& fm_gen,
-                             boost::shared_ptr<XCKernelGenerator> generator,
+                             std::shared_ptr<XCKernelGenerator> generator,
                              double hf_exchange_contribution) :
     Base::Sigma(system,
                 mo_coeffs,
@@ -146,16 +144,16 @@ namespace {
 
 TDKS_HybridRPA::TDKS_HybridRPA(
     Multiplicity multiplicity,
-    boost::shared_ptr<const System> system,
+    std::shared_ptr<const System> system,
     const arma::mat mo_coeffs,
     const arma::vec eps,
-    boost::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
+    std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
     unsigned no_frozen,
     unsigned no_deleted,
     unsigned no_states,
     unsigned no_iterations,
     double diagonalization_threshold,
-    boost::shared_ptr<XCKernelGenerator> generator,
+    std::shared_ptr<XCKernelGenerator> generator,
     std::string job_name,
     double hf_exchange_contribution) :
     RestrictedTD(system, eps, no_frozen, no_deleted, no_states)
@@ -182,7 +180,7 @@ TDKS_HybridRPA::TDKS_HybridRPA(
     //             hf_exchange_contribution);
 
     //         davidson_liu_diagonalize(
-    //             boost::ref(ig_sigma), m_ig_delta_eps, m_ig_v_0, no_states,
+    //             std::ref(ig_sigma), m_ig_delta_eps, m_ig_v_0, no_states,
     //             m_energies, m_coefficients, 1, 1000);
 
     //         //fill in starting vectors
@@ -245,7 +243,7 @@ TDKS_HybridRPA::TDKS_HybridRPA(
     //             eps(a) - eps(i + no_frozen);
 
     //     davidson_liu_diagonalize(
-    //         boost::ref(sigma), delta_eps, v_0, no_states, no_states,
+    //         std::ref(sigma), delta_eps, v_0, no_states, no_states,
     //         m_energies, m_coefficients, no_iterations,
     //         diagonalization_threshold);
 

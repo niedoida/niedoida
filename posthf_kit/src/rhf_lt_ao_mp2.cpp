@@ -10,8 +10,7 @@
 #include "posthf_kit/lt_mp2.hpp"
 #include "posthf_kit/lt_mp2_utils.hpp"
 #include "scf_kit/scf_kit.hpp"
-#include <boost/format.hpp>
-#include <boost/next_prior.hpp>
+#include <iterator>
 
 #include <cstring>
 
@@ -550,7 +549,7 @@ namespace niedoida {
 
                     const std::size_t no_requests = m_requests.size();
                     if (no_requests == m_max_no_requests ||
-                        boost::next(b) == b_end) {
+                        std::next(b) == b_end) {
                         m_2ei->calc(m_requests);
 
                         for (std::size_t j = 0; j < no_requests; ++j) {
@@ -1397,7 +1396,7 @@ namespace niedoida {
                            m_shell_sizes[sqi[2]] * m_shell_sizes[sqi[3]];
 
                 if (m_requests.size() == m_max_no_requests ||
-                    boost::next(i) == i_end) {
+                    std::next(i) == i_end) {
                     m_2ei->calc(m_requests);
 
                     for (std::size_t j = 0; j < m_requests.size(); ++j) {

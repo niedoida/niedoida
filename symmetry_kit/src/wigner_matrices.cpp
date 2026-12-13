@@ -4,6 +4,7 @@
 
 #include "symmetry_kit/wigner_matrices.hpp"
 
+#include <optional>
 #include <cassert>
 
 #if 1
@@ -197,7 +198,7 @@ namespace niedoida {
 
 #else // legacy implementation, obsolete
 #    include "symmetry_kit/symmetry_utils.hpp"
-#    include <boost/optional.hpp>
+#    include <optional>
 
 // For details of the implementation see article
 // M.A. Blanco et. al., JMS 419 (1997) 19-27
@@ -317,7 +318,7 @@ namespace niedoida {
             const double sq_sin_b_2 = 0.5 * (1 - cos_b);
             const double sq_cos_b_2 = 0.5 * (1 + cos_b);
             const double sq_sin_b = 1 - cos_b * cos_b;
-            boost::optional<double> tan_b_2;
+            std::optional<double> tan_b_2;
 
             if (std::fabs(sq_sin_b) < SIN_TRESH) {
                 sin_b = 0;

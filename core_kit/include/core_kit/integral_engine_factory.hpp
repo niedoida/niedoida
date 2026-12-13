@@ -8,6 +8,7 @@
 #include "factory.hpp"
 #include "integral_engine.hpp"
 
+#include <filesystem>
 #include <map>
 
 namespace niedoida {
@@ -43,7 +44,7 @@ namespace niedoida {
         public:
             TwoElectronDiskIntegralEngineFactory(
                 TwoElectronDiskIntegralEngine::StorageType,
-                const boost::filesystem::path&,
+                const std::filesystem::path&,
                 std::shared_ptr<const TwoElectronIntegralEngineFactory>,
                 double threshold);
 
@@ -51,10 +52,10 @@ namespace niedoida {
 
         private:
             const TwoElectronDiskIntegralEngine::StorageType _storage_type;
-            const boost::filesystem::path _path;
+            const std::filesystem::path _path;
             const std::shared_ptr<const TwoElectronIntegralEngineFactory> _ints_factory;
             const double _threshold;
-            typedef std::map<std::shared_ptr<const System>, boost::filesystem::path> SystemPathMap;
+            typedef std::map<std::shared_ptr<const System>, std::filesystem::path> SystemPathMap;
             mutable SystemPathMap _existing_files;
         };
 

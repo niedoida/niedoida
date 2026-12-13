@@ -4,6 +4,7 @@
 
 #include "gto_kit/gto_value_engine.hpp"
 
+#include <numbers>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -23,9 +24,9 @@ namespace {
   
             for (unsigned q = 0; q < prenormed_contraction_coeffs.n_cols; ++q)
                 prenormed_contraction_coeffs(p, q) *=
-                    std::sqrt(2 / boost::math::tgamma(1.5 + l)) *
+                    std::sqrt(2 / std::tgamma(1.5 + l)) *
                     std::pow(2 * primitive_exps[q], 0.75 + l / 2.0) *
-                    std::sqrt((2 * l + 1) / (4 * boost::math::double_constants::pi));;
+                    std::sqrt((2 * l + 1) / (4 * std::numbers::pi));;
         }
 
         return prenormed_contraction_coeffs;

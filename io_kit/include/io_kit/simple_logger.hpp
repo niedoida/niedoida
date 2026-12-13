@@ -7,15 +7,16 @@
 
 #include <iostream>
 
-#include <boost/noncopyable.hpp>
 #include <boost/timer/timer.hpp>
 
 #include "logger.hpp"
 
 namespace niedoida {
     namespace io {
-        class SimpleLogger: public Logger, boost::noncopyable {
+        class SimpleLogger: public Logger {
         public:
+            SimpleLogger(const SimpleLogger&) = delete;
+            SimpleLogger& operator=(const SimpleLogger&) = delete;
             SimpleLogger(std::ostream&, const std::string&);
             ~SimpleLogger();
             

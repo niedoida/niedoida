@@ -7,7 +7,7 @@
 #include "misc_kit/quadratures.hpp"
 #include "misc_kit/special_functions.hpp"
 
-#include <boost/math/constants/constants.hpp>
+#include <numbers>
 #include <cmath>
 
 namespace {
@@ -47,7 +47,7 @@ namespace {
             sum += wg * std::exp(-alpha * ab * ab) * ab * ab;
         }
         sum *= 4.0 * std::pow(alpha, 1.5) /
-               std::sqrt(boost::math::double_constants::pi);
+               std::sqrt(std::numbers::pi);
         return std::abs(sum - 1.0);
     }
 }
@@ -106,11 +106,11 @@ namespace niedoida {
             double current_error = check_gauss(g, alpha_L);
 
             const double step =
-                (0.5 * boost::math::double_constants::pi - upper_limit) /
+                (0.5 * std::numbers::pi - upper_limit) /
                 20; // maximum 20 steps
             while (current_error > diffuse_accuracy &&
                    upper_limit + step <
-                       0.5 * boost::math::double_constants::pi) {
+                       0.5 * std::numbers::pi) {
                 upper_limit += step;
                 g = generate_test_grid(upper_limit, no_points + 1, alpha);
                 current_error = check_gauss(g, alpha_L);

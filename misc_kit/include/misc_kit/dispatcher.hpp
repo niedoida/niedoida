@@ -5,6 +5,7 @@
 #ifndef NIEDOIDA_MISC_KIT_DISPATCHER_HPP
 #define NIEDOIDA_MISC_KIT_DISPATCHER_HPP
 
+#include <optional>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
@@ -14,17 +15,18 @@
 
 
 #include <boost/mpi.hpp>
-#include <boost/noncopyable.hpp>
-#include <boost/optional.hpp>
 #include <boost/timer/timer.hpp>
 
 
 namespace niedoida {
     namespace misc {
-        class Dispatcher: boost::noncopyable {
+        class Dispatcher {
         public:
+            Dispatcher() = default;
+            Dispatcher(const Dispatcher&) = delete;
+            Dispatcher& operator=(const Dispatcher&) = delete;
             typedef std::pair<unsigned long, unsigned long> Range;
-            typedef boost::optional<Range> TaskInfo;
+            typedef std::optional<Range> TaskInfo;
 
             virtual ~Dispatcher() = default;
 
@@ -87,15 +89,15 @@ namespace niedoida {
 
         private:
             bool _tasks_available();
-            boost::optional<Dispatcher::Range> _get_task(std::size_t hint);
+            std::optional<Dispatcher::Range> _get_task(std::size_t hint);
             void simple_partition(unsigned long n0, unsigned long n1);
             void dispatch();
 
             boost::mpi::communicator& m_comm;
             
-            typedef std::vector<boost::optional<Dispatcher::Range> > Bundle;
+            typedef std::vector<std::optional<Dispatcher::Range> > Bundle;
             std::queue<Bundle> bundle_queue;
-            boost::optional<Bundle> current_bundle;
+            std::optional<Bundle> current_bundle;
             std::mutex m_bundle_queue_mutex; 
             std::condition_variable m_bundle_queue_changed;
 

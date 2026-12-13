@@ -5,7 +5,6 @@
 #ifndef NIEDOIDA_POSTHF_KIT_LOCALIZATION_HPP
 #define NIEDOIDA_POSTHF_KIT_LOCALIZATION_HPP
 
-#include <boost/noncopyable.hpp>
 
 #include <armadillo>
 
@@ -23,8 +22,10 @@ namespace niedoida {
             virtual arma::mat localize_orbitals(const arma::mat& C) const = 0;
         };
 
-        class PipekMezeyLocalization: public Localization, public boost::noncopyable {
+        class PipekMezeyLocalization: public Localization {
         public:
+            PipekMezeyLocalization(const PipekMezeyLocalization&) = delete;
+            PipekMezeyLocalization& operator=(const PipekMezeyLocalization&) = delete;
             PipekMezeyLocalization(const std::shared_ptr<const niedoida::core::System> system,
                                    std::unique_ptr<niedoida::core::OneElectronIntegralEngine> one_e_int_eng);
 

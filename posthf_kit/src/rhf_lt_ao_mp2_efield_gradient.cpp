@@ -12,11 +12,7 @@
 #include "posthf_kit/lt_mp2_efield_gradient.hpp"
 #include "posthf_kit/lt_mp2_utils.hpp"
 #include "scf_kit/scf_kit.hpp"
-#include <boost/format.hpp>
-#include <boost/lambda/algorithm.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/lambda.hpp>
-#include <boost/next_prior.hpp>
+#include <iterator>
 #include <boost/numeric/ublas/banded.hpp>
 
 #include <cstring>
@@ -987,7 +983,7 @@ void RHF_LT_AO_MP2_EFieldGradient::trans12(std::size_t ib,
             }
 
             const std::size_t no_requests = m_requests.size();
-            if (no_requests == m_max_no_requests || boost::next(b) == b_end) {
+            if (no_requests == m_max_no_requests || std::next(b) == b_end) {
                 m_2ei->calc(m_requests);
 
                 for (std::size_t j = 0; j < no_requests; ++j) {
@@ -2773,7 +2769,7 @@ RHF_LT_AO_MP2_EFieldGradient::energy_partial_contribution(Integrals_sh& d_sh,
         buf_ptr += m_shell_sizes[sqi[0]] * m_shell_sizes[sqi[1]] *
                    m_shell_sizes[sqi[2]] * m_shell_sizes[sqi[3]];
 
-        if (m_requests.size() == m_max_no_requests || boost::next(i) == i_end) {
+        if (m_requests.size() == m_max_no_requests || std::next(i) == i_end) {
             m_2ei->calc(m_requests);
 
             for (std::size_t j = 0; j < m_requests.size(); ++j) {
@@ -2906,7 +2902,7 @@ RHF_LT_AO_MP2_EFieldGradient::Rup_partial_contribution(Integrals_sh& d_sh,
         buf_ptr += m_shell_sizes[sqi[0]] * m_shell_sizes[sqi[1]] *
                    m_shell_sizes[sqi[2]] * m_shell_sizes[sqi[3]];
 
-        if (m_requests.size() == m_max_no_requests || boost::next(i) == i_end) {
+        if (m_requests.size() == m_max_no_requests || std::next(i) == i_end) {
             m_2ei->calc(m_requests);
 
             for (std::size_t j = 0; j < m_requests.size(); ++j) {
@@ -3038,7 +3034,7 @@ RHF_LT_AO_MP2_EFieldGradient::Rdn_partial_contribution(Integrals_sh& d_sh,
         buf_ptr += m_shell_sizes[sqi[0]] * m_shell_sizes[sqi[1]] *
                    m_shell_sizes[sqi[2]] * m_shell_sizes[sqi[3]];
 
-        if (m_requests.size() == m_max_no_requests || boost::next(i) == i_end) {
+        if (m_requests.size() == m_max_no_requests || std::next(i) == i_end) {
             m_2ei->calc(m_requests);
 
             for (std::size_t j = 0; j < m_requests.size(); ++j) {

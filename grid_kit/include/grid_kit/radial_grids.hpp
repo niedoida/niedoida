@@ -5,10 +5,10 @@
 #ifndef NIEDOIDA_GRID_KIT_RADIAL_GRIDS_HPP
 #define NIEDOIDA_GRID_KIT_RADIAL_GRIDS_HPP
 
+#include <functional>
 #include <utility>
 #include <vector>
 
-#include <boost/function.hpp>
 
 #include "core_kit/basis_set.hpp"
 #include "grid_kit/product_grid.hpp"
@@ -26,44 +26,44 @@ namespace niedoida {
         misc::Quadrature transform_quadrature(const misc::Quadrature& q, const CoordinateTransformation& t);
 
         misc::Quadrature lindh_radial_grid(
-            boost::function<misc::Quadrature(double, double, std::size_t)> q,
+            std::function<misc::Quadrature(double, double, std::size_t)> q,
             const core::AtomicBasisSet& abs, double R);
         misc::Quadrature log3_radial_grid(
-            boost::function<misc::Quadrature(double, double, std::size_t)> q,
+            std::function<misc::Quadrature(double, double, std::size_t)> q,
             std::size_t n, double alpha = 5);
         misc::Quadrature extended_simple_tg2_grid(
-            boost::function<misc::Quadrature(double, double, std::size_t)> q,
+            std::function<misc::Quadrature(double, double, std::size_t)> q,
             const core::AtomicBasisSet& abs, std::size_t no_points);
         misc::Quadrature logm_radial_grid(
-            boost::function<misc::Quadrature(double, double, std::size_t)> q,
+            std::function<misc::Quadrature(double, double, std::size_t)> q,
             std::size_t n, unsigned no_electrons);
         misc::Quadrature emcl_radial_grid(const core::AtomicBasisSet& abs, std::size_t no_points, int m = 2);
 
         class LogmRadialGrid: public RadialGrid {
         public:
             LogmRadialGrid(
-                boost::function<misc::Quadrature(double, double, std::size_t)> q, 
+                std::function<misc::Quadrature(double, double, std::size_t)> q,
                 std::size_t no_points): 
                 _q(q), _no_points(no_points) {}
 
             misc::Quadrature operator ()(const core::AtomicBasisSet&) const;
 
         private:
-            boost::function<misc::Quadrature(double, double, std::size_t)> _q;
+            std::function<misc::Quadrature(double, double, std::size_t)> _q;
             std::size_t _no_points;
         };
 
         class LindhRadialGrid: public RadialGrid {
         public:
             LindhRadialGrid(
-                boost::function<misc::Quadrature(double, double, std::size_t)> q,
+                std::function<misc::Quadrature(double, double, std::size_t)> q,
                 double r): 
                 _q(q), _r(r) {}
 
             misc::Quadrature operator ()(const core::AtomicBasisSet&) const;
 
         private:
-            boost::function<misc::Quadrature(double, double, std::size_t)> _q;
+            std::function<misc::Quadrature(double, double, std::size_t)> _q;
             double _r;
         };
 

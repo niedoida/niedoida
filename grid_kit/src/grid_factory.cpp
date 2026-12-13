@@ -16,6 +16,7 @@
 #include "grid_kit/vxc0_adaptive_grid.hpp"
 
 #include "io_kit/log.hpp"
+#include <functional>
 
 namespace {
     using namespace niedoida;
@@ -44,7 +45,7 @@ namespace niedoida {
     namespace grid {
         GridFactory::GridFactory(
             std::shared_ptr<const core::AOValueEngineFactory> aove_factory,
-            boost::function<double(const core::Shell&, double)> shell_range,
+            std::function<double(const core::Shell&, double)> shell_range,
             xc::LocalXCFunctional lda,
             GridType grid_type,
             AngularGridType angular_grid_type,
@@ -65,7 +66,7 @@ namespace niedoida {
 
         GridFactory::GridFactory(
             std::shared_ptr<const core::AOValueEngineFactory> aove_factory,
-            boost::function<double(const core::Shell&, double)> shell_range,
+            std::function<double(const core::Shell&, double)> shell_range,
             xc::GGAXCFunctional gga,
             GridType grid_type,
             AngularGridType angular_grid_type,

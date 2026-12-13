@@ -4,11 +4,8 @@
 
 #include "td_kit/xc_kernel_generator.hpp"
 
-#include <boost/ref.hpp>
+#include <memory>
 
-#include <boost/lambda/algorithm.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/lambda.hpp>
 #include <boost/numeric/ublas/matrix_proxy.hpp>
 
 #include "io_kit/logger.hpp"
@@ -31,7 +28,7 @@ namespace {
 }
 
 XCKernelGenerator::XCKernelGenerator(
-    boost::shared_ptr<const System> system,
+    std::shared_ptr<const System> system,
     std::unique_ptr<Grid> grid,
     std::unique_ptr<AOValueEngine> ao_value_engine,
     LocalXCFunctional lda_functional,
@@ -62,7 +59,7 @@ XCKernelGenerator::XCKernelGenerator(
 }
 
 XCKernelGenerator::XCKernelGenerator(
-    boost::shared_ptr<const System> system,
+    std::shared_ptr<const System> system,
     std::unique_ptr<Grid> grid,
     std::unique_ptr<AOValueEngine> ao_value_engine,
     GGAXCFunctional gga_functional,
@@ -182,15 +179,15 @@ void XCKernelGenerator::update_unpolarized()
         m_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)];
 }
 
-boost::shared_ptr<const GridIntegralImplementation::BlockAOData>
+std::shared_ptr<const GridIntegralImplementation::BlockAOData>
 XCKernelGenerator::get_block_data(std::size_t block_idx,
-                                  boost::shared_ptr<const Grid::Block> block)
+                                  std::shared_ptr<const Grid::Block> block)
 {
     // retrieve or create block AO data, cache if possible
     const BlockAODataCache::const_iterator i =
         m_block_ao_data_cache.find(block_idx);
 
-    boost::shared_ptr<const BlockAOData> data;
+    std::shared_ptr<const BlockAOData> data;
 
     if (i != m_block_ao_data_cache.end()) {
         m_block_ao_data_cache_hits += 1;
@@ -243,7 +240,7 @@ XCKernelGenerator::initialize_block_mapping(const Grid::Block& block)
 void XCKernelGenerator::update_block_polarized(std::size_t b)
 {
     // initialize block-specific data
-    boost::shared_ptr<const Grid::Block> block = m_grid->get_block(b);
+    std::shared_ptr<const Grid::Block> block = m_grid->get_block(b);
 
     const std::size_t no_block_contractions = initialize_block_mapping(*block);
 
@@ -270,7 +267,7 @@ void XCKernelGenerator::update_block_polarized(std::size_t b)
         arma::zeros<arma::mat>(no_block_contractions, no_block_contractions);
 
     // retrieve AO data
-    boost::shared_ptr<const BlockAOData> data = get_block_data(b, block);
+    std::shared_ptr<const BlockAOData> data = get_block_data(b, block);
 
     // calculate the integrals
     if (m_gga_functional)
@@ -297,7 +294,7 @@ void XCKernelGenerator::update_block_polarized(std::size_t b)
 void XCKernelGenerator::update_block_unpolarized(std::size_t b)
 {
     // initialize block-specific data
-    boost::shared_ptr<const Grid::Block> block = m_grid->get_block(b);
+    std::shared_ptr<const Grid::Block> block = m_grid->get_block(b);
 
     const std::size_t no_block_contractions = initialize_block_mapping(*block);
 
@@ -329,7 +326,7 @@ void XCKernelGenerator::update_block_unpolarized(std::size_t b)
         arma::zeros<arma::mat>(no_block_contractions, no_block_contractions);
 
     // retrieve AO data
-    boost::shared_ptr<const BlockAOData> data = get_block_data(b, block);
+    std::shared_ptr<const BlockAOData> data = get_block_data(b, block);
 
     // calculate the integrals
     if (m_gga_functional)

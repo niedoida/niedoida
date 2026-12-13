@@ -4,10 +4,10 @@
 
 #include "core_kit/hessian_engine.hpp"
 
+#include <cmath>
 #include <cstring>
 #include <iostream>
 
-#include <boost/math/special_functions/gamma.hpp>
 
 #include "gto_d2_kit/d2_ee_matrix.hpp"
 #include "misc_kit/special_functions.hpp"
@@ -75,7 +75,7 @@ namespace niedoida {
                         const unsigned l = As.l;
                         for (unsigned q = 0; q < As.coeffs.size(); ++q)
                             As.coeffs[q] *=
-                                std::sqrt(2 / boost::math::tgamma(1.5 + l)) *
+                                std::sqrt(2 / std::tgamma(1.5 + l)) *
                                 std::pow(2 * As.exps[q], 0.75 + l / 2.0) *
                                 std::sqrt((2 * l + 1) / (4 * M_PI));
 

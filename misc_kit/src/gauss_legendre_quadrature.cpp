@@ -4,7 +4,7 @@
 
 #include "misc_kit/quadratures.hpp"
 
-#include <boost/math/constants/constants.hpp>
+#include <numbers>
 #include <cmath>
 
 namespace niedoida {
@@ -20,7 +20,7 @@ namespace niedoida {
             const double xl = 0.5 * (x2 - x1);
 
             for (std::size_t i = 0; i < m; ++i) {
-                double z = std::cos(boost::math::double_constants::pi *
+                double z = std::cos(std::numbers::pi *
                                     (i + 0.75) / (n + 0.5));
                 double z1;
                 double pp;

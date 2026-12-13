@@ -14,6 +14,7 @@
 #include "uhf.hpp"
 #include "rohf.hpp"
 #include "convergence_accelerator_factory.hpp"
+#include <optional>
 
 namespace niedoida {
     namespace scf {
@@ -49,7 +50,7 @@ namespace niedoida {
                 std::shared_ptr<const core::FockMatrixGeneratorFactory> fmg_factory, 
                 std::shared_ptr<const ConvergenceAcceleratorFactory> ca_factory,
                 bool incremental,
-                boost::optional<double> shift,
+                std::optional<double> shift,
                 double energy_threshold,
                 double density_threshold):
                 SCFFactory(
@@ -88,7 +89,7 @@ namespace niedoida {
             }
 
         private:
-            boost::optional<double> _shift;
+            std::optional<double> _shift;
         };
 
         class UHFFactory: public SCFFactory {
@@ -98,8 +99,8 @@ namespace niedoida {
                 std::shared_ptr<const core::FockMatrixGeneratorFactory> fmg_factory, 
                 std::shared_ptr<const ConvergenceAcceleratorFactory> ca_factory,
                 bool incremental,
-                boost::optional<double> shift_alpha,
-                boost::optional<double> shift_beta,
+                std::optional<double> shift_alpha,
+                std::optional<double> shift_beta,
                 double energy_threshold,
                 double density_threshold):
                 SCFFactory(
@@ -142,8 +143,8 @@ namespace niedoida {
             }
 
         private:
-            boost::optional<double> _shift_alpha;
-            boost::optional<double> _shift_beta;
+            std::optional<double> _shift_alpha;
+            std::optional<double> _shift_beta;
         };
 
         class ROHFFactory: public SCFFactory {
@@ -153,8 +154,8 @@ namespace niedoida {
                 std::shared_ptr<const core::FockMatrixGeneratorFactory> fmg_factory, 
                 std::shared_ptr<const ConvergenceAcceleratorFactory> ca_factory,
                 bool incremental,
-                boost::optional<double> shift_alpha,
-                boost::optional<double> shift_beta,
+                std::optional<double> shift_alpha,
+                std::optional<double> shift_beta,
                 double energy_threshold,
                 double density_threshold):
                 SCFFactory(
@@ -195,8 +196,8 @@ namespace niedoida {
             }
 
         private:
-            boost::optional<double> _shift_alpha;
-            boost::optional<double> _shift_beta;
+            std::optional<double> _shift_alpha;
+            std::optional<double> _shift_beta;
         };
     }
 }

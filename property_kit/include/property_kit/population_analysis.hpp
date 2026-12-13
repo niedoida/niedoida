@@ -19,8 +19,11 @@ namespace niedoida {
          * 
          * @brief Base class for any population analysis
          */
-        class PopulationAnalysis: public boost::noncopyable {
+        class PopulationAnalysis {
         public:
+            PopulationAnalysis() = default;
+            PopulationAnalysis(const PopulationAnalysis&) = delete;
+            PopulationAnalysis& operator=(const PopulationAnalysis&) = delete;
             virtual ~PopulationAnalysis() {}
             virtual arma::vec atomic_populations() const = 0;
         };

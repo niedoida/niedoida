@@ -5,7 +5,7 @@
 #include<string>
 #include<memory>
 #include<stdexcept>
-#include<boost/regex.hpp>
+#include<regex>
 
 #include"el_stat_prop_kit/properties_tags.hpp"
 #include"el_stat_prop_kit/tag_from_string.hpp"
@@ -55,9 +55,9 @@ namespace el_stat_prop {
     }
 
     auto DipoleMomentTag::from_string(const std::string& str) -> std::shared_ptr<type> {
-        boost::regex re("p_((?:stdOrient)|(?:inpOrient))::([xyz])->(.*)");
-        boost::smatch m;
-        if (!boost::regex_match(str, m, re))
+        std::regex re("p_((?:stdOrient)|(?:inpOrient))::([xyz])->(.*)");
+        std::smatch m;
+        if (!std::regex_match(str, m, re))
             return nullptr;
         const Orient orient = orient_from_string(m[1]);
         const Direction direction = direction_from_string(m[2]);
@@ -90,9 +90,9 @@ namespace el_stat_prop {
     }
 
     auto QuadrupoleMomentTag::from_string(const std::string& str) -> std::shared_ptr<type> {
-        boost::regex re("Q_((?:stdOrient)|(?:inpOrient))::([xyz][xyz])->(.*)");
-        boost::smatch m;
-        if (!boost::regex_match(str, m, re))
+        std::regex re("Q_((?:stdOrient)|(?:inpOrient))::([xyz][xyz])->(.*)");
+        std::smatch m;
+        if (!std::regex_match(str, m, re))
             return nullptr;
         const Orient orient = orient_from_string(m[1]);
         const Direction2 direction = direction2_from_string(m[2]);

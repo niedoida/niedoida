@@ -5,7 +5,7 @@
 #include<string>
 #include<memory>
 #include<stdexcept>
-#include<boost/regex.hpp>
+#include<regex>
 
 #include<el_stat_prop_kit/reference_points_tags.hpp>
 
@@ -21,9 +21,9 @@ namespace el_stat_prop {
 
 
     auto StdOrientReferencePointTag::from_string(const std::string& str) -> std::shared_ptr<type> {
-        boost::regex re("Std", boost::regex::icase);
-        boost::smatch m;
-        if (!boost::regex_match(str, m, re))
+        std::regex re("Std", std::regex::icase);
+        std::smatch m;
+        if (!std::regex_match(str, m, re))
             return nullptr;
         return std::make_shared<type>();
     }
@@ -37,9 +37,9 @@ namespace el_stat_prop {
 
 
     auto InpOrientReferencePointTag::from_string(const std::string& str) -> std::shared_ptr<type> {
-        boost::regex re("Inp", boost::regex::icase);
-        boost::smatch m;
-        if (!boost::regex_match(str, m, re))
+        std::regex re("Inp", std::regex::icase);
+        std::smatch m;
+        if (!std::regex_match(str, m, re))
             return nullptr;
         return std::make_shared<type>();
     }
@@ -60,9 +60,9 @@ namespace el_stat_prop {
 
 
     auto AtomReferencePointTag::from_string(const std::string& s) -> std::shared_ptr<type> {
-        boost::regex re(R"(Atom(\d+))", boost::regex::icase);
-        boost::smatch m;
-        if (!boost::regex_match(s, m, re)) {
+        std::regex re(R"(Atom(\d+))", std::regex::icase);
+        std::smatch m;
+        if (!std::regex_match(s, m, re)) {
             return nullptr;
         }
         try {

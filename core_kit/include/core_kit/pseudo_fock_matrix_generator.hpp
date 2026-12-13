@@ -9,6 +9,7 @@
 #include "core_kit/basis_set_info.hpp"
 #include "core_kit/fock_matrix_generator_factory.hpp"
 #include "core_kit/integral_cache.hpp"
+#include <deque>
 
 namespace niedoida {
 
@@ -200,7 +201,7 @@ namespace niedoida {
             std::mutex m_state_mutex;
             std::condition_variable m_state_change;
             
-            boost::ptr_vector<WorkHorse> m_workhorses;
+            std::deque<WorkHorse> m_workhorses;
         };
 
         inline

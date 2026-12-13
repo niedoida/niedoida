@@ -4,10 +4,9 @@
 
 #include "grid_kit/r_adaptive_product_grid.hpp"
 
-#include <boost/lambda/algorithm.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/lambda.hpp>
-#include <boost/math/constants/constants.hpp>
+#include <numbers>
+#include <tuple>
+#include <functional>
 #include <boost/rational.hpp>
 
 #include <algorithm>
@@ -17,9 +16,6 @@
 #include "core_kit/core_utils.hpp"
 #include "core_kit/promolecule.hpp"
 
-#include <boost/function.hpp>
-#include <boost/tuple/tuple.hpp>
-#include <boost/utility.hpp>
 
 namespace {
     std::size_t
@@ -159,13 +155,13 @@ namespace {
 
     static const std::size_t no_sizes = sizeof(sizes) / sizeof(sizes[0]);
 
-    boost::tuple<double,
+    std::tuple<double,
                  double,
-                 std::vector<boost::tuple<double, double, unsigned>>,
+                 std::vector<std::tuple<double, double, unsigned>>,
                  std::size_t>
     simple_adaptive_gc(double x1,
                        double x2,
-                       boost::function<std::pair<double, unsigned>(double)> fun,
+                       std::function<std::pair<double, unsigned>(double)> fun,
                        double eps,
                        unsigned max_n,
                        const Transformation& t = IdentityTransformation())
@@ -183,7 +179,7 @@ namespace {
         double prev_q;
         double q = 0;
 
-        std::vector<boost::tuple<double, double, unsigned>> quadrature;
+        std::vector<std::tuple<double, double, unsigned>> quadrature;
 
         for (unsigned n = 0; n < no_sizes; ++n) {
 
@@ -192,7 +188,7 @@ namespace {
 
             prev_q = q;
 
-            const double s = boost::math::double_constants::pi / (sizes[n] + 1);
+            const double s = std::numbers::pi / (sizes[n] + 1);
 
             q = 0;
             quadrature.clear();
@@ -217,7 +213,7 @@ namespace {
                     m += 1;
                 }
 
-                quadrature.push_back(boost::make_tuple(x, w, v.second));
+                quadrature.push_back(std::make_tuple(x, w, v.second));
 
                 q += w * v.first;
             }
@@ -238,17 +234,17 @@ namespace {
         //        funcalls", int(m)); Log::instance().write("no cached",
         //        int(mm));
 
-        return boost::make_tuple(q, std::abs(q - prev_q), quadrature, m);
+        return std::make_tuple(q, std::abs(q - prev_q), quadrature, m);
     }
 
-    boost::tuple<double,
+    std::tuple<double,
                  double,
-                 std::vector<boost::tuple<double, double, unsigned>>,
+                 std::vector<std::tuple<double, double, unsigned>>,
                  std::size_t>
     simple_adaptive_emcl(
         double x1,
         double x2,
-        boost::function<std::pair<double, unsigned>(double)> fun,
+        std::function<std::pair<double, unsigned>(double)> fun,
         double eps,
         unsigned max_n,
         const Transformation& t = IdentityTransformation())
@@ -264,7 +260,7 @@ namespace {
         double prev_q;
         double q = 0;
 
-        std::vector<boost::tuple<double, double, unsigned>> quadrature;
+        std::vector<std::tuple<double, double, unsigned>> quadrature;
 
         for (unsigned n = 0; n < no_sizes; ++n) {
 
@@ -302,7 +298,7 @@ namespace {
                     m += 1;
                 }
 
-                quadrature.push_back(boost::make_tuple(x, w, v.second));
+                quadrature.push_back(std::make_tuple(x, w, v.second));
 
                 q += w * v.first;
             }
@@ -336,7 +332,7 @@ namespace {
         //        funcalls", int(m)); Log::instance().write("no cached",
         //        int(mm));
 
-        return boost::make_tuple(q, std::abs(q - prev_q), quadrature, m);
+        return std::make_tuple(q, std::abs(q - prev_q), quadrature, m);
     }
 }
 
@@ -374,7 +370,7 @@ namespace niedoida {
 
         class TransformedFunction {
         public:
-            TransformedFunction(boost::function<double(double)> f,
+            TransformedFunction(std::function<double(double)> f,
                                 const Transformation& t);
 
             double operator()(double x) const
@@ -383,7 +379,7 @@ namespace niedoida {
             }
 
         private:
-            boost::function<double(double)> _f;
+            std::function<double(double)> _f;
             const Transformation& _t;
         };
 
@@ -396,7 +392,7 @@ namespace niedoida {
 
             double Q;
             double total;
-            std::vector<boost::tuple<double, double, unsigned>> q;
+            std::vector<std::tuple<double, double, unsigned>> q;
             unsigned nf;
 
             std::function<std::pair<double, unsigned>(double)> f;
@@ -410,7 +406,7 @@ namespace niedoida {
 
             LogmTransformation lmt(no_electrons);
 
-            boost::tie(Q, total, q, nf) = simple_adaptive_gc(
+            std::tie(Q, total, q, nf) = simple_adaptive_gc(
                 0, 1, f, _accuracy, _max_radial_grid_size, lmt);
 
             std::vector<std::shared_ptr<core::Grid::Block>> grid;
@@ -418,7 +414,7 @@ namespace niedoida {
             for (std::size_t i = 0; i < q.size(); ++i) {
                 double r, r_w;
                 unsigned n;
-                boost::tie(r, r_w, n) = q[i];
+                std::tie(r, r_w, n) = q[i];
 
                 std::shared_ptr<core::Grid::Block> block =
                     (*_sg)(_curr_atom, r, n, _angular_accuracy / 1e3);

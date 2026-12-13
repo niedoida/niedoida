@@ -47,16 +47,15 @@ namespace niedoida {
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i) {
-                m_integrators.push_back(
-                    new Integrator(system,
+                m_integrators.emplace_back(system,
                                    *m_grid,
                                    lda_functional,
-                                   0,
+                                   nullptr,
                                    ao_value_engine_factory->make(system),
                                    m_cache,
                                    m_queue,
                                    m_result,
-                                   m_bs_info));
+                                   m_bs_info);
             }
         }
 
@@ -86,16 +85,15 @@ namespace niedoida {
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i) {
-                m_integrators.push_back(
-                    new Integrator(system,
+                m_integrators.emplace_back(system,
                                    *m_grid,
-                                   0,
+                                   nullptr,
                                    gga_functional,
                                    ao_value_engine_factory->make(system),
                                    m_cache,
                                    m_queue,
                                    m_result,
-                                   m_bs_info));
+                                   m_bs_info);
             }
         }
 

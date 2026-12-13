@@ -7,13 +7,14 @@
 
 #include <armadillo>
 #include <vector>
-#include <boost/noncopyable.hpp>
 #include "core_kit/system.hpp"
 
 namespace niedoida {
     namespace property {
-        class DipoleMoment: public boost::noncopyable {
+        class DipoleMoment {
         public:
+            DipoleMoment(const DipoleMoment&) = delete;
+            DipoleMoment& operator=(const DipoleMoment&) = delete;
             DipoleMoment(
                 std::shared_ptr<const core::System> system,
                 const std::vector<arma::mat>& dipole_matrices,
@@ -27,8 +28,10 @@ namespace niedoida {
             arma::vec d_n, d_e;
         };
 
-        class QuadrupoleMoment: public boost::noncopyable {
+        class QuadrupoleMoment {
         public:
+            QuadrupoleMoment(const QuadrupoleMoment&) = delete;
+            QuadrupoleMoment& operator=(const QuadrupoleMoment&) = delete;
             QuadrupoleMoment(
                 std::shared_ptr<const core::System> system,
                 const arma::field<arma::mat>& dipole_matrices,

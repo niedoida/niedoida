@@ -6,7 +6,6 @@
 #define NIEDOIDA_TD_KIT_TDKS_DRESSED_TDA_HPP
 
 #include <memory>
-#include <boost/shared_ptr.hpp>
 #include <map>
 
 #include "core_kit/system.hpp"

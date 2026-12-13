@@ -5,6 +5,7 @@
 #ifndef NIEDOIDA_SCF_KIT_ROHF_HPP
 #define NIEDOIDA_SCF_KIT_ROHF_HPP
 
+#include <optional>
 #include <memory>
 
 #include "scf_kit/scf.hpp"
@@ -30,7 +31,7 @@ namespace niedoida {
                  std::unique_ptr<const DiagonalizeFockMatrix> diagonalize_fock_matrix,
                  std::unique_ptr<ConvergenceAccelerator> convergence_accelerator,
                  bool incremental,
-                 boost::optional<double> shift_1, boost::optional<double> shift_2,
+                 std::optional<double> shift_1, std::optional<double> shift_2,
                  double energy_threshold = 1e-2, double density_threshold = 1e-2);
 
             bool is_restricted() const override { return true; }
@@ -90,8 +91,8 @@ namespace niedoida {
             std::unique_ptr<const DiagonalizeFockMatrix> m_diagonalize_fock_matrix;
             std::unique_ptr<ConvergenceAccelerator> m_convergence_accelerator;
             bool m_incremental;
-            boost::optional<double> m_shift_1;
-            boost::optional<double> m_shift_2;
+            std::optional<double> m_shift_1;
+            std::optional<double> m_shift_2;
             bool m_first_iteration;
         };
 

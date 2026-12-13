@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "posthf_kit/lt_mp2.hpp"
+#include <iterator>
 
 namespace niedoida {
 
@@ -32,7 +33,7 @@ namespace niedoida {
 
             m_first_contraction_in_shell.push_back(0);
             std::partial_sum(m_shell_sizes.begin(),
-                             boost::prior(m_shell_sizes.end()),
+                             std::prev(m_shell_sizes.end()),
                              back_inserter(m_first_contraction_in_shell));
 
             m_no_occ =

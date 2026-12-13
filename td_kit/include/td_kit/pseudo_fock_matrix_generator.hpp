@@ -5,7 +5,7 @@
 #ifndef PSEUDO_FOCK_MATRIX_GENERATOR_HPP
 #define PSEUDO_FOCK_MATRIX_GENERATOR_HPP
 
-#include <boost/shared_ptr.hpp>
+#include <memory>
 #include <boost/numeric/ublas/vector.hpp>
 #include <boost/numeric/ublas/matrix.hpp>
 
@@ -22,7 +22,7 @@ ublas::matrix<double> pseudo_density_matrix(
 class PseudoFockMatrixGenerator {
 public:
     PseudoFockMatrixGenerator(
-        boost::shared_ptr<const System>,
+        std::shared_ptr<const System>,
         std::unique_ptr<TwoElectronIntegralEngine>,
         double treshold);
 
@@ -61,7 +61,7 @@ private:
     void set_max_P_shells(
         const ublas::matrix<double> P[2]);
 
-    boost::shared_ptr<const System> m_system;
+    std::shared_ptr<const System> m_system;
     std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
     const double m_treshold;
 
@@ -74,7 +74,7 @@ private:
     const std::size_t m_max_no_requests;
     std::vector<TwoElectronIntegralEngine::Request> m_requests;
     boost::multi_array<double, 2> m_buf;
-    boost::scoped_array<double> m_max_P;
+    std::unique_ptr<double[]> m_max_P;
 
     unsigned long m_no_shell_quartets;
     
@@ -89,7 +89,7 @@ private:
 class PseudoFockMultiMatrixGenerator {
 public:
     PseudoFockMultiMatrixGenerator(
-        boost::shared_ptr<const System>,
+        std::shared_ptr<const System>,
         std::unique_ptr<TwoElectronIntegralEngine>,
         double treshold);
 
@@ -127,7 +127,7 @@ private:
     void set_max_P_shells(
         const boost::multi_array<ublas::matrix<double>, 2>& P);
 
-    boost::shared_ptr<const System> m_system;
+    std::shared_ptr<const System> m_system;
     std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
     const double m_treshold;
 
@@ -140,7 +140,7 @@ private:
     const std::size_t m_max_no_requests;
     std::vector<TwoElectronIntegralEngine::Request> m_requests;
     boost::multi_array<double, 2> m_buf;
-    boost::scoped_array<double> m_max_P;
+    std::unique_ptr<double[]> m_max_P;
 
     unsigned long m_no_shell_quartets;
 

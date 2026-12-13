@@ -9,7 +9,6 @@
 #include <queue>
 #include <set>
 
-#include <boost/noncopyable.hpp>
 
 #include <condition_variable>
 #include <mutex>
@@ -17,8 +16,10 @@
 
 namespace niedoida {
     namespace misc {
-        class ThreadPool: boost::noncopyable {
+        class ThreadPool {
         public:
+            ThreadPool(const ThreadPool&) = delete;
+            ThreadPool& operator=(const ThreadPool&) = delete;
             typedef std::function<void()> Task;
 
             ThreadPool(std::size_t no_threads);

@@ -4,12 +4,12 @@
 
 #include "symmetry_kit/symmetry_group.hpp"
 
-#include <boost/math/constants/constants.hpp>
+#include <numbers>
 
 #include <cmath>
 
 namespace {
-    using namespace boost::math::double_constants;
+    using namespace std::numbers;
 
     std::vector<arma::mat> _generators(unsigned n)
     {

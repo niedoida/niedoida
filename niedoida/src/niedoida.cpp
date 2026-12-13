@@ -4,6 +4,9 @@
 
 #include "niedoida/niedoida.hpp"
 
+#include <filesystem>
+#include <format>
+#include <fstream>
 #include <iostream>
 #include <memory>
 
@@ -15,10 +18,6 @@
 #endif
 
 #include <boost/algorithm/string.hpp>
-#include <boost/exception/all.hpp>
-#include <boost/filesystem.hpp>
-#include <boost/filesystem/fstream.hpp>
-#include <boost/format.hpp>
 #include <boost/mpi.hpp>
 #include <boost/program_options.hpp>
 #include <boost/stacktrace.hpp>
@@ -64,7 +63,7 @@ int main(int argc, char* argv[])
     ::signal(SIGSEGV, &signal_handler);
     ::signal(SIGABRT, &signal_handler);
 
-    namespace fs = boost::filesystem;
+    namespace fs = std::filesystem;
     namespace po = boost::program_options;
     namespace mpi = boost::mpi;
 
@@ -98,11 +97,11 @@ int main(int argc, char* argv[])
 
         if (vm.count("input-file")) {
             fs::path inp_path(vm["input-file"].as<std::string>());
-            fs::path log_path(fs::change_extension(inp_path, ".log"));
+            fs::path log_path(fs::path(inp_path).replace_extension(".log"));
 
-            inp_file.reset(new fs::ifstream(inp_path));
+            inp_file.reset(new std::ifstream(inp_path));
             log_file.reset(world.rank() == 0
-                               ? new fs::ofstream(log_path)
+                               ? new std::ofstream(log_path)
                                : new std::ostream(new io::NullBuffer));
         }
 
@@ -122,18 +121,17 @@ int main(int argc, char* argv[])
         } else {
             std::ostringstream os;
 #ifdef _WIN32
-            os << (boost::format("niedoida-%07.7d") % _getpid());
+            os << std::format("niedoida-{:07}", _getpid());
 #else
-            os << (boost::format("niedoida-%07.7d") % getpid());
+            os << std::format("niedoida-{:07}", getpid());
 #endif
             job_name = os.str();
         }
 
         fs::path work_dir =
             (vm.count("input-file"))
-                ? fs::absolute(
-                      fs::path(vm["input-file"].as<std::string>())
-                          .parent_path())
+                ? fs::absolute(fs::path(vm["input-file"].as<std::string>()))
+                      .parent_path()
                 : fs::current_path();
 
         Config config(work_dir, job_name);
@@ -505,12 +503,6 @@ int main(int argc, char* argv[])
         io::Log::instance().write(io::Logger::TERSE, "termination", "normal");
 
         io::Log::reset(nullptr);
-    } catch (const boost::exception& e) {
-        io::Log::instance().write(io::Logger::TERSE, "termination", "abnormal");
-        io::Log::instance().write(
-            io::Logger::TERSE, "reason", boost::diagnostic_information(e));
-        io::Log::reset(nullptr);
-        return 1;
     } catch (const std::exception& e) {
         io::Log::instance().write(io::Logger::TERSE, "termination", "abnormal");
         io::Log::instance().write(io::Logger::TERSE, "reason", e.what());

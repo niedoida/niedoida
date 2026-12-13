@@ -6,10 +6,10 @@
 
 #include "gto_kit/gto_utils.hpp"
 
+#include <numbers>
 #include <algorithm>
 #include <cmath>
 
-#include <boost/math/constants/constants.hpp>
 
 namespace niedoida {
     namespace gto {
@@ -99,7 +99,7 @@ namespace niedoida {
 
                     for (unsigned k = 0; k < 3; ++k)
                         A[i][j][0][k] =
-                            std::sqrt(boost::math::double_constants::pi / p);
+                            std::sqrt(std::numbers::pi / p);
 
                     for (unsigned ii = 1; ii <= m; ++ii)
                         for (unsigned k = 0; k < 3; ++k)
@@ -172,7 +172,7 @@ namespace niedoida {
 
                         for (unsigned k = 0; k < 3; ++k)
                             A[i][j][0][k] = std::sqrt(
-                                boost::math::double_constants::pi / p);
+                                std::numbers::pi / p);
 
                         for (unsigned ii = 1; ii <= m; ++ii)
                             for (unsigned k = 0; k < 3; ++k)
@@ -240,7 +240,7 @@ namespace niedoida {
                                 es2.atom->coords[k];
 
                             AA[i][j][0][0][k] =
-                                std::sqrt(boost::math::double_constants::pi /
+                                std::sqrt(std::numbers::pi /
                                           p) *
                                 std::exp(-(mu * R_AB_2[k]));
                         }

@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <iostream>
 
-#include <boost/format.hpp>
+#include <format>
 
 namespace niedoida {
     namespace compat {
@@ -78,8 +78,6 @@ namespace niedoida {
 
         void MoldenFileBuilder::write(std::ostream& os)
         {
-            using boost::format;
-
             os << "[Molden Format]\n";
 
             os << "[Atoms] Au\n";
@@ -91,9 +89,8 @@ namespace niedoida {
 
                 os << atom.label << ' ' << a + 1 << ' '
                    << atom.isotope->element->atomic_number << ' '
-                   << (format("%e %e %e\n") % atom.coords[0] % atom.coords[1] %
-                       atom.coords[2])
-                          .str();
+                   << std::format("{:e} {:e} {:e}\n", atom.coords[0], atom.coords[1],
+                                  atom.coords[2]);
             }
 
             os << "[GTO]\n";
@@ -117,10 +114,10 @@ namespace niedoida {
                     os << ' ' << no_primitives << " 1.00\n";
 
                     for (std::size_t j = 0; j < no_primitives; ++j) {
-                        os << (format("%14.8f") % shell.primitive_exps()[j]);
+                        os << std::format("{:14.8f}", shell.primitive_exps()[j]);
                         for (std::size_t i = 0; i < n; ++i)
-                            os << (format("% 14.8f") %
-                                   shell.contraction_coeffs()(i, j));
+                            os << std::format("{: 14.8f}",
+                                               shell.contraction_coeffs()(i, j));
                         os << '\n';
                     }
                 }
@@ -185,12 +182,11 @@ namespace niedoida {
                     os << "Sym=A\n";
                     os << "Ene=" << m_mo_energies[s][i] << '\n';
                     os << "Spin=" << (s == 0 ? "Alpha" : "Beta") << '\n';
-                    os << (format("Occup=%e\n") % m_mo_occups[core::Spin(s)][i])
-                              .str();
+                    os << std::format("Occup={:e}\n",
+                                      m_mo_occups[core::Spin(s)][i]);
                     for (std::size_t j = 0; j < no_mo; ++j)
-                        os << (format("%d %e\n") % (j + 1) %
-                               m_mo_coeffs[s](ao_perm[j], i))
-                                  .str();
+                        os << std::format("{} {:e}\n", j + 1,
+                                          m_mo_coeffs[s](ao_perm[j], i));
                 }
             }
         }

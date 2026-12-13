@@ -4,8 +4,8 @@
 
 #include "property_kit/nalewajski_analysis.hpp"
 
-#include <boost/lambda/lambda.hpp>
 
+#include <algorithm>
 #include <cassert>
 
 namespace niedoida {
@@ -68,7 +68,7 @@ namespace niedoida {
 
             if (r1 - ptr->r == (signed)ptr->k) {
                 // no more place to put any '0's -- fill with '1's up to the end
-                std::for_each(ptr->r, r1, boost::lambda::_1 = 1.0);
+                std::fill(ptr->r, r1, 1.0);
                 c++;
                 // go one level up
                 knot* const tmp = ptr;
@@ -117,9 +117,7 @@ namespace niedoida {
                 occ_deg_beta = arma::zeros<arma::vec>(no_deg_states);
             } else { // alpha (whole shell) and beta electrons
                 occ_deg_alpha.resize(no_deg_states);
-                std::for_each(occ_deg_alpha.begin(),
-                              occ_deg_alpha.end(),
-                              boost::lambda::_1 = 1.0);
+                std::fill(occ_deg_alpha.begin(), occ_deg_alpha.end(), 1.0);
                 occ_generator = std::unique_ptr<OccGenerator>(
                     new OccGenerator(no_deg_states,
                                      no_deg_electrons - no_deg_states,

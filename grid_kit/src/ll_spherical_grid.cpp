@@ -4,7 +4,8 @@
 
 #include "grid_kit/ll_spherical_grid.hpp"
 
-#include <boost/math/constants/constants.hpp>
+#include <numbers>
+#include <functional>
 
 namespace {
     // All the Lebedev-Laikov stuff is taken from
@@ -1961,7 +1962,7 @@ namespace niedoida {
     namespace grid {
         LLSphericalGrid::LLSphericalGrid(
             std::shared_ptr<const core::System> system,
-            boost::function<double(const core::Shell&, double)> shell_range) :
+            std::function<double(const core::Shell&, double)> shell_range) :
             SimpleSphericalGrid(system, shell_range)
         {
             _allowed_sizes = {14,
@@ -2036,7 +2037,7 @@ namespace niedoida {
                 block->coords.col(i) += atom_coords;
 
                 // note: the LL grid is normalized to 1 over the whole sphere
-                block->weights(i) *= 4 * boost::math::double_constants::pi;
+                block->weights(i) *= 4 * std::numbers::pi;
 
                 // we'll get rid of the overhead later
                 block->significant_shells[i].reserve(

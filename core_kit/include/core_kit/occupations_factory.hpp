@@ -8,6 +8,7 @@
 #include "core_kit/occupations.hpp"
 #include "core_kit/factory.hpp"
 #include "core_kit/initial_guess_factory.hpp"
+#include <optional>
 
 namespace niedoida {
 
@@ -20,7 +21,7 @@ namespace niedoida {
         class AufbauOccupationsFactory: 
             public OccupationsFactory {
         public:
-            AufbauOccupationsFactory(boost::optional<double> threshold):
+            AufbauOccupationsFactory(std::optional<double> threshold):
                 _threshold(threshold) {}
 
             Product make(std::shared_ptr<const System> system) const
@@ -34,7 +35,7 @@ namespace niedoida {
                 }
 
         private:
-            boost::optional<double> _threshold;
+            std::optional<double> _threshold;
         };
 
         class FermiOccupationsFactory: 

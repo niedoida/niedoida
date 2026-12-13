@@ -8,7 +8,6 @@
 #include "core_kit/atom.hpp"
 #include "core_kit/spin.hpp"
 
-#include <boost/noncopyable.hpp>
 
 #include <armadillo>
 
@@ -34,8 +33,10 @@ namespace niedoida {
         class OneElectronIntegralEngineFactory;
         class TwoElectronIntegralEngineFactory;
 
-        class Promolecule: public boost::noncopyable {
+        class Promolecule {
         public:
+            Promolecule(const Promolecule&) = delete;
+            Promolecule& operator=(const Promolecule&) = delete;
             /**
              * @brief constructs promolecule from all atoms of the system
              */

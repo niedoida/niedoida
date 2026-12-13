@@ -4,6 +4,7 @@
 
 #include "io_kit/io_kit.hpp"
 #include "posthf_kit/canonical_mp2.hpp"
+#include <deque>
 #include <numeric>
 
 namespace niedoida {
@@ -96,12 +97,11 @@ namespace niedoida {
 
             {
                 niedoida::io::Log::Section section("T12 calculation");
-                boost::ptr_vector<WorkHorse_TT> workhorses_TT;
+                std::deque<WorkHorse_TT> workhorses_TT;
                 for (std::size_t i = 0;
                      i < niedoida::misc::GlobalThreadPool::no_threads();
                      ++i)
-                    workhorses_TT.push_back(
-                        new WorkHorse_TT(m_batch_TT,
+                    workhorses_TT.emplace_back(m_batch_TT,
                                          0,
                                          m_posthf_aux_bs_info.m_no_shells,
                                          m_no_virt,
@@ -117,7 +117,7 @@ namespace niedoida {
                                          m_int_tresh,
                                          &m_T_23[0][0][0],
                                          m_C_occ,
-                                         m_C_virt));
+                                         m_C_virt);
 
                 for (WorkHorse_TT& w : workhorses_TT) {
                     niedoida::misc::ThreadPool::Task t(
@@ -129,18 +129,18 @@ namespace niedoida {
 
             {
                 niedoida::io::Log::Section section("T3 calculation");
-                boost::ptr_vector<WorkHorse_3> workhorses_3;
+                std::deque<WorkHorse_3> workhorses_3;
                 for (std::size_t i = 0;
                      i < niedoida::misc::GlobalThreadPool::no_threads();
                      ++i)
-                    workhorses_3.push_back(new WorkHorse_3(m_batch_3,
+                    workhorses_3.emplace_back(m_batch_3,
                                                            0,
                                                            m_no_occ,
                                                            m_no_virt,
                                                            m_no_occ,
                                                            m_n_posthf_aux,
                                                            &m_T_23[0][0][0],
-                                                           m_W));
+                                                           m_W);
 
                 for (WorkHorse_3& w : workhorses_3) {
                     niedoida::misc::ThreadPool::Task t(
@@ -153,11 +153,11 @@ namespace niedoida {
             {
                 niedoida::io::Log::Section section("finalizing calculation");
                 double partial_e2 = 0;
-                boost::ptr_vector<WorkHorse> workhorses;
+                std::deque<WorkHorse> workhorses;
                 for (std::size_t i = 0;
                      i < niedoida::misc::GlobalThreadPool::no_threads();
                      ++i)
-                    workhorses.push_back(new WorkHorse(m_batch,
+                    workhorses.emplace_back(m_batch,
                                                        m_dc,
                                                        0,
                                                        m_pairs.size(),
@@ -167,7 +167,7 @@ namespace niedoida {
                                                        m_no_frozen,
                                                        m_n_posthf_aux,
                                                        &m_T_23[0][0][0],
-                                                       m_e));
+                                                       m_e);
 
                 for (WorkHorse& w : workhorses) {
                     niedoida::misc::ThreadPool::Task t(

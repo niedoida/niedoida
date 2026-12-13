@@ -12,9 +12,6 @@
 #include <iterator>
 #include <numeric>
 
-#include <boost/lambda/algorithm.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/lambda.hpp>
 
 namespace niedoida {
     namespace core {
@@ -55,14 +52,12 @@ namespace niedoida {
         std::vector<std::size_t>
         no_contractions_in_atom(const BasisSet& basis_set)
         {
-            using namespace boost::lambda;
-
             std::vector<std::size_t> n;
 
             std::transform(basis_set.atomic_basis_sets().begin(),
                            basis_set.atomic_basis_sets().end(),
                            std::back_inserter(n),
-                           bind(&AtomicBasisSet::real_size, _1));
+                           [](const AtomicBasisSet* abs) { return abs->real_size(); });
 
             return n;
         }

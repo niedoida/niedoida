@@ -9,7 +9,7 @@
 
 #include <boost/mpi.hpp>
 
-#include <boost/ptr_container/ptr_vector.hpp>
+#include <deque>
 
 #include "core_kit/system.hpp"
 #include "core_kit/basis_set_info.hpp"
@@ -274,7 +274,7 @@ namespace niedoida {
                 Batch& m_batch;
             };
 
-            boost::ptr_vector<WorkHorse> m_workhorses;
+            std::deque<WorkHorse> m_workhorses;
             boost::mpi::communicator m_comm;
         };
 
@@ -537,7 +537,7 @@ namespace niedoida {
                 const arma::mat& m_max_P_shells;
                 Batch& m_batch;
             };
-            boost::ptr_vector<WorkHorse> m_workhorses;
+            std::deque<WorkHorse> m_workhorses;
             boost::mpi::communicator m_comm;
         };
 
@@ -1067,7 +1067,7 @@ namespace niedoida {
                 Batch& m_batch;
             };
 
-            boost::ptr_vector<WorkHorse> m_workhorses;
+            std::deque<WorkHorse> m_workhorses;
             boost::mpi::communicator m_comm;
         };
 

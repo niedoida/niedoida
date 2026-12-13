@@ -7,7 +7,6 @@
 
 #include <armadillo>
 
-#include <boost/noncopyable.hpp>
 
 #include <vector>
 #include <utility>

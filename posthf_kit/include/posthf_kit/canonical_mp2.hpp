@@ -7,7 +7,7 @@
 
 #include "posthf_kit/mp2_base.hpp"
 
-#include <boost/ptr_container/ptr_vector.hpp>
+#include <deque>
 
 #include "core_kit/system.hpp"
 #include "core_kit/integral_engine.hpp"
@@ -489,8 +489,8 @@ namespace niedoida {
                 Batch& m_batch;
                 unsigned m_chunk_size;
             };
-            boost::ptr_vector<WorkHorse> m_workhorses;
-            boost::ptr_vector<WorkHorse_13> m_workhorses_13;
+            std::deque<WorkHorse> m_workhorses;
+            std::deque<WorkHorse_13> m_workhorses_13;
         };
 
         inline

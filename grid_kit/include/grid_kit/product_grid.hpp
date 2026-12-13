@@ -5,7 +5,6 @@
 #ifndef NIEDOIDA_GRID_KIT_PRODUCT_GRID_HPP
 #define NIEDOIDA_GRID_KIT_PRODUCT_GRID_HPP
 
-#include <boost/function.hpp>
 
 #include "misc_kit/quadratures.hpp"
 #include "grid_kit/atomic_grid.hpp"

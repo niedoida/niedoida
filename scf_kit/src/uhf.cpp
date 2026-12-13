@@ -5,6 +5,7 @@
 #include "scf_kit/uhf.hpp"
 
 #include "scf_kit/scf_utils.hpp"
+#include <optional>
 
 namespace niedoida {
     namespace scf {
@@ -16,8 +17,8 @@ namespace niedoida {
                 diagonalize_fock_matrix,
             std::unique_ptr<ConvergenceAccelerator> convergence_accelerator,
             bool incremental,
-            boost::optional<double> shift_1,
-            boost::optional<double> shift_2,
+            std::optional<double> shift_1,
+            std::optional<double> shift_2,
             double energy_threshold,
             double density_threshold) :
             m_no_incremental(0),

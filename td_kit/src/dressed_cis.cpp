@@ -5,8 +5,6 @@
 #include "td_kit/dressed_cis.hpp"
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
 
-#include <boost/function.hpp>
-#include <boost/ref.hpp>
 
 #include "io_kit/log.hpp"
 

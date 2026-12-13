@@ -4,6 +4,7 @@
 
 #include "core_kit/fock_matrix_generator.hpp"
 
+#include <deque>
 #include <algorithm>
 #include <numeric>
 
@@ -305,15 +306,14 @@ namespace niedoida {
 
         void DenFitJMatrixGenerator::calc_W()
         {
-            boost::ptr_vector<W_WorkHorse> W_workhorses;
+            std::deque<W_WorkHorse> W_workhorses;
             for (std::size_t i = 0;
                  i < niedoida::misc::GlobalThreadPool::no_threads();
                  ++i)
-                W_workhorses.push_back(
-                    new W_WorkHorse(m_q_2ie_factory->make(m_system),
+                W_workhorses.emplace_back(m_q_2ie_factory->make(m_system),
                                     m_W_batch,
                                     m_aux_bs_info,
-                                    m_W));
+                                    m_W);
             {
                 std::unique_ptr<niedoida::misc::Dispatcher> d(
                     niedoida::misc::dispatcher(m_comm, m_no_shell_pairs));
@@ -431,12 +431,11 @@ namespace niedoida {
 
         void DenFitJMatrixGenerator::build_c_vector()
         {
-            boost::ptr_vector<c_WorkHorse> c_workhorses;
+            std::deque<c_WorkHorse> c_workhorses;
             for (std::size_t i = 0;
                  i < niedoida::misc::GlobalThreadPool::no_threads();
                  ++i)
-                c_workhorses.push_back(
-                    new c_WorkHorse(m_system,
+                c_workhorses.emplace_back(m_system,
                                     m_q_2ie_factory->make(m_system),
                                     *m_system->acd_integral_cache,
                                     m_cache_mutex,
@@ -448,7 +447,7 @@ namespace niedoida {
                                     m_bs_info,
                                     m_aux_bs_info,
                                     m_cycle,
-                                    m_unpolarized));
+                                    m_unpolarized);
             m_c[SPIN_ALPHA].zeros();
             m_c[SPIN_BETA].zeros();
             {
@@ -712,12 +711,11 @@ namespace niedoida {
         void DenFitJMatrixGenerator::update()
         {
             arma::vec d_total = m_d[SPIN_ALPHA] + m_d[SPIN_BETA];
-            boost::ptr_vector<d_WorkHorse> d_workhorses;
+            std::deque<d_WorkHorse> d_workhorses;
             for (std::size_t i = 0;
                  i < niedoida::misc::GlobalThreadPool::no_threads();
                  ++i)
-                d_workhorses.push_back(
-                    new d_WorkHorse(m_system,
+                d_workhorses.emplace_back(m_system,
                                     m_q_2ie_factory->make(m_system),
                                     *m_system->acd_integral_cache,
                                     m_cache_mutex,
@@ -728,7 +726,7 @@ namespace niedoida {
                                     m_d_batch,
                                     m_bs_info,
                                     m_aux_bs_info,
-                                    m_cycle));
+                                    m_cycle);
             m_J.zeros();
             {
                 std::unique_ptr<niedoida::misc::Dispatcher> d(

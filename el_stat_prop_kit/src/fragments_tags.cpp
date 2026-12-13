@@ -5,7 +5,7 @@
 #include<string>
 #include<memory>
 #include<stdexcept>
-#include<boost/regex.hpp>
+#include<regex>
 
 #include<el_stat_prop_kit/fragments_tags.hpp>
 
@@ -25,9 +25,9 @@ namespace el_stat_prop {
 
 
     auto MullikenTag::from_string(const std::string& s) -> std::shared_ptr<type> {
-        boost::regex re(R"((\d+)M)", boost::regex::icase);
-        boost::smatch m;
-        if (!boost::regex_match(s, m, re)) {
+        std::regex re(R"((\d+)M)", std::regex::icase);
+        std::smatch m;
+        if (!std::regex_match(s, m, re)) {
             return nullptr;
         }
         try {
@@ -54,9 +54,9 @@ namespace el_stat_prop {
 
 
     auto LowdinTag::from_string(const std::string& str) -> std::shared_ptr<type> {
-        boost::regex re(R"((\d+)L)", boost::regex::icase);
-        boost::smatch m;
-        if (!boost::regex_match(str, m, re)) {
+        std::regex re(R"((\d+)L)", std::regex::icase);
+        std::smatch m;
+        if (!std::regex_match(str, m, re)) {
             return nullptr;
         }
         try {

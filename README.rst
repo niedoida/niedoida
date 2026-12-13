@@ -87,6 +87,41 @@ for configuring and ``conan-release`` for building.
 Alternatively, ``conan build . --build=missing -s compiler.cppstd=23`` runs all of the steps above
 except the yacas one.
 
+Integral engine
+~~~~~~~~~~~~~~~
+
+By default niedoida computes integrals with its built-in OS1 engine. Configured
+with ``NIEDOIDA_USE_LIBINT=ON`` it uses `libint <https://github.com/evaleev/libint>`_
+(2.7 or newer) instead for the one-electron integrals, the four-centre
+electron repulsion integrals and the two- and three-centre integrals of density
+fitting. Poisson-basis and multipole integrals and all integral derivatives
+still come from the built-in engine; both engines use the same conventions, so
+the results combine freely. The log file records which engine a run used.
+
+With Conan, libint is built from its release tarball by the recipe in this
+repository (this takes a while, but happens once):
+
+.. code-block:: bash
+
+   conan create conan/recipes/libint --version 2.12.0 --build=missing -s compiler.cppstd=23
+   conan install . --build=missing -s build_type=Release -s compiler.cppstd=23 -o with_libint=True
+
+A libint installed otherwise (``libint2-dev`` on Debian/Ubuntu, conda, a
+custom build on ``CMAKE_PREFIX_PATH``) works too: pass
+``-DNIEDOIDA_USE_LIBINT=ON`` to CMake. libint has to provide ERIs and 2- and
+3-centre ERIs (its default configuration does) with the standard ordering of
+solid harmonics, up to the highest angular momentum of the basis sets used.
+
+libint is licensed under the LGPL-3.0, which allows linking it with niedoida.
+
+The built-in engine is tuned for the small, low angular momentum shells of
+typical basis sets (SP shells, generally contracted MOLCAS basis sets) and
+remains the faster choice there; libint's strengths are high angular momenta
+and its broader feature set.
+
+The test ``gto_kit_libint_test`` (built with ``NIEDOIDA_USE_LIBINT=ON``)
+compares the two engines.
+
 To install the newly built binaries execute
 
 .. code-block:: bash

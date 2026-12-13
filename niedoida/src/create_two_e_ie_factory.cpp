@@ -4,7 +4,7 @@
 
 #include "niedoida/niedoida.hpp"
 
-#include "gto_kit/os1_integral_engine_factory.hpp"
+#include "gto_kit/default_integral_engines.hpp"
 
 namespace niedoida {
     std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
@@ -15,7 +15,7 @@ namespace niedoida {
         const double threshold = input_data.integration_params.threshold;
 
         two_e_ie_factory.reset(
-            new gto::OS1TwoElectronIntegralEngineFactory(threshold));
+            new gto::DefaultTwoElectronIntegralEngineFactory(threshold));
 
         return two_e_ie_factory;
     }

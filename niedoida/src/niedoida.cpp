@@ -23,8 +23,8 @@
 #include <boost/stacktrace.hpp>
 
 #include "core_kit/core_kit.hpp"
+#include "gto_kit/default_integral_engines.hpp"
 #include "gto_kit/gto_value_engine.hpp"
-#include "gto_kit/os1_efield.hpp"
 #include "gto_kit/os1_integral_engine.hpp"
 #include "io_kit/io_kit.hpp"
 #include "misc_kit/phys_consts.hpp"
@@ -115,6 +115,9 @@ int main(int argc, char* argv[])
 
         io::Log::instance().write(
             io::Logger::TERSE, "version", NIEDOIDA_VERSION);
+        io::Log::instance().write(io::Logger::TERSE,
+                                  "integral engine",
+                                  gto::default_integral_engine_name);
 
         std::string job_name;
 
@@ -267,13 +270,13 @@ int main(int argc, char* argv[])
 
         ef_potential_factory->contributions.push_back(
             std::shared_ptr<core::EFieldPotentialFactory>(
-                new gto::OS1NucPotentialFactory));
+                new gto::DefaultNucPotentialFactory));
         ef_potential_factory->contributions.push_back(
             std::shared_ptr<core::EFieldPotentialFactory>(
-                new gto::OS1ExtChrgsPotentialFactory));
+                new gto::DefaultExtChrgsPotentialFactory));
         ef_potential_factory->contributions.push_back(
             std::shared_ptr<core::EFieldPotentialFactory>(
-                new gto::OS1UEFPotentialFactory));
+                new gto::DefaultUEFPotentialFactory));
 
         ef_energy_factory->contributions.push_back(
             std::shared_ptr<core::EFieldEnergyFactory>(
@@ -327,7 +330,7 @@ int main(int argc, char* argv[])
                     new core::TotalEFieldPotentialFactory);
             external_ef_potential_factory->contributions.push_back(
                 std::shared_ptr<core::EFieldPotentialFactory>(
-                    new gto::OS1ExtChrgsPotentialFactory));
+                    new gto::DefaultExtChrgsPotentialFactory));
             std::unique_ptr<core::EFieldPotential> external_ef_potential =
                 external_ef_potential_factory->make(system);
             Eigen::MatrixXd external_ef_potential_matrix =
@@ -342,7 +345,7 @@ int main(int argc, char* argv[])
                     new core::TotalEFieldPotentialFactory);
             external_ef_potential_factory->contributions.push_back(
                 std::shared_ptr<core::EFieldPotentialFactory>(
-                    new gto::OS1UEFPotentialFactory));
+                    new gto::DefaultUEFPotentialFactory));
             std::unique_ptr<core::EFieldPotential> external_ef_potential =
                 external_ef_potential_factory->make(system);
             Eigen::MatrixXd external_ef_potential_matrix =

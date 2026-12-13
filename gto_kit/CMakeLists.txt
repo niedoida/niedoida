@@ -196,7 +196,50 @@ add_custom_command (OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gto_value_engine.cpp
     COMMAND ${YACAS} -pc --patchload ${CMAKE_CURRENT_SOURCE_DIR}/src/gto_value_engine.ey > ${CMAKE_CURRENT_BINARY_DIR}/gto_value_engine.cpp
     MAIN_DEPENDENCY src/gto_value_engine.ey)
 
+# The libint engines are compiled in only on request; the OS1 engines are
+# always there (Poisson, multipole and derivative integrals use them in
+# both configurations).
+set (LIBINT_HDRS
+    include/gto_kit/libint_integral_engine.hpp
+    include/gto_kit/libint_integral_engine_factory.hpp)
+
+set (LIBINT_SRCS
+    src/libint_basis.hpp
+    src/libint_basis.cpp
+    src/libint_integral_engine.cpp
+    src/libint_integral_engine_factory.cpp)
+
+list (APPEND HDRS include/gto_kit/default_integral_engines.hpp)
+
+if (NIEDOIDA_USE_LIBINT)
+    list (APPEND HDRS ${LIBINT_HDRS})
+    list (APPEND SRCS ${LIBINT_SRCS})
+endif ()
+
+configure_file (include/gto_kit/integral_engine_config.hpp.in
+    ${CMAKE_CURRENT_BINARY_DIR}/include/gto_kit/integral_engine_config.hpp)
+list (APPEND HDRS ${CMAKE_CURRENT_BINARY_DIR}/include/gto_kit/integral_engine_config.hpp)
+
 add_library(gto_kit ${SRCS} ${HDRS})
 
-target_include_directories (gto_kit PUBLIC include)
-target_link_libraries (gto_kit xc_kit core_kit misc_kit grid_kit)
+target_include_directories (gto_kit PUBLIC include ${CMAKE_CURRENT_BINARY_DIR}/include)
+target_link_libraries (gto_kit PUBLIC xc_kit core_kit misc_kit grid_kit)
+
+if (NIEDOIDA_USE_LIBINT)
+    # libint stays private: its headers are only included by gto_kit's
+    # own sources.
+    target_link_libraries (gto_kit PRIVATE ${NIEDOIDA_LIBINT_TARGET})
+    if (NOT MSVC)
+        # The whole code base is built with -ffast-math; libint's
+        # header-only engine code (Boys function evaluation and the
+        # like) is compiled into these sources, so keep IEEE semantics
+        # there, as in libint's own build.
+        set_source_files_properties (
+            src/libint_basis.cpp
+            src/libint_integral_engine.cpp
+            src/libint_integral_engine_factory.cpp
+            PROPERTIES COMPILE_OPTIONS "-fno-fast-math")
+    endif ()
+
+    add_subdirectory (test)
+endif ()

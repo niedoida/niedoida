@@ -6,7 +6,9 @@
 
 Provided by Conan:  Boost (including Boost.MPI), Eigen, OpenBLAS (BLAS,
 LAPACK and LAPACKE for Eigen), HDF5, yaml-cpp, and yacas (a build tool, from
-the local recipe in conan/recipes/yacas).
+the local recipe in conan/recipes/yacas).  With ``-o with_libint=True`` also
+libint (from the local recipe in conan/recipes/libint), and the build is
+configured with NIEDOIDA_USE_LIBINT=ON.
 
 Taken from the system:  MPI and PETSc.  ConanCenter has no PETSc package,
 and its Boost recipe builds Boost.MPI against whatever MPI it finds on the
@@ -16,7 +18,8 @@ README.rst for the packages to install.
 Typical use:
 
     conan create conan/recipes/yacas --version 1.8.0 -s compiler.cppstd=23
-    conan install . --build=missing -s build_type=Release -s compiler.cppstd=23
+    conan create conan/recipes/libint --version 2.12.0 -s compiler.cppstd=23  # only for with_libint
+    conan install . --build=missing -s build_type=Release -s compiler.cppstd=23 [-o with_libint=True]
     cmake --preset conan-release
     cmake --build --preset conan-release
 """
@@ -36,7 +39,13 @@ class NiedoidaConan(ConanFile):
     package_type = "application"
     settings = "os", "arch", "compiler", "build_type"
 
+    options = {
+        # compute integrals with libint instead of the built-in OS1 engine
+        "with_libint": [True, False],
+    }
+
     default_options = {
+        "with_libint": False,
         # Boost.MPI is used throughout; it is built against the system MPI.
         "boost/*:without_mpi": False,
         "boost/*:without_python": True,
@@ -62,6 +71,8 @@ class NiedoidaConan(ConanFile):
         self.requires("openblas/0.3.30")
         self.requires("hdf5/1.14.6")
         self.requires("yaml-cpp/0.8.0")
+        if self.options.with_libint:
+            self.requires("libint/2.12.0")
 
     def build_requirements(self):
         self.tool_requires("yacas/1.8.0")
@@ -70,6 +81,7 @@ class NiedoidaConan(ConanFile):
         deps = CMakeDeps(self)
         deps.generate()
         tc = CMakeToolchain(self)
+        tc.cache_variables["NIEDOIDA_USE_LIBINT"] = bool(self.options.with_libint)
         tc.generate()
 
     def build(self):

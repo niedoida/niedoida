@@ -9,6 +9,7 @@ project (NIEDOIDA VERSION 18.10 DESCRIPTION "General-purpose quantum-chemical an
 option (NIEDOIDA_ENABLE_USER_DOCS "generate user documentation" OFF)
 option (NIEDOIDA_ENABLE_DEV_DOCS "generate developer documentation" OFF)
 option (NIEDOIDA_GENERATE_XC_FUNCTIONALS "re-generate xc functionals" OFF)
+option (NIEDOIDA_USE_LIBINT "compute one- and two-electron integrals with libint instead of the built-in OS1 engine" OFF)
 
 list (APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 
@@ -63,6 +64,23 @@ if (LAPACKE_LIBRARY)
     target_link_libraries (niedoida_linear_algebra INTERFACE ${LAPACKE_LIBRARY})
 endif ()
 target_compile_definitions (niedoida_linear_algebra INTERFACE EIGEN_USE_BLAS EIGEN_USE_LAPACKE)
+
+# libint (optional, NIEDOIDA_USE_LIBINT).  CMake-built libint installs a
+# CMake package (Libint2::cxx; the Conan recipe in conan/recipes/libint
+# provides the same); installations built with autotools only ship a
+# pkg-config file.  libint must be built with ERI, 3-centre and 2-centre
+# ERI support, which its default configuration has.
+if (NIEDOIDA_USE_LIBINT)
+    find_package (Libint2 2.7 CONFIG QUIET)
+    if (TARGET Libint2::cxx)
+        set (NIEDOIDA_LIBINT_TARGET Libint2::cxx)
+        message (STATUS "Found Libint2: ${Libint2_DIR} (found version \"${Libint2_VERSION}\")")
+    else ()
+        find_package (PkgConfig REQUIRED)
+        pkg_check_modules (LIBINT2 REQUIRED IMPORTED_TARGET libint2>=2.7)
+        set (NIEDOIDA_LIBINT_TARGET PkgConfig::LIBINT2)
+    endif ()
+endif ()
 
 if (NOT TARGET yaml-cpp::yaml-cpp)
     # yaml-cpp < 0.8 exports a non-namespaced target.

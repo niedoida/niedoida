@@ -4,7 +4,7 @@
 
 #include "niedoida/niedoida.hpp"
 
-#include "gto_kit/os1_integral_engine_factory.hpp"
+#include "gto_kit/default_integral_engines.hpp"
 
 namespace niedoida {
     std::shared_ptr<const core::QuasiTwoElectronIntegralEngineFactory>
@@ -17,7 +17,8 @@ namespace niedoida {
 
         if (!input_data.aux_basis_set_name.empty())
             quasi_two_e_ie_factory.reset(
-                new gto::OS1QuasiTwoElectronIntegralEngineFactory(threshold));
+                new gto::DefaultQuasiTwoElectronIntegralEngineFactory(
+                    threshold));
 
         return quasi_two_e_ie_factory;
     }
@@ -32,7 +33,7 @@ namespace niedoida {
 
         if (!input_data.posthf_aux_basis_set_name.empty())
             quasi_two_e_ie_factory.reset(
-                new gto::PostHFOS1QuasiTwoElectronIntegralEngineFactory(
+                new gto::DefaultPostHFQuasiTwoElectronIntegralEngineFactory(
                     threshold));
 
         return quasi_two_e_ie_factory;

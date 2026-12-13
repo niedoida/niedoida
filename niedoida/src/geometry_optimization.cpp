@@ -8,7 +8,7 @@
 
 #include "core_kit/dispersion.hpp"
 #include "core_kit/schwartz_estimator.hpp"
-#include "gto_kit/os1_efield.hpp"
+#include "gto_kit/default_integral_engines.hpp"
 #include "io_kit/log.hpp"
 #include "misc_kit/phys_consts.hpp"
 #include "misc_kit/tao_utils.hpp"
@@ -200,10 +200,10 @@ namespace niedoida {
 
         ef_potential_factory->contributions.push_back(
             std::shared_ptr<core::EFieldPotentialFactory>(
-                new gto::OS1NucPotentialFactory));
+                new gto::DefaultNucPotentialFactory));
         ef_potential_factory->contributions.push_back(
             std::shared_ptr<core::EFieldPotentialFactory>(
-                new gto::OS1UEFPotentialFactory));
+                new gto::DefaultUEFPotentialFactory));
 
         ef_energy_factory->contributions.push_back(
             std::shared_ptr<core::EFieldEnergyFactory>(

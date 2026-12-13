@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-#include "gto_kit/os1_efield.hpp"
+#include "gto_kit/default_integral_engines.hpp"
 #include "io_kit/log.hpp"
 #include "niedoida/niedoida.hpp"
 #include "scf_kit/scf_utils.hpp"
@@ -45,10 +45,10 @@ namespace niedoida {
 
         ef_potential_factory->contributions.push_back(
             std::shared_ptr<core::EFieldPotentialFactory>(
-                new gto::OS1NucPotentialFactory));
+                new gto::DefaultNucPotentialFactory));
         ef_potential_factory->contributions.push_back(
             std::shared_ptr<core::EFieldPotentialFactory>(
-                new gto::OS1UEFPotentialFactory));
+                new gto::DefaultUEFPotentialFactory));
 
         ef_energy_factory->contributions.push_back(
             std::shared_ptr<core::EFieldEnergyFactory>(

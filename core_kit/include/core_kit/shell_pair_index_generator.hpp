@@ -32,10 +32,15 @@ namespace niedoida {
  * @brief Iterator over permutationally-unique diagonal shell pairs
  *
  */
-        class DiagonalShellPairIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, ShellPairIndex>
+        class DiagonalShellPairIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellPairIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellPairIndex*;
+            using reference = ShellPairIndex&;
+
             DiagonalShellPairIndexGenerator(std::size_t no_shells);
 
             bool operator == (const DiagonalShellPairIndexGenerator&) const;
@@ -123,10 +128,15 @@ namespace niedoida {
  * @brief Iterator over permutationally-unique off-diagonal shell pairs
  *
  */
-        class OffDiagonalShellPairIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, ShellPairIndex>
+        class OffDiagonalShellPairIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellPairIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellPairIndex*;
+            using reference = ShellPairIndex&;
+
             OffDiagonalShellPairIndexGenerator(std::size_t);
 
             bool operator == (const OffDiagonalShellPairIndexGenerator&) const;
@@ -222,10 +232,15 @@ namespace niedoida {
  * @brief Iterator over (all) permutationally-unique shell pairs
  *
  */
-        class ShellPairIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, ShellPairIndex>
+        class ShellPairIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellPairIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellPairIndex*;
+            using reference = ShellPairIndex&;
+
             ShellPairIndexGenerator(std::size_t);
 
             bool operator == (const ShellPairIndexGenerator&) const;
@@ -370,10 +385,15 @@ namespace niedoida {
  * @brief Iterator over all mixed shell pairs
  *%
  */
-        class MixedShellPairIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, ShellPairIndex>
+        class MixedShellPairIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellPairIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellPairIndex*;
+            using reference = ShellPairIndex&;
+
             MixedShellPairIndexGenerator(std::size_t, std::size_t);
 
             bool operator == (const MixedShellPairIndexGenerator&) const;

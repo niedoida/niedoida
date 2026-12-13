@@ -49,10 +49,15 @@ namespace niedoida {
  * @brief Iterator over permutationally-unique shell ACDs 
  *
  */
-        class ShellACDIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, ShellACDIndex>
+        class ShellACDIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellACDIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellACDIndex*;
+            using reference = ShellACDIndex&;
+
             ShellACDIndexGenerator(std::size_t, std::size_t);
 
             bool operator == (const ShellACDIndexGenerator&) const;

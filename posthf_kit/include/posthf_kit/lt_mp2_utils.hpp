@@ -5,6 +5,8 @@
 #ifndef NIEDOIDA_POSTHF_KIT_LT_MP2_UTILS_HPP
 #define NIEDOIDA_POSTHF_KIT_LT_MP2_UTILS_HPP
 
+#include <cstddef>
+#include <iterator>
 #include <armadillo>
 #include "core_kit/shell_quartet_index_generator.hpp"
 
@@ -31,10 +33,15 @@ namespace niedoida {
                                          const double);
 
 
-        class ABCBShellQuartetIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, niedoida::core::ShellQuartetIndex>
+        class ABCBShellQuartetIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = niedoida::core::ShellQuartetIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = niedoida::core::ShellQuartetIndex*;
+            using reference = niedoida::core::ShellQuartetIndex&;
+
             ABCBShellQuartetIndexGenerator(std::size_t);
 
             bool operator == (const ABCBShellQuartetIndexGenerator&) const;
@@ -143,10 +150,15 @@ namespace niedoida {
 // abcd
 
 
-        class FullABCDShellQuartetIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, niedoida::core::ShellQuartetIndex>
+        class FullABCDShellQuartetIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = niedoida::core::ShellQuartetIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = niedoida::core::ShellQuartetIndex*;
+            using reference = niedoida::core::ShellQuartetIndex&;
+
             FullABCDShellQuartetIndexGenerator(std::size_t);
 
             bool operator == (const FullABCDShellQuartetIndexGenerator&) const;

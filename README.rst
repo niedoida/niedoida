@@ -44,7 +44,7 @@ machine.
 Prerequisites
 ~~~~~~~~~~~~~
 
-* a C++17 compiler (GCC, Clang, Apple Clang or Visual Studio 2019+)
+* a C++23 compiler: GCC 13+, Clang 17+, Apple Clang 15+ or Visual Studio 2022 (17.6+)
 * CMake 3.23 or newer
 * Conan 2 (``pip install conan``), then ``conan profile detect``
 * an MPI implementation whose compiler wrapper (``mpicxx``) is on ``PATH``
@@ -73,10 +73,10 @@ From the niedoida source directory:
 .. code-block:: bash
 
    # once: yacas is not on ConanCenter, so its recipe lives in this repository
-   conan create conan/recipes/yacas --version 1.8.0 --build=missing
+   conan create conan/recipes/yacas --version 1.8.0 --build=missing -s compiler.cppstd=23
 
    # fetch or build the dependencies and generate the CMake toolchain
-   conan install . --build=missing -s build_type=Release
+   conan install . --build=missing -s build_type=Release -s compiler.cppstd=23
 
    cmake --preset conan-release [-DNIEDOIDA_ENABLE_USER_DOCS=On] [-DCMAKE_INSTALL_PREFIX=<installation path>]
    cmake --build --preset conan-release --parallel
@@ -84,7 +84,7 @@ From the niedoida source directory:
 On Windows (Visual Studio generator) the preset names are ``conan-default``
 for configuring and ``conan-release`` for building.
 
-Alternatively, ``conan build . --build=missing`` runs all of the steps above
+Alternatively, ``conan build . --build=missing -s compiler.cppstd=23`` runs all of the steps above
 except the yacas one.
 
 To install the newly built binaries execute

@@ -13,6 +13,8 @@
 #include "core_kit/integral_engine.hpp"
 #include "core_kit/schwartz_estimator.hpp"
 
+#include <cstddef>
+#include <iterator>
 #include <boost/mpi.hpp>
 
 #include <cstring>
@@ -143,10 +145,15 @@ namespace niedoida {
                 Level1 roots;
             };
 
-            class IJKLShellQuartetIndexIterator: 
-                public std::iterator<std::input_iterator_tag, niedoida::core::ShellQuartetIndex>
+            class IJKLShellQuartetIndexIterator
             {
             public:
+                using iterator_category = std::input_iterator_tag;
+                using value_type = niedoida::core::ShellQuartetIndex;
+                using difference_type = std::ptrdiff_t;
+                using pointer = niedoida::core::ShellQuartetIndex*;
+                using reference = niedoida::core::ShellQuartetIndex&;
+
                 IJKLShellQuartetIndexIterator(Integrals_sh*);
 
                 bool operator == (const IJKLShellQuartetIndexIterator&) const;

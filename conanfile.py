@@ -15,13 +15,14 @@ README.rst for the packages to install.
 
 Typical use:
 
-    conan create conan/recipes/yacas --version 1.8.0
-    conan install . --build=missing -s build_type=Release
+    conan create conan/recipes/yacas --version 1.8.0 -s compiler.cppstd=23
+    conan install . --build=missing -s build_type=Release -s compiler.cppstd=23
     cmake --preset conan-release
     cmake --build --preset conan-release
 """
 
 from conan import ConanFile
+from conan.tools.build import check_min_cppstd
 from conan.tools.cmake import CMake, CMakeDeps, CMakeToolchain, cmake_layout
 
 
@@ -49,6 +50,12 @@ class NiedoidaConan(ConanFile):
         "openblas/*:use_thread": False,
         "openblas/*:dynamic_arch": True,
     }
+
+    def validate(self):
+        # niedoida is C++23; building the dependencies with the same standard
+        # keeps the ABI of header-heavy libraries (Boost, Armadillo)
+        # consistent.
+        check_min_cppstd(self, 23)
 
     def layout(self):
         cmake_layout(self)

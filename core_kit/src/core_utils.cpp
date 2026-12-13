@@ -4,6 +4,8 @@
 
 #include "core_kit/core_utils.hpp"
 
+#include <stdexcept>
+#include <string>
 #include <algorithm>
 #include <cassert>
 #include <cctype>
@@ -45,6 +47,8 @@ namespace niedoida {
 
             default:
                 assert(false);
+                throw std::invalid_argument(
+                    std::string("unknown shell symbol: ") + s);
             }
         }
 

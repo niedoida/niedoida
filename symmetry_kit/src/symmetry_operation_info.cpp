@@ -6,6 +6,8 @@
 
 #include "symmetry_kit/rotation_matrix.hpp"
 
+#include <stdexcept>
+
 namespace {
     boost::rational<unsigned> farey(double x, unsigned n = 16)
     {
@@ -71,6 +73,9 @@ namespace {
             if (std::abs(eigen_values(i).real() - d) < 1e-3 &&
                 std::abs(eigen_values(i).imag()) < 1e-3)
                 return arma::real(eigen_vectors.col(i));
+
+        throw std::runtime_error(
+            "axis_direction: matrix has no eigenvalue equal to its determinant");
     }
 }
 

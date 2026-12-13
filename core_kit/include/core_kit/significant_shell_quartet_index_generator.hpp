@@ -16,10 +16,15 @@ namespace niedoida {
 
     namespace core {
 
-        class SignificantShellQuartetIndexGenerator:
-            public std::iterator<std::input_iterator_tag, ShellQuartetIndex>
+        class SignificantShellQuartetIndexGenerator
         {
-        public: 
+        public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellQuartetIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellQuartetIndex*;
+            using reference = ShellQuartetIndex&;
+
             SignificantShellQuartetIndexGenerator(const SignificantShellPairsGenerator&);
 
             bool operator == (const SignificantShellQuartetIndexGenerator&) const;

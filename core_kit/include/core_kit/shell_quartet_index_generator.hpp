@@ -21,10 +21,15 @@ namespace niedoida {
  * @brief Iterator over permutationally-unique shell quartets of type AAAA
  *
  */
-        class AAAAShellQuartetIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, ShellQuartetIndex>
+        class AAAAShellQuartetIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellQuartetIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellQuartetIndex*;
+            using reference = ShellQuartetIndex&;
+
             AAAAShellQuartetIndexGenerator(std::size_t no_shells);
 
             bool operator == (const AAAAShellQuartetIndexGenerator&) const;
@@ -112,10 +117,15 @@ namespace niedoida {
  * @brief Iterator over permutationally-unique shell quartets of type ABAB
  *
  */
-        class ABABShellQuartetIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, ShellQuartetIndex>
+        class ABABShellQuartetIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellQuartetIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellQuartetIndex*;
+            using reference = ShellQuartetIndex&;
+
             ABABShellQuartetIndexGenerator(std::size_t);
 
             bool operator == (const ABABShellQuartetIndexGenerator&) const;
@@ -211,10 +221,15 @@ namespace niedoida {
  * @brief Iterator over permutationally-unique shell quartets of type AACC
  *
  */
-        class AACCShellQuartetIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, ShellQuartetIndex>
+        class AACCShellQuartetIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellQuartetIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellQuartetIndex*;
+            using reference = ShellQuartetIndex&;
+
             AACCShellQuartetIndexGenerator(std::size_t);
 
             bool operator == (const AACCShellQuartetIndexGenerator&) const;
@@ -310,10 +325,15 @@ namespace niedoida {
  * @brief Iterator over permutationally-unique shell quartets of type ABCD
  *
  */
-        class ABCDShellQuartetIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, ShellQuartetIndex>
+        class ABCDShellQuartetIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellQuartetIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellQuartetIndex*;
+            using reference = ShellQuartetIndex&;
+
             ABCDShellQuartetIndexGenerator(std::size_t);
 
             bool operator == (const ABCDShellQuartetIndexGenerator&) const;
@@ -449,10 +469,15 @@ namespace niedoida {
  * @brief Iterator over permutationally-unique shell quartets of type ABCC
  *
  */
-        class ABCCShellQuartetIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, ShellQuartetIndex>
+        class ABCCShellQuartetIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellQuartetIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellQuartetIndex*;
+            using reference = ShellQuartetIndex&;
+
             ABCCShellQuartetIndexGenerator(std::size_t);
 
             bool operator == (const ABCCShellQuartetIndexGenerator&) const;
@@ -554,10 +579,15 @@ namespace niedoida {
  * @brief Iterator over permutationally-unique shell quartets of type AACD
  *
  */
-        class AACDShellQuartetIndexGenerator: 
-            public std::iterator<std::input_iterator_tag, ShellQuartetIndex>
+        class AACDShellQuartetIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellQuartetIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellQuartetIndex*;
+            using reference = ShellQuartetIndex&;
+
             AACDShellQuartetIndexGenerator(std::size_t no_shells);
 
             bool operator == (const AACDShellQuartetIndexGenerator&) const;
@@ -668,10 +698,15 @@ namespace niedoida {
  * @brief Iterator over permutationally-unique shell quartets
  *
  */
-        class ShellQuartetIndexGenerator:
-            public std::iterator<std::input_iterator_tag, ShellQuartetIndex>
+        class ShellQuartetIndexGenerator
         {
         public:
+            using iterator_category = std::input_iterator_tag;
+            using value_type = ShellQuartetIndex;
+            using difference_type = std::ptrdiff_t;
+            using pointer = ShellQuartetIndex*;
+            using reference = ShellQuartetIndex&;
+
             ShellQuartetIndexGenerator(std::size_t);
 
             bool operator == (const ShellQuartetIndexGenerator&) const;

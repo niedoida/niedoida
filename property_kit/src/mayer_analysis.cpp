@@ -9,14 +9,14 @@
 namespace niedoida {
     namespace property {
         MayerAnalysis::MayerAnalysis(const core::BasisSet& basis_set,
-                                     const arma::mat& P_alpha,
-                                     const arma::mat& P_beta)
+                                     const Eigen::MatrixXd& P_alpha,
+                                     const Eigen::MatrixXd& P_beta)
         {
-            const arma::mat& S = *basis_set.overlap_matrix;
+            const Eigen::MatrixXd& S = *basis_set.overlap_matrix;
 
-            assert(P_alpha.n_rows == P_beta.n_rows);
-            assert(S.n_rows == P_alpha.n_rows);
-            assert(S.n_rows == basis_set.real_size());
+            assert(P_alpha.rows() == P_beta.rows());
+            assert(S.rows() == P_alpha.rows());
+            assert(S.rows() == basis_set.real_size());
 
             const std::vector<std::size_t> m_no_contractions_in_atom =
                 no_contractions_in_atom(basis_set);
@@ -26,11 +26,11 @@ namespace niedoida {
 
             const std::size_t no_atoms = m_no_contractions_in_atom.size();
 
-            const arma::mat PS_alpha = P_alpha * S;
-            const arma::mat PS_beta = P_beta * S;
+            const Eigen::MatrixXd PS_alpha = P_alpha * S;
+            const Eigen::MatrixXd PS_beta = P_beta * S;
 
             // bond orders
-            m_bond_orders = arma::zeros<arma::mat>(no_atoms, no_atoms);
+            m_bond_orders = Eigen::MatrixXd::Zero(no_atoms, no_atoms);
             for (std::size_t a = 0; a < no_atoms; ++a) {
                 for (std::size_t b = 0; b < a; ++b) {
                     for (std::size_t i = m_first_contraction_in_atom[a];
@@ -51,7 +51,7 @@ namespace niedoida {
             }
 
             // free valences
-            m_free_valences = arma::zeros<arma::vec>(no_atoms);
+            m_free_valences = Eigen::VectorXd::Zero(no_atoms);
             for (std::size_t a = 0; a < no_atoms; ++a) {
                 for (std::size_t i = m_first_contraction_in_atom[a];
                      i < m_first_contraction_in_atom[a] +
@@ -68,7 +68,7 @@ namespace niedoida {
             }
 
             // total valences
-            m_total_valences = arma::zeros<arma::vec>(no_atoms);
+            m_total_valences = Eigen::VectorXd::Zero(no_atoms);
             for (std::size_t a = 0; a < no_atoms; ++a) {
                 m_total_valences(a) = m_free_valences(a);
                 for (std::size_t b = 0; b < no_atoms; ++b) {

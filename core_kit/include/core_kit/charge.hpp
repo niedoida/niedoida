@@ -5,7 +5,7 @@
 #ifndef NIEDOIDA_CORE_KIT_CHARGE_HPP
 #define NIEDOIDA_CORE_KIT_CHARGE_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 namespace niedoida {
     namespace core {
@@ -19,12 +19,12 @@ namespace niedoida {
          */
         class Charge {
         public:
-	  Charge(const arma::vec::fixed<3>& coords, 
+	  Charge(const Eigen::Vector3d& coords,
 	  	 double charge_value) :
 	    coords(coords),
 	    charge_value(charge_value) {
 	  }
-	  arma::vec::fixed<3> coords;
+	  Eigen::Vector3d coords;
 	  double charge_value; 
         };
     }

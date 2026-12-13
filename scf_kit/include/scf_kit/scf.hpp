@@ -5,7 +5,7 @@
 #ifndef NIEDOIDA_SCF_KIT_SCF_HPP
 #define NIEDOIDA_SCF_KIT_SCF_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 #include "core_kit/spin.hpp"
 
@@ -35,8 +35,8 @@ namespace niedoida {
              *
              */
             virtual void set_initial_density_matrix( 
-                const arma::mat&,
-                const arma::mat&) = 0;
+                const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&) = 0;
 
             /**
              * @brief Performs next SCF iteration.
@@ -56,13 +56,13 @@ namespace niedoida {
              * @brief Molecular orbital energies for given spin.
              *
              */
-            virtual const arma::vec& mo_energies(core::Spin) const = 0;
+            virtual const Eigen::VectorXd& mo_energies(core::Spin) const = 0;
 
             /**
              * @brief Density matrix for given spin.
              *
              */
-            virtual const arma::mat& density_matrix(core::Spin) const = 0;
+            virtual const Eigen::MatrixXd& density_matrix(core::Spin) const = 0;
 
             /**
              * @brief Electronic energy of the system
@@ -86,7 +86,7 @@ namespace niedoida {
              * @brief Fock matrix for given spin
              *
              */
-            virtual const arma::mat& fock_matrix(core::Spin) const = 0;
+            virtual const Eigen::MatrixXd& fock_matrix(core::Spin) const = 0;
         };
 
         class SCF: public PSCF {
@@ -95,13 +95,13 @@ namespace niedoida {
              * @brief Molecular orbital coefficients for given spin.
              *
              */
-            virtual const arma::mat& mo_coefficients(core::Spin) const = 0;
+            virtual const Eigen::MatrixXd& mo_coefficients(core::Spin) const = 0;
 
             /**
              * @brief Molecular orbital occupation numbers for a given spin
              *
              */
-            virtual const arma::vec& mo_occupations(core::Spin) const = 0;
+            virtual const Eigen::VectorXd& mo_occupations(core::Spin) const = 0;
         };
     }
 }

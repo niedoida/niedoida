@@ -48,7 +48,7 @@ namespace niedoida {
         private:
             double _vxc(const Block& block) const;
 
-            arma::mat _density_matrix[2];
+            Eigen::MatrixXd _density_matrix[2];
 
             xc::LocalXCFunctional _lda;
             xc::GGAXCFunctional _gga;

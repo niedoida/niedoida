@@ -11,11 +11,11 @@
 namespace niedoida {
     namespace property {
         GopinathanAnalysis::GopinathanAnalysis(const core::BasisSet& basis_set,
-                                               const arma::mat& ort_P_alpha,
-                                               const arma::mat& ort_P_beta)
+                                               const Eigen::MatrixXd& ort_P_alpha,
+                                               const Eigen::MatrixXd& ort_P_beta)
         {
-            assert(ort_P_alpha.n_rows == ort_P_beta.n_rows);
-            assert(ort_P_alpha.n_rows == basis_set.real_size());
+            assert(ort_P_alpha.rows() == ort_P_beta.rows());
+            assert(ort_P_alpha.rows() == basis_set.real_size());
 
             const std::vector<std::size_t> m_no_contractions_in_atom =
                 no_contractions_in_atom(basis_set);
@@ -25,7 +25,7 @@ namespace niedoida {
 
             const std::size_t no_atoms = m_no_contractions_in_atom.size();
 
-            m_bond_orders = arma::zeros<arma::mat>(no_atoms, no_atoms);
+            m_bond_orders = Eigen::MatrixXd::Zero(no_atoms, no_atoms);
 
             for (std::size_t a = 0; a < no_atoms; ++a) {
                 for (std::size_t b = 0; b < no_atoms; ++b) {

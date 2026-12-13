@@ -58,19 +58,20 @@ namespace niedoida {
             {
             }
 
-            void write(VerbosityLevel,
-                       const std::string&,
-                       const arma::vec&,
-                       const VectorFormatInfo& = DEFAULT_VECTOR_FORMAT
-                       ) override
+            using Logger::write;
+
+        protected:
+            void write_vector(VerbosityLevel,
+                              const std::string&,
+                              const Eigen::VectorXd&,
+                              const VectorFormatInfo&) override
             {
             }
 
-            void write(VerbosityLevel,
-                       const std::string&,
-                       const arma::mat&,
-                       const MatrixFormatInfo& = DEFAULT_MATRIX_FORMAT
-                       ) override
+            void write_matrix(VerbosityLevel,
+                              const std::string&,
+                              const Eigen::MatrixXd&,
+                              const MatrixFormatInfo&) override
             {
             }
         };

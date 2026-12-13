@@ -7,17 +7,20 @@
 #include "misc_kit/blackbox.hpp"
 
 #include "io_kit/log.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace misc {
         unsigned
-        davidson_liu_diagonalize(std::function<arma::vec(const arma::vec&)> ax,
-                                 const arma::vec& a_diagonal,
-                                 const arma::mat& v_0,
+        davidson_liu_diagonalize(std::function<Eigen::VectorXd(const Eigen::VectorXd&)> ax,
+                                 const Eigen::VectorXd& a_diagonal,
+                                 const Eigen::MatrixXd& v_0,
                                  unsigned k_min,
                                  unsigned k_max,
-                                 arma::vec& lambda,
-                                 arma::mat& X,
+                                 Eigen::VectorXd& lambda,
+                                 Eigen::MatrixXd& X,
                                  unsigned iter_max,
                                  double eps)
         {
@@ -26,19 +29,19 @@ namespace niedoida {
             unsigned l_min = 2 * k_max;
             unsigned l_max = 4 * k_max;
 
-            const std::size_t n = v_0.n_rows;
-            std::size_t l = v_0.n_cols;
+            const std::size_t n = v_0.rows();
+            std::size_t l = v_0.cols();
 
             assert(k_max <= n);
             assert(k_max <= l);
 
-            arma::mat V = v_0;
+            Eigen::MatrixXd V = v_0;
 
-            arma::mat W(n, l);
+            Eigen::MatrixXd W = Eigen::MatrixXd::Zero(n, l);
 
-            arma::mat M;
-            arma::vec theta;
-            arma::mat S;
+            Eigen::MatrixXd M;
+            Eigen::VectorXd theta;
+            Eigen::MatrixXd S;
 
             unsigned l_old = 0;
             unsigned k_actual = 0;
@@ -52,20 +55,20 @@ namespace niedoida {
                 for (unsigned i = l_old; i < l; ++i)
                     W.col(i) = ax(V.col(i));
 
-                M.resize(l, l);
+                M.conservativeResizeLike(Eigen::MatrixXd::Zero(l, l));
 
                 for (unsigned i = l_old; i < l; ++i)
                     for (unsigned j = 0; j <= i; ++j) {
-                        M(j, i) = dot(V.col(j), W.col(i));
+                        M(j, i) = V.col(j).dot(W.col(i));
                         M(i, j) = M(j, i);
                     }
 
                 // FIXME: solve only k_max lowest eigenpair
-                eig_sym(theta, S, M);
+                la::eig_sym(theta, S, M);
 
-                arma::mat u(n, k_max);
-                arma::mat uA(n, k_max);
-                arma::mat r(n, k_max);
+                Eigen::MatrixXd u = Eigen::MatrixXd::Zero(n, k_max);
+                Eigen::MatrixXd uA = Eigen::MatrixXd::Zero(n, k_max);
+                Eigen::MatrixXd r = Eigen::MatrixXd::Zero(n, k_max);
 
                 for (unsigned k = 0; k < k_max; ++k) {
                     u.col(k) = V * S.col(k);
@@ -73,19 +76,19 @@ namespace niedoida {
                     r.col(k) = uA.col(k) - theta(k) * u.col(k);
                 }
 
-                arma::vec r2(k_max);
+                Eigen::VectorXd r2 = Eigen::VectorXd::Zero(k_max);
                 for (unsigned k = 0; k < k_max; ++k)
-                    r2(k) = norm(r.col(k), 2);
+                    r2(k) = r.col(k).norm();
 
                 io::Log::instance().write(io::Logger::NORMAL,
                                           "eigenvalues",
-                                          arma::vec(theta.head(k_max)));
+                                          Eigen::VectorXd(theta.head(k_max)));
                 io::Log::instance().write(
                     io::Logger::NORMAL, "residuum_norms", r2);
 
                 k_actual = 0;
                 for (unsigned k = 0; k < k_max; ++k)
-                    if (norm(r.col(k), 2) < eps)
+                    if (r.col(k).norm() < eps)
                         ++k_actual;
                     else
                         break;
@@ -95,13 +98,13 @@ namespace niedoida {
 
                 if (l >= l_max) {
 
-                    M = arma::zeros<arma::mat>(l_min, l_min);
+                    M = Eigen::MatrixXd::Zero(l_min, l_min);
 
                     for (unsigned i = 0; i < l_min; ++i)
                         M(i, i) = theta(i);
 
-                    arma::mat new_V(n, l_min);
-                    arma::mat new_W(n, l_min);
+                    Eigen::MatrixXd new_V = Eigen::MatrixXd::Zero(n, l_min);
+                    Eigen::MatrixXd new_W = Eigen::MatrixXd::Zero(n, l_min);
 
                     for (unsigned i = 0; i < k_max; ++i) {
                         new_V.col(i) = u.col(i);
@@ -112,15 +115,15 @@ namespace niedoida {
                         new_W.col(i) = W * S.col(i);
                     }
 
-                    swap(new_V, V);
-                    swap(new_W, W);
+                    std::swap(new_V, V);
+                    std::swap(new_W, W);
 
                     l = l_min;
                 }
 
                 l_old = l;
 
-                arma::mat delta(n, k_max);
+                Eigen::MatrixXd delta = Eigen::MatrixXd::Zero(n, k_max);
                 // FIXME: this should be parametrized somehow
                 double cutof = std::numeric_limits<double>::epsilon();
                 for (unsigned i = 0; i < n; ++i)
@@ -133,11 +136,11 @@ namespace niedoida {
                     }
 
                 for (unsigned k = 0; k < k_max; ++k) {
-                    double delta_norm = norm(delta.col(k), 2);
+                    double delta_norm = delta.col(k).norm();
                     if (delta_norm > std::numeric_limits<double>::epsilon())
                         delta.col(k) /= delta_norm;
                     else
-                        delta.col(k) = arma::zeros<arma::vec>(n);
+                        delta.col(k) = Eigen::VectorXd::Zero(n);
                 }
 
                 if (iter != iter_max - 1) {
@@ -145,7 +148,7 @@ namespace niedoida {
                     bool sth_is_added = false;
                     for (unsigned k = 0; k < k_max; ++k) {
 
-                        double delta_norm = norm(delta.col(k), 2);
+                        double delta_norm = delta.col(k).norm();
                         double delta_norm_old;
 
                         do {
@@ -153,9 +156,9 @@ namespace niedoida {
                             delta_norm_old = delta_norm;
                             for (unsigned i = 0; i < l; ++i)
                                 delta.col(k) -=
-                                    dot(V.col(i), delta.col(k)) * V.col(i);
+                                    V.col(i).dot(delta.col(k)) * V.col(i);
 
-                            delta_norm = norm(delta.col(k), 2);
+                            delta_norm = delta.col(k).norm();
 
                             // FIXME: this should be parametrized somehow
                         } while (delta_norm_old > 3 * delta_norm);
@@ -168,8 +171,8 @@ namespace niedoida {
 
                             sth_is_added = true;
 
-                            V.resize(n, l + 1);
-                            W.resize(n, l + 1);
+                            V.conservativeResizeLike(Eigen::MatrixXd::Zero(n, l + 1));
+                            W.conservativeResizeLike(Eigen::MatrixXd::Zero(n, l + 1));
 
                             V.col(l) = delta.col(k) / delta_norm;
                             l += 1;
@@ -185,7 +188,7 @@ namespace niedoida {
             lambda = theta.head(k_max);
 
             // coefficients for all roots
-            X = arma::zeros<arma::mat>(n, k_max);
+            X = Eigen::MatrixXd::Zero(n, k_max);
             for (unsigned k = 0; k < k_max; ++k)
                 for (unsigned i = 0; i < l; ++i)
                     X.col(k) += S(i, k) * V.col(i);
@@ -194,13 +197,13 @@ namespace niedoida {
         }
 
         unsigned
-        davidson_liu_diagonalize(std::function<arma::mat(const arma::mat&)> ax,
-                                 const arma::vec& a_diagonal,
-                                 const arma::mat& v_0,
+        davidson_liu_diagonalize(std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)> ax,
+                                 const Eigen::VectorXd& a_diagonal,
+                                 const Eigen::MatrixXd& v_0,
                                  unsigned k_min,
                                  unsigned k_max,
-                                 arma::vec& lambda,
-                                 arma::mat& X,
+                                 Eigen::VectorXd& lambda,
+                                 Eigen::MatrixXd& X,
                                  unsigned iter_max,
                                  double eps)
         {
@@ -209,19 +212,19 @@ namespace niedoida {
             unsigned l_min = 2 * k_max;
             unsigned l_max = 4 * k_max;
 
-            const std::size_t n = v_0.n_rows;
-            std::size_t l = v_0.n_cols;
+            const std::size_t n = v_0.rows();
+            std::size_t l = v_0.cols();
 
             assert(k_max <= n);
             assert(k_max <= l);
 
-            arma::mat V = v_0;
+            Eigen::MatrixXd V = v_0;
 
-            arma::mat W(n, l);
+            Eigen::MatrixXd W = Eigen::MatrixXd::Zero(n, l);
 
-            arma::mat M;
-            arma::vec theta;
-            arma::mat S;
+            Eigen::MatrixXd M;
+            Eigen::VectorXd theta;
+            Eigen::MatrixXd S;
 
             unsigned l_old = 0;
             unsigned k_actual = 0;
@@ -232,22 +235,22 @@ namespace niedoida {
                 io::Log::instance().write(
                     io::Logger::NORMAL, "iteration", iter);
 
-                W.cols(l_old, l - 1) = ax(V.cols(l_old, l - 1));
+                W.middleCols(l_old, (l - 1) - l_old + 1) = ax(V.middleCols(l_old, (l - 1) - l_old + 1));
 
-                M.resize(l, l);
+                M.conservativeResizeLike(Eigen::MatrixXd::Zero(l, l));
 
                 for (unsigned i = l_old; i < l; ++i)
                     for (unsigned j = 0; j <= i; ++j) {
-                        M(j, i) = dot(V.col(j), W.col(i));
+                        M(j, i) = V.col(j).dot(W.col(i));
                         M(i, j) = M(j, i);
                     }
 
                 // FIXME: solve only k_max lowest eigenpair
-                eig_sym(theta, S, M);
+                la::eig_sym(theta, S, M);
 
-                arma::mat u(n, k_max);
-                arma::mat uA(n, k_max);
-                arma::mat r(n, k_max);
+                Eigen::MatrixXd u = Eigen::MatrixXd::Zero(n, k_max);
+                Eigen::MatrixXd uA = Eigen::MatrixXd::Zero(n, k_max);
+                Eigen::MatrixXd r = Eigen::MatrixXd::Zero(n, k_max);
 
                 for (unsigned k = 0; k < k_max; ++k) {
                     u.col(k) = V * S.col(k);
@@ -255,19 +258,19 @@ namespace niedoida {
                     r.col(k) = uA.col(k) - theta(k) * u.col(k);
                 }
 
-                arma::vec r2(k_max);
+                Eigen::VectorXd r2 = Eigen::VectorXd::Zero(k_max);
                 for (unsigned k = 0; k < k_max; ++k)
-                    r2(k) = norm(r.col(k), 2);
+                    r2(k) = r.col(k).norm();
 
                 io::Log::instance().write(io::Logger::NORMAL,
                                           "eigenvalues",
-                                          arma::vec(theta.head(k_max)));
+                                          Eigen::VectorXd(theta.head(k_max)));
                 io::Log::instance().write(
                     io::Logger::NORMAL, "residuum_norms", r2);
 
                 k_actual = 0;
                 for (unsigned k = 0; k < k_max; ++k)
-                    if (norm(r.col(k), 2) < eps)
+                    if (r.col(k).norm() < eps)
                         ++k_actual;
                     else
                         break;
@@ -276,13 +279,13 @@ namespace niedoida {
 
                 if (l >= l_max) {
 
-                    M = arma::zeros<arma::mat>(l_min, l_min);
+                    M = Eigen::MatrixXd::Zero(l_min, l_min);
 
                     for (unsigned i = 0; i < l_min; ++i)
                         M(i, i) = theta(i);
 
-                    arma::mat new_V(n, l_min);
-                    arma::mat new_W(n, l_min);
+                    Eigen::MatrixXd new_V = Eigen::MatrixXd::Zero(n, l_min);
+                    Eigen::MatrixXd new_W = Eigen::MatrixXd::Zero(n, l_min);
 
                     for (unsigned i = 0; i < k_max; ++i) {
                         new_V.col(i) = u.col(i);
@@ -293,15 +296,15 @@ namespace niedoida {
                         new_W.col(i) = W * S.col(i);
                     }
 
-                    swap(new_V, V);
-                    swap(new_W, W);
+                    std::swap(new_V, V);
+                    std::swap(new_W, W);
 
                     l = l_min;
                 }
 
                 l_old = l;
 
-                arma::mat delta(n, k_max);
+                Eigen::MatrixXd delta = Eigen::MatrixXd::Zero(n, k_max);
                 // FIXME: this should be parametrized somehow
                 double cutof = std::numeric_limits<double>::epsilon();
                 for (unsigned i = 0; i < n; ++i)
@@ -314,11 +317,11 @@ namespace niedoida {
                     }
 
                 for (unsigned k = 0; k < k_max; ++k) {
-                    double delta_norm = norm(delta.col(k), 2);
+                    double delta_norm = delta.col(k).norm();
                     if (delta_norm > std::numeric_limits<double>::epsilon())
                         delta.col(k) /= delta_norm;
                     else
-                        delta.col(k) = arma::zeros<arma::vec>(n);
+                        delta.col(k) = Eigen::VectorXd::Zero(n);
                 }
 
                 if (iter != iter_max - 1) {
@@ -326,7 +329,7 @@ namespace niedoida {
                     bool sth_is_added = false;
                     for (unsigned k = 0; k < k_max; ++k) {
 
-                        double delta_norm = norm(delta.col(k), 2);
+                        double delta_norm = delta.col(k).norm();
                         double delta_norm_old;
 
                         do {
@@ -334,9 +337,9 @@ namespace niedoida {
                             delta_norm_old = delta_norm;
                             for (unsigned i = 0; i < l; ++i)
                                 delta.col(k) -=
-                                    dot(V.col(i), delta.col(k)) * V.col(i);
+                                    V.col(i).dot(delta.col(k)) * V.col(i);
 
-                            delta_norm = norm(delta.col(k), 2);
+                            delta_norm = delta.col(k).norm();
 
                             // FIXME: this should be parametrized somehow
                         } while (delta_norm_old > 3 * delta_norm);
@@ -349,8 +352,8 @@ namespace niedoida {
 
                             sth_is_added = true;
 
-                            V.resize(n, l + 1);
-                            W.resize(n, l + 1);
+                            V.conservativeResizeLike(Eigen::MatrixXd::Zero(n, l + 1));
+                            W.conservativeResizeLike(Eigen::MatrixXd::Zero(n, l + 1));
 
                             V.col(l) = delta.col(k) / delta_norm;
                             l += 1;
@@ -366,7 +369,7 @@ namespace niedoida {
             lambda = theta.head(k_max);
 
             // coefficients for all roots
-            X = arma::zeros<arma::mat>(n, k_max);
+            X = Eigen::MatrixXd::Zero(n, k_max);
             for (unsigned k = 0; k < k_max; ++k)
                 for (unsigned i = 0; i < l; ++i)
                     X.col(k) += S(i, k) * V.col(i);

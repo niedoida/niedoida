@@ -5,7 +5,9 @@
 #include <boost/test/unit_test.hpp>
 #include "gto_d2_kit/d2_ne_matrix.hpp"
 
-#include <armadillo>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 using namespace boost::unit_test; 
 
@@ -26,29 +28,29 @@ const double bs[] = { 0.7, 1.3, 1.5, 1.1, 0.8, 0.2};
 
 
 #define CHECK_HESSIAN(h, rh)                                                 \
-    for (unsigned i = 0; i < h.n_rows; ++i)                                  \
-        for (unsigned j = 0; j < h.n_cols; ++j)                              \
-            for (unsigned k = 0; k < h.n_slices; ++k)                                      \
+    for (unsigned i = 0; i < h.dimension(0); ++i)                                  \
+        for (unsigned j = 0; j < h.dimension(1); ++j)                              \
+            for (unsigned k = 0; k < h.dimension(2); ++k)                                      \
                 BOOST_CHECK_CLOSE(h(i, j, k), rh(i, j, k), 1e-5)
 
 #define GENERATE_TEST_CASE(m, n, a, b, d)                                    \
-    arma::cube h(2 * m + 1, 2 * n + 1, 9, arma::fill::zeros);                \
+    la::Tensor3 h = la::zeros(2 * m + 1, 2 * n + 1, 9);         \
     vne_second_derivative_##m##n##_##a##b(ae, be,                            \
                                           xA, yA, zA,                        \
                                           xB, yB, zB,                        \
                                           xC, yC, zC,                        \
                                           bs,                                \
-                                          h.slice(0).begin(),                \
-                                          h.slice(1).begin(),                \
-                                          h.slice(2).begin(),                \
-                                          h.slice(3).begin(),                \
-                                          h.slice(4).begin(),                \
-                                          h.slice(5).begin(),                \
-                                          h.slice(6).begin(),                \
-                                          h.slice(7).begin(),                \
-                                          h.slice(8).begin(),                \
+                                          la::slice(h, 0).data(),                \
+                                          la::slice(h, 1).data(),                \
+                                          la::slice(h, 2).data(),                \
+                                          la::slice(h, 3).data(),                \
+                                          la::slice(h, 4).data(),                \
+                                          la::slice(h, 5).data(),                \
+                                          la::slice(h, 6).data(),                \
+                                          la::slice(h, 7).data(),                \
+                                          la::slice(h, 8).data(),                \
                                           2 * n + 1, 0, 0);                  \
-    CHECK_HESSIAN(h, arma::cube(d, h.n_rows, h.n_cols, 9))
+    CHECK_HESSIAN(h, Eigen::TensorMap<const la::Tensor3>(d, h.dimension(0), h.dimension(1), 9))
 
 BOOST_AUTO_TEST_CASE(vne_ss_AA)
 {

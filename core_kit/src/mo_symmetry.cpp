@@ -7,25 +7,28 @@
 #include "io_kit/io_kit.hpp"
 
 #include <boost/algorithm/string.hpp>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
-    arma::uvec irrep_product(const arma::mat& rct,
-                             const arma::uvec& cc_sizes,
-                             const arma::uvec& ss,
-                             arma::uword mo)
+    Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> irrep_product(const Eigen::MatrixXd& rct,
+                             const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
+                             const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& ss,
+                             std::size_t mo)
     {
-        arma::vec characters(rct.n_cols, arma::fill::zeros);
-        for (unsigned g = 0; g < rct.n_cols; ++g)
-            for (unsigned irrep = 0; irrep < rct.n_rows; ++irrep)
+        Eigen::VectorXd characters = Eigen::VectorXd::Zero(rct.cols());
+        for (unsigned g = 0; g < rct.cols(); ++g)
+            for (unsigned irrep = 0; irrep < rct.rows(); ++irrep)
                 characters(g) += rct(mo, g) * rct(irrep, g) * ss(irrep);
 
-        const unsigned order = arma::sum(cc_sizes);
-        arma::uvec decomposed(rct.n_rows, arma::fill::zeros);
+        const unsigned order = cc_sizes.sum();
+        Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> decomposed = Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>::Zero(rct.rows());
 
-        for (unsigned row = 0; row < rct.n_rows; ++row) {
+        for (unsigned row = 0; row < rct.rows(); ++row) {
             double result = 0;
 
-            for (unsigned g = 0; g < rct.n_cols; ++g)
+            for (unsigned g = 0; g < rct.cols(); ++g)
                 result += characters(g) * rct(row, g) * cc_sizes(g);
             result /= order;
             decomposed(row) = static_cast<unsigned>(std::round(result));
@@ -37,65 +40,71 @@ namespace {
 
 namespace niedoida {
     namespace core {
-        arma::uvec mo_degeneracy(const core::System& system,
-                                 const arma::vec& energies,
+        Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> mo_degeneracy(const core::System& system,
+                                 const Eigen::VectorXd& energies,
                                  const double eps)
         {
-            const arma::vec delta = arma::diff(energies);
+            const Eigen::Index n = energies.size();
+            const Eigen::VectorXd delta = n > 1
+                ? Eigen::VectorXd(energies.tail(n - 1) - energies.head(n - 1))
+                : Eigen::VectorXd();
 
-            arma::uvec degeneracy(1, arma::fill::ones);
-            for (unsigned i = 0; i < delta.n_rows; ++i)
+            Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> degeneracy = Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>::Ones(1);
+            for (unsigned i = 0; i < delta.rows(); ++i)
                 if (delta(i) < eps)
-                    degeneracy.tail(1) += 1;
-                else
-                    degeneracy =
-                        arma::join_cols(degeneracy, arma::ones<arma::uvec>(1));
+                    degeneracy(degeneracy.size() - 1) += 1;
+                else {
+                    degeneracy.conservativeResize(degeneracy.size() + 1);
+                    degeneracy(degeneracy.size() - 1) = 1;
+                }
 
             return degeneracy;
         }
 
-        arma::mat symmetrize_mo(const core::System& system,
-                                const arma::vec& energies,
-                                const arma::mat& C,
+        Eigen::MatrixXd symmetrize_mo(const core::System& system,
+                                const Eigen::VectorXd& energies,
+                                const Eigen::MatrixXd& C,
                                 const double eps)
         {
-            const arma::uvec degeneracy = mo_degeneracy(system, energies, eps);
+            const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> degeneracy = mo_degeneracy(system, energies, eps);
 
-            const arma::mat SC = *system.basis_set.overlap_matrix * C;
-            const arma::cube P = ao_projections(system);
-            arma::cube projected_C(arma::size(P));
-            for (unsigned nu = 0; nu < P.n_slices; ++nu)
-                projected_C.slice(nu) = P.slice(nu) * C;
+            const Eigen::MatrixXd SC = *system.basis_set.overlap_matrix * C;
+            const la::Tensor3 P = ao_projections(system);
+            la::Tensor3 projected_C(P.dimensions());
+            for (unsigned nu = 0; nu < P.dimension(2); ++nu)
+                la::slice(projected_C, nu) = la::slice(P, nu) * C;
 
-            arma::mat D(C.n_rows, 0);
+            Eigen::MatrixXd D = Eigen::MatrixXd::Zero(C.rows(), 0);
 
-            for (unsigned i = 0, j = 0; j < degeneracy.n_rows;
+            for (unsigned i = 0, j = 0; j < degeneracy.rows();
                  i += degeneracy(j++)) {
                 const unsigned da = degeneracy(j);
-                for (unsigned nu = 0; nu < P.n_slices; ++nu) {
-                    const arma::mat prj =
-                        projected_C.slice(nu).cols(i, i + da - 1).t() *
-                        SC.cols(i, i + da - 1);
+                for (unsigned nu = 0; nu < P.dimension(2); ++nu) {
+                    const Eigen::MatrixXd prj =
+                        la::slice(projected_C, nu).middleCols(i, da).transpose() *
+                        SC.middleCols(i, da);
 
-                    if (arma::norm(prj) < eps)
+                    if (la::norm2(prj) < eps)
                         continue;
 
-                    if (arma::norm(prj - arma::eye<arma::mat>(arma::size(prj))) < eps) {
-                        D = arma::join_rows(D, C.cols(i, i + da - 1));
+                    if (la::norm2(prj - Eigen::MatrixXd::Identity(prj.rows(), prj.cols())) < eps) {
+                        D = la::join_rows(D, C.middleCols(i, da));
                         continue;
                     }
 
-                    arma::vec eval;
-                    arma::mat evec;
-                    arma::eig_sym(eval, evec, prj);
+                    Eigen::VectorXd eval;
+                    Eigen::MatrixXd evec;
+                    la::eig_sym(eval, evec, prj);
 
-                    D = arma::join_rows(D,
-                                        C.cols(i, i + da - 1) *
-                                            evec.cols(arma::find(eval > 0.99)));
+                    std::vector<Eigen::Index> kept;
+                    for (Eigen::Index k = 0; k < eval.size(); ++k)
+                        if (eval(k) > 0.99)
+                            kept.push_back(k);
+                    D = la::join_rows(D, C.middleCols(i, da) * evec(Eigen::all, kept));
                 }
             }
 
-            if (arma::size(C) != arma::size(D)) {
+            if (C.rows() != D.rows() || C.cols() != D.cols()) {
                 io::Log::instance().write(
                     io::Logger::TERSE,
                     "warning",
@@ -107,23 +116,22 @@ namespace niedoida {
             return D;
         }
 
-        arma::uvec mo_symmetry(const core::System& system, const arma::mat& C)
+        Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> mo_symmetry(const core::System& system, const Eigen::MatrixXd& C)
         {
-            const arma::cube P = ao_projections(system);
+            const la::Tensor3 P = ao_projections(system);
 
-            const arma::mat SC = *system.basis_set.overlap_matrix * C;
+            const Eigen::MatrixXd SC = *system.basis_set.overlap_matrix * C;
 
-            arma::uvec irreps(C.n_cols);
+            Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> irreps(C.cols());
 
-            arma::cube projected_C(arma::size(P));
-            for (unsigned nu = 0; nu < P.n_slices; ++nu)
-                projected_C.slice(nu) = P.slice(nu) * C;
+            la::Tensor3 projected_C(P.dimensions());
+            for (unsigned nu = 0; nu < P.dimension(2); ++nu)
+                la::slice(projected_C, nu) = la::slice(P, nu) * C;
 
-            for (unsigned i = 0; i < C.n_cols; ++i) {
-                irreps(i) = arma::uword(-1);
-                for (unsigned nu = 0; nu < P.n_slices; ++nu) {
-                    if (std::abs(arma::dot(projected_C.slice(nu).col(i),
-                                           SC.col(i))) > 0.99) {
+            for (unsigned i = 0; i < C.cols(); ++i) {
+                irreps(i) = std::size_t(-1);
+                for (unsigned nu = 0; nu < P.dimension(2); ++nu) {
+                    if (std::abs((la::slice(projected_C, nu).col(i)).dot(SC.col(i))) > 0.99) {
                         irreps(i) = nu;
                         break;
                     }
@@ -134,13 +142,13 @@ namespace niedoida {
         }
 
         std::vector<std::string> mo_symmetry_labels(const core::System& system,
-                                                    const arma::mat& C)
+                                                    const Eigen::MatrixXd& C)
         {
-            const arma::uvec irreps = mo_symmetry(system, C);
+            const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> irreps = mo_symmetry(system, C);
             std::vector<std::string> labels(irreps.size(), "?");
 
-            for (unsigned i = 0; i < C.n_cols; ++i) {
-                if (irreps(i) != arma::uword(-1))
+            for (unsigned i = 0; i < C.cols(); ++i) {
+                if (irreps(i) != std::size_t(-1))
                     labels[i] = system.symmetry_info->finite_symmetry_group()
                                     .real_character_labels()[irreps(i)];
                 labels[i] = std::to_string(i + 1) + " - " + labels[i];
@@ -152,25 +160,25 @@ namespace niedoida {
             return labels;
         }
 
-        arma::uword state_symmetry(const arma::mat& rct,
-                                   const arma::uvec& cc_sizes,
-                                   const arma::vec& occ,
-                                   const arma::uvec& degeneracy,
-                                   const arma::uvec& mo_symmetry)
+        std::size_t state_symmetry(const Eigen::MatrixXd& rct,
+                                   const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
+                                   const Eigen::VectorXd& occ,
+                                   const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& degeneracy,
+                                   const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& mo_symmetry)
         {
-            arma::uvec ss(rct.n_rows, arma::fill::zeros);
+            Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> ss = Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>::Zero(rct.rows());
             ss(0) = 1;
 
-            for (unsigned i = 0, j = 0; j < degeneracy.n_rows; i += degeneracy(j++)) {
+            for (unsigned i = 0, j = 0; j < degeneracy.rows(); i += degeneracy(j++)) {
                 const unsigned d = degeneracy(j);
                 const unsigned n =
-                        static_cast<unsigned>(std::round(arma::sum(occ.rows(i, i + d - 1))));
+                        static_cast<unsigned>(std::round(occ.segment(i, d).sum()));
 
                 if (n == 0)
                     break;
 
                 for (unsigned k = 0; k < d; ++k)
-                    if (mo_symmetry(i + k) == arma::uword(-1))
+                    if (mo_symmetry(i + k) == std::size_t(-1))
                         return -1;
 
                 if (n == 2 * d)
@@ -181,9 +189,12 @@ namespace niedoida {
                         ss = irrep_product(rct, cc_sizes, ss, mo_symmetry(i + k));
             }
 
-            if (arma::sum(ss) > 1)
+            if (ss.sum() > 1)
                 return -1;
-            return arma::uvec(arma::find(ss))(0);
+            for (Eigen::Index k = 0; k < ss.size(); ++k)
+                if (ss(k) != 0)
+                    return k;
+            return -1;
         }
     }
 }

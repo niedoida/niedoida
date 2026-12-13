@@ -5,6 +5,9 @@
 #include<string>
 #include<el_stat_prop_kit/simple_system_adapter.hpp>
 #include<numeric>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 #define FORMAL_ARGUMENT_VALIDATOR_EQ(LHS, RHS) \
 if ( ! ((LHS) == (RHS)) ) {\
@@ -37,7 +40,7 @@ namespace el_stat_prop {
         return SystemAdapterBase::n_atoms();
     }
 
-    arma::vec3 SimpleSystemAdapter::atom_coords_std_frame(unsigned atom) const {
+    Eigen::Vector3d SimpleSystemAdapter::atom_coords_std_frame(unsigned atom) const {
         if (auto ptr = m_atom_coords_std_frame) {
             check_out_of_range(atom);
             return ptr->col(atom);
@@ -52,7 +55,7 @@ namespace el_stat_prop {
         return SystemAdapterBase::n_basis();
     }
 
-    arma::span SimpleSystemAdapter::atomic_basis_span(unsigned atom) const {
+    la::Span SimpleSystemAdapter::atomic_basis_span(unsigned atom) const {
         if (auto ptr = m_atomic_basis_span) {
             check_out_of_range(atom);
             return (*ptr)[atom];
@@ -60,28 +63,28 @@ namespace el_stat_prop {
         return SystemAdapterBase::atomic_basis_span(atom);
     }
 
-    arma::mat33 SimpleSystemAdapter::rotation_to_std_frame() const {
+    Eigen::Matrix3d SimpleSystemAdapter::rotation_to_std_frame() const {
         if (auto ptr = m_rotation_to_std_frame)
             return *ptr;
         // throw not-supported:
         return SystemAdapterBase::rotation_to_std_frame();
     }
 
-    arma::vec3 SimpleSystemAdapter::translation_to_std_frame() const {
+    Eigen::Vector3d SimpleSystemAdapter::translation_to_std_frame() const {
         if (auto ptr = m_translation_to_std_frame)
             return *ptr;
         // throw not-supported:
         return SystemAdapterBase::translation_to_std_frame();
     }
 
-    arma::mat SimpleSystemAdapter::overlap_matrix() const {
+    Eigen::MatrixXd SimpleSystemAdapter::overlap_matrix() const {
         if (auto ptr = m_overlap_matrix)
             return *ptr;
         // throw not-supported:
         return SystemAdapterBase::overlap_matrix();
     }
 
-    arma::mat SimpleSystemAdapter::r_std_oritent_matrix(
+    Eigen::MatrixXd SimpleSystemAdapter::r_std_oritent_matrix(
             Direction direction) const {
         if (auto ptr = m_r_std_oritent_matrices.at(int(direction)))
             return *ptr;
@@ -89,7 +92,7 @@ namespace el_stat_prop {
         return SystemAdapterBase::r_std_oritent_matrix(direction);
     }
 
-    arma::mat SimpleSystemAdapter::rr_std_oritent_matrix(
+    Eigen::MatrixXd SimpleSystemAdapter::rr_std_oritent_matrix(
             Direction direction1, Direction direction2) const {
         if (auto ptr = m_rr_std_oritent_matrices.at(int(direction1), int(direction2)))
             return *ptr;
@@ -108,7 +111,7 @@ namespace el_stat_prop {
         return SystemAdapterBase::nuclei_charge(atom);
     }
 
-    arma::mat SimpleSystemAdapter::density_operator(int spin) const {
+    Eigen::MatrixXd SimpleSystemAdapter::density_operator(int spin) const {
         if (auto ptr = m_density_operators)
             switch (spin) {
                 case 0:
@@ -129,10 +132,10 @@ namespace el_stat_prop {
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_atom_coords_std_frame(const arma::mat & atom_coords_std_frame) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(atom_coords_std_frame.n_rows, 3);
-        FORMAL_ARGUMENT_VALIDATOR_EQ(atom_coords_std_frame.n_cols, n_atoms());
-        m_atom_coords_std_frame = std::make_shared<arma::mat>(atom_coords_std_frame);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_atom_coords_std_frame(const Eigen::MatrixXd & atom_coords_std_frame) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(atom_coords_std_frame.rows(), 3);
+        FORMAL_ARGUMENT_VALIDATOR_EQ(atom_coords_std_frame.cols(), n_atoms());
+        m_atom_coords_std_frame = std::make_shared<Eigen::MatrixXd>(atom_coords_std_frame);
         return *this;
     }
 
@@ -145,113 +148,113 @@ namespace el_stat_prop {
         FORMAL_ARGUMENT_VALIDATOR_EQ(atomic_basis_sizes.size(), n_atoms());
         FORMAL_ARGUMENT_VALIDATOR_EQ(std::accumulate(atomic_basis_sizes.begin(), atomic_basis_sizes.end(), 0u), n_basis());
         // variables: range_begin and range_end are in inclusive-exclusive stl-like convention.
-        m_atomic_basis_span = std::make_shared<std::vector < arma::span >> ();
+        m_atomic_basis_span = std::make_shared<std::vector < la::Span >> ();
         m_atomic_basis_span->reserve(n_atoms());
         unsigned range_end = 0;
         for (unsigned atom = 0; atom < n_atoms(); ++atom) {
             unsigned range_begin = range_end;
             range_end = range_end + atomic_basis_sizes[atom];
-            arma::span span(range_begin, range_end - 1);
+            const la::Span span = Eigen::seq(Eigen::Index(range_begin), Eigen::Index(range_end) - 1);
             m_atomic_basis_span->push_back(span);
         }
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_rotation_to_std_frame(const arma::mat33& rotation_to_std_frame) {
-        m_rotation_to_std_frame = std::make_shared<arma::mat33>(rotation_to_std_frame);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_rotation_to_std_frame(const Eigen::Matrix3d& rotation_to_std_frame) {
+        m_rotation_to_std_frame = std::make_shared<Eigen::Matrix3d>(rotation_to_std_frame);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_translation_to_std_frame(const arma::vec3& translation_to_std_frame) {
-        m_translation_to_std_frame = std::make_shared<arma::vec3>(translation_to_std_frame);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_translation_to_std_frame(const Eigen::Vector3d& translation_to_std_frame) {
+        m_translation_to_std_frame = std::make_shared<Eigen::Vector3d>(translation_to_std_frame);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_overlap_matrix(const arma::mat& overlap_matrix) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(overlap_matrix.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(overlap_matrix.n_cols, n_basis());
-        m_overlap_matrix = std::make_shared<arma::mat>(overlap_matrix);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_overlap_matrix(const Eigen::MatrixXd& overlap_matrix) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(overlap_matrix.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(overlap_matrix.cols(), n_basis());
+        m_overlap_matrix = std::make_shared<Eigen::MatrixXd>(overlap_matrix);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_x_std_oritent_matrix(const arma::mat& x_std_oritent_matrix) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(x_std_oritent_matrix.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(x_std_oritent_matrix.n_cols, n_basis());
-        m_r_std_oritent_matrices(0) = std::make_shared<arma::mat> (x_std_oritent_matrix);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_x_std_oritent_matrix(const Eigen::MatrixXd& x_std_oritent_matrix) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(x_std_oritent_matrix.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(x_std_oritent_matrix.cols(), n_basis());
+        m_r_std_oritent_matrices(0) = std::make_shared<Eigen::MatrixXd> (x_std_oritent_matrix);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_y_std_oritent_matrix(const arma::mat& y_std_oritent_matrix) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(y_std_oritent_matrix.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(y_std_oritent_matrix.n_cols, n_basis());
-        m_r_std_oritent_matrices(1) = std::make_shared<arma::mat> (y_std_oritent_matrix);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_y_std_oritent_matrix(const Eigen::MatrixXd& y_std_oritent_matrix) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(y_std_oritent_matrix.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(y_std_oritent_matrix.cols(), n_basis());
+        m_r_std_oritent_matrices(1) = std::make_shared<Eigen::MatrixXd> (y_std_oritent_matrix);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_z_std_oritent_matrix(const arma::mat& z_std_oritent_matrix) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(z_std_oritent_matrix.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(z_std_oritent_matrix.n_cols, n_basis());
-        m_r_std_oritent_matrices(2) = std::make_shared<arma::mat> (z_std_oritent_matrix);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_z_std_oritent_matrix(const Eigen::MatrixXd& z_std_oritent_matrix) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(z_std_oritent_matrix.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(z_std_oritent_matrix.cols(), n_basis());
+        m_r_std_oritent_matrices(2) = std::make_shared<Eigen::MatrixXd> (z_std_oritent_matrix);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_xx_std_oritent_matrix(const arma::mat& xx_std_oritent_matrix) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(xx_std_oritent_matrix.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(xx_std_oritent_matrix.n_cols, n_basis());
-        m_rr_std_oritent_matrices(0, 0) = std::make_shared<arma::mat>(xx_std_oritent_matrix);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_xx_std_oritent_matrix(const Eigen::MatrixXd& xx_std_oritent_matrix) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(xx_std_oritent_matrix.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(xx_std_oritent_matrix.cols(), n_basis());
+        m_rr_std_oritent_matrices(0, 0) = std::make_shared<Eigen::MatrixXd>(xx_std_oritent_matrix);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_xy_std_oritent_matrix(const arma::mat& xy_std_oritent_matrix) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(xy_std_oritent_matrix.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(xy_std_oritent_matrix.n_cols, n_basis());
-        m_rr_std_oritent_matrices(0, 1) = std::make_shared<arma::mat>(xy_std_oritent_matrix);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_xy_std_oritent_matrix(const Eigen::MatrixXd& xy_std_oritent_matrix) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(xy_std_oritent_matrix.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(xy_std_oritent_matrix.cols(), n_basis());
+        m_rr_std_oritent_matrices(0, 1) = std::make_shared<Eigen::MatrixXd>(xy_std_oritent_matrix);
         m_rr_std_oritent_matrices(1, 0) = m_rr_std_oritent_matrices(0, 1);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_xz_std_oritent_matrix(const arma::mat& xz_std_oritent_matrix) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(xz_std_oritent_matrix.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(xz_std_oritent_matrix.n_cols, n_basis());
-        m_rr_std_oritent_matrices(0, 2) = std::make_shared<arma::mat>(xz_std_oritent_matrix);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_xz_std_oritent_matrix(const Eigen::MatrixXd& xz_std_oritent_matrix) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(xz_std_oritent_matrix.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(xz_std_oritent_matrix.cols(), n_basis());
+        m_rr_std_oritent_matrices(0, 2) = std::make_shared<Eigen::MatrixXd>(xz_std_oritent_matrix);
         m_rr_std_oritent_matrices(2, 0) = m_rr_std_oritent_matrices(0, 2);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_yy_std_oritent_matrix(const arma::mat& yy_std_oritent_matrix) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(yy_std_oritent_matrix.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(yy_std_oritent_matrix.n_cols, n_basis());
-        m_rr_std_oritent_matrices(1, 1) = std::make_shared<arma::mat>(yy_std_oritent_matrix);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_yy_std_oritent_matrix(const Eigen::MatrixXd& yy_std_oritent_matrix) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(yy_std_oritent_matrix.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(yy_std_oritent_matrix.cols(), n_basis());
+        m_rr_std_oritent_matrices(1, 1) = std::make_shared<Eigen::MatrixXd>(yy_std_oritent_matrix);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_yz_std_oritent_matrix(const arma::mat& yz_std_oritent_matrix) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(yz_std_oritent_matrix.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(yz_std_oritent_matrix.n_cols, n_basis());
-        m_rr_std_oritent_matrices(1, 2) = std::make_shared<arma::mat>(yz_std_oritent_matrix);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_yz_std_oritent_matrix(const Eigen::MatrixXd& yz_std_oritent_matrix) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(yz_std_oritent_matrix.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(yz_std_oritent_matrix.cols(), n_basis());
+        m_rr_std_oritent_matrices(1, 2) = std::make_shared<Eigen::MatrixXd>(yz_std_oritent_matrix);
         m_rr_std_oritent_matrices(2, 1) = m_rr_std_oritent_matrices(1, 2);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_zz_std_oritent_matrix(const arma::mat& zz_std_oritent_matrix) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(zz_std_oritent_matrix.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(zz_std_oritent_matrix.n_cols, n_basis());
-        m_rr_std_oritent_matrices(2, 2) = std::make_shared<arma::mat>(zz_std_oritent_matrix);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_zz_std_oritent_matrix(const Eigen::MatrixXd& zz_std_oritent_matrix) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(zz_std_oritent_matrix.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(zz_std_oritent_matrix.cols(), n_basis());
+        m_rr_std_oritent_matrices(2, 2) = std::make_shared<Eigen::MatrixXd>(zz_std_oritent_matrix);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_nuclei_charges(const arma::vec& nuclei_charges) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(nuclei_charges.n_rows, n_atoms());
-        m_nuclei_charges = std::make_shared<arma::vec>(nuclei_charges);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_nuclei_charges(const Eigen::VectorXd& nuclei_charges) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(nuclei_charges.rows(), n_atoms());
+        m_nuclei_charges = std::make_shared<Eigen::VectorXd>(nuclei_charges);
         return *this;
     }
 
-    SimpleSystemAdapter& SimpleSystemAdapter::set_density_operators(const arma::mat& density_operator_alpha, const arma::mat& density_operator_beta) {
-        FORMAL_ARGUMENT_VALIDATOR_EQ(density_operator_alpha.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(density_operator_alpha.n_cols, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(density_operator_beta.n_rows, n_basis());
-        FORMAL_ARGUMENT_VALIDATOR_EQ(density_operator_beta.n_cols, n_basis());
-        m_density_operators = std::make_shared<std::pair < arma::mat, arma::mat >> (density_operator_alpha, density_operator_beta);
+    SimpleSystemAdapter& SimpleSystemAdapter::set_density_operators(const Eigen::MatrixXd& density_operator_alpha, const Eigen::MatrixXd& density_operator_beta) {
+        FORMAL_ARGUMENT_VALIDATOR_EQ(density_operator_alpha.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(density_operator_alpha.cols(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(density_operator_beta.rows(), n_basis());
+        FORMAL_ARGUMENT_VALIDATOR_EQ(density_operator_beta.cols(), n_basis());
+        m_density_operators = std::make_shared<std::pair < Eigen::MatrixXd, Eigen::MatrixXd >> (density_operator_alpha, density_operator_beta);
         return *this;
     }
 

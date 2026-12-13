@@ -20,6 +20,9 @@
 #include "misc/mpi_utils.hpp"
 
 #include <ext/numeric>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
     const double threshold = 1e-10;
@@ -44,14 +47,11 @@ XCKernelGenerator::XCKernelGenerator(
     m_max_cache_size(max_cache_size),
     m_cache_size(0)
 {
-    m_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)] = arma::zeros<arma::mat>(
-        m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+    m_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-    m_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)] = arma::zeros<arma::mat>(
-        m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+    m_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-    m_xc_ints[_index(SPIN_BETA, SPIN_BETA)] = arma::zeros<arma::mat>(
-        m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+    m_xc_ints[_index(SPIN_BETA, SPIN_BETA)] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
     m_overlap_buf[0].reset(new double[(m_bs_info.m_no_contractions *
                                        (m_bs_info.m_no_contractions + 1)) /
@@ -75,14 +75,11 @@ XCKernelGenerator::XCKernelGenerator(
     m_max_cache_size(max_cache_size),
     m_cache_size(0)
 {
-    m_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)] = arma::zeros<arma::mat>(
-        m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+    m_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-    m_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)] = arma::zeros<arma::mat>(
-        m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+    m_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-    m_xc_ints[_index(SPIN_BETA, SPIN_BETA)] = arma::zeros<arma::mat>(
-        m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+    m_xc_ints[_index(SPIN_BETA, SPIN_BETA)] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
     const std::size_t n =
         (m_bs_info.m_no_contractions * (m_bs_info.m_no_contractions + 1)) / 2;
@@ -91,10 +88,10 @@ XCKernelGenerator::XCKernelGenerator(
         m_overlap_buf[i].reset(new double[n]);
 }
 
-void XCKernelGenerator::set_density_matrix(const arma::mat& P_alpha,
-                                           const arma::mat& P_beta,
-                                           const arma::mat& fake_P_alpha,
-                                           const arma::mat& fake_P_beta)
+void XCKernelGenerator::set_density_matrix(const Eigen::MatrixXd& P_alpha,
+                                           const Eigen::MatrixXd& P_beta,
+                                           const Eigen::MatrixXd& fake_P_alpha,
+                                           const Eigen::MatrixXd& fake_P_beta)
 {
     Logger::Section section(Log::instance(), "grid integration");
 
@@ -111,7 +108,7 @@ void XCKernelGenerator::set_density_matrix(const arma::mat& P_alpha,
     // Note: I assume that no matter how the expression is actually
     // calculated, difference between _exactly_ the same matrices should
     // give _exactly_ 0. Fingers crossed...
-    const bool unpolarized = norm(P_alpha - P_beta, "inf") == 0;
+    const bool unpolarized = la::norm_inf(P_alpha - P_beta) == 0;
 
     if (unpolarized)
         update_unpolarized();
@@ -134,11 +131,9 @@ void XCKernelGenerator::set_density_matrix(const arma::mat& P_alpha,
 
 void XCKernelGenerator::update_polarized()
 {
-    m_xc_ints[SPIN_ALPHA] = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                                   m_bs_info.m_no_contractions);
+    m_xc_ints[SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-    m_xc_ints[SPIN_BETA] = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                                  m_bs_info.m_no_contractions);
+    m_xc_ints[SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
     {
         std::unique_ptr<Dispatcher> d(dispatcher(m_grid->no_blocks()));
@@ -156,11 +151,9 @@ void XCKernelGenerator::update_polarized()
 
 void XCKernelGenerator::update_unpolarized()
 {
-    m_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)] = arma::zeros<arma::mat>(
-        m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+    m_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-    m_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)] = arma::zeros<arma::mat>(
-        m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+    m_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
     {
         std::unique_ptr<Dispatcher> d(dispatcher(m_grid->no_blocks()));
@@ -262,9 +255,9 @@ void XCKernelGenerator::update_block_polarized(std::size_t b)
     }
 
     m_block_xc_ints[SPIN_ALPHA] =
-        arma::zeros<arma::mat>(no_block_contractions, no_block_contractions);
+        Eigen::MatrixXd::Zero(no_block_contractions, no_block_contractions);
     m_block_xc_ints[SPIN_BETA] =
-        arma::zeros<arma::mat>(no_block_contractions, no_block_contractions);
+        Eigen::MatrixXd::Zero(no_block_contractions, no_block_contractions);
 
     // retrieve AO data
     std::shared_ptr<const BlockAOData> data = get_block_data(b, block);
@@ -320,10 +313,10 @@ void XCKernelGenerator::update_block_unpolarized(std::size_t b)
     }
 
     m_block_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)] =
-        arma::zeros<arma::mat>(no_block_contractions, no_block_contractions);
+        Eigen::MatrixXd::Zero(no_block_contractions, no_block_contractions);
 
     m_block_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)] =
-        arma::zeros<arma::mat>(no_block_contractions, no_block_contractions);
+        Eigen::MatrixXd::Zero(no_block_contractions, no_block_contractions);
 
     // retrieve AO data
     std::shared_ptr<const BlockAOData> data = get_block_data(b, block);
@@ -646,8 +639,8 @@ void XCKernelGenerator::sandwich_lda_polarized(
     if (data.max_value < cutoff)
         return;
 
-    arma::mat& xc_ints_alpha = m_block_xc_ints[SPIN_ALPHA];
-    arma::mat& xc_ints_beta = m_block_xc_ints[SPIN_BETA];
+    Eigen::MatrixXd& xc_ints_alpha = m_block_xc_ints[SPIN_ALPHA];
+    Eigen::MatrixXd& xc_ints_beta = m_block_xc_ints[SPIN_BETA];
 
     const std::size_t* NIEDOIDA_RESTRICT const indices = m_block_indices.get();
 
@@ -684,8 +677,8 @@ void XCKernelGenerator::sandwich_lda_unpolarized(
     if (data.max_value < cutoff)
         return;
 
-    arma::mat& xc_ints_aa = m_block_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)];
-    arma::mat& xc_ints_ab = m_block_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)];
+    Eigen::MatrixXd& xc_ints_aa = m_block_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)];
+    Eigen::MatrixXd& xc_ints_ab = m_block_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)];
 
     const std::size_t* NIEDOIDA_RESTRICT const indices = m_block_indices.get();
 
@@ -724,8 +717,8 @@ void XCKernelGenerator::sandwich_gga_polarized(
     if (data.max_value < cutoff)
         return;
 
-    arma::mat& xc_ints_alpha = m_block_xc_ints[SPIN_ALPHA];
-    arma::mat& xc_ints_beta = m_block_xc_ints[SPIN_BETA];
+    Eigen::MatrixXd& xc_ints_alpha = m_block_xc_ints[SPIN_ALPHA];
+    Eigen::MatrixXd& xc_ints_beta = m_block_xc_ints[SPIN_BETA];
 
     const std::size_t* NIEDOIDA_RESTRICT const indices = m_block_indices.get();
 
@@ -890,8 +883,8 @@ void XCKernelGenerator::sandwich_gga_unpolarized(
     if (data.max_value < cutoff)
         return;
 
-    arma::mat& xc_ints_aa = m_block_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)];
-    arma::mat& xc_ints_ab = m_block_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)];
+    Eigen::MatrixXd& xc_ints_aa = m_block_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)];
+    Eigen::MatrixXd& xc_ints_ab = m_block_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)];
 
     const std::size_t* NIEDOIDA_RESTRICT const indices = m_block_indices.get();
 
@@ -954,13 +947,13 @@ void XCKernelGenerator::reduce_polarized()
     const std::size_t n =
         m_bs_info.m_no_contractions * m_bs_info.m_no_contractions;
 
-    arma::mat tmp = m_xc_ints[SPIN_ALPHA];
+    Eigen::MatrixXd tmp = m_xc_ints[SPIN_ALPHA];
     MPI::COMM_WORLD.Allreduce(
-        tmp.memptr(), m_xc_ints[SPIN_ALPHA].memptr(), n, MPI::DOUBLE, MPI::SUM);
+        tmp.data(), m_xc_ints[SPIN_ALPHA].data(), n, MPI::DOUBLE, MPI::SUM);
 
     tmp = m_xc_ints[SPIN_BETA];
     MPI::COMM_WORLD.Allreduce(
-        tmp.memptr(), m_xc_ints[SPIN_BETA].memptr(), n, MPI::DOUBLE, MPI::SUM);
+        tmp.data(), m_xc_ints[SPIN_BETA].data(), n, MPI::DOUBLE, MPI::SUM);
 
     const double partial_density_integral = m_density_integral;
     MPI::COMM_WORLD.Allreduce(&partial_density_integral,
@@ -983,17 +976,17 @@ void XCKernelGenerator::reduce_unpolarized()
     const std::size_t n =
         m_bs_info.m_no_contractions * m_bs_info.m_no_contractions;
 
-    arma::mat tmp = m_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)];
+    Eigen::MatrixXd tmp = m_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)];
     MPI::COMM_WORLD.Allreduce(
-        tmp.memptr(),
-        m_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)].memptr(),
+        tmp.data(),
+        m_xc_ints[_index(SPIN_ALPHA, SPIN_ALPHA)].data(),
         n,
         MPI::DOUBLE,
         MPI::SUM);
 
     tmp = m_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)];
-    MPI::COMM_WORLD.Allreduce(tmp.memptr(),
-                              m_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)].memptr(),
+    MPI::COMM_WORLD.Allreduce(tmp.data(),
+                              m_xc_ints[_index(SPIN_ALPHA, SPIN_BETA)].data(),
                               n,
                               MPI::DOUBLE,
                               MPI::SUM);
@@ -1014,7 +1007,7 @@ void XCKernelGenerator::reduce_unpolarized()
         &t, &m_block_ao_data_cache_misses, 1, MPI::UNSIGNED_LONG, MPI::SUM);
 }
 
-const arma::mat& XCKernelGenerator::integrals(Spin s1, Spin s2) const
+const Eigen::MatrixXd& XCKernelGenerator::integrals(Spin s1, Spin s2) const
 {
     return m_xc_ints[_index(s1, s2)];
 }

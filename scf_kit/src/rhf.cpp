@@ -25,16 +25,14 @@ namespace niedoida {
             m_h(*(s->basis_set.kinetic_matrix) +
                 *(s->external_potential_matrix)),
             m_occ(std::move(occupations)),
-            m_P(s->basis_set.real_size(),
-                s->basis_set.real_size(),
-                arma::fill::zeros),
-            m_prev_P(s->basis_set.real_size(), s->basis_set.real_size()),
+            m_P(Eigen::MatrixXd::Zero(s->basis_set.real_size(), s->basis_set.real_size())),
+            m_prev_P(Eigen::MatrixXd::Zero(s->basis_set.real_size(), s->basis_set.real_size())),
             m_E(0),
             // hack to let converged() work before the first iteration
             m_prev_E(energy_threshold + 1),
             m_energy_threshold(energy_threshold),
             m_density_threshold(density_threshold),
-            m_epsilons(s->basis_set.real_size(), arma::fill::zeros),
+            m_epsilons(Eigen::VectorXd::Zero(s->basis_set.real_size())),
             m_system(s),
             m_fock_matrix_generator(std::move(fock_matrix_generator)),
             m_diagonalize_fock_matrix(std::move(diagonalize_fock_matrix)),
@@ -51,8 +49,8 @@ namespace niedoida {
             m_F = m_h + m_g;
         }
 
-        void RHF::set_initial_density_matrix(const arma::mat& P_alpha,
-                                             const arma::mat& P_beta)
+        void RHF::set_initial_density_matrix(const Eigen::MatrixXd& P_alpha,
+                                             const Eigen::MatrixXd& P_beta)
         {
             assert(m_first_iteration);
 
@@ -101,7 +99,7 @@ namespace niedoida {
             m_P = scf::density_matrix(m_C, m_n);
 
             const bool incremental =
-                allow_incremental && arma::norm(m_P - m_prev_P, "fro") < 0.1;
+                allow_incremental && (m_P - m_prev_P).norm() < 0.1;
 
             if (incremental)
                 m_no_incremental += 1;
@@ -129,9 +127,9 @@ namespace niedoida {
             bool energy_converged =
                 std::abs(m_E - m_prev_E) < m_energy_threshold;
 
-            const std::size_t n = m_P.n_rows;
+            const std::size_t n = m_P.rows();
 
-            const double norm_f_P = arma::norm(m_P - m_prev_P, "fro");
+            const double norm_f_P = (m_P - m_prev_P).norm();
             const double norm_rms_P = norm_f_P / (n * n);
 
             double norm_max_P = 0;

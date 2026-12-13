@@ -9,21 +9,21 @@
 
 namespace niedoida {
     namespace core {
-        arma::uvec mo_degeneracy(const core::System& system,
-                                 const arma::vec& energies,
+        Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> mo_degeneracy(const core::System& system,
+                                 const Eigen::VectorXd& energies,
                                  const double eps = 1e-6);
-        arma::mat symmetrize_mo(const core::System& system,
-                                const arma::vec& energies,
-                                const arma::mat& C,
+        Eigen::MatrixXd symmetrize_mo(const core::System& system,
+                                const Eigen::VectorXd& energies,
+                                const Eigen::MatrixXd& C,
                                 const double eps = 1e-6);
-        arma::uvec mo_symmetry(const core::System& system, const arma::mat& C);
+        Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> mo_symmetry(const core::System& system, const Eigen::MatrixXd& C);
         std::vector<std::string> mo_symmetry_labels(const core::System& system,
-                                                    const arma::mat& C);
-        arma::uword state_symmetry(const arma::mat& rct,
-                                   const arma::uvec& cc_sizes,
-                                   const arma::vec& occ,
-                                   const arma::uvec& degeneracy,
-                                   const arma::uvec& mo_symmetry);
+                                                    const Eigen::MatrixXd& C);
+        std::size_t state_symmetry(const Eigen::MatrixXd& rct,
+                                   const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
+                                   const Eigen::VectorXd& occ,
+                                   const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& degeneracy,
+                                   const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& mo_symmetry);
     }
 }
 

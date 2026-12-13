@@ -11,7 +11,7 @@
 
 namespace niedoida {
     namespace symmetry {
-        arma::mat33 rotation_matrix(const boost::math::quaternion<double>& q)
+        Eigen::Matrix3d rotation_matrix(const boost::math::quaternion<double>& q)
         {
             const double a = q.R_component_1();
             const double b = q.R_component_2();
@@ -33,7 +33,7 @@ namespace niedoida {
 
             assert(norm > std::numeric_limits<double>::epsilon());
 
-            return {{(aa + bb - cc - dd) / norm,
+            return Eigen::Matrix3d{{(aa + bb - cc - dd) / norm,
                     2 * (-ad + bc) / norm,
                     2 * (ac + bd) / norm},
                     {2 * (ad + bc) / norm,
@@ -44,7 +44,7 @@ namespace niedoida {
                     (aa - bb - cc + dd) / norm}};
         }
 
-        arma::mat33 rotation_matrix(const int n, const arma::vec& vec)
+        Eigen::Matrix3d rotation_matrix(const int n, const Eigen::VectorXd& vec)
         {
             using namespace std::numbers;
 
@@ -52,7 +52,7 @@ namespace niedoida {
 
             const double sin_angle_2 = std::sin(0.5 * angle);
             const double cos_angle_2 = std::cos(0.5 * angle);
-            const arma::vec t = sin_angle_2 * normalise(vec, 2);
+            const Eigen::VectorXd t = sin_angle_2 * vec.normalized();
 
             const boost::math::quaternion<double> q(
                 cos_angle_2, t(0), t(1), t(2));
@@ -65,7 +65,7 @@ namespace niedoida {
             const double angle_C2 = pi;
             const double sin_C2 = std::sin(0.5 * angle_C2);
             const double cos_C2 = std::cos(0.5 * angle_C2);
-            const arma::vec t_C2 = sin_C2 * normalise(vec, 2);
+            const Eigen::VectorXd t_C2 = sin_C2 * vec.normalized();
             const boost::math::quaternion<double> q_C2(
                 cos_C2, t_C2(0), t_C2(1), t_C2(2));
             return -rotation_matrix(q_C2 * q);

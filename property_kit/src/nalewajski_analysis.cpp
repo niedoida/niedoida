@@ -7,18 +7,21 @@
 
 #include <algorithm>
 #include <cassert>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace property {
         NalewajskiAnalysis::FragmentConfig::OccGenerator::OccGenerator(
-            unsigned n, unsigned k, arma::vec& v) :
+            unsigned n, unsigned k, Eigen::VectorXd& v) :
             ptr(0)
         {
             make_reset(n, k, v);
         }
 
         void NalewajskiAnalysis::FragmentConfig::OccGenerator::reset(
-            unsigned n, unsigned k, arma::vec& v)
+            unsigned n, unsigned k, Eigen::VectorXd& v)
         {
             if (ptr)
                 delete ptr;
@@ -26,10 +29,10 @@ namespace niedoida {
         }
 
         void NalewajskiAnalysis::FragmentConfig::OccGenerator::make_reset(
-            unsigned n, unsigned k, arma::vec& v)
+            unsigned n, unsigned k, Eigen::VectorXd& v)
         {
             is_next = (k <= n);
-            v = arma::zeros<arma::vec>(n);
+            v = Eigen::VectorXd::Zero(n);
             r0 = v.begin();
             r1 = v.end();
             c = 0;
@@ -87,7 +90,7 @@ namespace niedoida {
         // FragmentConfig for NalewajskiAnalysis implementation
 
         NalewajskiAnalysis::FragmentConfig::FragmentConfig(
-            const arma::mat& C1,
+            const Eigen::MatrixXd& C1,
             unsigned _no_core_states,
             unsigned _no_deg_states,
             unsigned _no_deg_electrons) :
@@ -95,13 +98,13 @@ namespace niedoida {
             no_deg_electrons(_no_deg_electrons),
             no_deg_states(_no_deg_states),
             C(C1),
-            P_core(C1.n_rows, C1.n_rows, arma::fill::zeros),
+            P_core(Eigen::MatrixXd::Zero(C1.rows(), C1.rows())),
             no_more_conf(false)
         {
             // generate core part of density matrices which are
             // common for all configurations and the same for alpha and beta
             // spins
-            const unsigned n = C.n_rows;
+            const unsigned n = C.rows();
 
             for (std::size_t i = 0; i < no_core_states; ++i)
                 for (std::size_t k = 0; k < n; ++k)
@@ -114,7 +117,7 @@ namespace niedoida {
             if (no_deg_electrons <= no_deg_states) { // only alpha electrons
                 occ_generator = std::unique_ptr<OccGenerator>(new OccGenerator(
                     no_deg_states, no_deg_electrons, occ_deg_alpha));
-                occ_deg_beta = arma::zeros<arma::vec>(no_deg_states);
+                occ_deg_beta = Eigen::VectorXd::Zero(no_deg_states);
             } else { // alpha (whole shell) and beta electrons
                 occ_deg_alpha.resize(no_deg_states);
                 std::fill(occ_deg_alpha.begin(), occ_deg_alpha.end(), 1.0);
@@ -127,7 +130,7 @@ namespace niedoida {
 
         bool NalewajskiAnalysis::FragmentConfig::next_config()
         {
-            const std::size_t n = C.n_rows;
+            const std::size_t n = C.rows();
             if (occ_generator->next()) {
                 // (occ_deg_alpha or occ_deg_beta was implicitly changed by
                 // ->next()!)
@@ -163,20 +166,20 @@ namespace niedoida {
 
         // NalewajskiAnalysis implementation
         NalewajskiAnalysis::NalewajskiAnalysis(
-            const arma::mat& P_alpha,
-            const arma::mat& P_beta,
-            const arma::mat& S,
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            const Eigen::MatrixXd& S,
             const std::vector<std::size_t>& first_orbital_in_fragment,
             const std::vector<std::size_t>& no_orbitals_in_fragment,
             const std::vector<std::size_t>& no_core_states_in_fragment,
             const std::vector<std::size_t>& no_deg_states_in_fragment,
             const std::vector<std::size_t>& no_deg_electrons_in_fragment,
-            const arma::mat& fo_coefficients)
+            const Eigen::MatrixXd& fo_coefficients)
         {
-            assert(P_alpha.n_rows == P_beta.n_rows);
-            assert(P_alpha.n_rows == S.n_rows);
-            assert(fo_coefficients.n_rows == fo_coefficients.n_rows);
-            assert(fo_coefficients.n_rows == P_alpha.n_rows);
+            assert(P_alpha.rows() == P_beta.rows());
+            assert(P_alpha.rows() == S.rows());
+            assert(fo_coefficients.rows() == fo_coefficients.rows());
+            assert(fo_coefficients.rows() == P_alpha.rows());
             assert(first_orbital_in_fragment.size() ==
                    no_orbitals_in_fragment.size());
             assert(no_orbitals_in_fragment.size() ==
@@ -187,36 +190,36 @@ namespace niedoida {
                    no_deg_electrons_in_fragment.size());
 
             // transform density matrices of molecule do orthogonalized AO basis
-            const arma::mat S12 = arma::sqrtmat_sympd(S);
-            arma::mat P1_alpha = S12 * P_alpha * S12;
-            arma::mat P1_beta = S12 * P_beta * S12;
+            const Eigen::MatrixXd S12 = la::sqrtmat_sympd(S);
+            Eigen::MatrixXd P1_alpha = S12 * P_alpha * S12;
+            Eigen::MatrixXd P1_beta = S12 * P_beta * S12;
 
             const std::size_t no_fragments = first_orbital_in_fragment.size();
 
             // *** Compute average intra-fragment contributions ***
 
-            v_c_a = arma::zeros<arma::vec>(no_fragments);
-            v_i_a = arma::zeros<arma::vec>(no_fragments);
+            v_c_a = Eigen::VectorXd::Zero(no_fragments);
+            v_i_a = Eigen::VectorXd::Zero(no_fragments);
 
             for (std::size_t a = 0; a < no_fragments; ++a) {
 
-                arma::span r(first_orbital_in_fragment[a],
+                auto r = Eigen::seq(first_orbital_in_fragment[a],
                              first_orbital_in_fragment[a] +
                                  no_orbitals_in_fragment[a] - 1);
 
-                const arma::mat P1f_alpha = P1_alpha.submat(r, r);
-                const arma::mat P1f_beta = P1_beta.submat(r, r);
+                const Eigen::MatrixXd P1f_alpha = P1_alpha(r, r);
+                const Eigen::MatrixXd P1f_beta = P1_beta(r, r);
 
                 // start fragment configurations generator
-                FragmentConfig fragment_config(fo_coefficients.submat(r, r),
+                FragmentConfig fragment_config(fo_coefficients(r, r),
                                                no_core_states_in_fragment[a],
                                                no_deg_states_in_fragment[a],
                                                no_deg_electrons_in_fragment[a]);
 
                 // go throught all configurations ...
                 while (fragment_config.next_config()) {
-                    const arma::mat S12 = arma::sqrtmat_sympd(S.submat(r, r));
-                    const arma::mat // transf. AO --> Lowd-AO at fragment
+                    const Eigen::MatrixXd S12 = la::sqrtmat_sympd(S(r, r));
+                    const Eigen::MatrixXd // transf. AO --> Lowd-AO at fragment
                         P0f_alpha =
                             S12 *
                             fragment_config.density_matrix(core::SPIN_ALPHA) *
@@ -244,7 +247,7 @@ namespace niedoida {
 
             // *** compute inter-fragment contributions ***
 
-            v_ab = arma::zeros<arma::mat>(no_fragments, no_fragments);
+            v_ab = Eigen::MatrixXd::Zero(no_fragments, no_fragments);
             for (std::size_t a = 0; a < no_fragments; ++a) {
                 for (std::size_t b = 0; b < a; ++b) {
                     for (std::size_t i = first_orbital_in_fragment[a];
@@ -265,10 +268,10 @@ namespace niedoida {
                     }
                 }
             }
-            v_ab = symmatl(v_ab);
+            v_ab = la::symmatl(v_ab);
 
             // total interatomic valence
-            arma::vec total_ab(no_fragments, arma::fill::zeros);
+            Eigen::VectorXd total_ab = Eigen::VectorXd::Zero(no_fragments);
             for (std::size_t a = 0; a < no_fragments; ++a) {
                 for (std::size_t b = 0; b < no_fragments; ++b) {
                     if (a != b) {
@@ -278,7 +281,7 @@ namespace niedoida {
             }
 
             // bond orders
-            m_bond_orders = arma::zeros<arma::mat>(no_fragments, no_fragments);
+            m_bond_orders = Eigen::MatrixXd::Zero(no_fragments, no_fragments);
             for (std::size_t a = 0; a < no_fragments; ++a) {
                 for (std::size_t b = 0; b < a; ++b) {
                     m_bond_orders(a, b) =

@@ -30,8 +30,8 @@ namespace niedoida {
                 std::shared_ptr<const System> system,
                 std::shared_ptr<const PostHFQuasiTwoElectronIntegralEngineFactory> quasi_two_e_ie_factory,
                 std::shared_ptr<const PoissonTwoElectronIntegralEngineFactory> poisson_two_e_ie_factory,
-                const arma::mat& P,
-                const arma::mat& F,
+                const Eigen::MatrixXd& P,
+                const Eigen::MatrixXd& F,
                 unsigned long memory_pool,
                 const Quadrature& quadrature,
                 const double threshold,
@@ -59,8 +59,8 @@ namespace niedoida {
             unsigned m_n_poisson;
             unsigned m_n_poisson_shells;
             CholeskyLocalization m_cl;
-            arma::mat m_P;
-            arma::mat m_F;
+            Eigen::MatrixXd m_P;
+            Eigen::MatrixXd m_F;
 
             unsigned m_max_no_pair_requests;
             std::vector<QuasiTwoElectronIntegralEngine::PairRequest> m_pair_requests;
@@ -80,8 +80,8 @@ namespace niedoida {
             std::vector<std::pair<unsigned, unsigned> > m_permuted_pairs;
             std::vector<std::pair<unsigned, unsigned> > m_ia_pairs;
             std::vector<std::pair<unsigned, unsigned> > m_permuted_ia_pairs;
-            arma::vec m_max_J_shells;
-            arma::vec m_aux_factors;
+            Eigen::VectorXd m_max_J_shells;
+            Eigen::VectorXd m_aux_factors;
 
             std::vector<std::size_t> m_aux_ranks;
             std::vector<std::size_t> m_n2_ranks;
@@ -101,11 +101,11 @@ namespace niedoida {
             BlockedSparseMatrix<double, MP2_BS> m_Btrs;
 
 
-            arma::vec m_DG;
-            arma::vec m_DG_blocks;
-            arma::vec m_B_W_max;
+            Eigen::VectorXd m_DG;
+            Eigen::VectorXd m_DG_blocks;
+            Eigen::VectorXd m_B_W_max;
 
-            arma::mat m_L;
+            Eigen::MatrixXd m_L;
 
             void calc_J();
             void calc_J_aux();

@@ -6,6 +6,9 @@
 
 #include "scf_kit/scf_kit.hpp"
 #include "symmetry_kit/symmetry_kit.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -33,7 +36,7 @@ namespace niedoida {
                 std::shared_ptr<System>(new System);
 
             const Isotope& isotope = *system->atoms[atom_idx]->isotope;
-            const double coords[] = {0, 0, 0};
+            const Eigen::Vector3d coords = Eigen::Vector3d::Zero();
 
             // with just one atom
             atomic_system->atoms.push_back(new Atom(isotope, coords, ""));
@@ -96,7 +99,7 @@ namespace niedoida {
                                                     m_no_deg_states -
                                                     m_no_deg_electrons + 1;
 
-            arma::mat atomic_coords(3, 1, arma::fill::zeros);
+            Eigen::MatrixXd atomic_coords = Eigen::MatrixXd::Zero(3, 1);
             std::vector<unsigned> q(1, 1);
             atomic_system->symmetry_info.reset(
                 new niedoida::symmetry::SymmetryInfo(atomic_coords, q, 1e-8));
@@ -117,29 +120,29 @@ namespace niedoida {
                 ef_energy_factory->make(atomic_system);
 
             atomic_system->external_potential_matrix.reset(
-                new arma::mat(ef_potential->potential_matrix()));
+                new Eigen::MatrixXd(ef_potential->potential_matrix()));
             atomic_system->efield_energy.reset(new double(ef_energy->energy()));
             atomic_system->basis_set.overlap_matrix.reset(
-                new arma::mat(one_e_ie->overlap_matrix()));
+                new Eigen::MatrixXd(one_e_ie->overlap_matrix()));
             atomic_system->basis_set.kinetic_matrix.reset(
-                new arma::mat(one_e_ie->kinetic_matrix()));
+                new Eigen::MatrixXd(one_e_ie->kinetic_matrix()));
 
             atomic_system->basis_set.schwartz_estimator.reset(
                 new SchwartzEstimator(*atomic_system,
                                       *two_e_ie_factory->make(atomic_system)));
 
-            arma::mat fS(one_e_ie->overlap_matrix());
+            Eigen::MatrixXd fS(one_e_ie->overlap_matrix());
 
-            const std::size_t nn = fS.n_rows;
-            arma::vec lambda(nn);
-            arma::mat beta;
-            arma::eig_sym(lambda, beta, fS);
+            const std::size_t nn = fS.rows();
+            Eigen::VectorXd lambda = Eigen::VectorXd::Zero(nn);
+            Eigen::MatrixXd beta;
+            la::eig_sym(lambda, beta, fS);
             fS = beta;
 
             for (std::size_t i = 0; i < nn; i++)
                 fS.col(i) /= sqrt(lambda(i));
 
-            atomic_system->basis_set.the_basis.reset(new arma::mat(fS));
+            atomic_system->basis_set.the_basis.reset(new Eigen::MatrixXd(fS));
 
             // create fock matrix generator and convergence accelerator
             std::unique_ptr<FockMatrixGenerator> fock_matrix_generator =

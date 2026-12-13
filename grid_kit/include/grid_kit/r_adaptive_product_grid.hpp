@@ -42,7 +42,7 @@ namespace niedoida {
             std::size_t _max_radial_grid_size;
             std::size_t _max_spherical_grid_size;
 
-            const arma::mat _density_matrix;
+            const Eigen::MatrixXd _density_matrix;
             std::unique_ptr<double[]> _overlap_buf;
 
             mutable const PartitionFunction* _pf;

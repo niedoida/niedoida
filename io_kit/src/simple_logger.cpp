@@ -109,9 +109,9 @@ namespace niedoida {
                 << "\n";
         }
 
-        void SimpleLogger::write(VerbosityLevel vl,
-                                 const std::string& element_name,
-                                 const arma::vec& vec,
+        void SimpleLogger::write_vector(VerbosityLevel vl,
+                                        const std::string& element_name,
+                                        const Eigen::VectorXd& vec,
                                  const VectorFormatInfo& format)
         {
             if (vl > _vl)
@@ -187,9 +187,9 @@ namespace niedoida {
             }
         }
 
-        void SimpleLogger::write(VerbosityLevel vl,
-                                 const std::string& element_name,
-                                 const arma::mat& matrix,
+        void SimpleLogger::write_matrix(VerbosityLevel vl,
+                                        const std::string& element_name,
+                                        const Eigen::MatrixXd& matrix,
                                  const MatrixFormatInfo& format)
         {
             if (vl > _vl)
@@ -197,8 +197,8 @@ namespace niedoida {
 
             const unsigned row_width = 70;
 
-            const unsigned no_rows = matrix.n_rows;
-            const unsigned no_cols = matrix.n_cols;
+            const unsigned no_rows = matrix.rows();
+            const unsigned no_cols = matrix.cols();
 
             _os << element_name << ": " << no_rows << "x" << no_cols << ", ";
 
@@ -239,11 +239,11 @@ namespace niedoida {
 
             const bool use_custom_row_labels =
                 format.row_labels &&
-                (*(format.row_labels)).size() >= matrix.n_rows;
+                (*(format.row_labels)).size() >= matrix.rows();
 
             const bool use_custom_col_labels =
                 format.column_labels &&
-                (*(format.column_labels)).size() >= matrix.n_cols;
+                (*(format.column_labels)).size() >= matrix.cols();
 
             // corner field:
             const unsigned corner_width =

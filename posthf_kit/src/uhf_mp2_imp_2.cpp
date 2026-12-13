@@ -8,6 +8,9 @@
 #include "posthf_kit/canonical_mp2.hpp"
 
 #include <cstring>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -17,14 +20,14 @@ namespace niedoida {
             std::shared_ptr<const niedoida::core::System> system,
             std::unique_ptr<niedoida::core::TwoElectronIntegralEngine>
                 two_e_int_eng,
-            const arma::vec e[2],
-            const arma::mat C[2],
+            const Eigen::VectorXd e[2],
+            const Eigen::MatrixXd C[2],
             unsigned long memory_pool,
             unsigned no_frozen[2],
             unsigned no_deleted[2],
             double threshold) :
             niedoida::core::BasisSetInfo(system->basis_set),
-            m_n(C[niedoida::core::SPIN_ALPHA].n_rows),
+            m_n(C[niedoida::core::SPIN_ALPHA].rows()),
             m_memory_pool(memory_pool),
             m_2ei(std::move(two_e_int_eng)),
             m_int_tresh(threshold),
@@ -271,10 +274,10 @@ namespace niedoida {
 
             m_T_1.resize(boost::extents[m_max_shell_size][m_max_shell_size][m_n]
                                        [i_range]);
-            m_TT_2.resize(m_no_virt[SPIN], i_range);
+            la::resize(m_TT_2, m_no_virt[SPIN], i_range);
             m_T_3.resize(boost::extents[m_no_virt[SPIN]][m_n][no_ijs]);
 
-            arma::mat TT_1(m_n, i_range);
+            Eigen::MatrixXd TT_1 = Eigen::MatrixXd::Zero(m_n, i_range);
 
             memset(m_T_3.data(),
                    0,
@@ -385,7 +388,7 @@ namespace niedoida {
                                     for (unsigned i = 0; i < i_range; ++i)
                                         TT_1(j, i) = m_T_1[p][r][j][i];
 
-                                m_TT_2 = m_C_virt[SPIN].t() * TT_1;
+                                m_TT_2 = m_C_virt[SPIN].transpose() * TT_1;
 
                                 for (unsigned a = 0; a < m_no_virt[SPIN]; ++a) {
                                     if (pp != rr) {
@@ -437,8 +440,8 @@ namespace niedoida {
                                      const niedoida::core::Spin SPIN)
         {
 
-            m_TT_3.resize(m_no_virt[SPIN], m_n);
-            m_TT_4.resize(m_no_virt[SPIN], m_no_virt[SPIN]);
+            la::resize(m_TT_3, m_no_virt[SPIN], m_n);
+            la::resize(m_TT_4, m_no_virt[SPIN], m_no_virt[SPIN]);
 
             unsigned ij = 0;
             for (unsigned i = i_begin; i < i_end; ++i)
@@ -520,11 +523,11 @@ namespace niedoida {
 
             m_T_1.resize(boost::extents[m_max_shell_size][m_max_shell_size][m_n]
                                        [i_range]);
-            m_TT_2.resize(m_no_virt[niedoida::core::SPIN_ALPHA], i_range);
+            la::resize(m_TT_2, m_no_virt[niedoida::core::SPIN_ALPHA], i_range);
             m_T_3.resize(boost::extents[m_no_virt[niedoida::core::SPIN_ALPHA]]
                                        [m_n][no_ijs]);
 
-            arma::mat TT_1(m_n, i_range);
+            Eigen::MatrixXd TT_1 = Eigen::MatrixXd::Zero(m_n, i_range);
 
             memset(m_T_3.data(),
                    0,
@@ -667,7 +670,7 @@ namespace niedoida {
                                         TT_1(j, i) = m_T_1[p][r][j][i];
 
                                 m_TT_2 =
-                                    m_C_virt[niedoida::core::SPIN_ALPHA].t() *
+                                    m_C_virt[niedoida::core::SPIN_ALPHA].transpose() *
                                     TT_1;
 
                                 for (unsigned a = 0;
@@ -729,8 +732,8 @@ namespace niedoida {
                                         const unsigned i_end)
         {
 
-            m_TT_3.resize(m_no_virt[niedoida::core::SPIN_ALPHA], m_n);
-            m_TT_4.resize(m_no_virt[niedoida::core::SPIN_ALPHA],
+            la::resize(m_TT_3, m_no_virt[niedoida::core::SPIN_ALPHA], m_n);
+            la::resize(m_TT_4, m_no_virt[niedoida::core::SPIN_ALPHA],
                           m_no_virt[niedoida::core::SPIN_BETA]);
 
             unsigned ij = 0;

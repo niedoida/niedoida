@@ -18,10 +18,10 @@ namespace niedoida {
         }
 
         void Shell::fill(const std::vector<unsigned>& l,
-                         const arma::vec& primitive_exps,
-                         const arma::mat& contraction_coeffs)
+                         const Eigen::VectorXd& primitive_exps,
+                         const Eigen::MatrixXd& contraction_coeffs)
         {
-            assert(l.size() == contraction_coeffs.n_rows);
+            assert(l.size() == contraction_coeffs.rows());
 
             m_l = l;
             m_primitive_exps = primitive_exps;

@@ -17,8 +17,8 @@ namespace niedoida {
                                              std::optional<double> tresh) :
             m_tresh(tresh)
         {
-            m_occ[SPIN_ALPHA] = arma::zeros<arma::vec>(no_basis_functions);
-            m_occ[SPIN_BETA] = arma::zeros<arma::vec>(no_basis_functions);
+            m_occ[SPIN_ALPHA] = Eigen::VectorXd::Zero(no_basis_functions);
+            m_occ[SPIN_BETA] = Eigen::VectorXd::Zero(no_basis_functions);
             m_n[SPIN_BETA] = (no_electrons - multiplicity + 1) / 2;
             m_n[SPIN_ALPHA] = no_electrons - m_n[SPIN_BETA];
 
@@ -28,8 +28,8 @@ namespace niedoida {
                         m_occ[s](i) = 1.0;
         }
 
-        const arma::vec& AufbauOccupations::occupation_numbers(
-            const arma::vec& epsilons, const arma::mat& mocoeffs, Spin s)
+        const Eigen::VectorXd& AufbauOccupations::occupation_numbers(
+            const Eigen::VectorXd& epsilons, const Eigen::MatrixXd& mocoeffs, Spin s)
         {
             assert(m_occ[SPIN_ALPHA].size() == epsilons.size());
 
@@ -59,14 +59,14 @@ namespace niedoida {
                                            double smear) :
             m_beta(1.0 / smear)
         {
-            m_occ[SPIN_ALPHA] = arma::zeros<arma::vec>(no_basis_functions);
-            m_occ[SPIN_BETA] = arma::zeros<arma::vec>(no_basis_functions);
+            m_occ[SPIN_ALPHA] = Eigen::VectorXd::Zero(no_basis_functions);
+            m_occ[SPIN_BETA] = Eigen::VectorXd::Zero(no_basis_functions);
             m_n[SPIN_BETA] = (no_electrons - multiplicity + 1) / 2;
             m_n[SPIN_ALPHA] = no_electrons - m_n[SPIN_BETA];
         }
 
-        const arma::vec& FermiOccupations::occupation_numbers(
-            const arma::vec& epsilons, const arma::mat& /*coeffs*/, Spin s)
+        const Eigen::VectorXd& FermiOccupations::occupation_numbers(
+            const Eigen::VectorXd& epsilons, const Eigen::MatrixXd& /*coeffs*/, Spin s)
         {
             // FIXME
             const double fermi_level =
@@ -83,9 +83,9 @@ namespace niedoida {
                                                unsigned no_deg_electrons)
         {
             m_occupations[SPIN_ALPHA] =
-                arma::zeros<arma::vec>(no_basis_functions);
+                Eigen::VectorXd::Zero(no_basis_functions);
             m_occupations[SPIN_BETA] =
-                arma::zeros<arma::vec>(no_basis_functions);
+                Eigen::VectorXd::Zero(no_basis_functions);
 
             const double avr_occ_alpha =
                 (double)std::min(no_deg_electrons, no_deg_states) /
@@ -124,7 +124,7 @@ namespace niedoida {
             // the std::vector<unsigned> containing
             // the original positions.
             template <typename T>
-            std::vector<unsigned> sort_vector(arma::Col<T>& values)
+            std::vector<unsigned> sort_vector(Eigen::Matrix<T, Eigen::Dynamic, 1>& values)
             {
                 std::vector<std::pair<T, unsigned>> values_with_indices;
                 for (unsigned i = 0; i < values.size(); ++i)
@@ -145,20 +145,20 @@ namespace niedoida {
         MaximumOverlapOccupations::MaximumOverlapOccupations(
             unsigned no_electrons,
             unsigned multiplicity,
-            const arma::mat& overlap_matrix,
-            const arma::mat& initial_mocoeffs_alpha,
-            const arma::mat& initial_mocoeffs_beta) :
-            AufbauOccupations(overlap_matrix.n_rows,
+            const Eigen::MatrixXd& overlap_matrix,
+            const Eigen::MatrixXd& initial_mocoeffs_alpha,
+            const Eigen::MatrixXd& initial_mocoeffs_beta) :
+            AufbauOccupations(overlap_matrix.rows(),
                               no_electrons,
                               multiplicity,
                               std::optional<double>()),
             m_S(overlap_matrix)
         {
-            assert(initial_mocoeffs_alpha.n_rows ==
-                   initial_mocoeffs_beta.n_rows);
-            assert(initial_mocoeffs_alpha.n_cols ==
-                   initial_mocoeffs_beta.n_cols);
-            assert(initial_mocoeffs_alpha.n_rows == overlap_matrix.n_rows);
+            assert(initial_mocoeffs_alpha.rows() ==
+                   initial_mocoeffs_beta.rows());
+            assert(initial_mocoeffs_alpha.cols() ==
+                   initial_mocoeffs_beta.cols());
+            assert(initial_mocoeffs_alpha.rows() == overlap_matrix.rows());
 
             niedoida::io::Log::instance().write(
                 niedoida::io::Logger::DEBUG,
@@ -171,13 +171,12 @@ namespace niedoida {
                 initial_mocoeffs_beta);
 
             for (int s = SPIN_ALPHA; s <= SPIN_BETA; ++s)
-                m_C0[s] = arma::zeros<arma::mat>(initial_mocoeffs_alpha.n_rows,
-                                                 m_n[s]);
+                m_C0[s] = Eigen::MatrixXd::Zero(initial_mocoeffs_alpha.rows(), m_n[s]);
 
-            m_C0[SPIN_ALPHA].cols(0, m_n[SPIN_ALPHA] - 1) =
-                initial_mocoeffs_alpha.cols(0, m_n[SPIN_ALPHA] - 1);
-            m_C0[SPIN_BETA].cols(0, m_n[SPIN_BETA] - 1) =
-                initial_mocoeffs_beta.cols(0, m_n[SPIN_BETA] - 1);
+            m_C0[SPIN_ALPHA].middleCols(0, (m_n[SPIN_ALPHA] - 1) + 1) =
+                initial_mocoeffs_alpha.middleCols(0, (m_n[SPIN_ALPHA] - 1) + 1);
+            m_C0[SPIN_BETA].middleCols(0, (m_n[SPIN_BETA] - 1) + 1) =
+                initial_mocoeffs_beta.middleCols(0, (m_n[SPIN_BETA] - 1) + 1);
 
             niedoida::io::Log::instance().write(
                 niedoida::io::Logger::DEBUG,
@@ -189,13 +188,13 @@ namespace niedoida {
                 m_C0[SPIN_BETA]);
         }
 
-        const arma::vec& MaximumOverlapOccupations::occupation_numbers(
-            const arma::vec& /*epsilons*/, const arma::mat& mocoeffs, Spin s)
+        const Eigen::VectorXd& MaximumOverlapOccupations::occupation_numbers(
+            const Eigen::VectorXd& /*epsilons*/, const Eigen::MatrixXd& mocoeffs, Spin s)
         {
             // (for details see: Besley, Gilbert, Gill (2009): J. Chem. Phys.
             // 130, 124308)
 
-            const arma::mat O = trans(m_C0[s]) * m_S * mocoeffs;
+            const Eigen::MatrixXd O = m_C0[s].transpose() * m_S * mocoeffs;
 
             niedoida::io::Log::instance().write(niedoida::io::Logger::DEBUG,
                                                 "MaximumOverlapOccupations: s ",
@@ -205,10 +204,10 @@ namespace niedoida {
                 "MaximumOverlapOccupations: m_C0[s] ",
                 m_C0[s]);
 
-            arma::vec p =
-                arma::zeros<arma::vec>(mocoeffs.n_cols); // projections
-            for (unsigned i = 0; i < O.n_cols; ++i)
-                for (unsigned j = 0; j < O.n_rows; ++j)
+            Eigen::VectorXd p =
+                Eigen::VectorXd::Zero(mocoeffs.cols()); // projections
+            for (unsigned i = 0; i < O.cols(); ++i)
+                for (unsigned j = 0; j < O.rows(); ++j)
                     p(i) += O(j, i) * O(j, i);
 
             niedoida::io::Log::instance().write(
@@ -225,7 +224,7 @@ namespace niedoida {
             // i.e., orbitals whose numbers are given by the first m_n[s]
             // elements of `index[]'.
 
-            m_occ[s] = arma::zeros<arma::vec>(m_occ[s].size());
+            m_occ[s] = Eigen::VectorXd::Zero(m_occ[s].size());
             for (unsigned i = 0; i < m_n[s]; ++i)
                 m_occ[s][index[i]] = 1.0;
 

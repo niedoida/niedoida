@@ -6,13 +6,13 @@
 
 namespace niedoida {
     namespace scf {
-        std::pair<arma::mat, arma::mat>
-        NullConvergenceAccelerator::apply(const arma::mat&,
-                                          const arma::mat& h,
-                                          const arma::mat& g_alpha,
-                                          const arma::mat&,
-                                          const arma::mat& g_beta,
-                                          const arma::mat&,
+        std::pair<Eigen::MatrixXd, Eigen::MatrixXd>
+        NullConvergenceAccelerator::apply(const Eigen::MatrixXd&,
+                                          const Eigen::MatrixXd& h,
+                                          const Eigen::MatrixXd& g_alpha,
+                                          const Eigen::MatrixXd&,
+                                          const Eigen::MatrixXd& g_beta,
+                                          const Eigen::MatrixXd&,
                                           double)
         {
             return std::make_pair(h + g_alpha, h + g_beta);

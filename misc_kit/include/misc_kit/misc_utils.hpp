@@ -22,7 +22,7 @@ namespace niedoida {
         template <typename V, typename L = std::less<typename V::value_type> >
         class indirect_less {
         public:
-            typedef typename V::size_type size_type;
+            typedef std::size_t size_type;
 
             indirect_less(const V& v, const L& l = std::less<typename V::value_type>()):
                 _v(v), _l(l) {}

@@ -5,23 +5,26 @@
 #include "property_kit/voronoi_analysis.hpp"
 
 #include "misc_kit/dispatcher.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace property {
         VoronoiAnalysis::VoronoiAnalysis(
             std::shared_ptr<const core::System> system,
-            const arma::mat& P,
+            const Eigen::MatrixXd& P,
             std::unique_ptr<core::Grid> grid,
             std::unique_ptr<core::AOValueEngine> ao_value_engine) :
             GridIntegralImplementation(system, std::move(ao_value_engine)),
-            m_atomic_populations(arma::zeros<arma::vec>(system->atoms.size())),
+            m_atomic_populations(Eigen::VectorXd::Zero(system->atoms.size())),
             m_P(P),
             m_overlap_buf(new double[(m_bs_info.m_no_contractions *
                                       (m_bs_info.m_no_contractions + 1)) /
                                      2])
         {
             for (std::size_t a = 0; a < m_bs_info.m_no_atoms; ++a) {
-                arma::vec r(3);
+                Eigen::VectorXd r = Eigen::VectorXd::Zero(3);
                 r(0) = system->atoms[a]->coords[0];
                 r(1) = system->atoms[a]->coords[1];
                 r(2) = system->atoms[a]->coords[2];
@@ -29,7 +32,7 @@ namespace niedoida {
                 m_atomic_coords.push_back(r);
             }
 
-            m_ao_values_buf.set_size(m_bs_info.m_no_shells,
+            m_ao_values_buf.resize(m_bs_info.m_no_shells,
                                      m_bs_info.m_max_shell_size);
 
             std::unique_ptr<misc::Dispatcher> d(
@@ -63,8 +66,8 @@ namespace niedoida {
                 for (std::size_t i = 0; i < n; ++i) {
                     // ola::scal(i + 1, *(v + i), v, s);
 
-                    const arma::vec vv(v, i + 1, false, true);
-                    arma::vec ss(s, i + 1, false, true);
+                    Eigen::Map<const Eigen::VectorXd> vv(v, i + 1);
+                    Eigen::Map<Eigen::VectorXd> ss(s, i + 1);
                     ss = *(v + i) * vv;
 
                     s += i + 1;
@@ -78,14 +81,14 @@ namespace niedoida {
                     0; // density(m_P, n, s, data.point_ao_data[p].indices);
 
                 // find the closest atom
-                arma::vec r(3);
+                Eigen::VectorXd r = Eigen::VectorXd::Zero(3);
                 r(0) = block.coords(p, 0);
                 r(1) = block.coords(p, 1);
                 r(2) = block.coords(p, 2);
 
                 std::vector<double> d;
                 for (std::size_t a = 0; a < m_bs_info.m_no_atoms; ++a)
-                    d.push_back(arma::norm(m_atomic_coords[a] - r, 2));
+                    d.push_back(la::norm2(m_atomic_coords[a] - r));
 
                 const std::size_t closest_atom = std::distance(
                     d.begin(), std::min_element(d.begin(), d.end()));
@@ -99,10 +102,10 @@ namespace niedoida {
         {
 #ifdef WITH_MPI
             const std::size_t n = m_atomic_populations.size();
-            const arma::vec partial = m_atomic_populations;
+            const Eigen::VectorXd partial = m_atomic_populations;
 
-            MPI::COMM_WORLD.Allreduce(partial.memptr(),
-                                      m_atomic_populations.memptr(),
+            MPI::COMM_WORLD.Allreduce(partial.data(),
+                                      m_atomic_populations.data(),
                                       n,
                                       MPI::DOUBLE,
                                       MPI::SUM);

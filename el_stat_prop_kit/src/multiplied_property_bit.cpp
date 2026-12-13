@@ -16,14 +16,14 @@ namespace el_stat_prop {
             throw std::logic_error("Fail to create unit-property-bit in multiplied-property-bit.");
     }
 
-    arma::mat MultipliedPropertyBit::electron_operator() const {
-        arma::mat result = m_unit_property_bit->electron_operator();
+    Eigen::MatrixXd MultipliedPropertyBit::electron_operator() const {
+        Eigen::MatrixXd result = m_unit_property_bit->electron_operator();
         result *= m_factor;
         return result;
     }
 
-    arma::vec MultipliedPropertyBit::nuclei_contraction_coeffs() const {
-        arma::vec result = m_unit_property_bit->nuclei_contraction_coeffs();
+    Eigen::VectorXd MultipliedPropertyBit::nuclei_contraction_coeffs() const {
+        Eigen::VectorXd result = m_unit_property_bit->nuclei_contraction_coeffs();
         result *= m_factor;
         return result;
     }

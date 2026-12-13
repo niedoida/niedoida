@@ -4,8 +4,11 @@
 
 #include "grid_kit/sds_adaptive_grid.hpp"
 
-#include <armadillo>
+#include <Eigen/Dense>
+#include "misc_kit/linear_algebra.hpp"
 #include <limits>
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace grid {
@@ -37,18 +40,14 @@ namespace niedoida {
             if (r <= std::numeric_limits<double>::epsilon())
                 return 1;
 
-            arma::mat prev_s(m_bs_info.m_no_contractions,
-                             m_bs_info.m_no_contractions,
-                             arma::fill::zeros);
-            arma::mat next_s(m_bs_info.m_no_contractions,
-                             m_bs_info.m_no_contractions,
-                             arma::fill::zeros);
+            Eigen::MatrixXd prev_s = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            Eigen::MatrixXd next_s = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             for (std::size_t n = 2; n < 18; ++n) {
                 std::shared_ptr<const Grid::Block> block =
                     sg(a, r, n * n * 2, 1e-50);
                 next_s = overlap(*block);
-                const double delta = arma::norm(next_s - prev_s, 1);
+                const double delta = la::norm1(next_s - prev_s);
                 prev_s = next_s;
                 if (std::abs(delta) < 1e-10)
                     return (n - 1) * (n - 1) * 2;
@@ -57,10 +56,9 @@ namespace niedoida {
             return _spherical_grid_size;
         }
 
-        arma::mat SdSAdaptiveGrid::overlap(const Grid::Block& block) const
+        Eigen::MatrixXd SdSAdaptiveGrid::overlap(const Grid::Block& block) const
         {
-            arma::mat result(m_bs_info.m_no_contractions,
-                             m_bs_info.m_no_contractions);
+            Eigen::MatrixXd result = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             std::shared_ptr<const BlockAOData> data =
                 block_ao_data(block, 1e-20, 0);
@@ -76,8 +74,8 @@ namespace niedoida {
 
                 for (std::size_t i = 0; i < n; ++i) {
                     // ola::scal(i + 1, w * *(v + i), v, s);
-                    const arma::vec vv(v, i + 1, false, true);
-                    arma::vec ss(s, i + 1, false, true);
+                    Eigen::Map<const Eigen::VectorXd> vv(v, i + 1);
+                    Eigen::Map<Eigen::VectorXd> ss(s, i + 1);
                     ss = w * *(v + i) * vv;
                     s += i + 1;
                 }
@@ -100,12 +98,10 @@ namespace niedoida {
             return result;
         }
 
-        arma::mat SdSAdaptiveGrid::overlap_derivs(const Grid::Block& block,
+        Eigen::MatrixXd SdSAdaptiveGrid::overlap_derivs(const Grid::Block& block,
                                                   int) const
         {
-            arma::mat result(m_bs_info.m_no_contractions,
-                             m_bs_info.m_no_contractions,
-                             arma::fill::zeros);
+            Eigen::MatrixXd result = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             std::shared_ptr<const BlockAOData> data =
                 block_ao_data(block, 1e-20, 1);
@@ -121,8 +117,8 @@ namespace niedoida {
 
                 for (std::size_t i = 0; i < n; ++i) {
                     // ola::scal(i + 1, w * *(v + i), v, s);
-                    const arma::vec vv(v, i + 1, false, true);
-                    arma::vec ss(s, i + 1, false, true);
+                    Eigen::Map<const Eigen::VectorXd> vv(v, i + 1);
+                    Eigen::Map<Eigen::VectorXd> ss(s, i + 1);
                     ss = w * *(v + i) * vv;
                     s += i + 1;
                 }

@@ -8,11 +8,11 @@
 #include <functional>
 
 namespace {
-    inline double diff_norm(const arma::vec3& p, const arma::vec3& q)
+    inline double diff_norm(const double* p, const double* q)
     {
-        const double dx = p(0) - q(0);
-        const double dy = p(1) - q(1);
-        const double dz = p(2) - q(2);
+        const double dx = p[0] - q[0];
+        const double dy = p[1] - q[1];
+        const double dz = p[2] - q[2];
 
         return std::sqrt(dx * dx + dy * dy + dz * dz);
     }
@@ -119,10 +119,10 @@ namespace niedoida {
                     const double phi = phi_g[k].first;
                     const double sin_theta = std::sin(theta);
 
-                    arma::vec3 coords = {
+                    Eigen::Vector3d coords{{
                         atom_coords[0] + r * sin_theta * std::cos(phi),
                         atom_coords[1] + r * sin_theta * std::sin(phi),
-                        atom_coords[2] + r * std::cos(theta)};
+                        atom_coords[2] + r * std::cos(theta)}};
 
                     // find all significant shells for this point
                     for (std::size_t qi = 0;
@@ -130,7 +130,7 @@ namespace niedoida {
                          ++qi) {
                         const std::size_t q = significant_circle_shells[qi];
                         const double srq = _shell_ranges[q];
-                        if (diff_norm(coords, _shell_coords[q]) < srq)
+                        if (diff_norm(coords.data(), _shell_coords[q].data()) < srq)
                             block->significant_shells[point].push_back(q);
                     }
 

@@ -25,7 +25,7 @@ namespace niedoida {
             const core::System&,
             const core::AOValueEngine&);
 
-        arma::mat grid_orientation(const core::System& s);
+        Eigen::MatrixXd grid_orientation(const core::System& s);
     }
 }
 

@@ -27,10 +27,8 @@ namespace niedoida {
         {
             // constructs promolecule from _atomic_ fragments
 
-            C = arma::zeros<arma::mat>(system->basis_set.real_size(),
-                                       system->basis_set.real_size());
-            P_avr[SPIN_ALPHA] = P_avr[SPIN_BETA] = arma::zeros<arma::mat>(
-                system->basis_set.real_size(), system->basis_set.real_size());
+            C = Eigen::MatrixXd::Zero(system->basis_set.real_size(), system->basis_set.real_size());
+            P_avr[SPIN_ALPHA] = P_avr[SPIN_BETA] = Eigen::MatrixXd::Zero(system->basis_set.real_size(), system->basis_set.real_size());
 
             // mapping:
             //
@@ -63,25 +61,25 @@ namespace niedoida {
 
                 // mark block of coefficient matrices related to the current
                 // atom
-                const arma::span r(i, i + n - 1);
-                arma::subview<double> C_block = C.submat(r, r);
-                arma::subview<double> P_avr_alpha_block =
-                    P_avr[SPIN_ALPHA].submat(r, r);
-                arma::subview<double> P_avr_beta_block =
-                    P_avr[SPIN_BETA].submat(r, r);
+                const auto r = Eigen::seq(i, i + n - 1);
+                Eigen::Ref<Eigen::MatrixXd> C_block = C(r, r);
+                Eigen::Ref<Eigen::MatrixXd> P_avr_alpha_block =
+                    P_avr[SPIN_ALPHA](r, r);
+                Eigen::Ref<Eigen::MatrixXd> P_avr_beta_block =
+                    P_avr[SPIN_BETA](r, r);
 
                 if (element_map.find(element) != element_map.end()) {
                     // ... the same element has already been computed ...
                     const std::size_t b = element_map[element];
-                    const arma::span r1(m_first_orbital_in_fragment[b],
+                    const auto r1 = Eigen::seq(m_first_orbital_in_fragment[b],
                                         m_first_orbital_in_fragment[b] +
                                             m_no_orbitals_in_fragment[b] - 1);
                     // FIXME: for general (submolecular) fragments
                     // it will be more complicated than just copying relevant
                     // blocks!
-                    C_block = C.submat(r1, r1);
-                    P_avr_alpha_block = P_avr[SPIN_ALPHA].submat(r1, r1);
-                    P_avr_beta_block = P_avr[SPIN_BETA].submat(r1, r1);
+                    C_block = C(r1, r1);
+                    P_avr_alpha_block = P_avr[SPIN_ALPHA](r1, r1);
+                    P_avr_beta_block = P_avr[SPIN_BETA](r1, r1);
                     m_no_core_states_in_fragment.push_back(
                         m_no_core_states_in_fragment[b]);
                     m_no_deg_states_in_fragment.push_back(

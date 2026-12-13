@@ -13,6 +13,9 @@
 #include "misc_kit/threadpool.hpp"
 
 #include "io_kit/io_kit.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace core {
@@ -38,17 +41,16 @@ namespace niedoida {
             const std::size_t no_shells = m_bs_info.m_shell_sizes.size();
 
             // shell compressed density matrices
-            m_max_P_shells = arma::zeros<arma::mat>(no_shells, no_shells);
+            m_max_P_shells = Eigen::MatrixXd::Zero(no_shells, no_shells);
 
             m_no_shell_quartets = m_batch.end;
 
-            m_P = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                         m_bs_info.m_no_contractions);
+            m_P = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
         }
 
         double CombinedJKMatrixCoreGradientGenerator::max_P2(
             const niedoida::core::ShellQuartetIndex& sq,
-            const arma::mat& max_P_shells)
+            const Eigen::MatrixXd& max_P_shells)
         {
             const unsigned s1 = sq[0];
             const unsigned s2 = sq[1];
@@ -74,21 +76,15 @@ namespace niedoida {
             return max;
         }
         void CombinedJKMatrixCoreGradientGenerator::calc_matrix_core_gradient(
-            std::vector<unsigned>& atoms, const arma::mat& P)
+            std::vector<unsigned>& atoms, const Eigen::MatrixXd& P)
         {
 
             m_dJ =
-                std::vector<arma::cube>(atoms.size(),
-                                        arma::cube(m_bs_info.m_no_contractions,
-                                                   m_bs_info.m_no_contractions,
-                                                   3,
-                                                   arma::fill::zeros));
+                std::vector<la::Tensor3>(atoms.size(),
+                                        la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, 3));
             m_dK =
-                std::vector<arma::cube>(atoms.size(),
-                                        arma::cube(m_bs_info.m_no_contractions,
-                                                   m_bs_info.m_no_contractions,
-                                                   3,
-                                                   arma::fill::zeros));
+                std::vector<la::Tensor3>(atoms.size(),
+                                        la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, 3));
 
             const SignificantShellQuartetIndexGenerator sq_begin(m_sspg);
 
@@ -99,8 +95,8 @@ namespace niedoida {
             const std::size_t no_shells = m_bs_info.m_shell_sizes.size();
 
             // shell compressed density matrices
-            arma::mat max_P_shells =
-                arma::zeros<arma::mat>(no_shells, no_shells);
+            Eigen::MatrixXd max_P_shells =
+                Eigen::MatrixXd::Zero(no_shells, no_shells);
             for (std::size_t i = 0; i < no_shells; ++i)
                 for (std::size_t j = 0; j <= i; ++j) {
                     double max = 0;
@@ -407,7 +403,7 @@ namespace niedoida {
         }
 
         void CombinedJKMatrixCoreGradientGenerator::set_max_P_shells(
-            const std::size_t no_shells, const arma::mat& P)
+            const std::size_t no_shells, const Eigen::MatrixXd& P)
         {
             for (unsigned i = 0; i < no_shells; ++i)
                 for (unsigned j = 0; j <= i; ++j) {
@@ -425,7 +421,7 @@ namespace niedoida {
                     m_max_P_shells(i, j) = max;
                 }
 
-            m_max_P_shells = symmatl(m_max_P_shells);
+            m_max_P_shells = la::symmatl(m_max_P_shells);
         }
     }
 }

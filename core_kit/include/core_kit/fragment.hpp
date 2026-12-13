@@ -6,7 +6,7 @@
 #define NIEDOIDA_CORE_KIT_FRAGMENT_HPP
 
 #include <string>
-#include <armadillo>
+#include <Eigen/Dense>
 #include "core_kit/spin.hpp"
 
 namespace niedoida {
@@ -39,7 +39,7 @@ namespace niedoida {
              * Fragment orbitals (FO) are orbitals get by performing SCF
              * calculations for the separated fragment.
              */
-            virtual const arma::mat& fo_coefficients(Spin) const = 0;
+            virtual const Eigen::MatrixXd& fo_coefficients(Spin) const = 0;
     
             /**
              * @brief number of core (doubly occupied) orbitals
@@ -63,7 +63,7 @@ namespace niedoida {
              * the no. of them), but not including spin degeneracy. So there are generally
              * two different results for s=SPIN_ALPHA and s=SPIN_BETA.
              */
-            virtual const arma::mat& average_density_matrix(Spin) const = 0;
+            virtual const Eigen::MatrixXd& average_density_matrix(Spin) const = 0;
     
         };
 

@@ -5,6 +5,9 @@
 #include "grid_kit/s_adaptive_grid.hpp"
 
 #include <limits>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
     std::size_t
@@ -62,12 +65,8 @@ namespace niedoida {
 
             const double r2 = r * r;
 
-            arma::mat prev_s(m_bs_info.m_no_contractions,
-                             m_bs_info.m_no_contractions,
-                             arma::fill::zeros);
-            arma::mat next_s(m_bs_info.m_no_contractions,
-                             m_bs_info.m_no_contractions,
-                             arma::fill::zeros);
+            Eigen::MatrixXd prev_s = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            Eigen::MatrixXd next_s = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             //    int start = 2;
             //
@@ -85,12 +84,12 @@ namespace niedoida {
                     sg(a, r, i, _accuracy / 1e3);
                 const std::size_t bs = block->size;
 
-                pf(a, bs, block->coords.memptr(), block->weights.memptr());
+                pf(a, bs, block->coords.data(), block->weights.data());
 
                 block->weights *= r2;
 
                 next_s = overlap(*block);
-                const double delta = norm(next_s - prev_s, 1);
+                const double delta = la::norm1(next_s - prev_s);
                 prev_s = next_s;
                 if (delta < _accuracy) {
                     return i > 0 ? i - 1 : i;
@@ -105,11 +104,9 @@ namespace niedoida {
             return n;
         }
 
-        arma::mat SAdaptiveGrid::overlap(const Grid::Block& block) const
+        Eigen::MatrixXd SAdaptiveGrid::overlap(const Grid::Block& block) const
         {
-            arma::mat result(m_bs_info.m_no_contractions,
-                             m_bs_info.m_no_contractions,
-                             arma::fill::zeros);
+            Eigen::MatrixXd result = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             std::shared_ptr<const BlockAOData> data =
                 block_ao_data(block, _accuracy / 1e3, 0);

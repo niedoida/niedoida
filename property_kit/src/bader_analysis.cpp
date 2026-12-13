@@ -269,7 +269,7 @@ namespace niedoida {
     namespace property {
         BaderAnalysis::BaderAnalysis(
             std::shared_ptr<const core::System> system,
-            const arma::mat& P,
+            const Eigen::MatrixXd& P,
             std::unique_ptr<core::AOValueEngine> ao_value_engine) :
             GridIntegralImplementation(system, std::move(ao_value_engine))
         {
@@ -323,8 +323,7 @@ namespace niedoida {
             for (std::size_t i = 0; i < nx; ++i) {
                 for (std::size_t j = 0; j < ny; ++j) {
                     for (std::size_t k = 0; k < nz; ++k) {
-                        const double coords[3] = {
-                            lo_x + i * d, lo_y + j * d, lo_z + k * d};
+                        const Eigen::Vector3d coords(lo_x + i * d, lo_y + j * d, lo_z + k * d);
                         m_ao_value_engine->calc(
                             coords, all_shells, &(ao_values_buf[0][0]));
                         cube[i][j][k] = density(P, ao_values_buf);
@@ -366,7 +365,7 @@ namespace niedoida {
                 }
             }
 
-            m_atomic_populations = arma::zeros<arma::vec>(system->atoms.size());
+            m_atomic_populations = Eigen::VectorXd::Zero(system->atoms.size());
 
             // FIXME: this code doesn't handle cases where maximum is not
             // identical with an atom
@@ -396,7 +395,7 @@ namespace niedoida {
         }
 
         double BaderAnalysis::density(
-            const arma::mat& P,
+            const Eigen::MatrixXd& P,
             const boost::multi_array<double, 2>& ao_values_buf)
         {
             double rho = 0;

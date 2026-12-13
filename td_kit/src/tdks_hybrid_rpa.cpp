@@ -30,8 +30,8 @@
 #include <ext/numeric>
 
 TDKS_HybridRPA::Sigma::Sigma(std::shared_ptr<const System> system,
-                             const arma::mat& mo_coeffs,
-                             const arma::vec& eps,
+                             const Eigen::MatrixXd& mo_coeffs,
+                             const Eigen::VectorXd& eps,
                              std::size_t no_frozen,
                              std::size_t no_deleted,
                              Multiplicity mult,
@@ -50,39 +50,39 @@ TDKS_HybridRPA::Sigma::Sigma(std::shared_ptr<const System> system,
 {
 }
 
-arma::mat TDKS_HybridRPA::Sigma::calc_AplusB(const arma::mat& ci_coeffs) const
+Eigen::MatrixXd TDKS_HybridRPA::Sigma::calc_AplusB(const Eigen::MatrixXd& ci_coeffs) const
 {
     // pseudo-density matrix
-    const arma::mat fake_P = pseudo_density_matrix(m_mo_coeffs, ci_coeffs);
+    const Eigen::MatrixXd fake_P = pseudo_density_matrix(m_mo_coeffs, ci_coeffs);
 
     m_fock_matrix_generator->set_density_matrix(fake_P, fake_P);
 
-    const arma::mat J = m_fock_matrix_generator->coulomb_matrix();
+    const Eigen::MatrixXd J = m_fock_matrix_generator->coulomb_matrix();
 
-    const arma::mat K = m_fock_matrix_generator->exchange_matrix(SPIN_ALPHA);
+    const Eigen::MatrixXd K = m_fock_matrix_generator->exchange_matrix(SPIN_ALPHA);
 
     // density matrix
-    const arma::mat P = density_matrix(m_mo_coeffs, m_no_occ);
+    const Eigen::MatrixXd P = density_matrix(m_mo_coeffs, m_no_occ);
 
-    const arma::mat symmetrized_fake_P = (fake_P + trans(fake_P)) / 2;
+    const Eigen::MatrixXd symmetrized_fake_P = (fake_P + fake_P.transpose()) / 2;
 
     m_xc_kernel_generator->set_density_matrix(
         P, P, symmetrized_fake_P, symmetrized_fake_P);
 
-    const arma::mat fxcaa =
+    const Eigen::MatrixXd fxcaa =
         m_xc_kernel_generator->integrals(SPIN_ALPHA, SPIN_ALPHA);
-    const arma::mat fxcab =
+    const Eigen::MatrixXd fxcab =
         m_xc_kernel_generator->integrals(SPIN_ALPHA, SPIN_BETA);
-    const arma::mat fxcbb =
+    const Eigen::MatrixXd fxcbb =
         m_xc_kernel_generator->integrals(SPIN_BETA, SPIN_BETA);
-    const arma::mat fxc_s = (fxcaa + 2 * fxcab + fxcbb) / 2.0;
-    const arma::mat fxc_t = (fxcaa - 2 * fxcab + fxcbb) / 2.0;
+    const Eigen::MatrixXd fxc_s = (fxcaa + 2 * fxcab + fxcbb) / 2.0;
+    const Eigen::MatrixXd fxc_t = (fxcaa - 2 * fxcab + fxcbb) / 2.0;
 
     // Note: because of a serious bug in uBlas, this does _not_ work as
-    // expected!!! arma::mat F_ao =
+    // expected!!! Eigen::MatrixXd F_ao =
     //       (m_mult == SINGLET) ? J + m_hf_x_contrib * K + fxc_s : fxc_t;
 
-    arma::mat F_ao;
+    Eigen::MatrixXd F_ao;
     if (m_mult == SINGLET) {
         F_ao = m_hf_x_contrib * K;
         F_ao += J + fxc_s;
@@ -92,27 +92,27 @@ arma::mat TDKS_HybridRPA::Sigma::calc_AplusB(const arma::mat& ci_coeffs) const
     }
 
     // transform the pseudo-fock matrix to the MO basis
-    arma::mat tmp = F_ao * m_mo_coeffs_virt;
-    const arma::mat F_mo_ov = trans(m_mo_coeffs_occ) * tmp;
+    Eigen::MatrixXd tmp = F_ao * m_mo_coeffs_virt;
+    const Eigen::MatrixXd F_mo_ov = m_mo_coeffs_occ.transpose() * tmp;
 
     tmp = F_ao * m_mo_coeffs_occ;
-    const arma::mat F_mo_vo = trans(m_mo_coeffs_virt) * tmp;
+    const Eigen::MatrixXd F_mo_vo = m_mo_coeffs_virt.transpose() * tmp;
 
     // form the final result, including both diagonal and nondiagonal terms
 
-    return ci_coeffs % m_delta_eps + F_mo_ov + trans(F_mo_vo);
+    return ci_coeffs % m_delta_eps + F_mo_ov + F_mo_vo.transpose();
 }
 
-arma::mat TDKS_HybridRPA::Sigma::calc_AminusB(const arma::mat& ci_coeffs) const
+Eigen::MatrixXd TDKS_HybridRPA::Sigma::calc_AminusB(const Eigen::MatrixXd& ci_coeffs) const
 {
     // pseudo-density matrix
-    const arma::mat fake_P = pseudo_density_matrix(m_mo_coeffs, ci_coeffs);
+    const Eigen::MatrixXd fake_P = pseudo_density_matrix(m_mo_coeffs, ci_coeffs);
 
     m_fock_matrix_generator->set_density_matrix(fake_P, fake_P);
 
-    const arma::mat K = m_fock_matrix_generator->exchange_matrix(SPIN_ALPHA);
+    const Eigen::MatrixXd K = m_fock_matrix_generator->exchange_matrix(SPIN_ALPHA);
 
-    arma::mat F_ao;
+    Eigen::MatrixXd F_ao;
     if (m_mult == SINGLET) {
         F_ao = m_hf_x_contrib * K;
     } else {
@@ -120,20 +120,20 @@ arma::mat TDKS_HybridRPA::Sigma::calc_AminusB(const arma::mat& ci_coeffs) const
     }
 
     // transform the pseudo-fock matrix to the MO basis
-    arma::mat tmp = F_ao * m_mo_coeffs_virt;
-    const arma::mat F_mo_ov = trans(m_mo_coeffs_occ) * tmp;
+    Eigen::MatrixXd tmp = F_ao * m_mo_coeffs_virt;
+    const Eigen::MatrixXd F_mo_ov = m_mo_coeffs_occ.transpose() * tmp;
 
     tmp = F_ao * m_mo_coeffs_occ;
-    const arma::mat F_mo_vo = trans(m_mo_coeffs_virt) * tmp;
+    const Eigen::MatrixXd F_mo_vo = m_mo_coeffs_virt.transpose() * tmp;
 
     // form the final result, including both diagonal and nondiagonal terms
 
-    return ci_coeffs % m_delta_eps + F_mo_ov - trans(F_mo_vo);
+    return ci_coeffs % m_delta_eps + F_mo_ov - F_mo_vo.transpose();
 }
 
-arma::mat TDKS_HybridRPA::Sigma::calc(const arma::mat& ci_coeffs) const
+Eigen::MatrixXd TDKS_HybridRPA::Sigma::calc(const Eigen::MatrixXd& ci_coeffs) const
 {
-    arma::mat tmp = calc_AplusB(ci_coeffs);
+    Eigen::MatrixXd tmp = calc_AplusB(ci_coeffs);
     return calc_AminusB(tmp);
 }
 
@@ -145,8 +145,8 @@ namespace {
 TDKS_HybridRPA::TDKS_HybridRPA(
     Multiplicity multiplicity,
     std::shared_ptr<const System> system,
-    const arma::mat mo_coeffs,
-    const arma::vec eps,
+    const Eigen::MatrixXd mo_coeffs,
+    const Eigen::VectorXd eps,
     std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
     unsigned no_frozen,
     unsigned no_deleted,
@@ -165,7 +165,7 @@ TDKS_HybridRPA::TDKS_HybridRPA(
         system, ie_factory->make(system), threshold);
 
     //    //starting vectors for true CIS problem
-    //    arma::mat v_0 = ublas::zero_matrix<double> (m_n, no_states);
+    //    Eigen::MatrixXd v_0 = ublas::zero_matrix<double> (m_n, no_states);
 
     //     if (5 * no_states < m_n) {
     //         Sigma ig_sigma(
@@ -206,7 +206,7 @@ TDKS_HybridRPA::TDKS_HybridRPA(
                     generator,
                     hf_exchange_contribution);
 
-        arma::vec m_zero(m_n, arma::fill::zeros);
+        Eigen::VectorXd m_zero = Eigen::VectorXd::Zero(m_n);
 
         std::cout << "writing full hamiltonian to file " << job_name.c_str()
                   << "  - matrix: hRPA" << std::endl;
@@ -220,9 +220,9 @@ TDKS_HybridRPA::TDKS_HybridRPA(
                     << "# columns: " << m_n << "\n ";
 
         for (unsigned j = 0; j < m_n; ++j) {
-            arma::vec iter = m_zero;
+            Eigen::VectorXd iter = m_zero;
             iter[j] = 1;
-            arma::vec sigma_v = sigma(iter);
+            Eigen::VectorXd sigma_v = sigma(iter);
             output_file << " ";
             for (unsigned i = 0; i < m_n; ++i) {
                 output_file << sigma_v(i) << " ";
@@ -235,7 +235,7 @@ TDKS_HybridRPA::TDKS_HybridRPA(
 
         output_file.close();
     }
-    //     arma::vec delta_eps(m_n);
+    //     Eigen::VectorXd delta_eps = Eigen::VectorXd::Zero(m_n);
     //     for (unsigned i = 0; i < m_no_occ - no_frozen; ++i)
     //         for (unsigned a = m_no_occ; a < m_no_occ + m_no_virt -
     //         no_deleted; ++a)

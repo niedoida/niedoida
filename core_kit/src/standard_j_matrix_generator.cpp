@@ -14,6 +14,9 @@
 #include "misc_kit/threadpool.hpp"
 
 #include "io_kit/io_kit.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -42,16 +45,13 @@ namespace niedoida {
             const std::size_t no_shells = m_bs_info.m_shell_sizes.size();
 
             // shell compressed density matrices
-            m_max_P_shells = arma::zeros<arma::mat>(no_shells, no_shells);
+            m_max_P_shells = Eigen::MatrixXd::Zero(no_shells, no_shells);
 
             m_no_shell_quartets = m_batch.end;
 
-            m_P = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                         m_bs_info.m_no_contractions);
-            m_prev_P = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                              m_bs_info.m_no_contractions);
-            m_J = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                         m_bs_info.m_no_contractions);
+            m_P = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_prev_P = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_J = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
@@ -68,12 +68,12 @@ namespace niedoida {
         }
 
         void StandardJMatrixGenerator::set_density_matrix(
-            const arma::mat& P_alpha, const arma::mat& P_beta, bool incremental)
+            const Eigen::MatrixXd& P_alpha, const Eigen::MatrixXd& P_beta, bool incremental)
         {
             io::Log::Section section("forming J");
 
-            assert(m_P.n_rows == m_system->basis_set.real_size());
-            assert(m_P.n_cols == m_system->basis_set.real_size());
+            assert(m_P.rows() == m_system->basis_set.real_size());
+            assert(m_P.cols() == m_system->basis_set.real_size());
 
             m_prev_P = m_P;
 
@@ -94,7 +94,7 @@ namespace niedoida {
             if (incremental) {
                 // avoid double (actually multiple) summing in parallel runs
                 if (m_comm.rank() != 0) {
-                    m_J.zeros();
+                    m_J.setZero();
                 } else {
                     // diagonal elements are generated twice too small, and
                     // fixed afterwards; keep the reference consistent
@@ -103,7 +103,7 @@ namespace niedoida {
                     }
                 }
             } else {
-                m_J.zeros();
+                m_J.setZero();
             }
 
             update(incremental);
@@ -113,12 +113,12 @@ namespace niedoida {
                 m_J(i, i) *= 2;
             }
 
-            m_J = symmatu(m_J);
+            m_J = la::symmatu(m_J);
         }
 
         void
         StandardJMatrixGenerator::set_max_P_shells(const std::size_t no_shells,
-                                                   const arma::mat& P)
+                                                   const Eigen::MatrixXd& P)
         {
             for (unsigned i = 0; i < no_shells; ++i)
                 for (unsigned j = 0; j <= i; ++j) {
@@ -136,7 +136,7 @@ namespace niedoida {
                     m_max_P_shells(i, j) = max;
                 }
 
-            m_max_P_shells = symmatl(m_max_P_shells);
+            m_max_P_shells = la::symmatl(m_max_P_shells);
         }
 
         void StandardJMatrixGenerator::update(bool incremental)
@@ -175,16 +175,16 @@ namespace niedoida {
                 }
             }
 
-            arma::mat partial = m_J;
+            Eigen::MatrixXd partial = m_J;
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
                 partial += m_workhorses[i].m_J;
 
             boost::mpi::all_reduce(m_comm,
-                                   partial.memptr(),
-                                   partial.n_elem,
-                                   m_J.memptr(),
+                                   partial.data(),
+                                   partial.size(),
+                                   m_J.data(),
                                    std::plus<double>());
         }
 
@@ -194,9 +194,9 @@ namespace niedoida {
             IntegralCache& cache,
             std::mutex& cache_mutex,
             const Prescreening& prescreening,
-            const arma::mat& P,
-            const arma::mat& delta_P,
-            const arma::mat& max_P_shells,
+            const Eigen::MatrixXd& P,
+            const Eigen::MatrixXd& delta_P,
+            const Eigen::MatrixXd& max_P_shells,
             Batch& batch,
             const BasisSetInfo& bs_info) :
             m_bs_info(bs_info),
@@ -221,15 +221,14 @@ namespace niedoida {
             m_buf.resize(boost::extents[m_max_no_requests]
                                        [max_shell_size2 * max_shell_size2]);
 
-            m_J = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                         m_bs_info.m_no_contractions);
+            m_J = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
         }
 
         void StandardJMatrixGenerator::WorkHorse::reset(bool incremental)
         {
             m_incremental = incremental;
 
-            m_J.zeros();
+            m_J.setZero();
 
             m_cycle += 1;
         }
@@ -247,7 +246,7 @@ namespace niedoida {
         }
 
         void
-        StandardJMatrixGenerator::WorkHorse::update_task(const arma::mat& P)
+        StandardJMatrixGenerator::WorkHorse::update_task(const Eigen::MatrixXd& P)
         {
             // std::vector<ShellQuartetPetiteList::request_type> eq_reqs;
             // boost::multi_array<double, 1> eq_buf;
@@ -322,7 +321,7 @@ namespace niedoida {
         }
 
         void StandardJMatrixGenerator::WorkHorse::partial_update(
-            const arma::mat& P, const Request& request, double max_P)
+            const Eigen::MatrixXd& P, const Request& request, double max_P)
         {
 
             const unsigned s1 = request.shells[0];

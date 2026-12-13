@@ -9,7 +9,11 @@
 #include "core_kit/mo_symmetry.hpp"
 #include "io_kit/log.hpp"
 #include "misc_kit/phys_consts.hpp"
+#include <fstream>
 #include <optional>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -37,12 +41,12 @@ namespace niedoida {
 
         const std::vector<std::vector<unsigned>>& cc =
             fsg.conjugacy_classes();
-        arma::uvec cc_sizes(cc.size(), arma::fill::zeros);
-        for (unsigned i = 0; i < cc_sizes.n_rows; ++i)
+        Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> cc_sizes = Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>::Zero(cc.size());
+        for (unsigned i = 0; i < cc_sizes.rows(); ++i)
             cc_sizes(i) = cc[i].size();
 
-        arma::uvec degeneracy;
-        arma::uvec mo_symmetry;
+        Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> degeneracy;
+        Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> mo_symmetry;
 
         {
             io::Log::Section scf_section("scf");
@@ -169,26 +173,26 @@ namespace niedoida {
 
                     const double Sz = 0.5 * (na - nb);
 
-                    const arma::mat S = *(system->basis_set.overlap_matrix);
+                    const Eigen::MatrixXd S = *(system->basis_set.overlap_matrix);
 
-                    const arma::mat PbS =
+                    const Eigen::MatrixXd PbS =
                         scf->density_matrix(core::SPIN_BETA) * S;
-                    const arma::mat PaS =
+                    const Eigen::MatrixXd PaS =
                         scf->density_matrix(core::SPIN_ALPHA) * S;
 
                     const double S2 =
-                        Sz * Sz + 0.5 * (na + nb) - arma::trace(PbS * PaS);
+                        Sz * Sz + 0.5 * (na + nb) - (PbS * PaS).trace();
 
                     io::Log::instance().write(io::Logger::VERBOSE, "S_z", Sz);
                     io::Log::instance().write(io::Logger::VERBOSE, "S^2", S2);
                 }
 
-                const arma::mat C_alpha =
+                const Eigen::MatrixXd C_alpha =
                     core::symmetrize_mo(*system,
                                         scf->mo_energies(core::SPIN_ALPHA),
                                         scf->mo_coefficients(core::SPIN_ALPHA));
 
-                const arma::mat C_beta =
+                const Eigen::MatrixXd C_beta =
                     core::symmetrize_mo(*system,
                                         scf->mo_energies(core::SPIN_BETA),
                                         scf->mo_coefficients(core::SPIN_BETA));
@@ -198,7 +202,7 @@ namespace niedoida {
                 const std::vector<std::string> mo_labels_beta =
                     core::mo_symmetry_labels(*system, C_beta);
 
-                const arma::vec occ =
+                const Eigen::VectorXd occ =
                     scf->mo_occupations(core::SPIN_ALPHA) +
                     scf->mo_occupations(core::SPIN_BETA);
 
@@ -208,14 +212,15 @@ namespace niedoida {
                 mo_symmetry =
                     core::mo_symmetry(*system, C_alpha);
 
-                const arma::uword ss =
+                const std::size_t ss =
                     core::state_symmetry(fsg.real_character_table(),
+
                                          cc_sizes,
                                          occ,
                                          degeneracy,
                                          mo_symmetry);
 
-                const std::string ss_label = (ss == arma::uword(-1))
+                const std::string ss_label = (ss == std::size_t(-1))
                     ? "?symmetry"
                     : fsg.real_character_labels()[ss];
 
@@ -297,31 +302,20 @@ namespace niedoida {
         }
 
         if (input_data.extra_output.dump_scf_matrices) {
-            scf->mo_coefficients(core::SPIN_ALPHA)
-                .save(config.job_name() + ".alpha.C", arma::arma_ascii);
-            scf->mo_coefficients(core::SPIN_BETA)
-                .save(config.job_name() + ".beta.C", arma::arma_ascii);
-            scf->density_matrix(core::SPIN_ALPHA)
-                .save(config.job_name() + ".alpha.P", arma::arma_ascii);
-            scf->density_matrix(core::SPIN_BETA)
-                .save(config.job_name() + ".beta.P", arma::arma_ascii);
-            scf->mo_energies(core::SPIN_ALPHA)
-                .save(config.job_name() + ".alpha.E", arma::arma_ascii);
-            scf->mo_energies(core::SPIN_BETA)
-                .save(config.job_name() + ".beta.E", arma::arma_ascii);
-            scf->fock_matrix(core::SPIN_ALPHA)
-                .save(config.job_name() + ".alpha.F", arma::arma_ascii);
-            scf->fock_matrix(core::SPIN_BETA)
-                .save(config.job_name() + ".beta.F", arma::arma_ascii);
-            scf->mo_occupations(core::SPIN_ALPHA)
-                .save(config.job_name() + ".alpha.occ", arma::arma_ascii);
-            scf->mo_occupations(core::SPIN_BETA)
-                .save(config.job_name() + ".beta.occ", arma::arma_ascii);
-            arma::vec n_electrons = {
+            la::save_arma_ascii(scf->mo_coefficients(core::SPIN_ALPHA), config.job_name() + ".alpha.C");
+            la::save_arma_ascii(scf->mo_coefficients(core::SPIN_BETA), config.job_name() + ".beta.C");
+            la::save_arma_ascii(scf->density_matrix(core::SPIN_ALPHA), config.job_name() + ".alpha.P");
+            la::save_arma_ascii(scf->density_matrix(core::SPIN_BETA), config.job_name() + ".beta.P");
+            la::save_arma_ascii(scf->mo_energies(core::SPIN_ALPHA), config.job_name() + ".alpha.E");
+            la::save_arma_ascii(scf->mo_energies(core::SPIN_BETA), config.job_name() + ".beta.E");
+            la::save_arma_ascii(scf->fock_matrix(core::SPIN_ALPHA), config.job_name() + ".alpha.F");
+            la::save_arma_ascii(scf->fock_matrix(core::SPIN_BETA), config.job_name() + ".beta.F");
+            la::save_arma_ascii(scf->mo_occupations(core::SPIN_ALPHA), config.job_name() + ".alpha.occ");
+            la::save_arma_ascii(scf->mo_occupations(core::SPIN_BETA), config.job_name() + ".beta.occ");
+            Eigen::VectorXd n_electrons{{
                 (double)(system->no_electrons(core::SPIN_ALPHA)),
-                (double)(system->no_electrons(core::SPIN_BETA))};
-            n_electrons.save(config.job_name() + ".n_electrons",
-                             arma::arma_ascii);
+                (double)(system->no_electrons(core::SPIN_BETA))}};
+            la::save_arma_ascii(n_electrons, config.job_name() + ".n_electrons");
         }
 
         if (input_data.moller_plesset_params.order == 2 ||

@@ -17,6 +17,9 @@
 #include "gto_kit/vr.hpp"
 
 #include <cstring>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace gto {
@@ -62,10 +65,10 @@ namespace niedoida {
                                      [m_fbs.max_primitive_size][m_fbs.max_l + 1]
                                      [m_fbs.max_l + 1][3]);
 
-            m_overlap_matrix = arma::zeros<arma::mat>(m_fbs.size, m_fbs.size);
-            m_kinetic_matrix = arma::zeros<arma::mat>(m_fbs.size, m_fbs.size);
+            m_overlap_matrix = Eigen::MatrixXd::Zero(m_fbs.size, m_fbs.size);
+            m_kinetic_matrix = Eigen::MatrixXd::Zero(m_fbs.size, m_fbs.size);
             m_adiabatic_correction_matrix =
-                arma::zeros<arma::mat>(m_fbs.size, m_fbs.size);
+                Eigen::MatrixXd::Zero(m_fbs.size, m_fbs.size);
 
             for (unsigned i = 0; i < m_fbs.shells.size(); ++i)
                 for (unsigned j = 0; j <= i; ++j)
@@ -78,16 +81,16 @@ namespace niedoida {
             C.resize(boost::extents[0][0][0][0]);
             D_2.resize(boost::extents[0][0][0][0][0]);
 
-            m_overlap_matrix = symmatu(m_overlap_matrix);
-            m_kinetic_matrix = symmatu(m_kinetic_matrix);
+            m_overlap_matrix = la::symmatu(m_overlap_matrix);
+            m_kinetic_matrix = la::symmatu(m_kinetic_matrix);
             m_adiabatic_correction_matrix =
-                symmatu(m_adiabatic_correction_matrix);
+                la::symmatu(m_adiabatic_correction_matrix);
         }
 
         void OS1OneElectronIntegralEngine::calc_external_matrix_from_nucl()
         {
-            arma::mat positions(3, m_system.atoms.size());
-            arma::vec charges(m_system.atoms.size());
+            Eigen::MatrixXd positions = Eigen::MatrixXd::Zero(3, m_system.atoms.size());
+            Eigen::VectorXd charges = Eigen::VectorXd::Zero(m_system.atoms.size());
             for (unsigned a = 0; a < m_system.atoms.size(); ++a) {
                 const core::Atom* atom = m_system.atoms[a];
                 positions(0, a) = atom->coords[0];
@@ -101,8 +104,8 @@ namespace niedoida {
 
         void OS1OneElectronIntegralEngine::calc_external_matrix_from_ext_chrgs()
         {
-            arma::mat positions(3, m_system.ext_chrgs.size());
-            arma::vec charges(m_system.ext_chrgs.size());
+            Eigen::MatrixXd positions = Eigen::MatrixXd::Zero(3, m_system.ext_chrgs.size());
+            Eigen::VectorXd charges = Eigen::VectorXd::Zero(m_system.ext_chrgs.size());
             for (unsigned i = 0; i < m_system.ext_chrgs.size(); ++i) {
                 const core::Charge* charge = m_system.ext_chrgs[i];
                 positions(0, i) = charge->coords[0];
@@ -115,12 +118,12 @@ namespace niedoida {
         }
 
         void OS1OneElectronIntegralEngine::calc_external_matrix(
-            const arma::mat& positions,
-            const arma::vec& charges,
-            arma::mat& external_potential_matrix)
+            const Eigen::MatrixXd& positions,
+            const Eigen::VectorXd& charges,
+            Eigen::MatrixXd& external_potential_matrix)
         {
             external_potential_matrix =
-                arma::zeros<arma::mat>(m_fbs.size, m_fbs.size);
+                Eigen::MatrixXd::Zero(m_fbs.size, m_fbs.size);
 
             for (unsigned j = 0; j < m_fbs.shells.size(); ++j)
                 for (unsigned k = 0; k <= j; ++k)
@@ -130,15 +133,15 @@ namespace niedoida {
                                            charges,
                                            external_potential_matrix);
 
-            external_potential_matrix = symmatu(external_potential_matrix);
+            external_potential_matrix = la::symmatu(external_potential_matrix);
         }
 
         void OS1OneElectronIntegralEngine::update_shells_external(
             const FlatBasisSet::Shell& es1,
             const FlatBasisSet::Shell& es2,
-            const arma::mat& positions,
-            const arma::vec& charges,
-            arma::mat& external_potential_matrix)
+            const Eigen::MatrixXd& positions,
+            const Eigen::VectorXd& charges,
+            Eigen::MatrixXd& external_potential_matrix)
         {
             const unsigned m = es1.l_max + es2.l_max;
             const unsigned prim_size_1 = es1.primitive_exps.size();
@@ -197,8 +200,8 @@ namespace niedoida {
                     if (prefactor < 1e-20)
                         continue;
 
-                    for (unsigned a = 0; a < positions.n_cols; ++a) {
-                        arma::vec position_for_a = positions.col(a);
+                    for (unsigned a = 0; a < positions.cols(); ++a) {
+                        Eigen::VectorXd position_for_a = positions.col(a);
                         double charge_for_a = charges(a);
                         std::vector<double> R_PC(3);
                         double R_PC_2 = 0;

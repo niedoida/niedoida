@@ -101,8 +101,8 @@ namespace niedoida {
                 }
             } else {
                 unsigned no_frozen_ab[2], no_deleted_ab[2];
-                arma::mat C_ab[2];
-                arma::vec e_ab[2];
+                Eigen::MatrixXd C_ab[2];
+                Eigen::VectorXd e_ab[2];
 
                 no_frozen_ab[core::SPIN_ALPHA] =
                     input_data.moller_plesset_params.no_frozen;

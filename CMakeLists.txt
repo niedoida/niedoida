@@ -29,7 +29,7 @@ endif ()
 
 # Third-party dependencies.
 #
-# Boost, Armadillo (with OpenBLAS), HDF5, yaml-cpp and yacas are provided by
+# Boost, Eigen, OpenBLAS, HDF5, yaml-cpp and yacas are provided by
 # Conan (see conanfile.py); MPI and PETSc come from the system.  Everything
 # is located with find_package, so any other way of providing the packages
 # (system packages, spack, a hand-made prefix on CMAKE_PREFIX_PATH) works
@@ -37,19 +37,32 @@ endif ()
 
 find_package (MPI REQUIRED COMPONENTS CXX)
 find_package (PETSc REQUIRED)
-find_package (Armadillo REQUIRED)
+find_package (Eigen3 3.4 REQUIRED NO_MODULE)
+find_package (OpenBLAS REQUIRED)
 find_package (HDF5 REQUIRED COMPONENTS C)
 find_package (yaml-cpp REQUIRED)
 find_package (Boost 1.74 REQUIRED CONFIG COMPONENTS
     filesystem mpi program_options regex serialization thread timer unit_test_framework)
 
-if (NOT TARGET armadillo)
-    # Armadillo's own config (and Conan's) defines the 'armadillo' target;
-    # older installs only set ARMADILLO_INCLUDE_DIRS/ARMADILLO_LIBRARIES.
-    add_library (armadillo INTERFACE IMPORTED)
-    target_include_directories (armadillo INTERFACE ${ARMADILLO_INCLUDE_DIRS})
-    target_link_libraries (armadillo INTERFACE ${ARMADILLO_LIBRARIES})
+if (NOT TARGET OpenBLAS::OpenBLAS)
+    # Distribution packages ship an OpenBLASConfig.cmake that only sets
+    # variables; Conan's defines the target.
+    add_library (OpenBLAS::OpenBLAS INTERFACE IMPORTED)
+    target_include_directories (OpenBLAS::OpenBLAS INTERFACE ${OpenBLAS_INCLUDE_DIRS})
+    target_link_libraries (OpenBLAS::OpenBLAS INTERFACE ${OpenBLAS_LIBRARIES})
 endif ()
+
+# Eigen hands large products and decompositions to BLAS/LAPACK through
+# LAPACKE.  Conan's OpenBLAS contains LAPACKE; distributions ship it as a
+# separate library.
+find_library (LAPACKE_LIBRARY lapacke)
+mark_as_advanced (LAPACKE_LIBRARY)
+add_library (niedoida_linear_algebra INTERFACE)
+target_link_libraries (niedoida_linear_algebra INTERFACE Eigen3::Eigen OpenBLAS::OpenBLAS)
+if (LAPACKE_LIBRARY)
+    target_link_libraries (niedoida_linear_algebra INTERFACE ${LAPACKE_LIBRARY})
+endif ()
+target_compile_definitions (niedoida_linear_algebra INTERFACE EIGEN_USE_BLAS EIGEN_USE_LAPACKE)
 
 if (NOT TARGET yaml-cpp::yaml-cpp)
     # yaml-cpp < 0.8 exports a non-namespaced target.
@@ -63,7 +76,7 @@ else ()
 endif ()
 
 # Library groups used by the subdirectories.
-set (LA_LIBRARIES armadillo ${NIEDOIDA_HDF5_TARGET})
+set (LA_LIBRARIES niedoida_linear_algebra ${NIEDOIDA_HDF5_TARGET})
 set (MPI_LIBRARIES MPI::MPI_CXX)
 set (PETSC_LIBRARY PETSc::PETSc)
 set (YAML_CPP_LIBRARY yaml-cpp::yaml-cpp)

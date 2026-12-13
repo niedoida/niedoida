@@ -16,10 +16,13 @@
 #include "core_kit/shell_quartet.hpp"
 #include "core_kit/significant_shell_pairs_generator.hpp"
 #include "core_kit/significant_shell_quartet_index_generator.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
     double max_P2(const niedoida::core::ShellQuartetIndex& sq,
-                  const arma::mat& max_P_shells)
+                  const Eigen::MatrixXd& max_P_shells)
     {
         const unsigned s1 = sq[0];
         const unsigned s2 = sq[1];
@@ -45,14 +48,14 @@ namespace {
 
 namespace niedoida {
     namespace core {
-        arma::mat HFFockMatrixGenerator::energy_gradient(
+        Eigen::MatrixXd HFFockMatrixGenerator::energy_gradient(
             std::shared_ptr<const System> system,
-            const arma::mat& C,
-            const arma::vec& eps,
+            const Eigen::MatrixXd& C,
+            const Eigen::VectorXd& eps,
             const std::vector<unsigned>& atoms) const
         {
             const std::size_t n = atoms.size();
-            arma::mat g = arma::zeros<arma::mat>(n, 3);
+            Eigen::MatrixXd g = Eigen::MatrixXd::Zero(n, 3);
 
             //  1-el gradient + Pulay term + nuclear gradient
             for (std::size_t index = 0; index < n; ++index) {
@@ -60,32 +63,32 @@ namespace niedoida {
 
                 OS1OneElectronIntegralGradientEngine gradient_engine(system);
 
-                arma::mat dsx;
-                arma::mat dsy;
-                arma::mat dsz;
+                Eigen::MatrixXd dsx;
+                Eigen::MatrixXd dsy;
+                Eigen::MatrixXd dsz;
 
-                arma::mat dTx;
-                arma::mat dTy;
-                arma::mat dTz;
+                Eigen::MatrixXd dTx;
+                Eigen::MatrixXd dTy;
+                Eigen::MatrixXd dTz;
 
-                arma::mat dVnex;
-                arma::mat dVney;
-                arma::mat dVnez;
+                Eigen::MatrixXd dVnex;
+                Eigen::MatrixXd dVney;
+                Eigen::MatrixXd dVnez;
 
-                arma::vec eps_occ = eps;
+                Eigen::VectorXd eps_occ = eps;
                 const std::size_t lumo_idx = system->no_electrons(SPIN_ALPHA);
                 std::fill_n(
                     eps_occ.begin() + lumo_idx, eps_occ.size() - lumo_idx, 0);
 
-                const arma::mat P_eps = scf::density_matrix(C, eps_occ);
+                const Eigen::MatrixXd P_eps = scf::density_matrix(C, eps_occ);
 
-                const arma::mat P = scf::density_matrix(C, lumo_idx);
+                const Eigen::MatrixXd P = scf::density_matrix(C, lumo_idx);
 
                 const std::size_t no_atoms = system->atoms.size();
 
-                arma::vec e_gradient(3, arma::fill::zeros);
+                Eigen::VectorXd e_gradient = Eigen::VectorXd::Zero(3);
 
-                arma::vec ra(3);
+                Eigen::VectorXd ra = Eigen::VectorXd::Zero(3);
                 ra(0) = system->atoms[a]->coords[0];
                 ra(1) = system->atoms[a]->coords[1];
                 ra(2) = system->atoms[a]->coords[2];
@@ -95,15 +98,15 @@ namespace niedoida {
                 for (std::size_t b = 0; b < no_atoms; ++b) {
                     if (b == a)
                         continue;
-                    arma::vec rb(3);
+                    Eigen::VectorXd rb = Eigen::VectorXd::Zero(3);
                     rb(0) = system->atoms[b]->coords[0];
                     rb(1) = system->atoms[b]->coords[1];
                     rb(2) = system->atoms[b]->coords[2];
                     const double qb =
                         system->atoms[b]->isotope->element->atomic_number;
-                    const arma::vec rab = rb - ra;
+                    const Eigen::VectorXd rab = rb - ra;
 
-                    const double nrab = norm(rab, 2);
+                    const double nrab = la::norm2(rab);
                     const double nrab3 = nrab * nrab * nrab;
                     e_gradient += qa * qb * rab / nrab3;
                 }
@@ -136,9 +139,9 @@ namespace niedoida {
 
                 gradient_engine.overlap_gradient(a, dsx, dsy, dsz);
 
-                pulay_x = trace(P_eps * dsx);
-                pulay_y = trace(P_eps * dsy);
-                pulay_z = trace(P_eps * dsz);
+                pulay_x = (P_eps * dsx).trace();
+                pulay_y = (P_eps * dsy).trace();
+                pulay_z = (P_eps * dsz).trace();
 
                 double z_overlap = -2 * pulay_z;
                 double z_1e = 2 * trT_z;
@@ -174,13 +177,13 @@ namespace niedoida {
             std::vector<double> g2z;
 
             const std::size_t lumo_idx = system->no_electrons(SPIN_ALPHA);
-            const arma::mat P = scf::density_matrix(C, lumo_idx);
+            const Eigen::MatrixXd P = scf::density_matrix(C, lumo_idx);
 
             const std::size_t no_shells = bs_info.m_shell_sizes.size();
 
             // shell compressed density matrices
-            arma::mat max_P_shells =
-                arma::zeros<arma::mat>(no_shells, no_shells);
+            Eigen::MatrixXd max_P_shells =
+                Eigen::MatrixXd::Zero(no_shells, no_shells);
             for (std::size_t i = 0; i < no_shells; ++i)
                 for (std::size_t j = 0; j <= i; ++j) {
                     double max = 0;
@@ -210,10 +213,10 @@ namespace niedoida {
                 }
             }
 
-            arma::mat e_gradient = arma::zeros<arma::mat>(n, 3);
+            Eigen::MatrixXd e_gradient = Eigen::MatrixXd::Zero(n, 3);
 
-            arma::mat trJ = arma::zeros<arma::mat>(n, 3);
-            arma::mat trK = arma::zeros<arma::mat>(n, 3);
+            Eigen::MatrixXd trJ = Eigen::MatrixXd::Zero(n, 3);
+            Eigen::MatrixXd trK = Eigen::MatrixXd::Zero(n, 3);
 
             const SignificantShellQuartetIndexGenerator sq_end =
                 sq_begin.make_end();

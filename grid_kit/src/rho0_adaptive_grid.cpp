@@ -89,7 +89,7 @@ namespace niedoida {
                     sg(a, r, i, _accuracy / 1e3);
                 const std::size_t bs = block->size;
 
-                pf(a, bs, block->coords.memptr(), block->weights.memptr());
+                pf(a, bs, block->coords.data(), block->weights.data());
 
                 block->weights *= r2;
 
@@ -135,23 +135,23 @@ namespace niedoida {
             if (!no_block_contractions)
                 return 0;
 
-            arma::mat _P(no_block_contractions, no_block_contractions);
+            Eigen::MatrixXd _P = Eigen::MatrixXd::Zero(no_block_contractions, no_block_contractions);
             for (std::size_t i = 0; i < no_block_contractions; ++i)
                 for (std::size_t j = 0; j < no_block_contractions; ++j)
                     _P(i, j) =
                         _density_matrix(data->indices[i], data->indices[j]);
 
-            arma::mat C(block.size, no_block_contractions);
+            Eigen::MatrixXd C = Eigen::MatrixXd::Zero(block.size, no_block_contractions);
             std::memcpy(&C(0, 0),
                         data->values.get(),
                         block.size * no_block_contractions * sizeof(double));
 
-            arma::vec d = arma::zeros(block.size);
+            Eigen::VectorXd d = Eigen::VectorXd::Zero(block.size);
 
-            arma::mat G = C * _P;
+            Eigen::MatrixXd G = C * _P;
 
             for (std::size_t p = 0; p < block.size; ++p)
-                d(p) += dot(G.row(p), C.row(p));
+                d(p) += G.row(p).dot(C.row(p));
 
             for (std::size_t p = 0; p < block.size; ++p)
                 result += block.weights[p] * d(p);

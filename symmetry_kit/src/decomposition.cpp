@@ -9,6 +9,9 @@
 #include <list>
 
 #include "io_kit/log.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace symmetry {
@@ -20,8 +23,7 @@ namespace niedoida {
             _m_projections(dim, dim, 1),
             _m_dim(dim)
         {
-            _m_projections.slice(0) =
-                arma::diagmat(arma::cx_vec(dim, arma::fill::ones));
+            la::slice(_m_projections, 0) = Eigen::MatrixXcd::Identity(dim, dim);
         }
 
         Decomposition::Decomposition(const Decomposition& d1,
@@ -31,16 +33,13 @@ namespace niedoida {
         {
             assert(d1._m_dim == d2._m_dim);
 
-            d1._m_projections.each_slice([&d2, this](const arma::cx_mat& p1) {
-                d2._m_projections.each_slice(
-                    [&p1, this](const arma::cx_mat& p2) {
-                        const arma::cx_mat p1p2 = p1 * p2;
-                        if (std::abs(trace(p1p2)) > 1e-6) {
-                            _m_projections =
-                                arma::join_slices(_m_projections, p1p2);
-                        }
-                    });
-            });
+            for (Eigen::Index i = 0; i < d1._m_projections.dimension(2); ++i)
+                for (Eigen::Index j = 0; j < d2._m_projections.dimension(2); ++j) {
+                    const Eigen::MatrixXcd p1p2 = la::slice(d1._m_projections, i) *
+                                                  la::slice(d2._m_projections, j);
+                    if (std::abs(p1p2.trace()) > 1e-6)
+                        la::append_slice(_m_projections, p1p2);
+                }
         }
 
         /*
@@ -62,18 +61,18 @@ namespace niedoida {
          * threshold is a numeric parameter determining whether or not the two
          * eigenvalues are considered the same.
          */
-        Decomposition::Decomposition(const arma::vec& eig_vals,
-                                     const arma::cx_mat& eig_vecs,
+        Decomposition::Decomposition(const Eigen::VectorXd& eig_vals,
+                                     const Eigen::MatrixXcd& eig_vecs,
                                      double threshold) :
-            _m_projections(eig_vecs.n_rows, eig_vecs.n_rows, 0),
-            _m_dim(eig_vecs.n_rows)
+            _m_projections(eig_vecs.rows(), eig_vecs.rows(), 0),
+            _m_dim(eig_vecs.rows())
         {
             std::list<unsigned> elements;
-            for (unsigned i = 0; i < eig_vecs.n_cols; i++)
+            for (unsigned i = 0; i < eig_vecs.cols(); i++)
                 elements.push_back(i);
             while (!elements.empty()) {
-                arma::mat projectionDiag =
-                    arma::mat(_m_dim, _m_dim, arma::fill::zeros);
+                Eigen::MatrixXd projectionDiag =
+                    Eigen::MatrixXd::Zero(_m_dim, _m_dim);
                 const double eigVal = eig_vals(*(elements.begin()));
                 for (std::list<unsigned>::iterator it = elements.begin();
                      it != elements.end();)
@@ -82,9 +81,9 @@ namespace niedoida {
                         it = elements.erase(it);
                     } else
                         it++;
-                const arma::cx_mat projection =
-                    eig_vecs * projectionDiag * eig_vecs.t();
-                _m_projections = arma::join_slices(_m_projections, projection);
+                const Eigen::MatrixXcd projection =
+                    eig_vecs * projectionDiag * eig_vecs.adjoint();
+                la::append_slice(_m_projections, projection);
             }
         }
 
@@ -93,13 +92,13 @@ namespace niedoida {
          * explicitly. The threshold is a numeric parameter determining whether
          * or not the two singular values are considered the same.
          */
-        Decomposition::Decomposition(const arma::cx_mat& M, double threshold)
+        Decomposition::Decomposition(const Eigen::MatrixXcd& M, double threshold)
         {
-            assert(M.n_rows == M.n_cols);
+            assert(M.rows() == M.cols());
 
-            arma::cx_mat U, V;
-            arma::vec sing_vals;
-            arma::svd(U, sing_vals, V, M);
+            Eigen::MatrixXcd U, V;
+            Eigen::VectorXd sing_vals;
+            la::svd(U, sing_vals, V, M);
             *this = Decomposition(sing_vals, V, threshold);
         }
 
@@ -109,58 +108,59 @@ namespace niedoida {
          * may either annihilate the basis vector or leave unchanged, in other
          * words the two possible eigenvalues are 0 and 1).
          */
-        arma::cx_mat Decomposition::get_basis() const
+        Eigen::MatrixXcd Decomposition::get_basis() const
         {
-            arma::cx_mat basis;
+            Eigen::MatrixXcd basis;
 
-            _m_projections.each_slice([&basis](const arma::cx_mat& projection) {
-                arma::cx_vec eigVals;
-                arma::cx_mat beta;
-                arma::eig_gen(eigVals, beta, projection);
-                for (unsigned i = 0; i < eigVals.n_elem; i++)
+            for (Eigen::Index k = 0; k < _m_projections.dimension(2); ++k) {
+                const Eigen::MatrixXcd projection = la::slice(_m_projections, k);
+                Eigen::VectorXcd eigVals;
+                Eigen::MatrixXcd beta;
+                la::eig_gen(eigVals, beta, projection);
+                for (unsigned i = 0; i < eigVals.size(); i++)
                     if (std::abs(eigVals(i) - 1.0) < 1e-6)
-                        basis = arma::join_rows(basis, beta.col(i));
+                        basis = la::join_rows(basis, beta.col(i));
                     else if (std::abs(eigVals(i)) > 1e-6)
                         throw std::logic_error(
                             "Internal error: the projection operator has an "
                             "eigenvalue other than 0 or 1.: " +
                             std::to_string(std::real(eigVals(i))) + " " +
                             std::to_string(std::imag(eigVals(i))) + "i.");
-            });
+            }
 
             return basis;
         }
 
-        Decomposition common_svn(const std::vector<arma::cx_mat>& Ms)
+        Decomposition common_svn(const std::vector<Eigen::MatrixXcd>& Ms)
         {
             std::vector<Decomposition> decompositions;
-            for (arma::cx_mat M : Ms)
+            for (Eigen::MatrixXcd M : Ms)
                 decompositions.push_back(Decomposition(M));
             return Decomposition(decompositions);
         }
 
-        Decomposition _eig_gen(const arma::cx_mat& M)
+        Decomposition _eig_gen(const Eigen::MatrixXcd& M)
         {
-            const int dim = M.n_rows;
-            const arma::cx_mat unity_matrix = arma::eye<arma::cx_mat>(dim, dim);
-            const std::vector<arma::cx_mat> Ms = {M,
+            const int dim = M.rows();
+            const Eigen::MatrixXcd unity_matrix = Eigen::MatrixXcd::Identity(dim, dim);
+            const std::vector<Eigen::MatrixXcd> Ms = {M,
                                                   M + 1 * unity_matrix,
-                                                  M + arma::cx_double(0, 1) *
+                                                  M + std::complex<double>(0, 1) *
                                                           unity_matrix};
             return common_svn(Ms);
         }
 
-        arma::cx_double determine_eigen_val(const arma::cx_mat& M,
-                                            const arma::cx_vec& v,
+        std::complex<double> determine_eigen_val(const Eigen::MatrixXcd& M,
+                                            const Eigen::VectorXcd& v,
                                             double threshold)
         {
-            assert(M.n_rows == M.n_cols);
-            assert(M.n_cols == v.n_rows);
+            assert(M.rows() == M.cols());
+            assert(M.cols() == v.rows());
 
-            const int dim = M.n_rows;
-            const arma::cx_vec res = M * v;
-            const arma::cx_vec lambdas = res / v;
-            arma::cx_double lambda_numerator;
+            const int dim = M.rows();
+            const Eigen::VectorXcd res = M * v;
+            const Eigen::VectorXcd lambdas = res.cwiseQuotient(v);
+            std::complex<double> lambda_numerator;
             int lambda_denominator = 0;
             for (int i = 0; i < dim; i++)
                 if (std::abs(v(i)) > threshold) {
@@ -168,36 +168,34 @@ namespace niedoida {
                     lambda_denominator++;
                 }
 
-            const arma::cx_double lambda =
+            const std::complex<double> lambda =
                 lambda_numerator / double(lambda_denominator);
 
-            if (arma::norm(res - lambda * v) > threshold)
+            if ((res - lambda * v).norm() > threshold)
                 throw NotEigenVectorError();
 
             return lambda;
         }
 
-        Decomposition eig_gen(const arma::cx_mat& M)
+        Decomposition eig_gen(const Eigen::MatrixXcd& M)
         {
             const Decomposition decomposition = _eig_gen(M);
 
             // If basis_vec is not an eigenvector than
             // determine_eigen_val function throws an exception.
-            decomposition.get_basis().each_col(
-                [&M](const arma::cx_vec& basis_vec) {
-                    determine_eigen_val(M, basis_vec, 1e-5);
-                });
+            const Eigen::MatrixXcd basis = decomposition.get_basis();
+            for (Eigen::Index j = 0; j < basis.cols(); ++j)
+                determine_eigen_val(M, basis.col(j), 1e-5);
 
             return decomposition;
         }
 
-        Decomposition common_eig_gen(const arma::cx_cube& Ms)
+        Decomposition common_eig_gen(const la::CxTensor3& Ms)
         {
             std::vector<Decomposition> decompositions;
 
-            Ms.each_slice([&decompositions](const arma::cx_mat& M) {
-                decompositions.push_back(eig_gen(M));
-            });
+            for (Eigen::Index k = 0; k < Ms.dimension(2); ++k)
+                decompositions.push_back(eig_gen(la::slice(Ms, k)));
 
             return Decomposition(decompositions);
         }

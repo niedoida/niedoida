@@ -5,7 +5,7 @@
 #ifndef ELECTRON_DENSITY_FRAGMENT_PROPERTY_HPP
 #define ELECTRON_DENSITY_FRAGMENT_PROPERTY_HPP
 
-#include<armadillo>
+#include <Eigen/Dense>
 
 #include<el_stat_prop_kit/properties_bits.hpp>
 #include<el_stat_prop_kit/fragments_bits.hpp>
@@ -18,8 +18,8 @@ namespace el_stat_prop {
     public:
         using tag_t = FragmentPropertyTag;
         FragmentPropertyBit(tag_t, const SystemAdapterAbstractBase&);
-        arma::mat electron_operator() const override;
-        arma::vec nuclei_contraction_coeffs() const override;
+        Eigen::MatrixXd electron_operator() const override;
+        Eigen::VectorXd nuclei_contraction_coeffs() const override;
     public:
         tag_t m_tag;
         using PossibleProprtyBits = PossibleBitsList<

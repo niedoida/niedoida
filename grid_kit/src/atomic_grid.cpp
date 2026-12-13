@@ -203,8 +203,8 @@ namespace niedoida {
                     for (std::size_t b = 0; b < atomic_grid.size(); ++b) {
                         Block& block = *atomic_grid[b];
                         const std::size_t bs = block.size;
-                        double* coords = block.coords.memptr();
-                        double* weights = block.weights.memptr();
+                        double* coords = block.coords.data();
+                        double* weights = block.weights.data();
 
                         misc::GlobalThreadPool::instance().schedule(
                             std::bind(&PartitionFunction::operator(),

@@ -399,15 +399,15 @@ namespace el_stat_prop {
     // *****************************************************************************
 
     BitsValues::BitsValues(unsigned n_values) :
-    m_value_nuclei(n_values),
-    m_value_electron(n_values) {
+    m_value_nuclei(Eigen::VectorXd::Zero(n_values)),
+    m_value_electron(Eigen::VectorXd::Zero(n_values)) {
     }
 
-    const arma::vec & BitsValues::value_nuclei() const {
+    const Eigen::VectorXd & BitsValues::value_nuclei() const {
         return m_value_nuclei;
     }
 
-    const arma::vec & BitsValues::value_electron() const {
+    const Eigen::VectorXd & BitsValues::value_electron() const {
         return m_value_electron;
     }
 

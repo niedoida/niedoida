@@ -31,45 +31,48 @@ extern "C" {
 #endif
 
 #include <stdexcept>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
-    arma::mat PRn(const arma::mat& tPF,
-                  const arma::mat& P,
-                  const arma::mat& R,
+    Eigen::MatrixXd PRn(const Eigen::MatrixXd& tPF,
+                  const Eigen::MatrixXd& P,
+                  const Eigen::MatrixXd& R,
                   unsigned n)
     {
         if (n == 0)
             return P * R;
 
-        const arma::mat PRn1 = PRn(tPF, P, R, n - 1);
-        const arma::mat e = exp(tPF / std::pow(2.0, double(n)));
+        const Eigen::MatrixXd PRn1 = PRn(tPF, P, R, n - 1);
+        const Eigen::MatrixXd e = exp(tPF / std::pow(2.0, double(n)));
 
         return e * PRn1 + PRn1 * e;
     }
 
-    arma::mat P_xi_series(const arma::mat& P,
-                          const arma::mat& F,
-                          const arma::mat& R,
+    Eigen::MatrixXd P_xi_series(const Eigen::MatrixXd& P,
+                          const Eigen::MatrixXd& F,
+                          const Eigen::MatrixXd& R,
                           const double t)
     {
-        const std::size_t size = P.n_rows;
+        const std::size_t size = P.rows();
 
-        arma::mat G(size, size, arma::fill::zeros);
+        Eigen::MatrixXd G = Eigen::MatrixXd::Zero(size, size);
 
-        const arma::mat PF = P * F;
+        const Eigen::MatrixXd PF = P * F;
 
-        const arma::mat tPF = t * PF;
+        const Eigen::MatrixXd tPF = t * PF;
 
-        const double tPF_norm = arma::norm(tPF, "inf");
+        const double tPF_norm = la::norm_inf(tPF);
 
         const unsigned n =
             tPF_norm < 1 ? 0
                          : std::ceil(std::log(tPF_norm / 1e-6) / std::log(2.0));
 
-        const arma::mat PR = PRn(tPF, P, R, n);
+        const Eigen::MatrixXd PR = PRn(tPF, P, R, n);
 
-        std::vector<arma::mat> PF_powers;
-        PF_powers.push_back(arma::eye<arma::mat>(size, size));
+        std::vector<Eigen::MatrixXd> PF_powers;
+        PF_powers.push_back(Eigen::MatrixXd::Identity(size, size));
 
         double fk = 1;
         bool done = false;
@@ -81,46 +84,46 @@ namespace {
 
             PF_powers.push_back(PF_powers.back() * PF);
 
-            arma::mat S(size, size, arma::fill::zeros);
+            Eigen::MatrixXd S = Eigen::MatrixXd::Zero(size, size);
 
             for (unsigned l = 0; l < k; ++l) {
-                const arma::mat FPFkl1 = F * PF_powers[k - l - 1];
-                const arma::mat FPFkl1PR = FPFkl1 * PR;
-                const arma::mat& PFl = PF_powers[l];
-                const arma::mat FPFkl1PRPFl = FPFkl1PR * PFl;
+                const Eigen::MatrixXd FPFkl1 = F * PF_powers[k - l - 1];
+                const Eigen::MatrixXd FPFkl1PR = FPFkl1 * PR;
+                const Eigen::MatrixXd& PFl = PF_powers[l];
+                const Eigen::MatrixXd FPFkl1PRPFl = FPFkl1PR * PFl;
                 S += fk * FPFkl1PRPFl;
             }
 
             G += S;
 
-            done = arma::norm(S, "inf") < 1e-10;
+            done = la::norm_inf(S) < 1e-10;
         }
 
         return G;
     }
 
-    arma::mat F_xi_series(const arma::mat& P,
-                          const arma::mat& F,
-                          const arma::mat& R,
+    Eigen::MatrixXd F_xi_series(const Eigen::MatrixXd& P,
+                          const Eigen::MatrixXd& F,
+                          const Eigen::MatrixXd& R,
                           const double t)
     {
-        const std::size_t size = P.n_rows;
+        const std::size_t size = P.rows();
 
-        arma::mat G = arma::zeros<arma::mat>(size, size);
+        Eigen::MatrixXd G = Eigen::MatrixXd::Zero(size, size);
 
-        const arma::mat PF = P * F;
-        const arma::mat tPF = t * PF;
+        const Eigen::MatrixXd PF = P * F;
+        const Eigen::MatrixXd tPF = t * PF;
 
-        const double tPF_norm = arma::norm(tPF, "inf");
+        const double tPF_norm = la::norm_inf(tPF);
 
         const unsigned n =
             tPF_norm < 1 ? 0
                          : std::ceil(std::log(tPF_norm / 1e-2) / std::log(2.0));
 
-        const arma::mat PR = PRn(tPF, P, R, n);
+        const Eigen::MatrixXd PR = PRn(tPF, P, R, n);
 
-        std::vector<arma::mat> PF_powers;
-        PF_powers.push_back(arma::eye<arma::mat>(size, size));
+        std::vector<Eigen::MatrixXd> PF_powers;
+        PF_powers.push_back(Eigen::MatrixXd::Identity(size, size));
 
         double fk = 1;
         bool done = false;
@@ -132,82 +135,82 @@ namespace {
 
             PF_powers.push_back(PF_powers.back() * PF);
 
-            arma::mat S = arma::zeros<arma::mat>(size, size);
+            Eigen::MatrixXd S = Eigen::MatrixXd::Zero(size, size);
 
             for (unsigned l = 0; l < k; ++l) {
-                const arma::mat& PFkl1 = PF_powers[k - l - 1];
-                const arma::mat PFlP = PF_powers[l] * P;
-                const arma::mat PFkl1PR = PFkl1 * PR;
-                const arma::mat PFkl1PRPFlP = PFkl1PR * PFlP;
+                const Eigen::MatrixXd& PFkl1 = PF_powers[k - l - 1];
+                const Eigen::MatrixXd PFlP = PF_powers[l] * P;
+                const Eigen::MatrixXd PFkl1PR = PFkl1 * PR;
+                const Eigen::MatrixXd PFkl1PRPFlP = PFkl1PR * PFlP;
                 S += fk * PFkl1PRPFlP;
             }
 
             G += S;
 
-            done = arma::norm(S, "inf") < 1e-10;
+            done = la::norm_inf(S) < 1e-10;
         }
 
         return G;
     }
 
-    arma::mat create_Y1(const arma::mat& P,
-                        const arma::mat& F,
-                        const arma::mat& R,
+    Eigen::MatrixXd create_Y1(const Eigen::MatrixXd& P,
+                        const Eigen::MatrixXd& F,
+                        const Eigen::MatrixXd& R,
                         double t)
     {
-        const std::size_t n = P.n_rows;
+        const std::size_t n = P.rows();
 
-        const arma::mat tFP = t * F * P;
-        const arma::mat tPF = t * P * F;
+        const Eigen::MatrixXd tFP = t * F * P;
+        const Eigen::MatrixXd tPF = t * P * F;
 
-        const double tPF_norm = arma::norm(tPF, "inf");
+        const double tPF_norm = la::norm_inf(tPF);
 
-        arma::mat Y1 = arma::zeros<arma::mat>(n, n);
+        Eigen::MatrixXd Y1 = Eigen::MatrixXd::Zero(n, n);
 
-        arma::mat Yk = arma::zeros<arma::mat>(n, n);
+        Eigen::MatrixXd Yk = Eigen::MatrixXd::Zero(n, n);
 
-        arma::mat tPFk = arma::eye<arma::mat>(n, n);
+        Eigen::MatrixXd tPFk = Eigen::MatrixXd::Identity(n, n);
 
-        const arma::mat tFPR = tFP * R;
+        const Eigen::MatrixXd tFPR = tFP * R;
 
         int k = 1;
         do {
-            arma::mat Yp = Yk;
+            Eigen::MatrixXd Yp = Yk;
             Yk = 1.0 / k * (tFPR * tPFk + tFP * Yp);
             Y1 += Yk;
             tPFk = tPF * tPFk / k;
             k += 1;
-        } while (arma::norm(Yk, "fro") > 1e-10);
+        } while (Yk.norm() > 1e-10);
 
         return Y1;
     }
 
-    arma::mat create_Y2(const arma::mat& P,
-                        const arma::mat& F,
-                        const arma::mat& R,
+    Eigen::MatrixXd create_Y2(const Eigen::MatrixXd& P,
+                        const Eigen::MatrixXd& F,
+                        const Eigen::MatrixXd& R,
                         double t)
     {
-        const std::size_t n = P.n_rows;
+        const std::size_t n = P.rows();
 
-        const arma::mat tFP = t * F * P;
-        const arma::mat tPR = t * P * R;
-        const arma::mat tPRP = tPR * P;
-        const arma::mat tPF = t * P * F;
+        const Eigen::MatrixXd tFP = t * F * P;
+        const Eigen::MatrixXd tPR = t * P * R;
+        const Eigen::MatrixXd tPRP = tPR * P;
+        const Eigen::MatrixXd tPF = t * P * F;
 
-        arma::mat Y2 = arma::zeros<arma::mat>(n, n);
+        Eigen::MatrixXd Y2 = Eigen::MatrixXd::Zero(n, n);
 
-        arma::mat Yk = arma::zeros<arma::mat>(n, n);
+        Eigen::MatrixXd Yk = Eigen::MatrixXd::Zero(n, n);
 
-        arma::mat tFPk = arma::eye<arma::mat>(n, n);
+        Eigen::MatrixXd tFPk = Eigen::MatrixXd::Identity(n, n);
 
         int k = 1;
         do {
-            arma::mat Yp = Yk;
+            Eigen::MatrixXd Yp = Yk;
             Yk = 1.0 / k * (tPRP * tFPk + tPF * Yp);
             Y2 += Yk;
             tFPk = tFPk * tFP / k;
             k += 1;
-        } while (arma::norm(Yk, "fro") > 1e-10);
+        } while (Yk.norm() > 1e-10);
 
         return Y2;
     }
@@ -217,8 +220,8 @@ RHF_LT_AO_MP2_EFieldGradient::RHF_LT_AO_MP2_EFieldGradient(
     std::shared_ptr<const System> system,
     std::shared_ptr<const TwoElectronIntegralEngineFactory>
         two_e_int_eng_factory,
-    const arma::vec& e,
-    const arma::mat& C,
+    const Eigen::VectorXd& e,
+    const Eigen::MatrixXd& C,
     unsigned long memory_pool,
     unsigned no_frozen,
     unsigned no_deleted,
@@ -232,32 +235,32 @@ RHF_LT_AO_MP2_EFieldGradient::RHF_LT_AO_MP2_EFieldGradient(
     m_indices_buf3(new std::size_t[m_n]),
     m_indices_buf4(new std::size_t[m_n])
 {
-    const arma::mat& S = *(system->basis_set.overlap_matrix);
+    const Eigen::MatrixXd& S = *(system->basis_set.overlap_matrix);
 
     Log::instance().write("S matrix", S);
 
-    const arma::mat P = density_matrix(C, system->no_electrons(SPIN_ALPHA));
+    const Eigen::MatrixXd P = density_matrix(C, system->no_electrons(SPIN_ALPHA));
 
     Log::instance().write("P matrix", P);
 
-    const arma::mat Q =
+    const Eigen::MatrixXd Q =
         hole_density_matrix(C, system->no_electrons(SPIN_ALPHA));
 
-    arma::mat F;
+    Eigen::MatrixXd F;
     {
-        const arma::mat E = arma::diagmat(m_e);
+        const Eigen::MatrixXd E = m_e.asDiagonal();
 
-        const arma::mat SC = S * C;
-        const arma::mat SCE = SC * E;
+        const Eigen::MatrixXd SC = S * C;
+        const Eigen::MatrixXd SCE = SC * E;
 
-        F = SCE * arma::trans(SC);
+        F = SCE * SC.transpose();
     }
 
-    const arma::mat PF = P * F;
-    const arma::mat QF = Q * F;
+    const Eigen::MatrixXd PF = P * F;
+    const Eigen::MatrixXd QF = Q * F;
 
-    const arma::mat PS = P * S;
-    const arma::mat SP = arma::trans(PS);
+    const Eigen::MatrixXd PS = P * S;
+    const Eigen::MatrixXd SP = PS.transpose();
 
     std::unique_ptr<PseudoFockMatrixGenerator> pfm(
         new PseudoFockMatrixGenerator(
@@ -284,8 +287,8 @@ RHF_LT_AO_MP2_EFieldGradient::RHF_LT_AO_MP2_EFieldGradient(
     //    fitted_lt_mp2_quadrature(3, delta_eps_min, delta_eps_max);
     //  Quadrature quadrature = em_static_lt_mp2_quadrature(10);
 
-    arma::mat cal_P = arma::zeros<arma::mat>(m_n, m_n);
-    arma::mat cal_F = arma::zeros<arma::mat>(m_n, m_n);
+    Eigen::MatrixXd cal_P = Eigen::MatrixXd::Zero(m_n, m_n);
+    Eigen::MatrixXd cal_F = Eigen::MatrixXd::Zero(m_n, m_n);
 
     Logger::Section lt_mp2_section(Log::instance(), "lt-mp2");
     for (unsigned iii = 0; iii < quadrature.size(); iii++) {
@@ -307,7 +310,7 @@ RHF_LT_AO_MP2_EFieldGradient::RHF_LT_AO_MP2_EFieldGradient(
             m_X = exp(t * PF) * P;
             m_Y = exp(-t * QF) * Q;
 
-            m_max_Y_sh.resize(m_no_shells);
+            la::resize(m_max_Y_sh, m_no_shells);
 
             for (std::size_t i = 0; i < m_no_shells; ++i) {
                 const unsigned pf = m_first_contraction_in_shell[i];
@@ -349,9 +352,9 @@ RHF_LT_AO_MP2_EFieldGradient::RHF_LT_AO_MP2_EFieldGradient(
 
         double partial_e2_contrib = 0;
 
-        arma::mat partial_Rup_contrib = arma::zeros<arma::mat>(m_n, m_n);
+        Eigen::MatrixXd partial_Rup_contrib = Eigen::MatrixXd::Zero(m_n, m_n);
 
-        arma::mat partial_Rdn_contrib = arma::zeros<arma::mat>(m_n, m_n);
+        Eigen::MatrixXd partial_Rdn_contrib = Eigen::MatrixXd::Zero(m_n, m_n);
 
         {
             std::unique_ptr<Dispatcher> d =
@@ -637,7 +640,7 @@ RHF_LT_AO_MP2_EFieldGradient::RHF_LT_AO_MP2_EFieldGradient(
 
         Log::instance().write("partial MP2 energy", m_e2);
 
-        arma::mat Rup_contrib(m_n, m_n);
+        Eigen::MatrixXd Rup_contrib = Eigen::MatrixXd::Zero(m_n, m_n);
 
         MPI::COMM_WORLD.Allreduce(&(partial_Rup_contrib(0, 0)),
                                   &(Rup_contrib(0, 0)),
@@ -645,7 +648,7 @@ RHF_LT_AO_MP2_EFieldGradient::RHF_LT_AO_MP2_EFieldGradient(
                                   MPI::DOUBLE,
                                   MPI::SUM);
 
-        arma::mat Rdn_contrib(m_n, m_n);
+        Eigen::MatrixXd Rdn_contrib = Eigen::MatrixXd::Zero(m_n, m_n);
 
         MPI::COMM_WORLD.Allreduce(&(partial_Rdn_contrib(0, 0)),
                                   &(Rdn_contrib(0, 0)),
@@ -667,32 +670,32 @@ RHF_LT_AO_MP2_EFieldGradient::RHF_LT_AO_MP2_EFieldGradient(
         Log::instance().write("e2u", e2_u);
         Log::instance().write("e2d", e2_d);
 
-        const arma::mat Y1_up_contrib = P_xi_series(P, F, Rup_contrib, t);
+        const Eigen::MatrixXd Y1_up_contrib = P_xi_series(P, F, Rup_contrib, t);
         // create_Y1(P, t, Rup_contrib);
-        const arma::mat Y1_dn_contrib = P_xi_series(Q, F, Rdn_contrib, -t);
+        const Eigen::MatrixXd Y1_dn_contrib = P_xi_series(Q, F, Rdn_contrib, -t);
         // create_Y1(Q, -t, Rdn_contrib);
-        const arma::mat Y2_up_contrib = F_xi_series(P, F, Rup_contrib, t);
+        const Eigen::MatrixXd Y2_up_contrib = F_xi_series(P, F, Rup_contrib, t);
         // create_Y2(P, t, Rup_contrib);
-        const arma::mat Y2_dn_contrib = F_xi_series(Q, F, Rdn_contrib, -t);
+        const Eigen::MatrixXd Y2_dn_contrib = F_xi_series(Q, F, Rdn_contrib, -t);
         // create_Y2(m_Q, -t, Rdn_contrib);
 
-        const arma::mat tPF = t * PF;
-        const arma::mat tQF = t * QF;
+        const Eigen::MatrixXd tPF = t * PF;
+        const Eigen::MatrixXd tQF = t * QF;
 
-        const arma::mat fake_P = Y2_up_contrib + Y2_dn_contrib;
+        const Eigen::MatrixXd fake_P = Y2_up_contrib + Y2_dn_contrib;
 
         pfm->set_density_matrix(fake_P, fake_P);
 
-        const arma::mat fake_J = pfm->coulomb_matrix();
+        const Eigen::MatrixXd fake_J = pfm->coulomb_matrix();
         Log::instance().write("fake J matrix", fake_J);
-        const arma::mat fake_K = pfm->exchange_matrix(SPIN_ALPHA);
-        const arma::mat fake_F = fake_J + fake_K;
+        const Eigen::MatrixXd fake_K = pfm->exchange_matrix(SPIN_ALPHA);
+        const Eigen::MatrixXd fake_F = fake_J + fake_K;
 
-        const arma::mat cal_P_contrib = Y1_up_contrib - Y1_dn_contrib + fake_F +
+        const Eigen::MatrixXd cal_P_contrib = Y1_up_contrib - Y1_dn_contrib + fake_F +
                                         Rup_contrib * expmat(tPF) -
                                         Rdn_contrib * expmat(-tQF);
 
-        const arma::mat cal_F_contrib = Y2_up_contrib + Y2_dn_contrib;
+        const Eigen::MatrixXd cal_F_contrib = Y2_up_contrib + Y2_dn_contrib;
 
         cal_F += cal_F_contrib;
         cal_P += cal_P_contrib;
@@ -702,33 +705,33 @@ RHF_LT_AO_MP2_EFieldGradient::RHF_LT_AO_MP2_EFieldGradient(
 
     DCPHF dcphf(system, two_e_int_eng_factory->make(system), S, P, F, 1e-6);
 
-    arma::vec e_xi(3, arma::fill::zeros);
+    Eigen::VectorXd e_xi = Eigen::VectorXd::Zero(3);
 
-    const arma::mat Z = dcphf.solve(cal_P);
+    const Eigen::MatrixXd Z = dcphf.solve(cal_P);
 
     OS1MultipoleIntegralEngine mie(*system);
 
     for (int i = 0; i < 3; ++i) {
-        const arma::mat& F_xi = -mie.dipole_matrices()[i];
+        const Eigen::MatrixXd& F_xi = -mie.dipole_matrices()[i];
 
         Log::instance().write("F_xi matrix", F_xi);
 
-        const arma::mat F_xiPS = F_xi * PS;
+        const Eigen::MatrixXd F_xiPS = F_xi * PS;
 
         // Apparently incorrect formula from
         // schweizer2008:mp2_energy_gradients
-        // const arma::mat B_xi =
+        // const Eigen::MatrixXd B_xi =
         //    -F_xiPS - prod(PS, F_xi) - prod(SP, F_xiPS);
 
         // So we use formula from
         // ochsenfeld1997:reformulation_coupled_perturbed
         // instead
 
-        const arma::mat B_xi = -F_xiPS - SP * F_xi + 2 * SP * F_xiPS;
+        const Eigen::MatrixXd B_xi = -F_xiPS - SP * F_xi + 2 * SP * F_xiPS;
 
-        const arma::mat ZtB_xi = arma::trans(Z) * B_xi;
+        const Eigen::MatrixXd ZtB_xi = Z.transpose() * B_xi;
 
-        e_xi(i) = 2 * arma::trace(ZtB_xi) + 2 * arma::trace(cal_F * F_xi);
+        e_xi(i) = 2 * ZtB_xi.trace() + 2 * (cal_F * F_xi).trace();
     }
 
     Log::instance().write("e_xi", e_xi);
@@ -736,15 +739,15 @@ RHF_LT_AO_MP2_EFieldGradient::RHF_LT_AO_MP2_EFieldGradient(
     PDCPHF pdcphf(system, two_e_int_eng_factory->make(system), S, P, F, 1e-6);
 
     for (int i = 0; i < 3; ++i) {
-        const arma::mat F_xi = -mie.dipole_matrices()[i];
+        const Eigen::MatrixXd F_xi = -mie.dipole_matrices()[i];
 
-        const arma::mat F_xiPS = F_xi * PS;
+        const Eigen::MatrixXd F_xiPS = F_xi * PS;
 
-        const arma::mat B_xi = -F_xiPS - SP * F_xi + 2 * SP * F_xiPS;
+        const Eigen::MatrixXd B_xi = -F_xiPS - SP * F_xi + 2 * SP * F_xiPS;
 
-        const arma::mat P_xi = dcphf.solve(B_xi);
+        const Eigen::MatrixXd P_xi = dcphf.solve(B_xi);
 
-        e_xi(i) = 2 * trace(cal_P * P_xi) + 2 * trace(cal_F * F_xi);
+        e_xi(i) = 2 * (cal_P * P_xi).trace() + 2 * (cal_F * F_xi).trace();
     }
 
     Log::instance().write("pe_xi", e_xi);
@@ -755,12 +758,12 @@ unsigned long long RHF_LT_AO_MP2_EFieldGradient::subd2_size(std::size_t ib,
 {
     unsigned long long s = 0;
 
-    arma::mat AD2(ie - ib, m_n);
+    Eigen::MatrixXd AD2 = Eigen::MatrixXd::Zero(ie - ib, m_n);
     for (std::size_t i = ib; i < ie; ++i)
         for (std::size_t j = 0; j < m_n; ++j)
             AD2(i - ib, j) = 2 * m_A(i, j) * m_D(i, j);
 
-    arma::vec maxAD2(ie - ib);
+    Eigen::VectorXd maxAD2 = Eigen::VectorXd::Zero(ie - ib);
     for (std::size_t i = ib; i < ie; ++i)
         maxAD2(i - ib) = 2 * m_max_A_row(i) * m_max_D_row(i);
 
@@ -874,7 +877,7 @@ void RHF_LT_AO_MP2_EFieldGradient::trans12(std::size_t ib,
     m_requests.clear();
     double* buf_ptr = m_buf.data();
 
-    arma::mat BC2(ie - ib, m_n);
+    Eigen::MatrixXd BC2 = Eigen::MatrixXd::Zero(ie - ib, m_n);
     for (std::size_t i = ib; i < ie; ++i)
         for (std::size_t j = 0; j < m_n; ++j)
             BC2(i - ib, j) = 2 * m_B(i, j) * m_C(i, j);
@@ -1133,12 +1136,12 @@ void RHF_LT_AO_MP2_EFieldGradient::make_d2(std::size_t ib,
     struct mallinfo2 minfo0 = mallinfo2();
 #endif
 
-    arma::mat AD2(ie - ib, m_n);
+    Eigen::MatrixXd AD2 = Eigen::MatrixXd::Zero(ie - ib, m_n);
     for (std::size_t i = ib; i < ie; ++i)
         for (std::size_t j = 0; j < m_n; ++j)
             AD2(i - ib, j) = 2 * m_A(i, j) * m_D(i, j);
 
-    arma::vec maxAD2(ie - ib);
+    Eigen::VectorXd maxAD2 = Eigen::VectorXd::Zero(ie - ib);
     for (std::size_t i = ib; i < ie; ++i)
         maxAD2(i - ib) = 2 * m_max_A_row(i) * m_max_D_row(i);
 
@@ -2883,11 +2886,11 @@ RHF_LT_AO_MP2_EFieldGradient::energy_partial_contribution(Integrals_sh& d_sh,
     return e2;
 }
 
-arma::mat
+Eigen::MatrixXd
 RHF_LT_AO_MP2_EFieldGradient::Rup_partial_contribution(Integrals_sh& d_sh,
                                                        const Integrals& d4)
 {
-    arma::mat Rup = arma::zeros<arma::mat>(m_n, m_n);
+    Eigen::MatrixXd Rup = Eigen::MatrixXd::Zero(m_n, m_n);
 
     double* buf_ptr = m_buf.data();
 
@@ -3014,11 +3017,11 @@ RHF_LT_AO_MP2_EFieldGradient::Rup_partial_contribution(Integrals_sh& d_sh,
     return Rup;
 }
 
-arma::mat
+Eigen::MatrixXd
 RHF_LT_AO_MP2_EFieldGradient::Rdn_partial_contribution(Integrals_sh& d_sh,
                                                        const Integrals& d4)
 {
-    arma::mat Rdn = arma::zeros<arma::mat>(m_n, m_n);
+    Eigen::MatrixXd Rdn = Eigen::MatrixXd::Zero(m_n, m_n);
 
     m_requests.clear();
     double* buf_ptr = m_buf.data();
@@ -3181,8 +3184,8 @@ void RHF_LT_AO_MP2_EFieldGradient::make_local_matrices(const std::size_t ib,
                                                        const std::size_t ie)
 {
 
-    m_X_local.resize(m_n);
-    m_X_local_sh.resize(m_no_shells);
+    la::resize(m_X_local, m_n);
+    la::resize(m_X_local_sh, m_no_shells);
 
     for (std::size_t ii = 0; ii < m_n; ++ii) {
         double max = 0;
@@ -3202,8 +3205,8 @@ void RHF_LT_AO_MP2_EFieldGradient::make_local_matrices(const std::size_t ib,
         m_X_local_sh(j) = max;
     }
 
-    m_D_local.resize(m_n, m_n);
-    m_D_sh_local.resize(m_no_shells, m_no_shells);
+    la::resize(m_D_local, m_n, m_n);
+    la::resize(m_D_sh_local, m_no_shells, m_no_shells);
 
     for (std::size_t mi = 0; mi < m_n; ++mi)
         for (std::size_t ni = 0; ni < m_n; ++ni) {
@@ -3229,7 +3232,7 @@ void RHF_LT_AO_MP2_EFieldGradient::make_local_matrices(const std::size_t ib,
     }
 
     m_max_C_local = 0;
-    m_max_C_col_local = arma::zeros<arma::vec>(m_n);
+    m_max_C_col_local = Eigen::VectorXd::Zero(m_n);
 
     for (std::size_t mi = 0; mi < m_n; ++mi) {
         double max = 0;
@@ -3243,7 +3246,7 @@ void RHF_LT_AO_MP2_EFieldGradient::make_local_matrices(const std::size_t ib,
     }
 
     m_max_B_local = 0;
-    m_max_B_col_local = arma::zeros<arma::vec>(m_n);
+    m_max_B_col_local = Eigen::VectorXd::Zero(m_n);
 
     for (std::size_t mi = 0; mi < m_n; ++mi) {
         double max = 0;
@@ -3257,7 +3260,7 @@ void RHF_LT_AO_MP2_EFieldGradient::make_local_matrices(const std::size_t ib,
     }
 
     m_max_A_local = 0;
-    m_max_A_row_local = arma::zeros<arma::vec>(m_n);
+    m_max_A_row_local = Eigen::VectorXd::Zero(m_n);
 
     for (std::size_t mi = 0; mi < m_n; ++mi) {
         double max = 0;
@@ -3270,7 +3273,7 @@ void RHF_LT_AO_MP2_EFieldGradient::make_local_matrices(const std::size_t ib,
             m_max_A_local = max;
     }
 
-    m_max_D_col_local = arma::zeros<arma::vec>(m_n);
+    m_max_D_col_local = Eigen::VectorXd::Zero(m_n);
 
     for (std::size_t mi = 0; mi < m_n; ++mi) {
         double max = 0;

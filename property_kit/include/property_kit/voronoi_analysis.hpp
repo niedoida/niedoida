@@ -24,11 +24,11 @@ namespace niedoida {
             private grid::GridIntegralImplementation {
         public:
             VoronoiAnalysis(std::shared_ptr<const core::System> system,
-                            const arma::mat& P,
+                            const Eigen::MatrixXd& P,
                             std::unique_ptr<core::Grid> grid,
                             std::unique_ptr<core::AOValueEngine> ao_value_engine);
 
-            arma::vec atomic_populations() const
+            Eigen::VectorXd atomic_populations() const
             {
                 return m_atomic_populations;
             };
@@ -37,11 +37,11 @@ namespace niedoida {
             void calc_block(const core::Grid::Block&, const BlockAOData&);
             void reduce();
 
-            arma::vec m_atomic_populations;
+            Eigen::VectorXd m_atomic_populations;
 
-            const arma::mat m_P;
+            const Eigen::MatrixXd m_P;
 
-            std::vector<arma::vec> m_atomic_coords;
+            std::vector<Eigen::VectorXd> m_atomic_coords;
 
             std::unique_ptr<double[]> m_overlap_buf;
         };

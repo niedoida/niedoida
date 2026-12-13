@@ -39,9 +39,9 @@ namespace niedoida {
                              std::prev(shell_sizes.end()),
                              back_inserter(first_contraction_in_shell));
 
-            m_max_diagonal_ints = arma::zeros<arma::mat>(no_shells, no_shells);
+            m_max_diagonal_ints = Eigen::MatrixXd::Zero(no_shells, no_shells);
             m_max_diagonal_ints_orb =
-                arma::zeros<arma::mat>(no_contractions, no_contractions);
+                Eigen::MatrixXd::Zero(no_contractions, no_contractions);
 
             std::vector<Request> requests;
             requests.reserve(no_shells);
@@ -162,14 +162,14 @@ namespace niedoida {
                 }
             }
 
-            arma::mat partial = m_max_diagonal_ints_orb;
+            Eigen::MatrixXd partial = m_max_diagonal_ints_orb;
             m_max_diagonal_ints_orb =
-                arma::zeros<arma::mat>(no_contractions, no_contractions);
+                Eigen::MatrixXd::Zero(no_contractions, no_contractions);
 
             boost::mpi::all_reduce(m_comm,
-                                   partial.memptr(),
-                                   partial.n_elem,
-                                   m_max_diagonal_ints_orb.memptr(),
+                                   partial.data(),
+                                   partial.size(),
+                                   m_max_diagonal_ints_orb.data(),
                                    std::plus<double>());
 
             for (unsigned s1 = 0; s1 < no_shells; ++s1) {

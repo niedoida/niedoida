@@ -9,30 +9,33 @@
 #include "scf_kit/scf_utils.hpp"
 
 #include "io_kit/log.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace core {
 
-        std::vector<arma::cube> HFFockMatrixGenerator::matrix_core_gradient(
+        std::vector<la::Tensor3> HFFockMatrixGenerator::matrix_core_gradient(
             const std::vector<unsigned>& atoms) const
         {
             const std::size_t n = atoms.size();
-            const std::size_t no_orbitals = m_P[SPIN_ALPHA].n_rows;
+            const std::size_t no_orbitals = m_P[SPIN_ALPHA].rows();
 
-            std::vector<arma::cube> g(
-                n, arma::cube(no_orbitals, no_orbitals, 3, arma::fill::zeros));
+            std::vector<la::Tensor3> g(
+                n, la::zeros(no_orbitals, no_orbitals, 3));
             for (std::size_t index = 0; index < n; ++index) {
                 const std::size_t a = atoms[index];
 
                 OS1OneElectronIntegralGradientEngine gradient_engine(m_system);
 
-                arma::mat dTx;
-                arma::mat dTy;
-                arma::mat dTz;
+                Eigen::MatrixXd dTx;
+                Eigen::MatrixXd dTy;
+                Eigen::MatrixXd dTz;
 
-                arma::mat dVnex;
-                arma::mat dVney;
-                arma::mat dVnez;
+                Eigen::MatrixXd dVnex;
+                Eigen::MatrixXd dVney;
+                Eigen::MatrixXd dVnez;
 
                 gradient_engine.kinetic_gradient(a, dTx, dTy, dTz);
 
@@ -43,13 +46,13 @@ namespace niedoida {
                 dTy -= dVney;
                 dTz -= dVnez;
 
-                g[index].slice(0) += dTx;
-                g[index].slice(1) += dTy;
-                g[index].slice(2) += dTz;
+                la::slice(g[index], 0) += dTx;
+                la::slice(g[index], 1) += dTy;
+                la::slice(g[index], 2) += dTz;
             }
 
-            std::vector<arma::cube> g_coulomb = coulomb_matrix_core_gradient();
-            std::vector<arma::cube> g_exchange =
+            std::vector<la::Tensor3> g_coulomb = coulomb_matrix_core_gradient();
+            std::vector<la::Tensor3> g_exchange =
                 exchange_matrix_core_gradient();
 
             for (std::size_t atom_ind = 0; atom_ind < n; atom_ind++)

@@ -13,16 +13,16 @@
 #include <boost/math/special_functions/legendre.hpp>
 
 namespace {
-    arma::mat _prenormed_contraction_coeffs(const niedoida::core::Shell* shell)
+    Eigen::MatrixXd _prenormed_contraction_coeffs(const niedoida::core::Shell* shell)
     {
-        arma::mat prenormed_contraction_coeffs = 
+        Eigen::MatrixXd prenormed_contraction_coeffs =
             shell->contraction_coeffs();
 
-        const arma::vec& primitive_exps = shell->primitive_exps();
-        for (unsigned p = 0; p < prenormed_contraction_coeffs.n_rows; ++p) {
+        const Eigen::VectorXd& primitive_exps = shell->primitive_exps();
+        for (unsigned p = 0; p < prenormed_contraction_coeffs.rows(); ++p) {
             const unsigned l = shell->l()[p];
   
-            for (unsigned q = 0; q < prenormed_contraction_coeffs.n_cols; ++q)
+            for (unsigned q = 0; q < prenormed_contraction_coeffs.cols(); ++q)
                 prenormed_contraction_coeffs(p, q) *=
                     std::sqrt(2 / std::tgamma(1.5 + l)) *
                     std::pow(2 * primitive_exps[q], 0.75 + l / 2.0) *
@@ -84,7 +84,7 @@ namespace niedoida {
 
         void GTOValueEngine::update_atom_point_pair(
             const core::Atom* atom, 
-            const arma::vec::fixed<3>& coords) const
+            const Eigen::Vector3d& coords) const
         {
             //update atom-block quantities needed by s and p 
             m_atom = atom;
@@ -96,7 +96,7 @@ namespace niedoida {
         }
 
         void GTOValueEngine::calc(
-            const arma::vec::fixed<3>& coords, 
+            const Eigen::Vector3d& coords,
             const std::vector<std::size_t>& significant_shells, 
             double* const values, 
             double* const derivs,

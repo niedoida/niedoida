@@ -21,9 +21,9 @@ namespace el_stat_prop {
 
     template<class Res_t> Res_t direction_to_vec(Direction direction) {
         switch (direction) {
-            case Direction::x: return {1.0, 0.0, 0.0};
-            case Direction::y: return {0.0, 1.0, 0.0};
-            case Direction::z: return {0.0, 0.0, 1.0};
+            case Direction::x: return Res_t{{1.0, 0.0, 0.0}};
+            case Direction::y: return Res_t{{0.0, 1.0, 0.0}};
+            case Direction::z: return Res_t{{0.0, 0.0, 1.0}};
             default: exit(55);
         };
     }

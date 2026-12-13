@@ -8,7 +8,7 @@
 #include <memory>
 #include <vector>
 
-#include <armadillo>
+#include <Eigen/Dense>
 #include "atom.hpp"
 
 namespace niedoida {
@@ -35,15 +35,15 @@ namespace niedoida {
             Shell& operator=(const Shell&) = delete;
 
             void fill(const std::vector<unsigned>& l,
-                      const arma::vec& primitive_exps,
-                      const arma::mat& contraction_coeffs);
+                      const Eigen::VectorXd& primitive_exps,
+                      const Eigen::MatrixXd& contraction_coeffs);
 
             const AtomicBasisSet& atomic_basis_set() const;
             unsigned l_min() const;
             unsigned l_max() const;
             const std::vector<unsigned>& l() const;
-            const arma::vec& primitive_exps() const;
-            const arma::mat& contraction_coeffs() const;
+            const Eigen::VectorXd& primitive_exps() const;
+            const Eigen::MatrixXd& contraction_coeffs() const;
             unsigned naive_size() const;
             unsigned real_size() const;
             unsigned cartesian_size() const;
@@ -56,8 +56,8 @@ namespace niedoida {
             unsigned m_l_min;
             unsigned m_l_max;
             std::vector<unsigned> m_l;
-            arma::vec m_primitive_exps;
-            arma::mat m_contraction_coeffs;
+            Eigen::VectorXd m_primitive_exps;
+            Eigen::MatrixXd m_contraction_coeffs;
         };
 
 /**
@@ -119,9 +119,9 @@ namespace niedoida {
             unsigned real_size() const;
             unsigned cartesian_size() const;
 
-            std::unique_ptr<arma::mat> the_basis;
-            std::unique_ptr<arma::mat> overlap_matrix;
-            std::unique_ptr<arma::mat> kinetic_matrix;
+            std::unique_ptr<Eigen::MatrixXd> the_basis;
+            std::unique_ptr<Eigen::MatrixXd> overlap_matrix;
+            std::unique_ptr<Eigen::MatrixXd> kinetic_matrix;
             std::shared_ptr<SchwartzEstimator> schwartz_estimator;
 
         private:
@@ -159,14 +159,14 @@ namespace niedoida {
 
 //----------------------------------------------------------------------------
         inline
-        const arma::vec& Shell::primitive_exps() const
+        const Eigen::VectorXd& Shell::primitive_exps() const
         {
             return m_primitive_exps;
         }
 
 //----------------------------------------------------------------------------
         inline
-        const arma::mat& Shell::contraction_coeffs() const
+        const Eigen::MatrixXd& Shell::contraction_coeffs() const
         {
             return m_contraction_coeffs;
         }

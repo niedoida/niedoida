@@ -12,6 +12,9 @@
 #include "io_kit/log.hpp"
 #include "misc_kit/phys_consts.hpp"
 #include "misc_kit/tao_utils.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -97,7 +100,7 @@ namespace niedoida {
         } else {
 
             GeometryOptimizationData gOptData = {
-                arma::mat(0, 0),
+                Eigen::MatrixXd(0, 0),
                 input_data.td_params.multiplicity,
                 input_data.td_params.no_frozen,
                 input_data.td_params.no_deleted,
@@ -147,7 +150,7 @@ namespace niedoida {
         Vec ccc;
 
         misc::tao_get_solution(tao, &ccc);
-        arma::mat final_coords(system->atoms.size(), 3);
+        Eigen::MatrixXd final_coords = Eigen::MatrixXd::Zero(system->atoms.size(), 3);
 
         int ix = 0;
         for (std::size_t a = 0; a < system->atoms.size(); ++a) {
@@ -168,7 +171,7 @@ namespace niedoida {
         update_coords(*new_system, ccc);
 
         {
-            arma::mat coords(new_system->atoms.size(), 3);
+            Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(new_system->atoms.size(), 3);
 
             for (std::size_t i = 0; i < new_system->atoms.size(); ++i)
                 for (std::size_t j = 0; j < 3; ++j)
@@ -221,33 +224,33 @@ namespace niedoida {
             ef_energy_factory->make(new_system);
 
         new_system->external_potential_matrix.reset(
-            new arma::mat(ef_potential->potential_matrix()));
+            new Eigen::MatrixXd(ef_potential->potential_matrix()));
         new_system->efield_energy.reset(new double(ef_energy->energy()));
         new_system->basis_set.overlap_matrix.reset(
-            new arma::mat(one_e_ie->overlap_matrix()));
+            new Eigen::MatrixXd(one_e_ie->overlap_matrix()));
         new_system->basis_set.kinetic_matrix.reset(
-            new arma::mat(one_e_ie->kinetic_matrix()));
+            new Eigen::MatrixXd(one_e_ie->kinetic_matrix()));
 
         const double threshold = 0;
 
-        arma::mat fS(one_e_ie->overlap_matrix());
+        Eigen::MatrixXd fS(one_e_ie->overlap_matrix());
 
-        const std::size_t n = fS.n_rows;
-        arma::vec lambda(n);
-        arma::mat beta;
-        arma::eig_sym(lambda, beta, fS);
+        const std::size_t n = fS.rows();
+        Eigen::VectorXd lambda = Eigen::VectorXd::Zero(n);
+        Eigen::MatrixXd beta;
+        la::eig_sym(lambda, beta, fS);
         fS = beta;
 
         std::size_t granica = 0;
         while (lambda(granica) < threshold && granica < n - 1)
             granica++;
 
-        fS = fS.cols(granica, n - 1);
+        fS = fS.middleCols(granica, (n - 1) - granica + 1).eval();
 
         for (std::size_t i = 0; i < n - granica; i++)
             fS.col(i) /= std::sqrt(lambda(i + granica));
 
-        new_system->basis_set.the_basis.reset(new arma::mat(fS));
+        new_system->basis_set.the_basis.reset(new Eigen::MatrixXd(fS));
 
         new_system->basis_set.schwartz_estimator.reset(
             new core::SchwartzEstimator(*new_system,

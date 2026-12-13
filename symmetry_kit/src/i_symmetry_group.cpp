@@ -9,18 +9,16 @@
 namespace {
     const double phi = (1 + std::sqrt(5)) / 2;
 
-    const std::vector<arma::mat> _generators = {
-        {
-            {
-                {-1.0,  0.0,  0.0},
-                { 0.0, -1.0,  0.0},
-                { 0.0,  0.0,  1.0}
-            },
-            {
-                {(phi-1) / 2,    -phi / 2,           0.5},
-                {    phi / 2,         0.5,   (phi-1) / 2},
-                {       -0.5, (phi-1) / 2,       phi / 2}
-            }
+    const std::vector<Eigen::MatrixXd> _generators = {
+        Eigen::MatrixXd{
+            {-1.0,  0.0,  0.0},
+            { 0.0, -1.0,  0.0},
+            { 0.0,  0.0,  1.0}
+        },
+        Eigen::MatrixXd{
+            {(phi-1) / 2,    -phi / 2,           0.5},
+            {    phi / 2,         0.5,   (phi-1) / 2},
+            {       -0.5, (phi-1) / 2,       phi / 2}
         }
     };
 }
@@ -30,7 +28,7 @@ namespace niedoida {
         ISymmetryGroup::ISymmetryGroup() : FiniteSymmetryGroup(_generators) {}
 
         ISymmetryGroup::ISymmetryGroup(
-            const std::vector<arma::mat>& super_generators) :
+            const std::vector<Eigen::MatrixXd>& super_generators) :
             FiniteSymmetryGroup(_merge(_generators, super_generators))
         {
         }

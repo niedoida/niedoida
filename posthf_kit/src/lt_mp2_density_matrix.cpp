@@ -15,14 +15,14 @@
 namespace niedoida {
     namespace posthf {
 
-        arma::mat X_density_matrix(const arma::mat& C,
+        Eigen::MatrixXd X_density_matrix(const Eigen::MatrixXd& C,
                                    unsigned no_occ,
                                    unsigned no_frozen,
-                                   const arma::vec& epsilon,
+                                   const Eigen::VectorXd& epsilon,
                                    const double t_alpha)
         {
-            const unsigned n = C.n_rows;
-            arma::vec occ = arma::zeros<arma::vec>(n);
+            const unsigned n = C.rows();
+            Eigen::VectorXd occ = Eigen::VectorXd::Zero(n);
 
             for (unsigned i = no_frozen; i < no_occ; ++i)
                 occ(i) = 1.0;
@@ -30,14 +30,14 @@ namespace niedoida {
             return general_density_matrix(C, occ, epsilon, t_alpha);
         }
 
-        arma::mat Y_density_matrix(const arma::mat& C,
+        Eigen::MatrixXd Y_density_matrix(const Eigen::MatrixXd& C,
                                    unsigned no_occ,
                                    unsigned no_deleted,
-                                   const arma::vec& epsilon,
+                                   const Eigen::VectorXd& epsilon,
                                    const double t_alpha)
         {
-            const unsigned n = C.n_rows;
-            arma::vec occ = arma::zeros<arma::vec>(n);
+            const unsigned n = C.rows();
+            Eigen::VectorXd occ = Eigen::VectorXd::Zero(n);
 
             for (unsigned i = no_occ; i < n - no_deleted; ++i)
                 occ(i) = 1.0;
@@ -45,17 +45,17 @@ namespace niedoida {
             return general_density_matrix(C, occ, -epsilon, t_alpha);
         }
 
-        arma::mat general_density_matrix(const arma::mat& C,
-                                         const arma::vec& occ,
-                                         const arma::vec& epsilon,
+        Eigen::MatrixXd general_density_matrix(const Eigen::MatrixXd& C,
+                                         const Eigen::VectorXd& occ,
+                                         const Eigen::VectorXd& epsilon,
                                          const double t_alpha)
         {
-            const unsigned n = C.n_rows;
+            const unsigned n = C.rows();
 
-            assert(C.n_cols == n);
+            assert(C.cols() == n);
             assert(occ.size() == n);
 
-            arma::mat P = arma::zeros<arma::mat>(n, n);
+            Eigen::MatrixXd P = Eigen::MatrixXd::Zero(n, n);
 
             {
 
@@ -74,14 +74,14 @@ namespace niedoida {
                 }
             }
 
-            arma::mat complete_P(n, n, arma::fill::zeros);
+            Eigen::MatrixXd complete_P = Eigen::MatrixXd::Zero(n, n);
 
             boost::mpi::communicator m_comm;
 
             boost::mpi::all_reduce(m_comm,
-                                   P.memptr(),
+                                   P.data(),
                                    n * n,
-                                   complete_P.memptr(),
+                                   complete_P.data(),
                                    std::plus<double>());
 
             return complete_P;

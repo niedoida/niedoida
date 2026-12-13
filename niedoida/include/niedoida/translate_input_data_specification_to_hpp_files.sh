@@ -20,5 +20,5 @@ echo $PYTHONPATH
 #ls
 
 python3 "$code_generator" 'input_data_specification.yaml' -n 'niedoida' \
--i '<vector>' '<string>' '<armadillo>' '<boost/optional.hpp>' '<core_kit/periodic_table.hpp>' '<io_kit/logger.hpp>' -c 'input_data.hpp' \
+-i '<vector>' '<string>' '<Eigen/Dense>' '<boost/optional.hpp>' '<core_kit/periodic_table.hpp>' '<io_kit/logger.hpp>' -c 'input_data.hpp' \
 -j '<niedoida/input_data_yaml_conversions.hpp>' -f 'input_data_fill_functions.hpp'

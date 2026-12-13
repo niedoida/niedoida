@@ -29,8 +29,8 @@
 #include <ext/numeric>
 
 TDKS_RPA::Sigma::Sigma(std::shared_ptr<const System> system,
-                       const arma::mat& mo_coeffs,
-                       const arma::vec& eps,
+                       const Eigen::MatrixXd& mo_coeffs,
+                       const Eigen::VectorXd& eps,
                        std::size_t no_frozen,
                        std::size_t no_deleted,
                        Multiplicity mult,
@@ -46,7 +46,7 @@ TDKS_RPA::Sigma::Sigma(std::shared_ptr<const System> system,
                 hf_exchange_contribution),
     m_fock_matrix_generator(&fm_gen),
     m_xc_kernel_generator(generator),
-    m_delta_eps12(m_no_occ - m_no_frozen, m_no_virt - m_no_deleted)
+    m_delta_eps12(Eigen::MatrixXd::Zero(m_no_occ - m_no_frozen, m_no_virt - m_no_deleted))
 {
     for (unsigned i = 0; i < m_no_occ - m_no_frozen; ++i) {
         for (unsigned a = m_no_occ; a < m_no_occ + m_no_virt - m_no_deleted;
@@ -57,52 +57,52 @@ TDKS_RPA::Sigma::Sigma(std::shared_ptr<const System> system,
     }
 }
 
-arma::mat TDKS_RPA::Sigma::calc(const arma::mat& ci_coeffs) const
+Eigen::MatrixXd TDKS_RPA::Sigma::calc(const Eigen::MatrixXd& ci_coeffs) const
 {
     // ci_coeffs(a,j) mnozony przez sqrt(eps i - eps a)
     // zeby przemycic sqrt(eps i - eps a) do macierzy pseudogestosci
-    const arma::mat es_ci_coeffs = ci_coeffs % m_delta_eps12;
+    const Eigen::MatrixXd es_ci_coeffs = ci_coeffs % m_delta_eps12;
 
     // calculate pseudo-fock matrix
 
     // pseudo-density matrix
-    const arma::mat fake_P = pseudo_density_matrix(m_mo_coeffs, es_ci_coeffs);
+    const Eigen::MatrixXd fake_P = pseudo_density_matrix(m_mo_coeffs, es_ci_coeffs);
 
     m_fock_matrix_generator->set_density_matrix(fake_P, fake_P);
 
-    const arma::mat J = m_fock_matrix_generator->coulomb_matrix();
+    const Eigen::MatrixXd J = m_fock_matrix_generator->coulomb_matrix();
 
-    const arma::mat K = m_fock_matrix_generator->exchange_matrix(SPIN_ALPHA);
+    const Eigen::MatrixXd K = m_fock_matrix_generator->exchange_matrix(SPIN_ALPHA);
 
     // density matrix
-    const arma::mat P = density_matrix(m_full_mo_coeffs, m_no_occ);
+    const Eigen::MatrixXd P = density_matrix(m_full_mo_coeffs, m_no_occ);
 
-    const arma::mat symmetrized_fake_P = (fake_P + trans(fake_P)) / 2;
+    const Eigen::MatrixXd symmetrized_fake_P = (fake_P + fake_P.transpose()) / 2;
 
     m_xc_kernel_generator->set_density_matrix(
         P, P, symmetrized_fake_P, symmetrized_fake_P);
 
-    const arma::mat fxcaa =
+    const Eigen::MatrixXd fxcaa =
         m_xc_kernel_generator->integrals(SPIN_ALPHA, SPIN_ALPHA);
-    const arma::mat fxcab =
+    const Eigen::MatrixXd fxcab =
         m_xc_kernel_generator->integrals(SPIN_ALPHA, SPIN_BETA);
-    const arma::mat fxcbb =
+    const Eigen::MatrixXd fxcbb =
         m_xc_kernel_generator->integrals(SPIN_BETA, SPIN_BETA);
-    const arma::mat fxc_s = (fxcaa + 2 * fxcab + fxcbb) / 2.0;
-    const arma::mat fxc_t = (fxcaa - 2 * fxcab + fxcbb) / 2.0;
+    const Eigen::MatrixXd fxc_s = (fxcaa + 2 * fxcab + fxcbb) / 2.0;
+    const Eigen::MatrixXd fxc_t = (fxcaa - 2 * fxcab + fxcbb) / 2.0;
 
-    const arma::mat F_ao = (m_mult == SINGLET) ? J + fxc_s : fxc_t;
+    const Eigen::MatrixXd F_ao = (m_mult == SINGLET) ? J + fxc_s : fxc_t;
 
     // transform the pseudo-fock matrix to the MO basis
-    const arma::mat A = F_ao * m_mo_coeffs_virt;
-    const arma::mat F_mo_ov = trans(m_mo_coeffs_occ) * A;
+    const Eigen::MatrixXd A = F_ao * m_mo_coeffs_virt;
+    const Eigen::MatrixXd F_mo_ov = m_mo_coeffs_occ.transpose() * A;
 
     // form the final result, including both diagonal and nondiagonal terms
 
     // jest tu sqrt(eps j - eps a) gdyz raz juz trafilo do ci_coeffs
     // a 2*F_mo_ov jest juz wymnozone przez sqrt(eps i - eps a),
     // jeszcze brakuje przemnozenia przez  sqrt(eps j - eps b)
-    const arma::mat sigma = es_ci_coeffs % (m_delta_eps % m_delta_eps12) +
+    const Eigen::MatrixXd sigma = es_ci_coeffs % (m_delta_eps % m_delta_eps12) +
                             2 * F_mo_ov % m_delta_eps12;
 
     return sigma;
@@ -116,8 +116,8 @@ namespace {
 TDKS_RPA::TDKS_RPA(
     Multiplicity multiplicity,
     std::shared_ptr<const System> system,
-    const arma::mat mo_coeffs,
-    const arma::vec eps,
+    const Eigen::MatrixXd mo_coeffs,
+    const Eigen::VectorXd eps,
     std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
     unsigned no_frozen,
     unsigned no_deleted,
@@ -136,7 +136,7 @@ TDKS_RPA::TDKS_RPA(
         system, ie_factory->make(system), threshold);
 
     // starting vectors for true CIS problem
-    arma::mat v_0(m_n, no_roots, arma::fill::zeros);
+    Eigen::MatrixXd v_0 = Eigen::MatrixXd::Zero(m_n, no_roots);
 
     if (2 * no_roots < m_n) {
         Sigma ig_sigma(system,
@@ -149,7 +149,7 @@ TDKS_RPA::TDKS_RPA(
                        generator,
                        hf_exchange_contribution);
 
-        std::function<arma::vec(const arma::vec&)> igs(std::ref(ig_sigma));
+        std::function<Eigen::VectorXd(const Eigen::VectorXd&)> igs(std::ref(ig_sigma));
 
         davidson_liu_diagonalize(igs,
                                  m_ig_delta_eps,
@@ -186,13 +186,13 @@ TDKS_RPA::TDKS_RPA(
                 generator,
                 hf_exchange_contribution);
 
-    arma::vec delta_eps(m_n);
+    Eigen::VectorXd delta_eps = Eigen::VectorXd::Zero(m_n);
     for (unsigned i = 0; i < m_no_occ - no_frozen; ++i)
         for (unsigned a = m_no_occ; a < m_no_occ + m_no_virt - no_deleted; ++a)
             delta_eps(i * (m_no_virt - no_deleted) + a - m_no_occ) =
                 eps(a) - eps(i + no_frozen);
 
-    std::function<arma::vec(const arma::vec&)> s(std::ref(sigma));
+    std::function<Eigen::VectorXd(const Eigen::VectorXd&)> s(std::ref(sigma));
 
     m_no_states_converged = davidson_liu_diagonalize(s,
                                                      delta_eps,

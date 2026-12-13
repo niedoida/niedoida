@@ -25,7 +25,7 @@ namespace niedoida {
             PopulationAnalysis(const PopulationAnalysis&) = delete;
             PopulationAnalysis& operator=(const PopulationAnalysis&) = delete;
             virtual ~PopulationAnalysis() {}
-            virtual arma::vec atomic_populations() const = 0;
+            virtual Eigen::VectorXd atomic_populations() const = 0;
         };
 
         /**
@@ -35,7 +35,7 @@ namespace niedoida {
          */
         class DetailedPopulationAnalysis: public PopulationAnalysis {
         public:
-            virtual arma::vec orbital_populations() const = 0;
+            virtual Eigen::VectorXd orbital_populations() const = 0;
         };
     }
 }

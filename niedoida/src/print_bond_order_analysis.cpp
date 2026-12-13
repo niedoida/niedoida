@@ -8,19 +8,22 @@
 #include "property_kit/property_kit.hpp"
 
 #include <string>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
     using namespace niedoida;
 
     void print_bond_orders(std::shared_ptr<const core::System> system,
-                           const arma::mat& bond_orders,
+                           const Eigen::MatrixXd& bond_orders,
                            const double threshold = 0.050)
     {
         io::Log::instance().write(
             io::Logger::NORMAL, "bond order threshold", threshold);
 
         std::vector<std::string> labels;
-        arma::vec values(system->atoms.size() * system->atoms.size());
+        Eigen::VectorXd values = Eigen::VectorXd::Zero(system->atoms.size() * system->atoms.size());
         std::size_t k = 0;
         for (std::size_t a = 0; a < system->atoms.size(); ++a)
             for (std::size_t b = a + 1; b < system->atoms.size(); ++b) {
@@ -46,8 +49,8 @@ namespace {
 namespace niedoida {
     void print_bond_order_analysis(const InputData& input_data,
                                    std::shared_ptr<const core::System> system,
-                                   const arma::mat& P_alpha,
-                                   const arma::mat& P_beta)
+                                   const Eigen::MatrixXd& P_alpha,
+                                   const Eigen::MatrixXd& P_beta)
     {
         if (input_data.properties.bond_order_analyses.mayer) {
             io::Log::Section mayer_section("Mayer analysis");
@@ -67,10 +70,10 @@ namespace niedoida {
         if (input_data.properties.bond_order_analyses.gopinathan_jug) {
             io::Log::Section gj_section("Gopinathan-Jug analysis");
 
-            const arma::mat S12 =
-                arma::sqrtmat_sympd(*system->basis_set.overlap_matrix);
+            const Eigen::MatrixXd S12 =
+                la::sqrtmat_sympd(*system->basis_set.overlap_matrix);
 
-            const arma::mat ort_P_alpha = S12 * P_alpha * S12,
+            const Eigen::MatrixXd ort_P_alpha = S12 * P_alpha * S12,
                             ort_P_beta = S12 * P_beta * S12;
 
             // Gopinathan-Jug bond order analysis

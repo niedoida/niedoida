@@ -5,13 +5,13 @@
 #include "symmetry_kit/symmetry_group.hpp"
 
 namespace {
-    const std::vector<arma::mat> _generators = {
-        {
+    const std::vector<Eigen::MatrixXd> _generators = {
+        Eigen::MatrixXd{
             {1.0,  0.0,  0.0},
             {0.0, -1.0,  0.0},
             {0.0,  0.0,  1.0}
         },
-        {
+        Eigen::MatrixXd{
             {1.0,  0.0,  0.0},
             {0.0,  1.0,  0.0},
             {0.0,  0.0, -1.0}

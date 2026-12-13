@@ -4,7 +4,10 @@
 
 #include <boost/test/unit_test.hpp>
 #include "gto_d1_kit/gto_d1.hpp"
-#include <armadillo>
+#include <Eigen/Dense>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 using namespace boost::unit_test; 
 
@@ -18,19 +21,19 @@ const double yAB = 2.3;
 const double zAB = 1.6;
 
 #define CHECK_GRADIENT(grad, ref_grad)                                       \
-    for (unsigned i = 0; i < grad.n_rows; ++i)                               \
-        for (unsigned j = 0; j < grad.n_cols; ++j)                           \
+    for (unsigned i = 0; i < grad.dimension(0); ++i)                               \
+        for (unsigned j = 0; j < grad.dimension(1); ++j)                           \
             for (int k = 0; k < 3; ++k)                                      \
                 BOOST_CHECK_CLOSE(grad(i, j, k), ref_grad(i, j, k), 1e-5)
 
 #define GENERATE_TEST_CASE(m, n, d)                                          \
-    arma::cube grad(2 * m + 1, 2 * n + 1, 3, arma::fill::zeros);             \
+    la::Tensor3 grad = la::zeros(2 * m + 1, 2 * n + 1, 3);             \
     kinetic_gradient_##m##n(ae, be, cc, xAB, yAB, zAB,                       \
-                            grad.slice(0).begin(),                           \
-                            grad.slice(1).begin(),                           \
-                            grad.slice(2).begin(),                           \
+                            la::slice(grad, 0).data(),                           \
+                            la::slice(grad, 1).data(),                           \
+                            la::slice(grad, 2).data(),                           \
                             2 * n + 1, 0, 0);                                \
-    CHECK_GRADIENT(grad, arma::cube(d, grad.n_rows, grad.n_cols, 3))
+    CHECK_GRADIENT(grad, Eigen::TensorMap<const la::Tensor3>(d, grad.dimension(0), grad.dimension(1), 3))
 
 
 BOOST_AUTO_TEST_CASE(kinetic_ss)

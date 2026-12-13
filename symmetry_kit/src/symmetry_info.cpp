@@ -10,19 +10,23 @@
 #include <boost/math/quaternion.hpp>
 
 #include <algorithm>
+#include <numeric>
 #include <cassert>
 #include <set>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
     using namespace niedoida::symmetry;
 
-    arma::mat33 inertia(const arma::mat& r, const std::vector<unsigned>& m)
+    Eigen::Matrix3d inertia(const Eigen::MatrixXd& r, const std::vector<unsigned>& m)
     {
-        assert(r.n_cols == m.size());
+        assert(r.cols() == m.size());
 
-        arma::mat33 I = arma::zeros<arma::mat>(3, 3);
+        Eigen::Matrix3d I = Eigen::MatrixXd::Zero(3, 3);
 
-        for (unsigned i = 0; i < r.n_cols; ++i) {
+        for (unsigned i = 0; i < r.cols(); ++i) {
             const double x = r(0, i);
             const double y = r(1, i);
             const double z = r(2, i);
@@ -41,7 +45,7 @@ namespace {
     }
 
 
-    arma::vec canonic(const arma::vec& vec, double tol = 1e-3)
+    Eigen::VectorXd canonic(const Eigen::VectorXd& vec, double tol = 1e-3)
     {
         for (int i = vec.size() - 1; i >= 0; --i) {
             if (std::abs(vec(i)) < tol)
@@ -56,7 +60,7 @@ namespace {
     }
 
     struct SymmetryElement {
-        arma::vec3 dir;
+        Eigen::Vector3d dir;
         int fold;
     };
 
@@ -81,7 +85,7 @@ namespace {
 
         explicit compare_vecs(double eps) : comp(eps) {}
 
-        bool operator()(const arma::vec& lhs, const arma::vec& rhs) const
+        bool operator()(const Eigen::VectorXd& lhs, const Eigen::VectorXd& rhs) const
         {
             return std::lexicographical_compare(
                 lhs.begin(), lhs.end(), rhs.begin(), rhs.end(), comp);
@@ -109,22 +113,22 @@ namespace {
 
     typedef std::set<SymmetryElement, compare_axes> AxisSet;
 
-    bool are_equivalent(const arma::mat& coords_1,
-                        const arma::mat& coords_2,
+    bool are_equivalent(const Eigen::MatrixXd& coords_1,
+                        const Eigen::MatrixXd& coords_2,
                         const std::vector<unsigned>& q,
                         double tol_dist)
     {
-        assert(coords_1.n_cols == coords_2.n_cols);
+        assert(coords_1.cols() == coords_2.cols());
 
-        const std::size_t n = coords_1.n_cols;
+        const std::size_t n = coords_1.cols();
 
         for (std::size_t i = 0; i < n; ++i) {
-            const arma::vec& atom_1 = coords_1.col(i);
+            const Eigen::VectorXd& atom_1 = coords_1.col(i);
             bool flag = false;
             for (std::size_t j = 0; j < n; ++j) {
-                const arma::vec& atom_2 = coords_2.col(j);
+                const Eigen::VectorXd& atom_2 = coords_2.col(j);
                 if ((q[i] == q[j]) &&
-                    (arma::norm(atom_1 - atom_2, 2) <= tol_dist))
+                    (la::norm2(atom_1 - atom_2) <= tol_dist))
                     flag = true;
             }
             if (!flag)
@@ -133,14 +137,14 @@ namespace {
         return true;
     }
 
-    arma::mat rotate(const arma::mat& coords, const SymmetryElement& axis)
+    Eigen::MatrixXd rotate(const Eigen::MatrixXd& coords, const SymmetryElement& axis)
     {
         return rotation_matrix(axis.fold, axis.dir) * coords;
     }
 
     class UnknownSymmetryGroup : public FiniteSymmetryGroup {
     public:
-        UnknownSymmetryGroup(const std::vector<arma::mat>& generators) :
+        UnknownSymmetryGroup(const std::vector<Eigen::MatrixXd>& generators) :
             FiniteSymmetryGroup(generators)
         {
         }
@@ -150,7 +154,7 @@ namespace {
 
     const FiniteSymmetryGroup& find_finite_group(const AxisSet& elems)
     {
-        std::vector<arma::mat> generators;
+        std::vector<Eigen::MatrixXd> generators;
         for (const auto& e : elems)
             generators.push_back(rotation_matrix(e.fold, e.dir));
 
@@ -177,71 +181,70 @@ namespace {
         return *result;
     }
 
-    arma::mat align_to_z_axis(arma::vec3 v)
+    Eigen::MatrixXd align_to_z_axis(Eigen::Vector3d v)
     {
-        v = arma::normalise(v);
+        v = v.normalized();
 
-        const arma::vec3 z = {0.0, 0.0, 1.0};
+        const Eigen::Vector3d z{{0.0, 0.0, 1.0}};
 
-        const arma::vec3 x = arma::cross(v, z);
-        const double s = arma::norm(x);
+        const Eigen::Vector3d x = la::cross(v, z);
+        const double s = la::norm2(x);
 
         if (std::abs(s) < std::numeric_limits<double>::epsilon())
-            return (v(2) < 0 ? -1 : 1) * arma::eye<arma::mat>(3, 3);
+            return (v(2) < 0 ? -1 : 1) * Eigen::MatrixXd::Identity(3, 3);
 
-        const arma::mat xx = {
+        const Eigen::MatrixXd xx{
             {0.0, -x(2), x(1)}, {x(2), 0.0, -x(0)}, {-x(1), x(0), 0.0}};
 
-        const double c = arma::dot(v, z);
+        const double c = v.dot(z);
 
-        return arma::eye<arma::mat>(3, 3) +
-               xx * (arma::eye<arma::mat>(3, 3) + xx / (1 + c));
+        return Eigen::MatrixXd::Identity(3, 3) +
+               xx * (Eigen::MatrixXd::Identity(3, 3) + xx / (1 + c));
     }
 
-    AxisSet find_proper_elements(const arma::mat& coords,
+    AxisSet find_proper_elements(const Eigen::MatrixXd& coords,
                                  const std::vector<unsigned>& q,
                                  double tol_dist)
     {
         const compare_axes compare_axes(tol_dist);
         AxisSet axes(compare_axes);
         for (int n = 8; n > 1; --n) {
-            for (unsigned i = 0; i < coords.n_cols; ++i) {
-                const arma::vec& first = coords.col(i);
-                if (arma::norm(first) > tol_dist) {
-                    const SymmetryElement axis = {canonic(normalise(first)), n};
+            for (unsigned i = 0; i < coords.cols(); ++i) {
+                const Eigen::VectorXd& first = coords.col(i);
+                if (la::norm2(first) > tol_dist) {
+                    const SymmetryElement axis = {canonic(first.normalized()), n};
                     if (are_equivalent(
                             coords, rotate(coords, axis), q, tol_dist))
                         axes.insert(axis);
                 }
-                for (unsigned j = i + 1; j < coords.n_cols; ++j) {
-                    const arma::vec& second = coords.col(j);
+                for (unsigned j = i + 1; j < coords.cols(); ++j) {
+                    const Eigen::VectorXd& second = coords.col(j);
 
-                    if (arma::norm(first + second) > tol_dist) {
+                    if (la::norm2(first + second) > tol_dist) {
                         const SymmetryElement axis = {
-                            canonic(normalise(first + second)), n};
+                            canonic((first + second).normalized()), n};
                         if (are_equivalent(
                                 coords, rotate(coords, axis), q, tol_dist))
                             axes.insert(axis);
                     }
 
-                    if (arma::norm(first - second) > tol_dist) {
+                    if (la::norm2(first - second) > tol_dist) {
                         SymmetryElement axis = {
-                            canonic(normalise(first - second)), n};
+                            canonic((first - second).normalized()), n};
                         if (are_equivalent(
                                 coords, rotate(coords, axis), q, tol_dist))
                             axes.insert(axis);
                     }
 
-                    for (unsigned k = j + 1; k < coords.n_cols; ++k) {
-                        const arma::vec& third = coords.col(k);
+                    for (unsigned k = j + 1; k < coords.cols(); ++k) {
+                        const Eigen::VectorXd& third = coords.col(k);
 
-                        if (arma::norm(arma::cross(second - first,
+                        if (la::norm2(la::cross(second - first,
                                                    third - first)) < tol_dist)
                             continue;
 
                         const SymmetryElement axis = {
-                            canonic(arma::normalise(
-                                arma::cross(second - first, third - first))),
+                            canonic((la::cross(second - first, third - first)).normalized()),
                             n};
 
                         if (are_equivalent(
@@ -256,7 +259,7 @@ namespace {
         for (const SymmetryElement& a : axes) {
             bool redundant = false;
             for (const SymmetryElement& b : axes) {
-                if (arma::norm(a.dir - b.dir) <
+                if (la::norm2(a.dir - b.dir) <
                     std::numeric_limits<double>::epsilon())
                     if (b.fold > a.fold && (b.fold % a.fold) == 0) {
                         redundant = true;
@@ -270,53 +273,52 @@ namespace {
         return unique_axes;
     }
 
-    AxisSet find_improper_elements(const arma::mat& coords,
+    AxisSet find_improper_elements(const Eigen::MatrixXd& coords,
                                    const std::vector<unsigned>& q,
                                    double tol_dist)
     {
         const compare_axes compare_axes(tol_dist);
         AxisSet axes(compare_axes);
         for (int n = 12; n > 1; --n) {
-            for (unsigned i = 0; i < coords.n_cols; ++i) {
-                const arma::vec& first = coords.col(i);
-                if (arma::norm(first) > tol_dist) {
-                    SymmetryElement axis = {canonic(normalise(first)),
+            for (unsigned i = 0; i < coords.cols(); ++i) {
+                const Eigen::VectorXd& first = coords.col(i);
+                if (la::norm2(first) > tol_dist) {
+                    SymmetryElement axis = {canonic(first.normalized()),
                                             n > 2 ? -n : -1};
                     if (are_equivalent(
                             coords, rotate(coords, axis), q, tol_dist))
                         axes.insert(axis);
                 }
-                for (unsigned j = i + 1; j < coords.n_cols; ++j) {
-                    const arma::vec& second = coords.col(j);
+                for (unsigned j = i + 1; j < coords.cols(); ++j) {
+                    const Eigen::VectorXd& second = coords.col(j);
 
-                    if (arma::norm(first + second) > tol_dist) {
+                    if (la::norm2(first + second) > tol_dist) {
                         const SymmetryElement axis = {
-                            canonic(normalise(first + second)),
+                            canonic((first + second).normalized()),
                             n > 2 ? -n : -1};
                         if (are_equivalent(
                                 coords, rotate(coords, axis), q, tol_dist))
                             axes.insert(axis);
                     }
 
-                    if (arma::norm(first - second) > tol_dist) {
+                    if (la::norm2(first - second) > tol_dist) {
                         const SymmetryElement axis = {
-                            canonic(normalise(first - second)),
+                            canonic((first - second).normalized()),
                             n > 2 ? -n : -1};
                         if (are_equivalent(
                                 coords, rotate(coords, axis), q, tol_dist))
                             axes.insert(axis);
                     }
 
-                    for (unsigned k = j + 1; k < coords.n_cols; ++k) {
-                        const arma::vec& third = coords.col(k);
+                    for (unsigned k = j + 1; k < coords.cols(); ++k) {
+                        const Eigen::VectorXd& third = coords.col(k);
 
-                        if (arma::norm(arma::cross(second - first,
+                        if (la::norm2(la::cross(second - first,
                                                    third - first)) < tol_dist)
                             continue;
 
                         const SymmetryElement axis = {
-                            canonic(arma::normalise(
-                                arma::cross(second - first, third - first))),
+                            canonic((la::cross(second - first, third - first)).normalized()),
                             n > 2 ? -n : -1};
 
                         if (are_equivalent(
@@ -331,7 +333,7 @@ namespace {
         for (const SymmetryElement& a : axes) {
             bool redundant = false;
             for (const SymmetryElement& b : axes) {
-                if (arma::norm(a.dir - b.dir) < 1e-16) {
+                if (la::norm2(a.dir - b.dir) < 1e-16) {
                     if (a.fold < -1 && b.fold < a.fold &&
                         (b.fold % a.fold) == 0) {
                         redundant = true;
@@ -346,7 +348,7 @@ namespace {
         return unique_axes;
     }
 
-    arma::mat33 standard_orientation(const AxisSet& elems)
+    Eigen::Matrix3d standard_orientation(const AxisSet& elems)
     {
         // FIXME: This spaghetti most likely could be replaced by going
         // through symmetry groups and trying to align passed symmetry
@@ -356,7 +358,7 @@ namespace {
 
         // C1
         if (elems.empty())
-            return arma::eye<arma::mat>(3, 3);
+            return Eigen::MatrixXd::Identity(3, 3);
 
         // Cs or Cn
         if (elems.size() == 1)
@@ -375,13 +377,13 @@ namespace {
                     }) == 1) {
                 return align_to_z_axis(elems.rbegin()->dir);
             } else { // Cnv
-                arma::mat33 R;
+                Eigen::Matrix3d R;
 
                 R.col(2) = elems.rbegin()->dir;
                 R.col(1) = elems.begin()->dir;
-                R.col(0) = arma::cross(R.col(1), R.col(2));
+                R.col(0) = la::cross(R.col(1), R.col(2));
 
-                return R.t();
+                return R.transpose();
             }
         }
 
@@ -395,7 +397,7 @@ namespace {
 
             const int fold = elems.rbegin()->fold;
 
-            arma::mat33 R;
+            Eigen::Matrix3d R;
 
             R.col(2) = elems.rbegin()->dir;
             R.col(0) = std::next(elems.rbegin())->dir;
@@ -403,14 +405,14 @@ namespace {
             if (elems.begin()->fold == -2 * fold) {
                 // Dnd
                 R.col(2) = elems.begin()->dir;
-                if (std::abs(arma::dot(R.col(2), R.col(0)) - 1) <
+                if (std::abs(R.col(2).dot(R.col(0)) - 1) <
                     std::numeric_limits<double>::epsilon())
                     R.col(0) = elems.rbegin()->dir;
             }
 
-            R.col(1) = arma::cross(R.col(2), R.col(0));
+            R.col(1) = la::cross(R.col(2), R.col(0));
 
-            return R.t();
+            return R.transpose();
         }
 
         // Sn
@@ -431,15 +433,15 @@ namespace {
             const auto q = std::find_if(
                 elems.begin(), elems.end(), [&p](const SymmetryElement& a) {
                     return a.fold == 2 &&
-                           std::abs(arma::dot(p->dir, a.dir)) < 1e-8;
+                           std::abs(p->dir.dot(a.dir)) < 1e-8;
                 });
-            arma::mat33 R;
+            Eigen::Matrix3d R;
 
             R.col(2) = p->dir;
             R.col(1) = q->dir;
-            R.col(0) = arma::cross(R.col(1), R.col(2));
+            R.col(0) = la::cross(R.col(1), R.col(2));
 
-            return R.t();
+            return R.transpose();
         }
 
         // O or Oh
@@ -452,13 +454,13 @@ namespace {
                     return a.fold == 4;
                 });
 
-            arma::mat33 R;
+            Eigen::Matrix3d R;
 
             R.col(2) = p->dir;
             R.col(1) = std::next(p)->dir;
-            R.col(0) = arma::cross(R.col(1), R.col(2));
+            R.col(0) = la::cross(R.col(1), R.col(2));
 
-            return R.t();
+            return R.transpose();
         }
 
         // T or Td or Th
@@ -472,60 +474,61 @@ namespace {
                     return a.fold == 2;
                 });
 
-            arma::mat33 R;
+            Eigen::Matrix3d R;
 
             R.col(2) = p->dir;
             R.col(1) = std::next(p)->dir;
-            R.col(0) = arma::cross(R.col(1), R.col(2));
+            R.col(0) = la::cross(R.col(1), R.col(2));
 
-            return R.t();
+            return R.transpose();
         }
 
         // Ups, failed to recognize the group
         // FIXME: warn the user
-        return arma::eye<arma::mat>(3, 3);
+        return Eigen::MatrixXd::Identity(3, 3);
     }
 }
 
 namespace niedoida {
     namespace symmetry {
-        SymmetryInfo::SymmetryInfo(const arma::mat& coords_start,
+        SymmetryInfo::SymmetryInfo(const Eigen::MatrixXd& coords_start,
                                    const std::vector<unsigned>& q,
                                    double tol_dist,
                                    unsigned max_axis_rep,
                                    double tol_eigenvectors) :
             _symmetry_group(&SymmetryGroups::instance().get("C1")),
             _translation_to_std_frame(
-                (coords_start * arma::conv_to<arma::uvec>::from(q)) /
-                arma::sum(arma::conv_to<arma::uvec>::from(q)))
+                (coords_start *
+                 Eigen::Map<const Eigen::Matrix<unsigned, Eigen::Dynamic, 1>>(q.data(), q.size())
+                     .cast<double>()) /
+                static_cast<double>(std::accumulate(q.begin(), q.end(), std::size_t(0))))
         {
-            arma::mat coords =
-                coords_start -
-                arma::repmat(_translation_to_std_frame, 1, q.size());
+            Eigen::MatrixXd coords =
+                coords_start.colwise() - _translation_to_std_frame;
 
             if (q.size() == 1) {
                 _symmetry_type = ATOMIC_SYMMETRY;
                 _top_type = SPHERIC_TOP;
                 _symmetry_group = &SymmetryGroups::instance().get("Kh");
                 downgrade_infinite_symm_group(max_axis_rep);
-                _rotation_to_std_frame = arma::mat(3, 3, arma::fill::eye);
-                _symmetrized_coords = arma::mat(1, 3, arma::fill::zeros);
+                _rotation_to_std_frame = Eigen::MatrixXd::Identity(3, 3);
+                _symmetrized_coords = Eigen::MatrixXd::Zero(1, 3);
 
                 return;
             }
 
-            arma::vec lambda;
-            arma::mat beta;
-            arma::eig_sym(lambda, beta, inertia(coords, q));
+            Eigen::VectorXd lambda;
+            Eigen::MatrixXd beta;
+            la::eig_sym(lambda, beta, inertia(coords, q));
 
             if (lambda(0) < 1e-2) {
                 _symmetry_type = LINEAR_SYMMETRY;
                 _top_type = SYMMETRIC_TOP;
 
-                arma::vec3 v = arma::normalise(coords.col(1) - coords.col(0));
+                Eigen::Vector3d v = (coords.col(1) - coords.col(0)).normalized();
 
                 // prevent flipping
-                if (arma::dot(v, arma::vec3({0.0, 0.0, 1.0})) < 0)
+                if (v.dot(Eigen::Vector3d(0.0, 0.0, 1.0)) < 0)
                     v = -v;
 
                 _rotation_to_std_frame = align_to_z_axis(v);
@@ -554,53 +557,57 @@ namespace niedoida {
 
             _symmetry_type = NON_LINEAR_SYMMETRY;
 
-            const arma::vec diff = {std::abs(lambda(0) - lambda(1)),
+            const Eigen::VectorXd diff{{std::abs(lambda(0) - lambda(1)),
                                     std::abs(lambda(0) - lambda(2)),
-                                    std::abs(lambda(1) - lambda(2))};
+                                    std::abs(lambda(1) - lambda(2))}};
 
-            if (arma::min(diff) < tol_eigenvectors)
-                if (arma::sum(diff) < 3 * tol_eigenvectors)
+            if (diff.minCoeff() < tol_eigenvectors)
+                if (diff.sum() < 3 * tol_eigenvectors)
                     _top_type = SPHERIC_TOP;
                 else
                     _top_type = SYMMETRIC_TOP;
             else
                 _top_type = ASYMMETRIC_TOP;
 
-            const arma::vec3 x = {1.0, 0.0, 0.0};
-            const arma::vec3 z = {0.0, 0.0, 1.0};
+            const Eigen::Vector3d x{{1.0, 0.0, 0.0}};
+            const Eigen::Vector3d z{{0.0, 0.0, 1.0}};
 
             if (_top_type == SPHERIC_TOP) {
                 // any orthogonal system will do, so we'll find one later on
-                beta = arma::eye<arma::mat>(3, 3);
+                beta = Eigen::MatrixXd::Identity(3, 3);
             } else if (_top_type == SYMMETRIC_TOP) {
                 // find the nondegenerate dimension
-                const unsigned p = 2 - arma::index_min(diff);
+                Eigen::Index i_min;
+                diff.minCoeff(&i_min);
+                const unsigned p = 2 - i_min;
                 if (p != 2) {
-                    beta.swap_cols(2, p);
+                    beta.col(2).swap(beta.col(p));
                 }
             } else {
                 // find the axis most similar to z
-                const unsigned p = arma::index_max(
-                    arma::abs(z.t() * beta));
+                Eigen::Index p;
+                (z.transpose() * beta).cwiseAbs().maxCoeff(&p);
                 if (p != 2) {
-                    beta.swap_cols(2, p);
+                    beta.col(2).swap(beta.col(p));
                 }
             }
 
-            if (arma::dot(z, beta.col(2)) < 0)
+            if (z.dot(beta.col(2)) < 0)
                 beta.col(2) = -beta.col(2);
 
-            if (arma::index_max(arma::abs(x.t() * beta.head_cols(2))) != 0)
-                beta.swap_cols(0, 1);
+            Eigen::Index i_max;
+            (x.transpose() * beta.leftCols(2)).cwiseAbs().maxCoeff(&i_max);
+            if (i_max != 0)
+                beta.col(0).swap(beta.col(1));
 
-            if (arma::dot(x, beta.col(0)) < 0)
+            if (x.dot(beta.col(0)) < 0)
                 beta.col(0) = -beta.col(0);
 
             // enforce proper rotation
-            if (arma::det(beta) < 0)
+            if (beta.determinant() < 0)
                 beta.col(1) = -beta.col(1);
 
-            coords = beta.t() * coords;
+            coords = beta.transpose() * coords;
 
             const AxisSet proper_elems =
                 find_proper_elements(coords, q, tol_dist);
@@ -610,10 +617,10 @@ namespace niedoida {
             AxisSet elems(proper_elems);
             elems.insert(improper_elems.begin(), improper_elems.end());
 
-            const arma::mat R = standard_orientation(elems);
+            const Eigen::MatrixXd R = standard_orientation(elems);
 
             coords = R * coords;
-            _rotation_to_std_frame = R * beta.t();
+            _rotation_to_std_frame = R * beta.transpose();
 
             const compare_axes compare_axes(tol_dist);
             AxisSet sf_elems(compare_axes);
@@ -657,17 +664,17 @@ namespace niedoida {
             return *_finite_symmetry_group;
         }
 
-        const arma::mat& SymmetryInfo::rotation_to_std_frame() const
+        const Eigen::MatrixXd& SymmetryInfo::rotation_to_std_frame() const
         {
             return _rotation_to_std_frame;
         }
 
-        const arma::vec& SymmetryInfo::translation_to_std_frame() const
+        const Eigen::VectorXd& SymmetryInfo::translation_to_std_frame() const
         {
             return _translation_to_std_frame;
         }
 
-        const arma::mat& SymmetryInfo::symmetrized_coords() const
+        const Eigen::MatrixXd& SymmetryInfo::symmetrized_coords() const
         {
             return _symmetrized_coords;
         }

@@ -18,14 +18,14 @@ namespace el_stat_prop {
             throw std::logic_error("Fail to create fragment-bit in fragment-property-bit.");
     }
 
-    arma::mat FragmentPropertyBit::electron_operator() const {
-        arma::mat result = m_property_bit->electron_operator();
+    Eigen::MatrixXd FragmentPropertyBit::electron_operator() const {
+        Eigen::MatrixXd result = m_property_bit->electron_operator();
         result = m_fragment_bit->trim_electron_operator(result);
         return result;
     }
 
-    arma::vec FragmentPropertyBit::nuclei_contraction_coeffs() const {
-        arma::vec result = m_property_bit->nuclei_contraction_coeffs();
+    Eigen::VectorXd FragmentPropertyBit::nuclei_contraction_coeffs() const {
+        Eigen::VectorXd result = m_property_bit->nuclei_contraction_coeffs();
         result = m_fragment_bit->trim_nuclei_contraction_coeffs(result);
         return result;
     }

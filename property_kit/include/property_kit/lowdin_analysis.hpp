@@ -19,26 +19,26 @@ namespace niedoida {
             // The contructor. Note that density matrices should already be
             // in orthogonalized AO basis
             LowdinAnalysis(const core::BasisSet& basis_set,
-                           const arma::mat& ort_P_alpha,
-                           const arma::mat& ort_P_beta);
+                           const Eigen::MatrixXd& ort_P_alpha,
+                           const Eigen::MatrixXd& ort_P_beta);
 
-            const arma::vec& atomic_populations(core::Spin s) const
+            const Eigen::VectorXd& atomic_populations(core::Spin s) const
             {
                 return m_atomic_populations[s];
             }
 
-            arma::vec atomic_populations() const {
+            Eigen::VectorXd atomic_populations() const {
                 return m_atomic_populations[core::SPIN_ALPHA]+m_atomic_populations[core::SPIN_BETA];
             };
 
-            arma::vec orbital_populations() const
+            Eigen::VectorXd orbital_populations() const
             {
                 return m_orbital_populations[core::SPIN_ALPHA]+m_orbital_populations[core::SPIN_BETA];
             }
 
         private:
-            arma::vec m_atomic_populations[core::NO_SPINS];
-            arma::vec m_orbital_populations[core::NO_SPINS];
+            Eigen::VectorXd m_atomic_populations[core::NO_SPINS];
+            Eigen::VectorXd m_orbital_populations[core::NO_SPINS];
         };
     }
 }

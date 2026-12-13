@@ -8,7 +8,7 @@
 #include <memory>
 #include <vector>
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 namespace niedoida {
 
@@ -21,15 +21,15 @@ namespace niedoida {
             struct Block {
                 Block(std::size_t size):
                     size(size),
-                    coords(3, size),
-                    weights(size),
+                    coords(Eigen::MatrixXd::Zero(3, size)),
+                    weights(Eigen::VectorXd::Zero(size)),
                     significant_shells(size)
                     {
                     }
 
                 std::size_t size;
-                arma::mat coords;
-                arma::vec weights;
+                Eigen::MatrixXd coords;
+                Eigen::VectorXd weights;
                 std::vector<std::vector<std::size_t> > significant_shells;
                 std::vector<std::size_t> block_significant_shells;
             };

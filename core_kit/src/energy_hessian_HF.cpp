@@ -26,10 +26,13 @@
 #include "core_kit/shell_quartet.hpp"
 #include "core_kit/significant_shell_pairs_generator.hpp"
 #include "core_kit/significant_shell_quartet_index_generator.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
     double max_P2(const niedoida::core::ShellQuartetIndex& sq,
-                  const arma::mat& max_P_shells)
+                  const Eigen::MatrixXd& max_P_shells)
     {
         const unsigned s1 = sq[0];
         const unsigned s2 = sq[1];
@@ -52,27 +55,27 @@ namespace {
         return max;
     }
 
-    arma::mat Vnn_hessian(std::shared_ptr<const niedoida::core::System> system,
+    Eigen::MatrixXd Vnn_hessian(std::shared_ptr<const niedoida::core::System> system,
                           std::size_t a,
                           std::size_t b)
     {
-        arma::mat e_hessian = arma::zeros<arma::mat>(3, 3);
+        Eigen::MatrixXd e_hessian = Eigen::MatrixXd::Zero(3, 3);
         const std::size_t no_atoms = system->atoms.size();
-        arma::vec ra(3);
+        Eigen::VectorXd ra = Eigen::VectorXd::Zero(3);
         ra(0) = system->atoms[a]->coords[0];
         ra(1) = system->atoms[a]->coords[1];
         ra(2) = system->atoms[a]->coords[2];
         const double qa = system->atoms[a]->isotope->element->atomic_number;
 
         if (a != b) {
-            arma::vec rb(3);
+            Eigen::VectorXd rb = Eigen::VectorXd::Zero(3);
             rb(0) = system->atoms[b]->coords[0];
             rb(1) = system->atoms[b]->coords[1];
             rb(2) = system->atoms[b]->coords[2];
             const double qb = system->atoms[b]->isotope->element->atomic_number;
-            const arma::vec rab = rb - ra;
+            const Eigen::VectorXd rab = rb - ra;
 
-            const double nrab = norm(rab);
+            const double nrab = la::norm2(rab);
             const double nrab3 = nrab * nrab * nrab;
             const double nrab5 = nrab3 * nrab * nrab;
             for (int row = 0; row < 3; row++) {
@@ -90,15 +93,15 @@ namespace {
             for (std::size_t c = 0; c < no_atoms; c++) {
                 if (a == c)
                     continue;
-                arma::vec rc(3);
+                Eigen::VectorXd rc = Eigen::VectorXd::Zero(3);
                 rc(0) = system->atoms[c]->coords[0];
                 rc(1) = system->atoms[c]->coords[1];
                 rc(2) = system->atoms[c]->coords[2];
                 const double qc =
                     system->atoms[c]->isotope->element->atomic_number;
-                const arma::vec rac = rc - ra;
+                const Eigen::VectorXd rac = rc - ra;
 
-                const double nrac = norm(rac);
+                const double nrac = la::norm2(rac);
                 const double nrac3 = nrac * nrac * nrac;
                 const double nrac5 = nrac3 * nrac * nrac;
 
@@ -120,43 +123,42 @@ namespace {
     }
 
     double
-    SaSbEps(const arma::mat& Sa, const arma::mat& Sb, const arma::vec& eps)
+    SaSbEps(const Eigen::MatrixXd& Sa, const Eigen::MatrixXd& Sb, const Eigen::VectorXd& eps)
     {
-        return arma::accu(arma::strans(eps) * (Sa % Sb));
+        return (eps.transpose() * Sa.cwiseProduct(Sb)).sum();
     }
 
     void pseudoFockMatUa(
-        const arma::mat& ub,
-        const arma::mat& Sb_occ_occ,
-        const arma::mat& Sb_occ_virt,
-        const arma::mat& C,
+        const Eigen::MatrixXd& ub,
+        const Eigen::MatrixXd& Sb_occ_occ,
+        const Eigen::MatrixXd& Sb_occ_virt,
+        const Eigen::MatrixXd& C,
         std::shared_ptr<const niedoida::core::FockMatrixGeneratorFactory>
             fm_gen,
         std::size_t n_occ,
         std::size_t n_orbitals,
         std::shared_ptr<const niedoida::core::System> system,
-        arma::mat& pseudoFockoo,
-        arma::mat& pseudoFockov)
+        Eigen::MatrixXd& pseudoFockoo,
+        Eigen::MatrixXd& pseudoFockov)
     {
 
         int n_virt = n_orbitals - n_occ;
-        arma::mat C_occ =
-            C.submat(arma::span(0, n_orbitals - 1), arma::span(0, n_occ - 1));
-        arma::mat C_occ_t = trans(C_occ);
+        Eigen::MatrixXd C_occ =
+            C(Eigen::seq(0, n_orbitals - 1), Eigen::seq(0, n_occ - 1));
+        Eigen::MatrixXd C_occ_t = C_occ.transpose();
 
-        arma::mat C_virt = C.submat(arma::span(0, n_orbitals - 1),
-                                    arma::span(n_occ, n_orbitals - 1));
-        arma::mat C_virt_t = trans(C_virt);
+        Eigen::MatrixXd C_virt = C(Eigen::seq(0, n_orbitals - 1), Eigen::seq(n_occ, n_orbitals - 1));
+        Eigen::MatrixXd C_virt_t = C_virt.transpose();
 
         std::unique_ptr<niedoida::core::FockMatrixGenerator>
             m_fock_matrix_generator = fm_gen->make(system);
 
         // SaSb - occ occ, occ occ
 
-        arma::mat P = C_occ * Sb_occ_occ * C_occ_t;
+        Eigen::MatrixXd P = C_occ * Sb_occ_occ * C_occ_t;
 
         if (n_virt == 0) {
-            P = P + trans(P);
+            P = P + P.transpose().eval();
             m_fock_matrix_generator->set_density_matrix(P, P);
             pseudoFockoo = m_fock_matrix_generator->coulomb_matrix() +
                            m_fock_matrix_generator->exchange_matrix(
@@ -166,7 +168,7 @@ namespace {
         } else {
             // Sa( Ub + Sb)- occ occ, occ virt
             P = P + 2 * C_occ * (-ub + Sb_occ_virt) * C_virt_t;
-            P = P + trans(P);
+            P = P + P.transpose().eval();
 
             m_fock_matrix_generator->set_density_matrix(P, P);
             pseudoFockoo = m_fock_matrix_generator->coulomb_matrix() +
@@ -181,7 +183,7 @@ namespace {
             // (Ua + Sa )( Ub +  Sb ) - occ virt, occ virt
 
             P = P + 2 * C_occ * (Sb_occ_virt - ub) * C_virt_t;
-            P = P + trans(P);
+            P = P + P.transpose().eval();
 
             m_fock_matrix_generator->set_density_matrix(P, P);
             pseudoFockov = m_fock_matrix_generator->coulomb_matrix() +
@@ -191,23 +193,23 @@ namespace {
         }
     }
 
-    double UaUb_2J_2K(const arma::mat& ua,
-                      const arma::mat& Sa_occ_occ,
-                      const arma::mat& Sa_occ_virt,
-                      const arma::mat& pseudoFockoo,
-                      const arma::mat& pseudoFockov)
+    double UaUb_2J_2K(const Eigen::MatrixXd& ua,
+                      const Eigen::MatrixXd& Sa_occ_occ,
+                      const Eigen::MatrixXd& Sa_occ_virt,
+                      const Eigen::MatrixXd& pseudoFockoo,
+                      const Eigen::MatrixXd& pseudoFockov)
     {
         double result = 0;
 
         // SaSb - occ occ, occ occ
         // Sa( Ub + Sb)- occ occ, occ virt
 
-        result += arma::accu(Sa_occ_occ % pseudoFockoo);
+        result += (Sa_occ_occ.cwiseProduct(pseudoFockoo)).sum();
 
         // (Ua + Sa ) Sb - occ virt, occ occ
         // (Ua + Sa )( Ub +  Sb ) - occ virt, occ virt
 
-        result += 2 * arma::accu((Sa_occ_virt - ua) % pseudoFockov);
+        result += 2 * ((Sa_occ_virt - ua).cwiseProduct(pseudoFockov)).sum();
 
         return result;
     }
@@ -216,17 +218,17 @@ namespace {
 namespace niedoida {
     namespace core {
 
-        arma::mat HFFockMatrixGenerator::energy_hessian(
+        Eigen::MatrixXd HFFockMatrixGenerator::energy_hessian(
             std::shared_ptr<const System> system,
-            const arma::mat& C,
-            const arma::vec& eps,
+            const Eigen::MatrixXd& C,
+            const Eigen::VectorXd& eps,
             const std::vector<unsigned>& atoms,
             std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
             std::shared_ptr<const FockMatrixGeneratorFactory> fm_gen) const
         {
             const std::size_t n = system->atoms.size();
             const std::size_t no_atoms = system->atoms.size();
-            arma::mat g = arma::zeros<arma::mat>(3 * n, 3 * n);
+            Eigen::MatrixXd g = Eigen::MatrixXd::Zero(3 * n, 3 * n);
             //
             //            std::size_t n_occ = system->no_electrons( SPIN_ALPHA
             //            );
@@ -235,44 +237,42 @@ namespace niedoida {
             //            std::size_t n_orbitals = eps.size();
             //            std::size_t n_virt = n_orbitals - n_occ;
             //
-            //            arma::vec eps_virt = eps.subvec( n_occ, n_orbitals-1
-            //            ); arma::vec eps_occ = eps.subvec( 0, n_occ-1 );
+            //            Eigen::VectorXd eps_virt = eps.segment(n_occ, (n_orbitals-1
+            //) - n_occ + 1); Eigen::VectorXd eps_occ = eps.segment(0, n_occ-1 + 1);
             //
             //            std::unique_ptr<FockMatrixGenerator>
             //            m_fock_matrix_generator = std::move( fm_gen->make(
             //            system ) );
             //
-            //            arma::mat C_occ =  C.submat( arma::span( 0,
-            //            n_orbitals-1 ), arma::span( 0, n_occ-1 ) ); arma::mat
-            //            C_occ_t = trans( C_occ );
+            //            Eigen::MatrixXd C_occ =  C(Eigen::seq(0, //            n_orbitals-1), Eigen::seq(0, n_occ-1)); Eigen::MatrixXd
+            //            C_occ_t = C_occ.transpose();
             //
-            //            arma::mat C_virt = C.submat( arma::span( 0,
-            //            n_orbitals-1 ),  arma::span( n_occ, n_orbitals-1 ) );
-            //            arma::mat C_virt_t = trans( C_virt );
+            //            Eigen::MatrixXd C_virt = C(Eigen::seq(0, //            n_orbitals-1), Eigen::seq(n_occ, n_orbitals-1));
+            //            Eigen::MatrixXd C_virt_t = C_virt.transpose();
             //
-            //            std::vector< arma::mat> dS_x_occ_occ;
-            //            std::vector< arma::mat> dS_y_occ_occ;
-            //            std::vector< arma::mat> dS_z_occ_occ;
+            //            std::vector< Eigen::MatrixXd> dS_x_occ_occ;
+            //            std::vector< Eigen::MatrixXd> dS_y_occ_occ;
+            //            std::vector< Eigen::MatrixXd> dS_z_occ_occ;
             //
-            //            std::vector< arma::mat> dFock_x_occ_occ;
-            //            std::vector< arma::mat> dFock_y_occ_occ;
-            //            std::vector< arma::mat> dFock_z_occ_occ;
+            //            std::vector< Eigen::MatrixXd> dFock_x_occ_occ;
+            //            std::vector< Eigen::MatrixXd> dFock_y_occ_occ;
+            //            std::vector< Eigen::MatrixXd> dFock_z_occ_occ;
             //
-            //            std::vector< arma::mat> dS_x_occ_virt;
-            //            std::vector< arma::mat> dS_y_occ_virt;
-            //            std::vector< arma::mat> dS_z_occ_virt;
+            //            std::vector< Eigen::MatrixXd> dS_x_occ_virt;
+            //            std::vector< Eigen::MatrixXd> dS_y_occ_virt;
+            //            std::vector< Eigen::MatrixXd> dS_z_occ_virt;
             //
-            //            std::vector< arma::mat> dFock_x_occ_virt;
-            //            std::vector< arma::mat> dFock_y_occ_virt;
-            //            std::vector< arma::mat> dFock_z_occ_virt;
+            //            std::vector< Eigen::MatrixXd> dFock_x_occ_virt;
+            //            std::vector< Eigen::MatrixXd> dFock_y_occ_virt;
+            //            std::vector< Eigen::MatrixXd> dFock_z_occ_virt;
             //
-            //            std::vector< arma::mat> u_x_occ_virt;
-            //            std::vector< arma::mat> u_y_occ_virt;
-            //            std::vector< arma::mat> u_z_occ_virt;
+            //            std::vector< Eigen::MatrixXd> u_x_occ_virt;
+            //            std::vector< Eigen::MatrixXd> u_y_occ_virt;
+            //            std::vector< Eigen::MatrixXd> u_z_occ_virt;
             //
-            //            std::vector< arma::mat> u_x_virt_occ;
-            //            std::vector< arma::mat> u_y_virt_occ;
-            //            std::vector< arma::mat> u_z_virt_occ;
+            //            std::vector< Eigen::MatrixXd> u_x_virt_occ;
+            //            std::vector< Eigen::MatrixXd> u_y_virt_occ;
+            //            std::vector< Eigen::MatrixXd> u_z_virt_occ;
             //
             //            calc_dS_dFock( system, fm_gen, C, non_const_atoms,
             //                           dS_x_occ_occ, dS_y_occ_occ,
@@ -299,28 +299,28 @@ namespace niedoida {
             //            if( n_virt > 0 ) {
             //                for( unsigned u_ind = 0; u_ind < u_size ; u_ind++
             //                ) {
-            //                    u_x_virt_occ.push_back( trans( u_x_occ_virt[
-            //                    u_ind ] ) - trans( dS_x_occ_virt[ u_ind ] ) );
-            //                    u_y_virt_occ.push_back( trans( u_y_occ_virt[
-            //                    u_ind ] ) - trans( dS_y_occ_virt[ u_ind ] ) );
-            //                    u_z_virt_occ.push_back( trans( u_z_occ_virt[
-            //                    u_ind ] ) - trans( dS_z_occ_virt[ u_ind ] ) );
+            //                    u_x_virt_occ.push_back( (u_x_occ_virt[
+            //                    u_ind ]).transpose() - (dS_x_occ_virt[ u_ind ]).transpose() );
+            //                    u_y_virt_occ.push_back( (u_y_occ_virt[
+            //                    u_ind ]).transpose() - (dS_y_occ_virt[ u_ind ]).transpose() );
+            //                    u_z_virt_occ.push_back( (u_z_occ_virt[
+            //                    u_ind ]).transpose() - (dS_z_occ_virt[ u_ind ]).transpose() );
             //                }
             //            }
             //            else {
             //                for( unsigned u_ind = 0; u_ind < u_size ; u_ind++
             //                ) {
             //                    u_x_virt_occ.push_back(
-            //                    arma::zeros<arma::mat>( 0,0 ) );
+            //                    Eigen::MatrixXd::Zero(0, 0) );
             //                    u_y_virt_occ.push_back(
-            //                    arma::zeros<arma::mat>( 0,0 ) );
+            //                    Eigen::MatrixXd::Zero(0, 0) );
             //                    u_z_virt_occ.push_back(
-            //                    arma::zeros<arma::mat>( 0,0 ) );
+            //                    Eigen::MatrixXd::Zero(0, 0) );
             //                }
             //            }
             //
-            //            arma::mat psFock_occ_occ_x, psFock_occ_occ_y,
-            //            psFock_occ_occ_z; arma::mat psFock_occ_virt_x,
+            //            Eigen::MatrixXd psFock_occ_occ_x, psFock_occ_occ_y,
+            //            psFock_occ_occ_z; Eigen::MatrixXd psFock_occ_virt_x,
             //            psFock_occ_virt_y, psFock_occ_virt_z;
             //
             //            for( std::size_t a = 0; a < n; ++a ) {
@@ -351,52 +351,52 @@ namespace niedoida {
             //                    OneElectronD2IntegralEngine d2_engine( system
             //                    );
             //
-            //                    arma::mat d2sxx;
-            //                    arma::mat d2sxy;
-            //                    arma::mat d2sxz;
+            //                    Eigen::MatrixXd d2sxx;
+            //                    Eigen::MatrixXd d2sxy;
+            //                    Eigen::MatrixXd d2sxz;
             //
-            //                    arma::mat d2syy;
-            //                    arma::mat d2syz;
+            //                    Eigen::MatrixXd d2syy;
+            //                    Eigen::MatrixXd d2syz;
             //
-            //                    arma::mat d2szz;
+            //                    Eigen::MatrixXd d2szz;
             //
             //                    // kinetyczne
-            //                    arma::mat d2kxx;
-            //                    arma::mat d2kxy;
-            //                    arma::mat d2kxz;
+            //                    Eigen::MatrixXd d2kxx;
+            //                    Eigen::MatrixXd d2kxy;
+            //                    Eigen::MatrixXd d2kxz;
             //
-            //                    arma::mat d2kyy;
-            //                    arma::mat d2kyz;
+            //                    Eigen::MatrixXd d2kyy;
+            //                    Eigen::MatrixXd d2kyz;
             //
-            //                    arma::mat d2kzz;
+            //                    Eigen::MatrixXd d2kzz;
             //
             //                    //i kulombowskie
-            //                    arma::mat d2nexx;
-            //                    arma::mat d2nexy;
-            //                    arma::mat d2nexz;
+            //                    Eigen::MatrixXd d2nexx;
+            //                    Eigen::MatrixXd d2nexy;
+            //                    Eigen::MatrixXd d2nexz;
             //
-            //                    arma::mat d2neyx;
-            //                    arma::mat d2neyy;
-            //                    arma::mat d2neyz;
+            //                    Eigen::MatrixXd d2neyx;
+            //                    Eigen::MatrixXd d2neyy;
+            //                    Eigen::MatrixXd d2neyz;
             //
-            //                    arma::mat d2nezx;
-            //                    arma::mat d2nezy;
-            //                    arma::mat d2nezz;
+            //                    Eigen::MatrixXd d2nezx;
+            //                    Eigen::MatrixXd d2nezy;
+            //                    Eigen::MatrixXd d2nezz;
             //
             //
-            //                    arma::vec eps_for_P = eps;
+            //                    Eigen::VectorXd eps_for_P = eps;
             //                    const std::size_t lumo_idx =
             //                    system->no_electrons( SPIN_ALPHA );
             //                    std::fill_n( eps_for_P.begin() + lumo_idx,
             //                    eps_for_P.size() - lumo_idx, 0 );
             //
-            //                    const arma::mat P_eps =
+            //                    const Eigen::MatrixXd P_eps =
             //                        scf::density_matrix( C, eps_for_P );
             //
-            //                    const arma::mat P =
+            //                    const Eigen::MatrixXd P =
             //                        scf::density_matrix( C, lumo_idx );
             //
-            //                    arma::mat e_hessian = Vnn_hessian( system, a,
+            //                    Eigen::MatrixXd e_hessian = Vnn_hessian( system, a,
             //                    b ); const std::size_t size =
             //                    system->basis_set.real_size();
             //
@@ -461,17 +461,16 @@ namespace niedoida {
             //                    //gradient_engine.overlap_gradient(a, dsx,
             //                    dsy, dsz); d2_engine.d2_overlap( a, b, d2sxx,
             //                    d2sxy, d2sxz, d2syy, d2syz, d2szz ); pulay_xx
-            //                    = trace( P_eps*  d2sxx ); pulay_xy = trace(
-            //                    P_eps*  d2sxy ); pulay_xz = trace( P_eps*
-            //                    d2sxz );
+            //                    = (P_eps*  d2sxx).trace(); pulay_xy = (//                    P_eps*  d2sxy).trace(); pulay_xz = (P_eps*
+            //                    d2sxz).trace();
             //
-            //                    pulay_yx = trace( P_eps*  d2sxy );
-            //                    pulay_yy = trace( P_eps*  d2syy );
-            //                    pulay_yz = trace( P_eps*  d2syz );
+            //                    pulay_yx = (P_eps*  d2sxy).trace();
+            //                    pulay_yy = (P_eps*  d2syy).trace();
+            //                    pulay_yz = (P_eps*  d2syz).trace();
             //
-            //                    pulay_zx = trace( P_eps*  d2sxz );
-            //                    pulay_zy = trace( P_eps*  d2syz );
-            //                    pulay_zz = trace( P_eps*  d2szz );
+            //                    pulay_zx = (P_eps*  d2sxz).trace();
+            //                    pulay_zy = (P_eps*  d2syz).trace();
+            //                    pulay_zz = (P_eps*  d2szz).trace();
             //
             //                    double xx_overlap = - 4 * pulay_xx;
             //                    double xx_1e = trT_xx;
@@ -514,105 +513,89 @@ namespace niedoida {
             //
             //                    // dU/da dF/db + dU/db dF/da - blok occ x occ
             //                    zostawic!!! e_hessian( 0, 0 ) +=
-            //                    -2*arma::accu( dS_x_occ_occ[a] %
-            //                    dFock_x_occ_occ[b] ); e_hessian( 0, 0 ) +=
-            //                    -2*arma::accu( dS_x_occ_occ[b] %
-            //                    dFock_x_occ_occ[a] );
+            //                    -2*(dS_x_occ_occ[a] %
+            //                    dFock_x_occ_occ[b]).sum(); e_hessian( 0, 0 ) +=
+            //                    -2*(dS_x_occ_occ[b] %
+            //                    dFock_x_occ_occ[a]).sum();
             //
-            //                    e_hessian( 0, 1 ) += -2*arma::accu(
-            //                    dS_x_occ_occ[a] % dFock_y_occ_occ[b] );
-            //                    e_hessian( 0, 1 ) += -2*arma::accu(
-            //                    dS_y_occ_occ[b] % dFock_x_occ_occ[a] );
+            //                    e_hessian( 0, 1 ) += -2*(//                    dS_x_occ_occ[a].cwiseProduct(dFock_y_occ_occ[b])).sum();
+            //                    e_hessian( 0, 1 ) += -2*(//                    dS_y_occ_occ[b].cwiseProduct(dFock_x_occ_occ[a])).sum();
             //
-            //                    e_hessian( 0, 2 ) += -2*arma::accu(
-            //                    dS_x_occ_occ[a] % dFock_z_occ_occ[b] );
-            //                    e_hessian( 0, 2 ) += -2*arma::accu(
-            //                    dS_z_occ_occ[b] % dFock_x_occ_occ[a] );
+            //                    e_hessian( 0, 2 ) += -2*(//                    dS_x_occ_occ[a].cwiseProduct(dFock_z_occ_occ[b])).sum();
+            //                    e_hessian( 0, 2 ) += -2*(//                    dS_z_occ_occ[b].cwiseProduct(dFock_x_occ_occ[a])).sum();
             //
-            //                    e_hessian( 1, 0 ) += -2*arma::accu(
-            //                    dS_y_occ_occ[a] % dFock_x_occ_occ[b] );
-            //                    e_hessian( 1, 0 ) += -2*arma::accu(
-            //                    dS_x_occ_occ[b] % dFock_y_occ_occ[a] );
+            //                    e_hessian( 1, 0 ) += -2*(//                    dS_y_occ_occ[a].cwiseProduct(dFock_x_occ_occ[b])).sum();
+            //                    e_hessian( 1, 0 ) += -2*(//                    dS_x_occ_occ[b].cwiseProduct(dFock_y_occ_occ[a])).sum();
             //
-            //                    e_hessian( 1, 1 ) += -2*arma::accu(
-            //                    dS_y_occ_occ[a] % dFock_y_occ_occ[b] );
-            //                    e_hessian( 1, 1 ) += -2*arma::accu(
-            //                    dS_y_occ_occ[b] % dFock_y_occ_occ[a] );
+            //                    e_hessian( 1, 1 ) += -2*(//                    dS_y_occ_occ[a].cwiseProduct(dFock_y_occ_occ[b])).sum();
+            //                    e_hessian( 1, 1 ) += -2*(//                    dS_y_occ_occ[b].cwiseProduct(dFock_y_occ_occ[a])).sum();
             //
-            //                    e_hessian( 1, 2 ) += -2*arma::accu(
-            //                    dS_y_occ_occ[a] % dFock_z_occ_occ[b] );
-            //                    e_hessian( 1, 2 ) += -2*arma::accu(
-            //                    dS_z_occ_occ[b] % dFock_y_occ_occ[a] );
+            //                    e_hessian( 1, 2 ) += -2*(//                    dS_y_occ_occ[a].cwiseProduct(dFock_z_occ_occ[b])).sum();
+            //                    e_hessian( 1, 2 ) += -2*(//                    dS_z_occ_occ[b].cwiseProduct(dFock_y_occ_occ[a])).sum();
             //
-            //                    e_hessian( 2, 0 ) += -2*arma::accu(
-            //                    dS_z_occ_occ[a] % dFock_x_occ_occ[b] );
-            //                    e_hessian( 2, 0 ) += -2*arma::accu(
-            //                    dS_x_occ_occ[b] % dFock_z_occ_occ[a] );
+            //                    e_hessian( 2, 0 ) += -2*(//                    dS_z_occ_occ[a].cwiseProduct(dFock_x_occ_occ[b])).sum();
+            //                    e_hessian( 2, 0 ) += -2*(//                    dS_x_occ_occ[b].cwiseProduct(dFock_z_occ_occ[a])).sum();
             //
-            //                    e_hessian( 2, 1 ) += -2*arma::accu(
-            //                    dS_z_occ_occ[a] % dFock_y_occ_occ[b] );
-            //                    e_hessian( 2, 1 ) += -2*arma::accu(
-            //                    dS_y_occ_occ[b] % dFock_z_occ_occ[a] );
+            //                    e_hessian( 2, 1 ) += -2*(//                    dS_z_occ_occ[a].cwiseProduct(dFock_y_occ_occ[b])).sum();
+            //                    e_hessian( 2, 1 ) += -2*(//                    dS_y_occ_occ[b].cwiseProduct(dFock_z_occ_occ[a])).sum();
             //
-            //                    e_hessian( 2, 2 ) += -2*arma::accu(
-            //                    dS_z_occ_occ[a] % dFock_z_occ_occ[b] );
-            //                    e_hessian( 2, 2 ) += -2*arma::accu(
-            //                    dS_z_occ_occ[b] % dFock_z_occ_occ[a] );
+            //                    e_hessian( 2, 2 ) += -2*(//                    dS_z_occ_occ[a].cwiseProduct(dFock_z_occ_occ[b])).sum();
+            //                    e_hessian( 2, 2 ) += -2*(//                    dS_z_occ_occ[b].cwiseProduct(dFock_z_occ_occ[a])).sum();
             //                    // dU/da dF/db + dU/db dF/da - blok occ x virt
             //
-            //                    e_hessian( 0, 0 ) += -4*arma::accu( (
+            //                    e_hessian( 0, 0 ) += -4*((
             //                    dS_x_occ_virt[a] - u_x_occ_virt[a] )%
-            //                    dFock_x_occ_virt[b] ); e_hessian( 0, 0 ) +=
-            //                    -4*arma::accu( ( dS_x_occ_virt[b] -
-            //                    u_x_occ_virt[b] )% dFock_x_occ_virt[a] );
+            //                    dFock_x_occ_virt[b]).sum(); e_hessian( 0, 0 ) +=
+            //                    -4*(( dS_x_occ_virt[b] -
+            //                    u_x_occ_virt[b] )% dFock_x_occ_virt[a]).sum();
             //
-            //                    e_hessian( 0, 1 ) += -4*arma::accu( (
+            //                    e_hessian( 0, 1 ) += -4*((
             //                    dS_x_occ_virt[a] - u_x_occ_virt[a] )%
-            //                    dFock_y_occ_virt[b] ); e_hessian( 0, 1 ) +=
-            //                    -4*arma::accu( ( dS_y_occ_virt[b] -
-            //                    u_y_occ_virt[b] )% dFock_x_occ_virt[a] );
+            //                    dFock_y_occ_virt[b]).sum(); e_hessian( 0, 1 ) +=
+            //                    -4*(( dS_y_occ_virt[b] -
+            //                    u_y_occ_virt[b] )% dFock_x_occ_virt[a]).sum();
             //
-            //                    e_hessian( 0, 2 ) += -4*arma::accu( (
+            //                    e_hessian( 0, 2 ) += -4*((
             //                    dS_x_occ_virt[a] - u_x_occ_virt[a] )%
-            //                    dFock_z_occ_virt[b] ); e_hessian( 0, 2 ) +=
-            //                    -4*arma::accu( ( dS_z_occ_virt[b] -
-            //                    u_z_occ_virt[b] )% dFock_x_occ_virt[a] );
+            //                    dFock_z_occ_virt[b]).sum(); e_hessian( 0, 2 ) +=
+            //                    -4*(( dS_z_occ_virt[b] -
+            //                    u_z_occ_virt[b] )% dFock_x_occ_virt[a]).sum();
             //
-            //                    e_hessian( 1, 0 ) += -4*arma::accu( (
+            //                    e_hessian( 1, 0 ) += -4*((
             //                    dS_y_occ_virt[a] - u_y_occ_virt[a] )%
-            //                    dFock_x_occ_virt[b] ); e_hessian( 1, 0 ) +=
-            //                    -4*arma::accu( ( dS_x_occ_virt[b] -
-            //                    u_x_occ_virt[b] )% dFock_y_occ_virt[a] );
+            //                    dFock_x_occ_virt[b]).sum(); e_hessian( 1, 0 ) +=
+            //                    -4*(( dS_x_occ_virt[b] -
+            //                    u_x_occ_virt[b] )% dFock_y_occ_virt[a]).sum();
             //
-            //                    e_hessian( 1, 1 ) += -4*arma::accu( (
+            //                    e_hessian( 1, 1 ) += -4*((
             //                    dS_y_occ_virt[a] - u_y_occ_virt[a] )%
-            //                    dFock_y_occ_virt[b] ); e_hessian( 1, 1 ) +=
-            //                    -4*arma::accu( ( dS_y_occ_virt[b] -
-            //                    u_y_occ_virt[b] )% dFock_y_occ_virt[a] );
+            //                    dFock_y_occ_virt[b]).sum(); e_hessian( 1, 1 ) +=
+            //                    -4*(( dS_y_occ_virt[b] -
+            //                    u_y_occ_virt[b] )% dFock_y_occ_virt[a]).sum();
             //
-            //                    e_hessian( 1, 2 ) += -4*arma::accu( (
+            //                    e_hessian( 1, 2 ) += -4*((
             //                    dS_y_occ_virt[a] - u_y_occ_virt[a] )%
-            //                    dFock_z_occ_virt[b] ); e_hessian( 1, 2 ) +=
-            //                    -4*arma::accu( ( dS_z_occ_virt[b] -
-            //                    u_z_occ_virt[b] )% dFock_y_occ_virt[a] );
+            //                    dFock_z_occ_virt[b]).sum(); e_hessian( 1, 2 ) +=
+            //                    -4*(( dS_z_occ_virt[b] -
+            //                    u_z_occ_virt[b] )% dFock_y_occ_virt[a]).sum();
             //
-            //                    e_hessian( 2, 0 ) += -4*arma::accu( (
+            //                    e_hessian( 2, 0 ) += -4*((
             //                    dS_z_occ_virt[a] - u_z_occ_virt[a] )%
-            //                    dFock_x_occ_virt[b] ); e_hessian( 2, 0 ) +=
-            //                    -4*arma::accu( ( dS_x_occ_virt[b] -
-            //                    u_x_occ_virt[b] )% dFock_z_occ_virt[a] );
+            //                    dFock_x_occ_virt[b]).sum(); e_hessian( 2, 0 ) +=
+            //                    -4*(( dS_x_occ_virt[b] -
+            //                    u_x_occ_virt[b] )% dFock_z_occ_virt[a]).sum();
             //
-            //                    e_hessian( 2, 1 ) += -4*arma::accu( (
+            //                    e_hessian( 2, 1 ) += -4*((
             //                    dS_z_occ_virt[a] - u_z_occ_virt[a] )%
-            //                    dFock_y_occ_virt[b] ); e_hessian( 2, 1 ) +=
-            //                    -4*arma::accu( ( dS_y_occ_virt[b] -
-            //                    u_y_occ_virt[b] )% dFock_z_occ_virt[a] );
+            //                    dFock_y_occ_virt[b]).sum(); e_hessian( 2, 1 ) +=
+            //                    -4*(( dS_y_occ_virt[b] -
+            //                    u_y_occ_virt[b] )% dFock_z_occ_virt[a]).sum();
             //
-            //                    e_hessian( 2, 2 ) += -4*arma::accu( (
+            //                    e_hessian( 2, 2 ) += -4*((
             //                    dS_z_occ_virt[a] - u_z_occ_virt[a] )%
-            //                    dFock_z_occ_virt[b] ); e_hessian( 2, 2 ) +=
-            //                    -4*arma::accu( ( dS_z_occ_virt[b] -
-            //                    u_z_occ_virt[b] )% dFock_z_occ_virt[a] );
+            //                    dFock_z_occ_virt[b]).sum(); e_hessian( 2, 2 ) +=
+            //                    -4*(( dS_z_occ_virt[b] -
+            //                    u_z_occ_virt[b] )% dFock_z_occ_virt[a]).sum();
             //                    // dS/da dS/db eps_i - blok occ x occ
             //                    zostawic!!!
             //
@@ -805,15 +788,14 @@ namespace niedoida {
             //            std::vector<double> d2eezz;
             //
             //            const std::size_t lumo_idx = system->no_electrons(
-            //            SPIN_ALPHA ); const arma::mat P =
+            //            SPIN_ALPHA ); const Eigen::MatrixXd P =
             //                scf::density_matrix( C, lumo_idx );
             //
             //            const std::size_t no_shells =
             //            bs_info.m_shell_sizes.size();
             //
             //            // shell compressed density matrices
-            //            arma::mat max_P_shells = arma::zeros<arma::mat>(
-            //            no_shells, no_shells ); for( std::size_t i = 0; i <
+            //            Eigen::MatrixXd max_P_shells = Eigen::MatrixXd::Zero(//            no_shells, no_shells); for( std::size_t i = 0; i <
             //            no_shells; ++i )
             //                for( std::size_t j = 0; j <= i; ++j ) {
             //                    double max = 0;
@@ -844,11 +826,11 @@ namespace niedoida {
             //                }
             //            }
             //
-            //            arma::mat e_hessian = arma::zeros<arma::mat>( 3*n, 3*n
-            //            );
+            //            Eigen::MatrixXd e_hessian = Eigen::MatrixXd::Zero(3*n, 3*n
+            //);
             //
-            //            arma::mat trJ = arma::zeros<arma::mat>( 3*n, 3*n );
-            //            arma::mat trK = arma::zeros<arma::mat>( 3*n, 3*n );
+            //            Eigen::MatrixXd trJ = Eigen::MatrixXd::Zero(3*n, 3*n);
+            //            Eigen::MatrixXd trK = Eigen::MatrixXd::Zero(3*n, 3*n);
             //
             //            const SignificantShellQuartetIndexGenerator sq_end =
             //            sq_begin.make_end();
@@ -1621,7 +1603,7 @@ namespace niedoida {
             //            e_hessian += trJ + trK;
             //
             //            g += e_hessian;
-            //            g = arma::symmatl( g );
+            //            g = la::symmatl( g );
 
             return g;
         }

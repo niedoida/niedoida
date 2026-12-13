@@ -9,7 +9,7 @@ namespace niedoida {
     namespace core {
 
         System::System() :
-            uniform_electric_field(3, arma::fill::zeros),
+            uniform_electric_field(Eigen::VectorXd::Zero(3)),
             no_core_electrons(0)
         {
         }
@@ -40,9 +40,9 @@ namespace niedoida {
             return n - charge - no_core_electrons;
         }
 
-        arma::vec System::occupations(Spin s) const
+        Eigen::VectorXd System::occupations(Spin s) const
         {
-            arma::vec occ(basis_set.real_size(), arma::fill::zeros);
+            Eigen::VectorXd occ = Eigen::VectorXd::Zero(basis_set.real_size());
 
             const unsigned n = no_electrons(s);
 

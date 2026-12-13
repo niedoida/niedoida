@@ -10,6 +10,8 @@
 #include "compat_kit/g94_basis_set_builder.hpp"
 #include "compat_kit/molcas_basis_set_builder.hpp"
 
+#include <fstream>
+
 namespace {
     std::unique_ptr<niedoida::core::BasisSetBuilder>
     create_bs_builder(std::string format, std::istream& is)
@@ -47,7 +49,7 @@ namespace niedoida {
             update_symmetry_info(*system,
                                  input_data.tol_dist); // <- use it normally
         } else {
-            arma::mat coords(3, input_data.atoms.size());
+            Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(3, input_data.atoms.size());
             for (unsigned i = 0; i < input_data.atoms.size(); ++i)
                 coords.col(i) = input_data.atoms[i].coords;
             system->symmetry_info.reset(new symmetry::NoneSymmetryInfo(coords));
@@ -55,11 +57,10 @@ namespace niedoida {
 
         // deal with external_charges
         {
-            const arma::mat& R = system->symmetry_info->rotation_to_std_frame();
-            const arma::vec& t =
-                system->symmetry_info->translation_to_std_frame();
+            const Eigen::MatrixXd R = system->symmetry_info->rotation_to_std_frame();
+            const Eigen::VectorXd t = system->symmetry_info->translation_to_std_frame();
             for (unsigned i = 0; i < input_data.ext_chrgs.size(); ++i) {
-                const arma::vec3 inp_coords = input_data.ext_chrgs[i].coords;
+                const Eigen::Vector3d inp_coords = input_data.ext_chrgs[i].coords;
                 const double charge_value =
                     input_data.ext_chrgs[i].charge_value;
                 system->ext_chrgs.push_back(
@@ -87,11 +88,11 @@ namespace niedoida {
 
         const std::size_t n = system->atoms.size();
 
-        arma::mat coords(n, 3);
-        arma::vec weights(n);
+        Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(n, 3);
+        Eigen::VectorXd weights = Eigen::VectorXd::Zero(n);
 
         for (unsigned i = 0; i < n; ++i) {
-            coords.row(i) = trans(system->atoms[i]->coords);
+            coords.row(i) = system->atoms[i]->coords.transpose();
             weights(i) = system->atoms[i]->isotope->element->atomic_number;
         }
 

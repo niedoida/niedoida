@@ -5,9 +5,10 @@
 #ifndef NIEDOIDA_PROPERTY_KIT_MULTIPOLE_MOMENTS_HPP
 #define NIEDOIDA_PROPERTY_KIT_MULTIPOLE_MOMENTS_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 #include <vector>
 #include "core_kit/system.hpp"
+#include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
     namespace property {
@@ -17,15 +18,15 @@ namespace niedoida {
             DipoleMoment& operator=(const DipoleMoment&) = delete;
             DipoleMoment(
                 std::shared_ptr<const core::System> system,
-                const std::vector<arma::mat>& dipole_matrices,
-                const arma::mat& P);
+                const std::vector<Eigen::MatrixXd>& dipole_matrices,
+                const Eigen::MatrixXd& P);
 
-            const arma::vec& nuclear() const;
-            const arma::vec& electronic() const;
-            arma::vec total() const;
+            const Eigen::VectorXd& nuclear() const;
+            const Eigen::VectorXd& electronic() const;
+            Eigen::VectorXd total() const;
 
         private:
-            arma::vec d_n, d_e;
+            Eigen::VectorXd d_n, d_e;
         };
 
         class QuadrupoleMoment {
@@ -34,49 +35,49 @@ namespace niedoida {
             QuadrupoleMoment& operator=(const QuadrupoleMoment&) = delete;
             QuadrupoleMoment(
                 std::shared_ptr<const core::System> system,
-                const arma::field<arma::mat>& dipole_matrices,
-                const arma::mat& P);
+                const la::Field<Eigen::MatrixXd>& dipole_matrices,
+                const Eigen::MatrixXd& P);
 
-            const arma::mat& nuclear() const;
-            const arma::mat& electronic() const;
-            arma::mat total() const;
+            const Eigen::MatrixXd& nuclear() const;
+            const Eigen::MatrixXd& electronic() const;
+            Eigen::MatrixXd total() const;
 
         private:
-            arma::mat q_n, q_e;
+            Eigen::MatrixXd q_n, q_e;
         };
 
         inline
-        const arma::vec& DipoleMoment::nuclear() const 
+        const Eigen::VectorXd& DipoleMoment::nuclear() const
         {
             return d_n;
         }
 
         inline
-        const arma::vec& DipoleMoment::electronic() const
+        const Eigen::VectorXd& DipoleMoment::electronic() const
         {
             return d_e;
         }
 
         inline
-        arma::vec DipoleMoment::total() const
+        Eigen::VectorXd DipoleMoment::total() const
         {
             return d_n + d_e;
         }
 
         inline
-        const arma::mat& QuadrupoleMoment::nuclear() const 
+        const Eigen::MatrixXd& QuadrupoleMoment::nuclear() const
         {
             return q_n;
         }
 
         inline
-        const arma::mat& QuadrupoleMoment::electronic() const
+        const Eigen::MatrixXd& QuadrupoleMoment::electronic() const
         {
             return q_e;
         }
 
         inline
-        arma::mat QuadrupoleMoment::total() const
+        Eigen::MatrixXd QuadrupoleMoment::total() const
         {
             return q_n + q_e;
         }

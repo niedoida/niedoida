@@ -36,8 +36,8 @@ Installation from sources
 -------------------------
 
 Third-party libraries are managed with `Conan 2 <https://conan.io>`_. Conan
-provides Boost (including Boost.MPI), Armadillo with OpenBLAS, HDF5, yaml-cpp
-and yacas. MPI and PETSc are taken from the system: ConanCenter has no PETSc
+provides Boost (including Boost.MPI), Eigen (whose dense kernels call OpenBLAS
+through BLAS and LAPACKE), HDF5, yaml-cpp and yacas. MPI and PETSc are taken from the system: ConanCenter has no PETSc
 package, and Conan's Boost builds Boost.MPI against the MPI it finds on the
 machine.
 

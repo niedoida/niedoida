@@ -16,7 +16,7 @@ namespace niedoida {
             GTOValueEngine(const core::BasisSet& basis_set);
 
             void calc(
-                    const arma::vec::fixed<3>& coords, 
+                    const Eigen::Vector3d& coords,
                     const std::vector<std::size_t>& significant_shells,
                     double* const values, 
                     double* const derivs = 0,
@@ -49,7 +49,7 @@ namespace niedoida {
 
             void update_atom_point_pair(
                 const core::Atom* atom, 
-                const arma::vec::fixed<3>& coords) const;
+                const Eigen::Vector3d& coords) const;
 
             mutable std::unique_ptr<double[]> m_primitive_exp_values;
             mutable std::unique_ptr<double[]> m_radial_values;
@@ -65,7 +65,7 @@ namespace niedoida {
             std::vector<const core::Shell*> m_shells;
             std::vector<std::size_t> m_shell_sizes;
             std::vector<const core::Atom*> m_atoms;
-            std::vector<arma::mat > m_prenormed_contraction_coeffs;
+            std::vector<Eigen::MatrixXd > m_prenormed_contraction_coeffs;
             std::size_t m_max_shell_size;
             std::size_t m_max_no_primitives;
 

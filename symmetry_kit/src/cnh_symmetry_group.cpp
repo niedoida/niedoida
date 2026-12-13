@@ -5,7 +5,7 @@
 #include "symmetry_kit/symmetry_group.hpp"
 
 namespace {
-    const arma::mat sigma_xy = {
+    const Eigen::MatrixXd sigma_xy{
         {1.0, 0.0,  0.0},
         {0.0, 1.0,  0.0},
         {0.0, 0.0, -1.0}};

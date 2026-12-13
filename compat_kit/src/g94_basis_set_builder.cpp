@@ -44,8 +44,8 @@ namespace niedoida {
                     std::size_t no_primitives = std::stoi(tokens[1]);
                     shell.scaling_factor = std::stod(tokens[2]);
 
-                    shell.exps.set_size(no_primitives);
-                    shell.coeffs.set_size(shell.type.size(), no_primitives);
+                    shell.exps.resize(no_primitives);
+                    shell.coeffs.resize(shell.type.size(), no_primitives);
                     for (std::size_t i = 0; i < no_primitives; ++i) {
                         std::getline(is, line);
                         boost::algorithm::trim(line);

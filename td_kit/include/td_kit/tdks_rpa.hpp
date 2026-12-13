@@ -22,8 +22,8 @@ public:
     TDKS_RPA(
         Multiplicity multiplicity,
         std::shared_ptr<const System> system,
-        const arma::mat C,
-        const arma::vec eps,
+        const Eigen::MatrixXd C,
+        const Eigen::VectorXd eps,
         std::shared_ptr<const TwoElectronIntegralEngineFactory>,
         unsigned no_frozen,
         unsigned no_deleted,
@@ -39,8 +39,8 @@ private:
     public:
         Sigma(
             std::shared_ptr<const System> system,
-            const arma::mat& mo_coeffs,
-            const arma::vec& eps,
+            const Eigen::MatrixXd& mo_coeffs,
+            const Eigen::VectorXd& eps,
             std::size_t no_frozen,
             std::size_t no_deleted,
             Multiplicity mult,
@@ -49,10 +49,10 @@ private:
             double hf_exchange_contribution);
         
     protected:
-        arma::mat calc(const arma::mat&) const;
+        Eigen::MatrixXd calc(const Eigen::MatrixXd&) const;
         PseudoFockMatrixGenerator* m_fock_matrix_generator;
         std::shared_ptr<XCKernelGenerator> m_xc_kernel_generator;
-        arma::mat m_delta_eps12;
+        Eigen::MatrixXd m_delta_eps12;
     };
 };
 

@@ -8,13 +8,13 @@ namespace {
 
     using namespace niedoida;
 
-    inline arma::vec atom_coords(const core::Atom& atom)
+    inline Eigen::VectorXd atom_coords(const core::Atom& atom)
     {
-        arma::vec coords = atom.coords;
+        Eigen::VectorXd coords = atom.coords;
         return coords;
     }
 
-    inline arma::vec shell_coords(const core::Shell& s)
+    inline Eigen::VectorXd shell_coords(const core::Shell& s)
     {
         return atom_coords(s.atomic_basis_set().atom());
     }

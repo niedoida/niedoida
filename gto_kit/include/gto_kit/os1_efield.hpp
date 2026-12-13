@@ -13,39 +13,39 @@ namespace niedoida {
         public:
             OS1NucPotential(std::shared_ptr<const core::System>);
 
-            const arma::mat& potential_matrix() const
+            const Eigen::MatrixXd& potential_matrix() const
             {
                 return _v;
             }
 
         private:
-            arma::mat _v;
+            Eigen::MatrixXd _v;
         };
 
         class OS1ExtChrgsPotential: public core::EFieldPotential {
         public:
             OS1ExtChrgsPotential(std::shared_ptr<const core::System>);
 
-            const arma::mat& potential_matrix() const
+            const Eigen::MatrixXd& potential_matrix() const
             {
                 return _v;
             }
 
         private:
-            arma::mat _v;
+            Eigen::MatrixXd _v;
         };
 
         class OS1UEFPotential: public core::EFieldPotential {
         public:
             OS1UEFPotential(std::shared_ptr<const core::System>);
 
-            const arma::mat& potential_matrix() const
+            const Eigen::MatrixXd& potential_matrix() const
             {
                 return _v;
             }
 
         private:
-            arma::mat _v;
+            Eigen::MatrixXd _v;
         };
      
         class OS1NucPotentialFactory: public core::EFieldPotentialFactory {

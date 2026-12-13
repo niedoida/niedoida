@@ -21,8 +21,8 @@ namespace niedoida {
                         m_system, 1e-10, 64));
         }
 
-        void HFFockMatrixGenerator::set_density_matrix(const arma::mat& P_alpha,
-                                                       const arma::mat& P_beta,
+        void HFFockMatrixGenerator::set_density_matrix(const Eigen::MatrixXd& P_alpha,
+                                                       const Eigen::MatrixXd& P_beta,
                                                        bool incremental)
         {
             m_P[SPIN_ALPHA] = P_alpha;
@@ -33,16 +33,16 @@ namespace niedoida {
         }
 
         void HFFockMatrixGenerator::set_density_matrix_for_CPHF(
-            const arma::mat& P_alpha,
-            const arma::mat& P_beta,
-            const arma::mat& dP_alpha,
-            const arma::mat& dP_beta)
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            const Eigen::MatrixXd& dP_alpha,
+            const Eigen::MatrixXd& dP_beta)
         {
             set_density_matrix(dP_alpha, dP_beta, false);
         }
 
         void HFFockMatrixGenerator::calc_matrix_core_gradient(
-            std::vector<unsigned>& atoms, const arma::mat& P)
+            std::vector<unsigned>& atoms, const Eigen::MatrixXd& P)
         {
             m_JK_matrix_core_gradient_generator->calc_matrix_core_gradient(
                 atoms, P);

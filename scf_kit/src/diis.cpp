@@ -9,6 +9,9 @@
 #include <boost/numeric/ublas/lu.hpp>
 
 #include <numeric>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace scf {
@@ -18,35 +21,35 @@ namespace niedoida {
         {
         }
 
-        std::pair<arma::mat, arma::mat> DIIS::apply(const arma::mat& S,
-                                                    const arma::mat& h,
-                                                    const arma::mat& g_alpha,
-                                                    const arma::mat& P_alpha,
-                                                    const arma::mat& g_beta,
-                                                    const arma::mat& P_beta,
+        std::pair<Eigen::MatrixXd, Eigen::MatrixXd> DIIS::apply(const Eigen::MatrixXd& S,
+                                                    const Eigen::MatrixXd& h,
+                                                    const Eigen::MatrixXd& g_alpha,
+                                                    const Eigen::MatrixXd& P_alpha,
+                                                    const Eigen::MatrixXd& g_beta,
+                                                    const Eigen::MatrixXd& P_beta,
                                                     const double)
         {
-            const bool polarized = (norm(P_alpha - P_beta, "inf") != 0 ||
-                                    norm(g_alpha - g_beta, "inf") != 0);
+            const bool polarized = (la::norm_inf(P_alpha - P_beta) != 0 ||
+                                    la::norm_inf(g_alpha - g_beta) != 0);
 
-            const unsigned n = S.n_rows;
-            const arma::mat F_alpha = h + g_alpha;
-            const arma::mat F_beta = h + g_beta;
+            const unsigned n = S.rows();
+            const Eigen::MatrixXd F_alpha = h + g_alpha;
+            const Eigen::MatrixXd F_beta = h + g_beta;
 
-            assert(F_alpha.n_rows == n);
-            assert(P_alpha.n_rows == n);
-            assert(F_beta.n_rows == n);
-            assert(P_beta.n_rows == n);
+            assert(F_alpha.rows() == n);
+            assert(P_alpha.rows() == n);
+            assert(F_beta.rows() == n);
+            assert(P_beta.rows() == n);
 
             if (polarized) {
 
-                arma::mat M_alpha(n, n);
-                arma::mat M_beta(n, n);
-                arma::mat _S = S;
-                arma::mat _temp(n, n);
+                Eigen::MatrixXd M_alpha = Eigen::MatrixXd::Zero(n, n);
+                Eigen::MatrixXd M_beta = Eigen::MatrixXd::Zero(n, n);
+                Eigen::MatrixXd _S = S;
+                Eigen::MatrixXd _temp = Eigen::MatrixXd::Zero(n, n);
 
-                arma::mat _P = P_alpha;
-                arma::mat _F = F_alpha;
+                Eigen::MatrixXd _P = P_alpha;
+                Eigen::MatrixXd _F = F_alpha;
                 _temp = _P * _S;
                 M_alpha = _F * _temp;
                 _temp = _S * _P;
@@ -59,19 +62,19 @@ namespace niedoida {
                 _temp = _S * _P;
                 M_beta -= _temp * _F;
 
-                arma::vec err_vec_alpha(n * n, arma::fill::zeros);
-                arma::vec err_vec_beta(n * n, arma::fill::zeros);
+                Eigen::VectorXd err_vec_alpha = Eigen::VectorXd::Zero(n * n);
+                Eigen::VectorXd err_vec_beta = Eigen::VectorXd::Zero(n * n);
 
-                std::copy(M_alpha.memptr(),
-                          M_alpha.memptr() + n * n,
-                          err_vec_alpha.memptr());
-                std::copy(M_beta.memptr(),
-                          M_beta.memptr() + n * n,
-                          err_vec_beta.memptr());
+                std::copy(M_alpha.data(),
+                          M_alpha.data() + n * n,
+                          err_vec_alpha.data());
+                std::copy(M_beta.data(),
+                          M_beta.data() + n * n,
+                          err_vec_beta.data());
 
                 if (!real_diis_enabled_ &&
-                    arma::norm(err_vec_alpha, "inf") < threshold_ &&
-                    norm(err_vec_beta, "inf") < threshold_)
+                    la::norm_inf(err_vec_alpha) < threshold_ &&
+                    la::norm_inf(err_vec_beta) < threshold_)
                     real_diis_enabled_ = true;
 
                 err_vecs_alpha.push_back(err_vec_alpha);
@@ -81,25 +84,25 @@ namespace niedoida {
 
             } else {
 
-                arma::mat M_alpha(n, n);
-                arma::mat _S = S;
-                arma::mat _temp(n, n);
+                Eigen::MatrixXd M_alpha = Eigen::MatrixXd::Zero(n, n);
+                Eigen::MatrixXd _S = S;
+                Eigen::MatrixXd _temp = Eigen::MatrixXd::Zero(n, n);
 
-                arma::mat _P = P_alpha;
-                arma::mat _F = F_alpha;
+                Eigen::MatrixXd _P = P_alpha;
+                Eigen::MatrixXd _F = F_alpha;
                 _temp = _P * _S;
                 M_alpha = _F * _temp;
                 _temp = _S * _P;
                 M_alpha -= _temp * _F;
 
-                arma::vec err_vec_alpha(n * n, arma::fill::zeros);
+                Eigen::VectorXd err_vec_alpha = Eigen::VectorXd::Zero(n * n);
 
-                std::copy(M_alpha.memptr(),
-                          M_alpha.memptr() + n * n,
-                          err_vec_alpha.memptr());
+                std::copy(M_alpha.data(),
+                          M_alpha.data() + n * n,
+                          err_vec_alpha.data());
 
                 if (!real_diis_enabled_ &&
-                    arma::norm(err_vec_alpha, "inf") < threshold_)
+                    la::norm_inf(err_vec_alpha) < threshold_)
                     real_diis_enabled_ = true;
 
                 err_vecs_alpha.push_back(err_vec_alpha);
@@ -112,10 +115,10 @@ namespace niedoida {
                 (err_vecs_alpha.size() > 8)) {
 
                 for (unsigned i = 0; i < err_vecs_alpha.size() - 1; ++i) {
-                    swap(err_vecs_alpha[i], err_vecs_alpha[i + 1]);
-                    swap(fock_matrices_alpha[i], fock_matrices_alpha[i + 1]);
-                    swap(err_vecs_beta[i], err_vecs_beta[i + 1]);
-                    swap(fock_matrices_beta[i], fock_matrices_beta[i + 1]);
+                    std::swap(err_vecs_alpha[i], err_vecs_alpha[i + 1]);
+                    std::swap(fock_matrices_alpha[i], fock_matrices_alpha[i + 1]);
+                    std::swap(err_vecs_beta[i], err_vecs_beta[i + 1]);
+                    std::swap(fock_matrices_beta[i], fock_matrices_beta[i + 1]);
                 }
 
                 err_vecs_alpha.pop_back();
@@ -124,7 +127,7 @@ namespace niedoida {
                 fock_matrices_beta.pop_back();
             }
 
-            arma::vec c;
+            Eigen::VectorXd c;
             bool solved;
 
             do {
@@ -133,19 +136,18 @@ namespace niedoida {
                 if (no_err_vecs == 0)
                     return std::make_pair(F_alpha, F_beta);
 
-                arma::mat A(
-                    no_err_vecs + 1, no_err_vecs + 1, arma::fill::zeros);
+                Eigen::MatrixXd A = Eigen::MatrixXd::Zero(no_err_vecs + 1, no_err_vecs + 1);
 
                 for (unsigned i = 0; i < no_err_vecs; ++i)
                     for (unsigned j = 0; j <= i; ++j)
                         A(i, j) =
-                            0.5 * (dot(err_vecs_alpha[i], err_vecs_alpha[j]) +
-                                   dot(err_vecs_beta[i], err_vecs_beta[j]));
+                            0.5 * (err_vecs_alpha[i].dot(err_vecs_alpha[j]) +
+                                   err_vecs_beta[i].dot(err_vecs_beta[j]));
 
                 for (unsigned i = 0; i < no_err_vecs; ++i)
                     A(no_err_vecs, i) = -1.0;
 
-                A = symmatl(A);
+                A = la::symmatl(A);
 
                 namespace ublas = boost::numeric::ublas;
 
@@ -153,11 +155,11 @@ namespace niedoida {
                     ublas::zero_vector<double>(no_err_vecs + 1);
                 b(no_err_vecs) = -1.0;
 
-                ublas::matrix<double> LU(A.n_rows, A.n_cols);
-                for (std::size_t i = 0; i < A.n_rows; ++i)
-                    for (std::size_t j = 0; j < A.n_rows; ++j)
+                ublas::matrix<double> LU(A.rows(), A.cols());
+                for (std::size_t i = 0; i < A.rows(); ++i)
+                    for (std::size_t j = 0; j < A.rows(); ++j)
                         LU(i, j) = A(i, j);
-                ublas::permutation_matrix<> pivot(A.n_rows);
+                ublas::permutation_matrix<> pivot(A.rows());
 
                 ublas::matrix<double>::size_type singular =
                     ublas::lu_factorize(LU, pivot);
@@ -181,7 +183,7 @@ namespace niedoida {
                     ublas::vector<double> x = b;
                     ublas::lu_substitute(LU, pivot, x);
 
-                    c.set_size(x.size());
+                    c.resize(x.size());
                     for (std::size_t i = 0; i < x.size(); ++i)
                         c(i) = x(i);
 
@@ -191,10 +193,8 @@ namespace niedoida {
 
             io::Log::instance().write(io::Logger::VERBOSE, "diis coeffs", c);
 
-            arma::mat new_F_alpha(
-                F_alpha.n_rows, F_alpha.n_rows, arma::fill::zeros);
-            arma::mat new_F_beta(
-                F_beta.n_rows, F_beta.n_rows, arma::fill::zeros);
+            Eigen::MatrixXd new_F_alpha = Eigen::MatrixXd::Zero(F_alpha.rows(), F_alpha.rows());
+            Eigen::MatrixXd new_F_beta = Eigen::MatrixXd::Zero(F_beta.rows(), F_beta.rows());
 
             for (unsigned i = 0; i < c.size() - 1; ++i) {
                 new_F_alpha += c[i] * fock_matrices_alpha[i];

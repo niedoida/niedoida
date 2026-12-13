@@ -19,6 +19,7 @@
 #include <queue>
 
 #include <deque>
+#include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
     namespace gto {
@@ -40,23 +41,23 @@ namespace niedoida {
                 std::size_t max_cache_size);
 
             void set_density_matrix(
-                const arma::mat&,
-                const arma::mat&);
+                const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&);
                 
             void set_density_matrix_for_CPHF(
-                const arma::mat&,
-                const arma::mat&,
-                const arma::mat&,
-                const arma::mat&);
+                const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&);
                 
-            void calc_matrix_core_gradient( const arma::mat& P, const std::vector<unsigned>& atoms);
+            void calc_matrix_core_gradient( const Eigen::MatrixXd& P, const std::vector<unsigned>& atoms);
 
-            const arma::mat& integrals(core::Spin) const;
-            const arma::mat& integrals_dC(core::Spin) const;
+            const Eigen::MatrixXd& integrals(core::Spin) const;
+            const Eigen::MatrixXd& integrals_dC(core::Spin) const;
             double energy() const;
 
-            arma::mat energy_gradient(const std::vector<unsigned>& atoms) ;
-            const std::vector<arma::cube>& matrix_core_gradient() const;   
+            Eigen::MatrixXd energy_gradient(const std::vector<unsigned>& atoms) ;
+            const std::vector<la::Tensor3>& matrix_core_gradient() const;
              
             
         protected:
@@ -86,12 +87,12 @@ namespace niedoida {
 
             struct Result {
                 std::mutex mutex;
-                arma::mat xc_ints[2];
-                arma::mat xc_ints_dC[2];
+                Eigen::MatrixXd xc_ints[2];
+                Eigen::MatrixXd xc_ints_dC[2];
                 double energy;
                 double density_integral;
-                arma::mat energy_gradient;
-                std::vector<arma::cube> ks_matrix_core_gradient;
+                Eigen::MatrixXd energy_gradient;
+                std::vector<la::Tensor3> ks_matrix_core_gradient;
             };
 
             Result m_result;
@@ -106,8 +107,8 @@ namespace niedoida {
             core::BasisSetInfo m_bs_info;
             std::unique_ptr<core::Grid> m_grid;
 
-            arma::mat m_P[2];
-            arma::mat m_P_for_CPHF[2];
+            Eigen::MatrixXd m_P[2];
+            Eigen::MatrixXd m_P_for_CPHF[2];
             bool m_polarized;
 
             
@@ -118,10 +119,10 @@ namespace niedoida {
 
                 std::unique_ptr<std::size_t[]> b2g_map;
                 std::unique_ptr<std::size_t[]> indices;
-                arma::mat P[2];
-                arma::mat P_for_CPHF[2];
-                arma::mat xc_ints[2];
-                arma::mat xc_ints_dC[2];
+                Eigen::MatrixXd P[2];
+                Eigen::MatrixXd P_for_CPHF[2];
+                Eigen::MatrixXd xc_ints[2];
+                Eigen::MatrixXd xc_ints_dC[2];
             };
 
             class Integrator: private grid::GridIntegralImplementation {
@@ -147,12 +148,10 @@ namespace niedoida {
                     _bs_info(bs_info),
                     _cycle(0) {}
 
-                void reset(const arma::mat* const P, bool polarized);
-                void reset(const arma::mat* const P, const arma::mat* const P_for_CPHF, bool polarized);
+                void reset(const Eigen::MatrixXd* const P, bool polarized);
+                void reset(const Eigen::MatrixXd* const P, const Eigen::MatrixXd* const P_for_CPHF, bool polarized);
                 void run();
                 void run_dC();
-                void reset_gradient(std::size_t no_atoms);
-                void reset_ks_matrix_core_gradient(std::size_t no_atoms, std::size_t no_orbitals);
                 void energy_gradient(const std::vector<unsigned>& atoms);
                 void matrix_core_gradient(const std::vector<unsigned>& atoms);
 
@@ -184,8 +183,8 @@ namespace niedoida {
                 Result& _result;
                 core::BasisSetInfo _bs_info;
 
-                const arma::mat* _P;
-                const arma::mat* _P_for_CPHF;
+                const Eigen::MatrixXd* _P;
+                const Eigen::MatrixXd* _P_for_CPHF;
                 bool _polarized;
                 unsigned _cycle;
             };
@@ -197,13 +196,13 @@ namespace niedoida {
         };
 
         inline
-        const arma::mat& XCIntegralEngine::integrals(core::Spin s) const
+        const Eigen::MatrixXd& XCIntegralEngine::integrals(core::Spin s) const
         {
             return m_result.xc_ints[s];
         }
         
         inline
-        const arma::mat& XCIntegralEngine::integrals_dC(core::Spin s) const
+        const Eigen::MatrixXd& XCIntegralEngine::integrals_dC(core::Spin s) const
         {
             return m_result.xc_ints_dC[s];
         }
@@ -215,7 +214,7 @@ namespace niedoida {
         }
         
         inline 
-        const std::vector<arma::cube>& XCIntegralEngine::matrix_core_gradient() const 
+        const std::vector<la::Tensor3>& XCIntegralEngine::matrix_core_gradient() const
         {
            return m_result.ks_matrix_core_gradient;   
         }

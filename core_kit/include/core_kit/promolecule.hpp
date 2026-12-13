@@ -9,7 +9,7 @@
 #include "core_kit/spin.hpp"
 
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 #include <memory>
 
@@ -51,7 +51,7 @@ namespace niedoida {
             /**
              * @brief block-diagonal matrix with promolecule FO coefficients
              */
-            const arma::mat& fo_coefficients(Spin) const;
+            const Eigen::MatrixXd& fo_coefficients(Spin) const;
 
             /**
              * @brief index of the first orbital in each fragment
@@ -83,11 +83,11 @@ namespace niedoida {
             /**
              * @brief average density matrix of promolecule (in AO)
              */
-            const arma::mat& average_density_matrix(Spin) const;
+            const Eigen::MatrixXd& average_density_matrix(Spin) const;
     
         private:
-            arma::mat C;
-            arma::mat P_avr[NO_SPINS];
+            Eigen::MatrixXd C;
+            Eigen::MatrixXd P_avr[NO_SPINS];
             std::vector<std::size_t> m_first_orbital_in_fragment;
             std::vector<std::size_t> m_no_orbitals_in_fragment;
             std::vector<std::size_t> m_no_core_states_in_fragment;
@@ -98,7 +98,7 @@ namespace niedoida {
 // inline functions
 
         inline 
-        const arma::mat& Promolecule::fo_coefficients(Spin) const 
+        const Eigen::MatrixXd& Promolecule::fo_coefficients(Spin) const
         {
             return C;
         }
@@ -134,7 +134,7 @@ namespace niedoida {
         }
 
         inline
-        const arma::mat& Promolecule::average_density_matrix(Spin s) const
+        const Eigen::MatrixXd& Promolecule::average_density_matrix(Spin s) const
         {
             return P_avr[s];
         }

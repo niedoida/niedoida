@@ -26,10 +26,13 @@
 #include "core_kit/shell_quartet.hpp"
 #include "core_kit/significant_shell_pairs_generator.hpp"
 #include "core_kit/significant_shell_quartet_index_generator.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
     double max_P2(const niedoida::core::ShellQuartetIndex& sq,
-                  const arma::mat& max_P_shells)
+                  const Eigen::MatrixXd& max_P_shells)
     {
         const unsigned s1 = sq[0];
         const unsigned s2 = sq[1];
@@ -57,40 +60,40 @@ namespace {
         std::size_t n_orbitals,
         std::size_t n_occ,
         std::size_t a,
-        const arma::mat& C_mol,
-        const arma::mat& C_mol_t,
+        const Eigen::MatrixXd& C_mol,
+        const Eigen::MatrixXd& C_mol_t,
         const std::vector<unsigned>& atoms,
-        std::vector<arma::mat>& dS_x_occ_occ,
-        std::vector<arma::mat>& dS_y_occ_occ,
-        std::vector<arma::mat>& dS_z_occ_occ,
-        std::vector<arma::mat>& dFock_x,
-        std::vector<arma::mat>& dFock_y,
-        std::vector<arma::mat>& dFock_z,
-        std::vector<arma::mat>& dS_x_occ_virt,
-        std::vector<arma::mat>& dS_y_occ_virt,
-        std::vector<arma::mat>& dS_z_occ_virt,
-        std::vector<arma::mat>& dS_x_virt_virt,
-        std::vector<arma::mat>& dS_y_virt_virt,
-        std::vector<arma::mat>& dS_z_virt_virt)
+        std::vector<Eigen::MatrixXd>& dS_x_occ_occ,
+        std::vector<Eigen::MatrixXd>& dS_y_occ_occ,
+        std::vector<Eigen::MatrixXd>& dS_z_occ_occ,
+        std::vector<Eigen::MatrixXd>& dFock_x,
+        std::vector<Eigen::MatrixXd>& dFock_y,
+        std::vector<Eigen::MatrixXd>& dFock_z,
+        std::vector<Eigen::MatrixXd>& dS_x_occ_virt,
+        std::vector<Eigen::MatrixXd>& dS_y_occ_virt,
+        std::vector<Eigen::MatrixXd>& dS_z_occ_virt,
+        std::vector<Eigen::MatrixXd>& dS_x_virt_virt,
+        std::vector<Eigen::MatrixXd>& dS_y_virt_virt,
+        std::vector<Eigen::MatrixXd>& dS_z_virt_virt)
     {
 
         niedoida::core::OS1OneElectronIntegralGradientEngine gradient_engine(
             system);
-        arma::mat dsx;
-        arma::mat dsy;
-        arma::mat dsz;
+        Eigen::MatrixXd dsx;
+        Eigen::MatrixXd dsy;
+        Eigen::MatrixXd dsz;
 
-        arma::mat dTx;
-        arma::mat dTy;
-        arma::mat dTz;
+        Eigen::MatrixXd dTx;
+        Eigen::MatrixXd dTy;
+        Eigen::MatrixXd dTz;
 
-        arma::mat dVnex;
-        arma::mat dVney;
-        arma::mat dVnez;
+        Eigen::MatrixXd dVnex;
+        Eigen::MatrixXd dVney;
+        Eigen::MatrixXd dVnez;
 
-        arma::mat dsx_mo;
-        arma::mat dsy_mo;
-        arma::mat dsz_mo;
+        Eigen::MatrixXd dsx_mo;
+        Eigen::MatrixXd dsy_mo;
+        Eigen::MatrixXd dsz_mo;
 
         gradient_engine.kinetic_gradient(atoms[a], dTx, dTy, dTz);
         gradient_engine.ne_gradient(atoms[a], dVnex, dVney, dVnez);
@@ -102,37 +105,28 @@ namespace {
 
         gradient_engine.overlap_gradient(atoms[a], dsx, dsy, dsz);
 
-        arma::mat u_x_temp = C_mol_t * dsx;
-        arma::mat u_y_temp = C_mol_t * dsy;
-        arma::mat u_z_temp = C_mol_t * dsz;
+        Eigen::MatrixXd u_x_temp = C_mol_t * dsx;
+        Eigen::MatrixXd u_y_temp = C_mol_t * dsy;
+        Eigen::MatrixXd u_z_temp = C_mol_t * dsz;
 
         u_x_temp = u_x_temp * C_mol;
         u_y_temp = u_y_temp * C_mol;
         u_z_temp = u_z_temp * C_mol;
 
-        dS_x_occ_occ.push_back(u_x_temp.submat(arma::span(0, n_occ - 1),
-                                               arma::span(0, n_occ - 1)));
-        dS_y_occ_occ.push_back(u_y_temp.submat(arma::span(0, n_occ - 1),
-                                               arma::span(0, n_occ - 1)));
-        dS_z_occ_occ.push_back(u_z_temp.submat(arma::span(0, n_occ - 1),
-                                               arma::span(0, n_occ - 1)));
+        dS_x_occ_occ.push_back(u_x_temp(Eigen::seq(0, n_occ - 1), Eigen::seq(0, n_occ - 1)));
+        dS_y_occ_occ.push_back(u_y_temp(Eigen::seq(0, n_occ - 1), Eigen::seq(0, n_occ - 1)));
+        dS_z_occ_occ.push_back(u_z_temp(Eigen::seq(0, n_occ - 1), Eigen::seq(0, n_occ - 1)));
 
-        dS_x_occ_virt.push_back(u_x_temp.submat(
-            arma::span(0, n_occ - 1), arma::span(n_occ, n_orbitals - 1)));
-        dS_y_occ_virt.push_back(u_y_temp.submat(
-            arma::span(0, n_occ - 1), arma::span(n_occ, n_orbitals - 1)));
-        dS_z_occ_virt.push_back(u_z_temp.submat(
-            arma::span(0, n_occ - 1), arma::span(n_occ, n_orbitals - 1)));
+        dS_x_occ_virt.push_back(u_x_temp(Eigen::seq(0, n_occ - 1), Eigen::seq(n_occ, n_orbitals - 1)));
+        dS_y_occ_virt.push_back(u_y_temp(Eigen::seq(0, n_occ - 1), Eigen::seq(n_occ, n_orbitals - 1)));
+        dS_z_occ_virt.push_back(u_z_temp(Eigen::seq(0, n_occ - 1), Eigen::seq(n_occ, n_orbitals - 1)));
 
         dS_x_virt_virt.push_back(
-            u_x_temp.submat(arma::span(n_occ, n_orbitals - 1),
-                            arma::span(n_occ, n_orbitals - 1)));
+            u_x_temp(Eigen::seq(n_occ, n_orbitals - 1), Eigen::seq(n_occ, n_orbitals - 1)));
         dS_y_virt_virt.push_back(
-            u_y_temp.submat(arma::span(n_occ, n_orbitals - 1),
-                            arma::span(n_occ, n_orbitals - 1)));
+            u_y_temp(Eigen::seq(n_occ, n_orbitals - 1), Eigen::seq(n_occ, n_orbitals - 1)));
         dS_z_virt_virt.push_back(
-            u_z_temp.submat(arma::span(n_occ, n_orbitals - 1),
-                            arma::span(n_occ, n_orbitals - 1)));
+            u_z_temp(Eigen::seq(n_occ, n_orbitals - 1), Eigen::seq(n_occ, n_orbitals - 1)));
 
         dFock_x[a] += dTx;
         dFock_y[a] += dTy;
@@ -144,27 +138,27 @@ namespace niedoida {
     namespace core {
 
         void calc_all_dS_dFock(std::shared_ptr<const core::System> system,
-                               const arma::mat& C_mol,
-                               const arma::vec& eps,
+                               const Eigen::MatrixXd& C_mol,
+                               const Eigen::VectorXd& eps,
                                const std::vector<unsigned>& atoms,
-                               std::vector<arma::mat>& dS_x_occ_occ,
-                               std::vector<arma::mat>& dS_y_occ_occ,
-                               std::vector<arma::mat>& dS_z_occ_occ,
-                               std::vector<arma::mat>& dFock_x_occ_occ,
-                               std::vector<arma::mat>& dFock_y_occ_occ,
-                               std::vector<arma::mat>& dFock_z_occ_occ,
-                               std::vector<arma::mat>& dS_x_occ_virt,
-                               std::vector<arma::mat>& dS_y_occ_virt,
-                               std::vector<arma::mat>& dS_z_occ_virt,
-                               std::vector<arma::mat>& dFock_x_occ_virt,
-                               std::vector<arma::mat>& dFock_y_occ_virt,
-                               std::vector<arma::mat>& dFock_z_occ_virt,
-                               std::vector<arma::mat>& dS_x_virt_virt,
-                               std::vector<arma::mat>& dS_y_virt_virt,
-                               std::vector<arma::mat>& dS_z_virt_virt,
-                               std::vector<arma::mat>& dFock_x_virt_virt,
-                               std::vector<arma::mat>& dFock_y_virt_virt,
-                               std::vector<arma::mat>& dFock_z_virt_virt)
+                               std::vector<Eigen::MatrixXd>& dS_x_occ_occ,
+                               std::vector<Eigen::MatrixXd>& dS_y_occ_occ,
+                               std::vector<Eigen::MatrixXd>& dS_z_occ_occ,
+                               std::vector<Eigen::MatrixXd>& dFock_x_occ_occ,
+                               std::vector<Eigen::MatrixXd>& dFock_y_occ_occ,
+                               std::vector<Eigen::MatrixXd>& dFock_z_occ_occ,
+                               std::vector<Eigen::MatrixXd>& dS_x_occ_virt,
+                               std::vector<Eigen::MatrixXd>& dS_y_occ_virt,
+                               std::vector<Eigen::MatrixXd>& dS_z_occ_virt,
+                               std::vector<Eigen::MatrixXd>& dFock_x_occ_virt,
+                               std::vector<Eigen::MatrixXd>& dFock_y_occ_virt,
+                               std::vector<Eigen::MatrixXd>& dFock_z_occ_virt,
+                               std::vector<Eigen::MatrixXd>& dS_x_virt_virt,
+                               std::vector<Eigen::MatrixXd>& dS_y_virt_virt,
+                               std::vector<Eigen::MatrixXd>& dS_z_virt_virt,
+                               std::vector<Eigen::MatrixXd>& dFock_x_virt_virt,
+                               std::vector<Eigen::MatrixXd>& dFock_y_virt_virt,
+                               std::vector<Eigen::MatrixXd>& dFock_z_virt_virt)
         {
 
             const std::size_t n = atoms.size();
@@ -175,18 +169,17 @@ namespace niedoida {
             std::size_t n_orbitals = eps.size();
             // std::size_t n_virt_alpha = n_orbitals - n_occ_alpha;
 
-            arma::mat C_occ = C_mol.submat(arma::span(0, n_orbitals - 1),
-                                           arma::span(0, n_occ_alpha - 1));
-            arma::mat C_occ_t = trans(C_occ);
+            Eigen::MatrixXd C_occ = C_mol(Eigen::seq(0, n_orbitals - 1), Eigen::seq(0, n_occ_alpha - 1));
+            Eigen::MatrixXd C_occ_t = C_occ.transpose();
 
-            arma::mat C_mol_t = trans(C_mol);
+            Eigen::MatrixXd C_mol_t = C_mol.transpose();
 
-            std::vector<arma::mat> dFock_x(
-                n, arma::zeros<arma::mat>(n_orbitals, n_orbitals));
-            std::vector<arma::mat> dFock_y(
-                n, arma::zeros<arma::mat>(n_orbitals, n_orbitals));
-            std::vector<arma::mat> dFock_z(
-                n, arma::zeros<arma::mat>(n_orbitals, n_orbitals));
+            std::vector<Eigen::MatrixXd> dFock_x(
+                n, Eigen::MatrixXd::Zero(n_orbitals, n_orbitals));
+            std::vector<Eigen::MatrixXd> dFock_y(
+                n, Eigen::MatrixXd::Zero(n_orbitals, n_orbitals));
+            std::vector<Eigen::MatrixXd> dFock_z(
+                n, Eigen::MatrixXd::Zero(n_orbitals, n_orbitals));
 
             // 2-el gradient
 
@@ -205,13 +198,13 @@ namespace niedoida {
             std::vector<double> g2z;
 
             const std::size_t lumo_idx = system->no_electrons(core::SPIN_ALPHA);
-            const arma::mat P = scf::density_matrix(C_mol, lumo_idx);
+            const Eigen::MatrixXd P = scf::density_matrix(C_mol, lumo_idx);
 
             const std::size_t no_shells = bs_info.m_shell_sizes.size();
 
             // shell compressed density matrices
-            arma::mat max_P_shells =
-                arma::zeros<arma::mat>(no_shells, no_shells);
+            Eigen::MatrixXd max_P_shells =
+                Eigen::MatrixXd::Zero(no_shells, no_shells);
             for (std::size_t i = 0; i < no_shells; ++i)
                 for (std::size_t j = 0; j <= i; ++j) {
                     double max = 0;
@@ -240,15 +233,15 @@ namespace niedoida {
                 }
             }
 
-            arma::mat e_gradient = arma::zeros<arma::mat>(n, 3);
+            Eigen::MatrixXd e_gradient = Eigen::MatrixXd::Zero(n, 3);
 
-            arma::mat dJx = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
-            arma::mat dJy = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
-            arma::mat dJz = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
+            Eigen::MatrixXd dJx = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
+            Eigen::MatrixXd dJy = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
+            Eigen::MatrixXd dJz = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
 
-            arma::mat dKx = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
-            arma::mat dKy = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
-            arma::mat dKz = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
+            Eigen::MatrixXd dKx = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
+            Eigen::MatrixXd dKy = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
+            Eigen::MatrixXd dKz = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
 
             const core::SignificantShellQuartetIndexGenerator sq_end =
                 sq_begin.make_end();
@@ -300,13 +293,13 @@ namespace niedoida {
                     g2y.assign(nI * nJ * nK * nL, 0);
                     g2z.assign(nI * nJ * nK * nL, 0);
 
-                    dJx.zeros();
-                    dJy.zeros();
-                    dJz.zeros();
+                    dJx.setZero();
+                    dJy.setZero();
+                    dJz.setZero();
 
-                    dKx.zeros();
-                    dKy.zeros();
-                    dKz.zeros();
+                    dKx.setZero();
+                    dKy.setZero();
+                    dKz.setZero();
 
                     gradient_engine2.calc(atoms[a],
                                           I,
@@ -580,12 +573,12 @@ namespace niedoida {
                     }
                     }
 
-                    dFock_x[i] += (arma::symmatu(dJx) + arma::symmatl(dJx)) +
-                                  (arma::symmatu(dKx) + arma::symmatl(dKx));
-                    dFock_y[i] += (arma::symmatu(dJy) + arma::symmatl(dJy)) +
-                                  (arma::symmatu(dKy) + arma::symmatl(dKy));
-                    dFock_z[i] += (arma::symmatu(dJz) + arma::symmatl(dJz)) +
-                                  (arma::symmatu(dKz) + arma::symmatl(dKz));
+                    dFock_x[i] += (la::symmatu(dJx) + la::symmatl(dJx)) +
+                                  (la::symmatu(dKx) + la::symmatl(dKx));
+                    dFock_y[i] += (la::symmatu(dJy) + la::symmatl(dJy)) +
+                                  (la::symmatu(dKy) + la::symmatl(dKy));
+                    dFock_z[i] += (la::symmatu(dJz) + la::symmatl(dJz)) +
+                                  (la::symmatu(dKz) + la::symmatl(dKz));
                 }
             }
 
@@ -612,43 +605,34 @@ namespace niedoida {
                                            dS_y_virt_virt,
                                            dS_z_virt_virt);
 
-                arma::mat Fx_temp = C_mol_t * dFock_x[atomIt];
-                arma::mat Fy_temp = C_mol_t * dFock_y[atomIt];
-                arma::mat Fz_temp = C_mol_t * dFock_z[atomIt];
+                Eigen::MatrixXd Fx_temp = C_mol_t * dFock_x[atomIt];
+                Eigen::MatrixXd Fy_temp = C_mol_t * dFock_y[atomIt];
+                Eigen::MatrixXd Fz_temp = C_mol_t * dFock_z[atomIt];
 
                 Fx_temp = Fx_temp * C_mol;
                 Fy_temp = Fy_temp * C_mol;
                 Fz_temp = Fz_temp * C_mol;
 
                 dFock_x_occ_occ.push_back(
-                    Fx_temp.submat(arma::span(0, n_occ_alpha - 1),
-                                   arma::span(0, n_occ_alpha - 1)));
+                    Fx_temp(Eigen::seq(0, n_occ_alpha - 1), Eigen::seq(0, n_occ_alpha - 1)));
                 dFock_y_occ_occ.push_back(
-                    Fy_temp.submat(arma::span(0, n_occ_alpha - 1),
-                                   arma::span(0, n_occ_alpha - 1)));
+                    Fy_temp(Eigen::seq(0, n_occ_alpha - 1), Eigen::seq(0, n_occ_alpha - 1)));
                 dFock_z_occ_occ.push_back(
-                    Fz_temp.submat(arma::span(0, n_occ_alpha - 1),
-                                   arma::span(0, n_occ_alpha - 1)));
+                    Fz_temp(Eigen::seq(0, n_occ_alpha - 1), Eigen::seq(0, n_occ_alpha - 1)));
 
                 dFock_x_occ_virt.push_back(
-                    Fx_temp.submat(arma::span(0, n_occ_alpha - 1),
-                                   arma::span(n_occ_alpha, n_orbitals - 1)));
+                    Fx_temp(Eigen::seq(0, n_occ_alpha - 1), Eigen::seq(n_occ_alpha, n_orbitals - 1)));
                 dFock_y_occ_virt.push_back(
-                    Fy_temp.submat(arma::span(0, n_occ_alpha - 1),
-                                   arma::span(n_occ_alpha, n_orbitals - 1)));
+                    Fy_temp(Eigen::seq(0, n_occ_alpha - 1), Eigen::seq(n_occ_alpha, n_orbitals - 1)));
                 dFock_z_occ_virt.push_back(
-                    Fz_temp.submat(arma::span(0, n_occ_alpha - 1),
-                                   arma::span(n_occ_alpha, n_orbitals - 1)));
+                    Fz_temp(Eigen::seq(0, n_occ_alpha - 1), Eigen::seq(n_occ_alpha, n_orbitals - 1)));
 
                 dFock_x_virt_virt.push_back(
-                    Fx_temp.submat(arma::span(n_occ_alpha, n_orbitals - 1),
-                                   arma::span(n_occ_alpha, n_orbitals - 1)));
+                    Fx_temp(Eigen::seq(n_occ_alpha, n_orbitals - 1), Eigen::seq(n_occ_alpha, n_orbitals - 1)));
                 dFock_y_virt_virt.push_back(
-                    Fy_temp.submat(arma::span(n_occ_alpha, n_orbitals - 1),
-                                   arma::span(n_occ_alpha, n_orbitals - 1)));
+                    Fy_temp(Eigen::seq(n_occ_alpha, n_orbitals - 1), Eigen::seq(n_occ_alpha, n_orbitals - 1)));
                 dFock_z_virt_virt.push_back(
-                    Fz_temp.submat(arma::span(n_occ_alpha, n_orbitals - 1),
-                                   arma::span(n_occ_alpha, n_orbitals - 1)));
+                    Fz_temp(Eigen::seq(n_occ_alpha, n_orbitals - 1), Eigen::seq(n_occ_alpha, n_orbitals - 1)));
             }
         }
     }

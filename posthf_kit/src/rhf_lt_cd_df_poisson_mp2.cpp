@@ -9,6 +9,7 @@
 #include "misc/threadpool.hpp"
 #include "posthf_kit/lt_cd_df_poisson_mp2.hpp"
 #include "posthf_kit/lt_mp2_utils.hpp"
+#include "misc_kit/linear_algebra.hpp"
 #include <boost/numeric/bindings/atlas/cblas3.hpp>
 #include <boost/numeric/bindings/traits/ublas_matrix.hpp>
 #include <boost/numeric/ublas/lu.hpp>
@@ -17,6 +18,8 @@
 extern "C" {
 #include <cblas.h>
 }
+
+namespace la = niedoida::la;
 
 namespace {
 
@@ -33,8 +36,8 @@ RHF_LT_CD_DF_Poisson_MP2::RHF_LT_CD_DF_Poisson_MP2(
         quasi_two_e_ie_factory,
     std::shared_ptr<const PoissonTwoElectronIntegralEngineFactory>
         poisson_two_e_ie_factory,
-    const arma::mat& P,
-    const arma::mat& F,
+    const Eigen::MatrixXd& P,
+    const Eigen::MatrixXd& F,
     unsigned long memory_pool,
     const Quadrature& quadrature,
     const double threshold,
@@ -60,7 +63,7 @@ RHF_LT_CD_DF_Poisson_MP2::RHF_LT_CD_DF_Poisson_MP2(
     m_cl(system),
     m_P(P),
     m_F(F),
-    m_max_J_shells(arma::zeros<arma::vec>(m_posthf_aux_bs_info.m_no_shells +
+    m_max_J_shells(Eigen::VectorXd::Zero(m_posthf_aux_bs_info.m_no_shells +
                                           m_poisson_bs_info.m_no_shells)),
     m_Js(m_n_posthf_aux + m_n_poisson, m_n_posthf_aux + m_n_poisson),
     m_Ws(m_n_posthf_aux + m_n_poisson, m_n_posthf_aux + m_n_poisson),
@@ -518,7 +521,7 @@ RHF_LT_CD_DF_Poisson_MP2::RHF_LT_CD_DF_Poisson_MP2(
                     const std::size_t no_blocks =
                         (m_DG.size() % MP2_BS ? m_DG.size() / MP2_BS + 1
                                               : m_DG.size() / MP2_BS);
-                    m_DG_blocks = arma::zeros<arma::vec>(no_blocks);
+                    m_DG_blocks = Eigen::VectorXd::Zero(no_blocks);
 
                     for (std::size_t i = 0; i < m_DG.size(); ++i) {
                         const std::size_t block = i / MP2_BS;
@@ -533,7 +536,7 @@ RHF_LT_CD_DF_Poisson_MP2::RHF_LT_CD_DF_Poisson_MP2(
                 {
                     Logger::Section J_section(Log::instance(), "J calculation");
 
-                    arma::mat prods(MP2_BS, MP2_BS);
+                    Eigen::MatrixXd prods(MP2_BS, MP2_BS);
 
                     for (std::size_t i = 0; i < m_DG_blocks.size(); ++i)
                         for (std::size_t j = 0; j <= i; ++j) {
@@ -847,7 +850,7 @@ void RHF_LT_CD_DF_Poisson_MP2::calc_J_mixed()
 
 void RHF_LT_CD_DF_Poisson_MP2::set_max_J_shells()
 {
-    arma::vec J_diag = m_Js.diagonal();
+    Eigen::VectorXd J_diag = m_Js.diagonal();
 
     for (unsigned i = 0; i < m_posthf_aux_bs_info.m_no_shells; ++i) {
         double max = 0;
@@ -906,9 +909,9 @@ void RHF_LT_CD_DF_Poisson_MP2::calc_W()
         {
             Logger::Section W_section(Log::instance(), "W calculation");
 
-            arma::mat J(n, n);
+            Eigen::MatrixXd J = Eigen::MatrixXd::Zero(n, n);
             m_Js.sparse_to_dense(J);
-            arma::mat J_12 = inv(real(sqrtmat(J)));
+            Eigen::MatrixXd J_12 = la::sqrtmat_sympd(J).inverse();
             BlockedSparseMatrix<double, MP2_BS> Ws(J_12, 1e-10);
             m_Ws = Ws;
         }

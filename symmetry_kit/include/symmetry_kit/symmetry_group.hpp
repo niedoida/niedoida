@@ -5,7 +5,7 @@
 #ifndef NIEDOIDA_SYMMETRY_KIT_SYMMETRY_GROUP_HPP
 #define NIEDOIDA_SYMMETRY_KIT_SYMMETRY_GROUP_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 #include <map>
 #include <string>
 #include <vector>
@@ -29,33 +29,33 @@ namespace niedoida {
         class FiniteSymmetryGroup : public SymmetryGroup {
         public:
             explicit FiniteSymmetryGroup(
-                const std::vector<arma::mat>& generators);
+                const std::vector<Eigen::MatrixXd>& generators);
             FiniteSymmetryGroup() = default;
 
             bool is_finite() const override { return true; }
             bool is_abelian() const override;
 
             unsigned rank() const;
-            const std::vector<arma::mat>& elements() const;
+            const std::vector<Eigen::MatrixXd>& elements() const;
             const std::vector<std::vector<unsigned>>& conjugacy_classes() const;
-            const arma::uvec& element_order() const;
-            const arma::umat& multiplication_table() const;
-            const arma::cx_mat& character_table() const;
-            const arma::mat& real_character_table() const;
+            const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& element_order() const;
+            const Eigen::Matrix<std::size_t, Eigen::Dynamic, Eigen::Dynamic>& multiplication_table() const;
+            const Eigen::MatrixXcd& character_table() const;
+            const Eigen::MatrixXd& real_character_table() const;
             const std::vector<std::string>& real_character_labels() const;
 
         protected:
-            static std::vector<arma::mat> _merge(const std::vector<arma::mat>&,
-                                                 const std::vector<arma::mat>&);
+            static std::vector<Eigen::MatrixXd> _merge(const std::vector<Eigen::MatrixXd>&,
+                                                 const std::vector<Eigen::MatrixXd>&);
 
         private:
-            std::vector<arma::mat> _elements;
-            arma::umat _cayley_table;
+            std::vector<Eigen::MatrixXd> _elements;
+            Eigen::Matrix<std::size_t, Eigen::Dynamic, Eigen::Dynamic> _cayley_table;
             bool _abelian;
             std::vector<std::vector<unsigned>> _conjugacy_classes;
-            arma::uvec _element_order;
-            arma::cx_mat _character_table;
-            arma::mat _real_character_table;
+            Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> _element_order;
+            Eigen::MatrixXcd _character_table;
+            Eigen::MatrixXd _real_character_table;
             std::vector<std::string> _real_character_labels;
         };
 
@@ -126,7 +126,7 @@ namespace niedoida {
 
         protected:
             CnSymmetryGroup(unsigned /*n*/,
-                            const std::vector<arma::mat>& /*super_generators*/);
+                            const std::vector<Eigen::MatrixXd>& /*super_generators*/);
 
             const unsigned m_n;
         };
@@ -150,7 +150,7 @@ namespace niedoida {
 
         protected:
             DnSymmetryGroup(unsigned /*n*/,
-                            const std::vector<arma::mat>& /*super_generators*/);
+                            const std::vector<Eigen::MatrixXd>& /*super_generators*/);
         };
 
         class DnhSymmetryGroup : public DnSymmetryGroup {
@@ -180,7 +180,7 @@ namespace niedoida {
             virtual std::string name() const override;
 
         protected:
-            TSymmetryGroup(const std::vector<arma::mat>&);
+            TSymmetryGroup(const std::vector<Eigen::MatrixXd>&);
         };
 
         class ThSymmetryGroup : public TSymmetryGroup {
@@ -201,7 +201,7 @@ namespace niedoida {
             std::string name() const override;
 
         protected:
-            OSymmetryGroup(const std::vector<arma::mat>&);
+            OSymmetryGroup(const std::vector<Eigen::MatrixXd>&);
         };
 
         class OhSymmetryGroup : public OSymmetryGroup {
@@ -216,7 +216,7 @@ namespace niedoida {
             std::string name() const override;
 
         protected:
-            ISymmetryGroup(const std::vector<arma::mat>&);
+            ISymmetryGroup(const std::vector<Eigen::MatrixXd>&);
         };
 
         class IhSymmetryGroup : public ISymmetryGroup {

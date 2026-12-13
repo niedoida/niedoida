@@ -35,6 +35,9 @@
 #include "niedoida/config.hpp"
 #include "niedoida/input_data.hpp"
 #include "niedoida/parse_input.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 #ifndef _WIN32
 #    include <sys/resource.h>
@@ -199,7 +202,7 @@ int main(int argc, char* argv[])
         }
 
         {
-            arma::mat coords(system->atoms.size(), 3);
+            Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(system->atoms.size(), 3);
 
             for (std::size_t i = 0; i < system->atoms.size(); ++i)
                 for (std::size_t j = 0; j < 3; ++j)
@@ -221,8 +224,7 @@ int main(int argc, char* argv[])
         }
 
         {
-            arma::mat ext_chrgs_coords_and_charge_value(
-                system->ext_chrgs.size(), 4);
+            Eigen::MatrixXd ext_chrgs_coords_and_charge_value = Eigen::MatrixXd::Zero(system->ext_chrgs.size(), 4);
 
             for (std::size_t i = 0; i < system->ext_chrgs.size(); ++i) {
                 for (std::size_t j = 0; j < 3; ++j)
@@ -247,9 +249,8 @@ int main(int argc, char* argv[])
         }
 
         {
-            const arma::mat& R = system->symmetry_info->rotation_to_std_frame();
-            const arma::vec& t =
-                system->symmetry_info->translation_to_std_frame();
+            const Eigen::MatrixXd R = system->symmetry_info->rotation_to_std_frame();
+            const Eigen::VectorXd t = system->symmetry_info->translation_to_std_frame();
             io::Log::instance().write(
                 io::Logger::TERSE, "rotation_to_std_frame", R);
             io::Log::instance().write(
@@ -302,26 +303,22 @@ int main(int argc, char* argv[])
             std::unique_ptr<core::EFieldEnergy> ef_energy =
                 ef_energy_factory->make(system);
             system->external_potential_matrix.reset(
-                new arma::mat(ef_potential->potential_matrix()));
+                new Eigen::MatrixXd(ef_potential->potential_matrix()));
             system->efield_energy.reset(new double(ef_energy->energy()));
             system->basis_set.overlap_matrix.reset(
-                new arma::mat(one_e_ie->overlap_matrix()));
+                new Eigen::MatrixXd(one_e_ie->overlap_matrix()));
             system->basis_set.kinetic_matrix.reset(
-                new arma::mat(one_e_ie->kinetic_matrix()));
+                new Eigen::MatrixXd(one_e_ie->kinetic_matrix()));
             system->basis_set.the_basis.reset(
-                new arma::mat(orthonormalize_basis(
+                new Eigen::MatrixXd(orthonormalize_basis(
                     one_e_ie->overlap_matrix(),
                     input_data.scf_params.threshold_linear_independence)));
         }
 
         if (input_data.extra_output.dump_1e_matrices) {
-            system->basis_set.overlap_matrix->save(
-                config.job_name() + ".overlap_matrix", arma::arma_ascii);
-            system->basis_set.kinetic_matrix->save(
-                config.job_name() + ".kinetic_matrix", arma::arma_ascii);
-            system->external_potential_matrix->save(
-                config.job_name() + ".external_potential_matrix",
-                arma::arma_ascii);
+            la::save_arma_ascii(*system->basis_set.overlap_matrix, config.job_name() + ".overlap_matrix");
+            la::save_arma_ascii(*system->basis_set.kinetic_matrix, config.job_name() + ".kinetic_matrix");
+            la::save_arma_ascii(*system->external_potential_matrix, config.job_name() + ".external_potential_matrix");
         }
 
         if (input_data.extra_output.dump_external_charges_potential) {
@@ -333,12 +330,10 @@ int main(int argc, char* argv[])
                     new gto::OS1ExtChrgsPotentialFactory));
             std::unique_ptr<core::EFieldPotential> external_ef_potential =
                 external_ef_potential_factory->make(system);
-            arma::mat external_ef_potential_matrix =
+            Eigen::MatrixXd external_ef_potential_matrix =
                 external_ef_potential->potential_matrix();
-            external_ef_potential_matrix.save(
-                config.job_name() +
-                    ".external_charges_external_potential_matrix",
-                arma::arma_ascii);
+            la::save_arma_ascii(external_ef_potential_matrix, config.job_name() +
+                    ".external_charges_external_potential_matrix");
         }
 
         if (input_data.extra_output.dump_uef_potential) {
@@ -350,35 +345,33 @@ int main(int argc, char* argv[])
                     new gto::OS1UEFPotentialFactory));
             std::unique_ptr<core::EFieldPotential> external_ef_potential =
                 external_ef_potential_factory->make(system);
-            arma::mat external_ef_potential_matrix =
+            Eigen::MatrixXd external_ef_potential_matrix =
                 external_ef_potential->potential_matrix();
-            external_ef_potential_matrix.save(
-                config.job_name() + ".uef_external_potential_matrix",
-                arma::arma_ascii);
+            la::save_arma_ascii(external_ef_potential_matrix, config.job_name() + ".uef_external_potential_matrix");
         }
 
         if (input_data.extra_output.dump_multipole_matrices) {
             const gto::OS1MultipoleIntegralEngine mie(*system);
             const auto r = mie.dipole_matrices();
             const auto rr = mie.quadrupole_matrices();
-            r[0].save(config.job_name() + ".x", arma::arma_ascii);
-            r[1].save(config.job_name() + ".y", arma::arma_ascii);
-            r[2].save(config.job_name() + ".z", arma::arma_ascii);
-            rr(0, 0).save(config.job_name() + ".xx", arma::arma_ascii);
-            rr(0, 1).save(config.job_name() + ".xy", arma::arma_ascii);
-            rr(0, 2).save(config.job_name() + ".xz", arma::arma_ascii);
-            rr(1, 1).save(config.job_name() + ".yy", arma::arma_ascii);
-            rr(1, 2).save(config.job_name() + ".yz", arma::arma_ascii);
-            rr(2, 2).save(config.job_name() + ".zz", arma::arma_ascii);
+            la::save_arma_ascii(r[0], config.job_name() + ".x");
+            la::save_arma_ascii(r[1], config.job_name() + ".y");
+            la::save_arma_ascii(r[2], config.job_name() + ".z");
+            la::save_arma_ascii(rr(0, 0), config.job_name() + ".xx");
+            la::save_arma_ascii(rr(0, 1), config.job_name() + ".xy");
+            la::save_arma_ascii(rr(0, 2), config.job_name() + ".xz");
+            la::save_arma_ascii(rr(1, 1), config.job_name() + ".yy");
+            la::save_arma_ascii(rr(1, 2), config.job_name() + ".yz");
+            la::save_arma_ascii(rr(2, 2), config.job_name() + ".zz");
         }
 
         if (input_data.theory == InputData::THEORY_EH) {
             io::Log::Section eht_section("eht");
 
-            arma::vec eps;
-            arma::mat C;
+            Eigen::VectorXd eps;
+            Eigen::MatrixXd C;
 
-            arma::eig_sym(eps, C, semi_empirical::eht_hamiltonian(system));
+            la::eig_sym(eps, C, semi_empirical::eht_hamiltonian(system));
 
             io::Log::instance().write(io::Logger::TERSE, "mo_energies", eps);
             io::Log::instance().write(io::Logger::TERSE, "mo_coefficients", C);

@@ -23,9 +23,9 @@ namespace niedoida {
             /**
              * @brief Function returning a vector of occupation numbers (possibly fractional)
              */
-            virtual const arma::vec& occupation_numbers(
-                const arma::vec& /*epsilons*/, 
-                const arma::mat& /*coeffs*/, 
+            virtual const Eigen::VectorXd& occupation_numbers(
+                const Eigen::VectorXd& /*epsilons*/,
+                const Eigen::MatrixXd& /*coeffs*/,
                 Spin /*s*/) = 0;
         };
 
@@ -44,14 +44,14 @@ namespace niedoida {
                               unsigned /*multiplicity*/,
                               std::optional<double> /*tresh*/);
 
-            const arma::vec& occupation_numbers(
-                const arma::vec& /*epsilons*/, 
-                const arma::mat& /*coeffs*/,
+            const Eigen::VectorXd& occupation_numbers(
+                const Eigen::VectorXd& /*epsilons*/,
+                const Eigen::MatrixXd& /*coeffs*/,
                 Spin /*s*/);
 
         protected:
             std::optional<double> m_tresh;
-            arma::vec m_occ[NO_SPINS];
+            Eigen::VectorXd m_occ[NO_SPINS];
             unsigned m_n[NO_SPINS]; 
         };
 
@@ -65,14 +65,14 @@ namespace niedoida {
                              unsigned /*multiplicity*/,
                              double /*smear*/);
 
-            const arma::vec& occupation_numbers(
-                const arma::vec& /*epsilons*/, 
-                const arma::mat& /*coeffs*/,
+            const Eigen::VectorXd& occupation_numbers(
+                const Eigen::VectorXd& /*epsilons*/,
+                const Eigen::MatrixXd& /*coeffs*/,
                 Spin /*s*/);
 
         private:
             double m_beta;
-            arma::vec m_occ[NO_SPINS];
+            Eigen::VectorXd m_occ[NO_SPINS];
             unsigned m_n[NO_SPINS]; 
         };
 
@@ -88,13 +88,13 @@ namespace niedoida {
                                unsigned /*no_deg_states*/,
                                unsigned /*no_deg_electrons*/);
 
-            const arma::vec& occupation_numbers(
-                const arma::vec& /*epsilons*/, 
-                const arma::mat& /*coeffs*/,
+            const Eigen::VectorXd& occupation_numbers(
+                const Eigen::VectorXd& /*epsilons*/,
+                const Eigen::MatrixXd& /*coeffs*/,
                 Spin s) { return m_occupations[s]; }
 
         private:
-            arma::vec m_occupations[NO_SPINS];
+            Eigen::VectorXd m_occupations[NO_SPINS];
         };
 
 /**
@@ -108,18 +108,18 @@ namespace niedoida {
             MaximumOverlapOccupations(
                 unsigned /*no_electrons*/,
                 unsigned /*multiplicity*/,
-                const arma::mat& /*overlap_matrix*/,
-                const arma::mat& /*initial_mocoeffs_alpha*/,
-                const arma::mat& /*initial_mocoeffs_beta*/);
+                const Eigen::MatrixXd& /*overlap_matrix*/,
+                const Eigen::MatrixXd& /*initial_mocoeffs_alpha*/,
+                const Eigen::MatrixXd& /*initial_mocoeffs_beta*/);
 
-            const arma::vec& occupation_numbers(
-                const arma::vec& /*epsilons*/, 
-                const arma::mat& /*coeffs*/,
+            const Eigen::VectorXd& occupation_numbers(
+                const Eigen::VectorXd& /*epsilons*/,
+                const Eigen::MatrixXd& /*coeffs*/,
                 Spin /*s*/);
 
         private:
-            arma::mat m_S;
-            arma::mat m_C0[NO_SPINS];
+            Eigen::MatrixXd m_S;
+            Eigen::MatrixXd m_C0[NO_SPINS];
         };
     }
 }

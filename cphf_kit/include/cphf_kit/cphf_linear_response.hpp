@@ -8,7 +8,7 @@
 #include<memory>
 #include<vector>
 
-#include<armadillo>
+#include <Eigen/Core>
 #include<petsc.h>
 
 #include<core_kit/system.hpp>
@@ -54,9 +54,9 @@ namespace niedoida {
     public:
       virtual ~CPHF_linearResponse() = default;
       virtual void solveCPHFequations_given_DDE(
-                const arma::mat & DDE_over_DxDkappa_alpha,
-		const arma::mat & DDE_over_DxDkappa_beta) = 0;  
-      virtual arma::mat get_solution(core::Spin) const = 0;
+                const Eigen::MatrixXd & DDE_over_DxDkappa_alpha,
+		const Eigen::MatrixXd & DDE_over_DxDkappa_beta) = 0;
+      virtual Eigen::MatrixXd get_solution(core::Spin) const = 0;
       virtual bool is_restricted() const = 0;
     };
 
@@ -70,30 +70,30 @@ namespace niedoida {
       const unsigned Nocc_beta;
       const unsigned Nvirt_alpha;
       const unsigned Nvirt_beta;
-      const arma::mat matS;
-      const arma::mat matFreeC_alpha;
-      const arma::mat matFreeC_beta;
-      const arma::vec vecFreeEorb_alpha;
-      const arma::vec vecFreeEorb_beta;
+      const Eigen::MatrixXd matS;
+      const Eigen::MatrixXd matFreeC_alpha;
+      const Eigen::MatrixXd matFreeC_beta;
+      const Eigen::VectorXd vecFreeEorb_alpha;
+      const Eigen::VectorXd vecFreeEorb_beta;
       const std::shared_ptr<const core::System> system;
-      arma::mat Dkappa_over_Dx[2];
+      Eigen::MatrixXd Dkappa_over_Dx[2];
       void * ctx_ptr;
       Mat A;
       KSP ksp;
     public:
       CPHF_linearResponse_UHF(std::shared_ptr<const core::System> system,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory, 
-            const arma::mat& mo_coeffs_alpha,
-            const arma::mat& mo_coeffs_beta, 
-            const arma::vec& mo_energies_alpha,
-            const arma::vec& mo_energies_beta );
+            const Eigen::MatrixXd& mo_coeffs_alpha,
+            const Eigen::MatrixXd& mo_coeffs_beta,
+            const Eigen::VectorXd& mo_energies_alpha,
+            const Eigen::VectorXd& mo_energies_beta );
       CPHF_linearResponse_UHF(const CPHF_linearResponse_UHF &) = delete;
       const CPHF_linearResponse_UHF & operator=(const CPHF_linearResponse_UHF &) = delete;
       ~ CPHF_linearResponse_UHF(); 
       void solveCPHFequations_given_DDE(
-                const arma::mat & DDE_over_DxDkappa_alpha,
-                const arma::mat & DDE_over_DxDkappa_beta) override;  
-      arma::mat get_solution(core::Spin) const override;  
+                const Eigen::MatrixXd & DDE_over_DxDkappa_alpha,
+                const Eigen::MatrixXd & DDE_over_DxDkappa_beta) override;
+      Eigen::MatrixXd get_solution(core::Spin) const override;
       bool is_restricted() const override;
     };
 
@@ -105,31 +105,31 @@ namespace niedoida {
       const unsigned N;
       const unsigned Nocc;
       const unsigned Nvirt;
-      const arma::mat matS;
-      const arma::mat matFreeC;
-      const arma::vec vecFreeEorb;
+      const Eigen::MatrixXd matS;
+      const Eigen::MatrixXd matFreeC;
+      const Eigen::VectorXd vecFreeEorb;
       const std::shared_ptr<const core::System> system;
-      arma::mat Dkappa_over_Dx;
+      Eigen::MatrixXd Dkappa_over_Dx;
       void * ctx_ptr;
       Mat A;
       KSP ksp;
     public:
       CPHF_linearResponse_RHF(std::shared_ptr<const core::System> system,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory, 
-            const arma::mat& mo_coeffs,
-            const arma::vec& mo_energies);
+            const Eigen::MatrixXd& mo_coeffs,
+            const Eigen::VectorXd& mo_energies);
       CPHF_linearResponse_RHF(std::shared_ptr<const core::System> system,
                  std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory, 
                  std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen_factory,                                        
-                 const arma::mat& mo_coeffs, 
-                 const arma::vec& mo_energies );
+                 const Eigen::MatrixXd& mo_coeffs,
+                 const Eigen::VectorXd& mo_energies );
       CPHF_linearResponse_RHF(const CPHF_linearResponse_RHF &) = delete;
       const CPHF_linearResponse_RHF & operator=(const CPHF_linearResponse_RHF &) = delete;
       ~ CPHF_linearResponse_RHF();
       void solveCPHFequations_given_DDE(
-		const arma::mat & DDE_over_DxDkappa_alpha,
-                const arma::mat & DDE_over_DxDkappa_beta) override;
-      arma::mat get_solution(core::Spin) const override;
+		const Eigen::MatrixXd & DDE_over_DxDkappa_alpha,
+                const Eigen::MatrixXd & DDE_over_DxDkappa_beta) override;
+      Eigen::MatrixXd get_solution(core::Spin) const override;
       bool is_restricted() const override;
     };
 
@@ -174,20 +174,20 @@ namespace niedoida {
      *   jak wygladaja macierze matFreeC_alpha oraz matFreeC_beta, oraz
      *   jakie sa wartosci Nocc_alpha oraz Nocc_beta.
      */
-    std::pair<arma::mat, arma::mat>
-    transform_HperturbAO_to_DDE_over_DxDkappa(const arma::mat & HperturbAO,
-                                              const arma::mat & matFreeC_alpha, const arma::mat & matFreeC_beta,
+    std::pair<Eigen::MatrixXd, Eigen::MatrixXd>
+    transform_HperturbAO_to_DDE_over_DxDkappa(const Eigen::MatrixXd & HperturbAO,
+                                              const Eigen::MatrixXd & matFreeC_alpha, const Eigen::MatrixXd & matFreeC_beta,
                                               unsigned Nocc_alpha, unsigned Nocc_beta);
 
 
     template<class RandomAccessBitIt>
-    std::vector<std::pair<arma::mat, arma::mat>>
+    std::vector<std::pair<Eigen::MatrixXd, Eigen::MatrixXd>>
     transform_HperturbAO_to_DDE_over_DxDkappa(RandomAccessBitIt first, RandomAccessBitIt last,
-					      const arma::mat & matFreeC_alpha, const arma::mat & matFreeC_beta,
+					      const Eigen::MatrixXd & matFreeC_alpha, const Eigen::MatrixXd & matFreeC_beta,
 					      unsigned Nocc_alpha, unsigned Nocc_beta){
-      std::vector<std::pair<arma::mat, arma::mat>> retult(last - first);
-      using fn_t = std::pair<arma::mat, arma::mat> (*)(const arma::mat & HperturbAO,
-						       const arma::mat & matFreeC_alpha, const arma::mat & matFreeC_beta,
+      std::vector<std::pair<Eigen::MatrixXd, Eigen::MatrixXd>> retult(last - first);
+      using fn_t = std::pair<Eigen::MatrixXd, Eigen::MatrixXd> (*)(const Eigen::MatrixXd & HperturbAO,
+						       const Eigen::MatrixXd & matFreeC_alpha, const Eigen::MatrixXd & matFreeC_beta,
 						       unsigned Nocc_alpha, unsigned Nocc_beta);
       fn_t basic_function = transform_HperturbAO_to_DDE_over_DxDkappa;
       std::transform(first, last, retult.begin(), std::bind(basic_function, std::placeholders::_1, matFreeC_alpha, matFreeC_beta, Nocc_alpha, Nocc_beta));

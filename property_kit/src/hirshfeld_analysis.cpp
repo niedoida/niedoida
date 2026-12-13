@@ -13,12 +13,12 @@ namespace niedoida {
     namespace property {
         HirshfeldAnalysis::HirshfeldAnalysis(
             std::shared_ptr<const core::System> system,
-            const arma::mat& P,
+            const Eigen::MatrixXd& P,
             std::shared_ptr<const core::Promolecule> promolecule,
             std::unique_ptr<core::Grid> grid,
             std::unique_ptr<core::AOValueEngine> ao_value_engine) :
             GridIntegralImplementation(system, std::move(ao_value_engine)),
-            m_atomic_populations(arma::zeros<arma::vec>(system->atoms.size())),
+            m_atomic_populations(Eigen::VectorXd::Zero(system->atoms.size())),
             m_P(P),
             m_P0(promolecule->average_density_matrix(core::SPIN_ALPHA) +
                  promolecule->average_density_matrix(core::SPIN_BETA)),
@@ -34,14 +34,10 @@ namespace niedoida {
                 const std::size_t n =
                     system->basis_set.atomic_basis_sets()[a]->real_size();
 
-                arma::mat P(m_bs_info.m_no_contractions,
-                            m_bs_info.m_no_contractions,
-                            arma::fill::zeros);
+                Eigen::MatrixXd P = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-                P.submat(arma::span(n0, n0 + n - 1),
-                         arma::span(n0, n0 + n - 1)) =
-                    m_P0.submat(arma::span(n0, n0 + n - 1),
-                                arma::span(n0, n0 + n - 1));
+                P(Eigen::seq(n0, n0 + n - 1), Eigen::seq(n0, n0 + n - 1)) =
+                    m_P0(Eigen::seq(n0, n0 + n - 1), Eigen::seq(n0, n0 + n - 1));
 
                 n0 += n;
 
@@ -80,8 +76,8 @@ namespace niedoida {
                 double* NIEDOIDA_RESTRICT s = m_overlap_buf.get();
 
                 for (std::size_t i = 0; i < n; ++i) {
-                    const arma::vec vv(v, i + 1, false, true);
-                    arma::vec ss(s, i + 1, false, true);
+                    Eigen::Map<const Eigen::VectorXd> vv(v, i + 1);
+                    Eigen::Map<Eigen::VectorXd> ss(s, i + 1);
                     ss = *(v + i) * vv;
 
                     s += i + 1;
@@ -95,7 +91,7 @@ namespace niedoida {
                 const double rho0 =
                     grid::density(m_P0, n, s, data.point_ao_data[p].indices);
 
-                arma::vec rhoA(m_bs_info.m_no_atoms);
+                Eigen::VectorXd rhoA = Eigen::VectorXd::Zero(m_bs_info.m_no_atoms);
 
                 for (std::size_t a = 0; a < m_bs_info.m_no_atoms; ++a)
                     rhoA(a) = grid::density(
@@ -113,12 +109,12 @@ namespace niedoida {
             boost::mpi::communicator world;
 
             const std::size_t n = m_atomic_populations.size();
-            const arma::vec partial = m_atomic_populations;
+            const Eigen::VectorXd partial = m_atomic_populations;
 
             boost::mpi::all_reduce(world,
-                                   partial.memptr(),
+                                   partial.data(),
                                    n,
-                                   m_atomic_populations.memptr(),
+                                   m_atomic_populations.data(),
                                    std::plus<double>());
         }
     }

@@ -14,7 +14,7 @@ namespace niedoida {
 
         const std::size_t n = system.atoms.size();
 
-        arma::mat coords(3, n);
+        Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(3, n);
         std::vector<unsigned> q(n);
 
         for (unsigned i = 0; i < n; ++i) {
@@ -44,8 +44,7 @@ namespace niedoida {
         std::vector<std::string> op_labels;
 
         for (unsigned cc = 0; cc < fsg.conjugacy_classes().size(); ++cc) {
-            const arma::mat op =
-                fsg.elements()[fsg.conjugacy_classes()[cc].front()];
+            const Eigen::MatrixXd op = fsg.elements()[fsg.conjugacy_classes()[cc].front()];
             const symmetry::SymmetryOperationInfo e(op);
 
             std::string s;

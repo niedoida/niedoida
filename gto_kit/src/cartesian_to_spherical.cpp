@@ -451,9 +451,9 @@ namespace {
                                        0}};
 
     template <std::size_t M, std::size_t N>
-    arma::mat make_matrix(const double (&array)[M][N])
+    Eigen::MatrixXd make_matrix(const double (&array)[M][N])
     {
-        arma::mat m(M, N);
+        Eigen::MatrixXd m(M, N);
         for (unsigned k = 0; k < M; ++k)
             for (unsigned l = 0; l < N; ++l)
                 m(k, l) = array[k][l];
@@ -463,7 +463,7 @@ namespace {
 
 namespace niedoida {
     namespace gto {
-        const arma::mat cartesian_to_spherical[] = {make_matrix(t0),
+        const Eigen::MatrixXd cartesian_to_spherical[] = {make_matrix(t0),
                                                     make_matrix(t1),
                                                     make_matrix(t2),
                                                     make_matrix(t3),

@@ -6,11 +6,11 @@
 #define	SPECTROSCOPIC_PROPERTIES_HPP
 
 #include "core_kit/system.hpp"
-#include <armadillo>
+#include <Eigen/Dense>
 
 namespace niedoida{
   namespace core {
-    arma::vec calc_ir_frequencies_from_hessian( arma::mat &hessian , std::shared_ptr<const System> system);
+    Eigen::VectorXd calc_ir_frequencies_from_hessian( Eigen::MatrixXd &hessian , std::shared_ptr<const System> system);
   }
 }
 #endif

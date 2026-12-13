@@ -6,14 +6,17 @@
 
 
 #include <cmath>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
     namespace core {
 
-        const arma::mat& TotalEFieldPotential::potential_matrix() const
+        const Eigen::MatrixXd& TotalEFieldPotential::potential_matrix() const
         {
-            _v = arma::zeros<arma::mat>(_n, _n);
+            _v = Eigen::MatrixXd::Zero(_n, _n);
 
             for (const std::shared_ptr<const EFieldPotential>& c :
                  contributions)
@@ -71,9 +74,9 @@ namespace niedoida {
             const std::size_t n = system->atoms.size();
             for (std::size_t a = 0; a < n; ++a) {
                 for (std::size_t b = 0; b < a; ++b) {
-                    const arma::vec3& p = system->atoms[a]->coords;
-                    const arma::vec3& q = system->atoms[b]->coords;
-                    const double d = arma::norm(p - q);
+                    const Eigen::Vector3d& p = system->atoms[a]->coords;
+                    const Eigen::Vector3d& q = system->atoms[b]->coords;
+                    const double d = la::norm2(p - q);
                     _e += system->atoms[a]->isotope->element->atomic_number *
                           system->atoms[b]->isotope->element->atomic_number / d;
                 }
@@ -84,8 +87,8 @@ namespace niedoida {
         {
             const std::size_t n = system->atoms.size();
             for (std::size_t a = 0; a < n; ++a) {
-                const arma::vec::fixed<3>& p = system->atoms[a]->coords;
-                const arma::vec& q = system->uniform_electric_field;
+                const Eigen::Vector3d& p = system->atoms[a]->coords;
+                const Eigen::VectorXd& q = system->uniform_electric_field;
                 const double d = (p(0) * q(0)) + (p(1) * q(1)) + (p(2) * q(2));
                 _e += system->atoms[a]->isotope->element->atomic_number * d;
             }
@@ -98,9 +101,9 @@ namespace niedoida {
             const std::size_t n = system->ext_chrgs.size();
             for (std::size_t a = 0; a < n; ++a) {
                 for (std::size_t b = 0; b < a; ++b) {
-                    const arma::vec3& p = system->ext_chrgs[a]->coords;
-                    const arma::vec3& q = system->ext_chrgs[b]->coords;
-                    const double d = arma::norm(p - q);
+                    const Eigen::Vector3d& p = system->ext_chrgs[a]->coords;
+                    const Eigen::Vector3d& q = system->ext_chrgs[b]->coords;
+                    const double d = la::norm2(p - q);
                     _e += system->ext_chrgs[a]->charge_value *
                           system->ext_chrgs[b]->charge_value / d;
                 }
@@ -115,9 +118,9 @@ namespace niedoida {
             const std::size_t n_charges = system->ext_chrgs.size();
             for (std::size_t a = 0; a < n_atoms; ++a) {
                 for (std::size_t b = 0; b < n_charges; ++b) {
-                    const arma::vec3& p = system->atoms[a]->coords;
-                    const arma::vec3& q = system->ext_chrgs[b]->coords;
-                    const double d = arma::norm(p - q);
+                    const Eigen::Vector3d& p = system->atoms[a]->coords;
+                    const Eigen::Vector3d& q = system->ext_chrgs[b]->coords;
+                    const double d = la::norm2(p - q);
                     _e += system->atoms[a]->isotope->element->atomic_number *
                           system->ext_chrgs[b]->charge_value / d;
                 }
@@ -130,9 +133,9 @@ namespace niedoida {
         {
             const std::size_t n = system->ext_chrgs.size();
             for (std::size_t a = 0; a < n; ++a) {
-                const arma::vec::fixed<3>& p = system->ext_chrgs[a]->coords;
-                const arma::vec& q = system->uniform_electric_field;
-                const double d = arma::dot(p, q);
+                const Eigen::Vector3d& p = system->ext_chrgs[a]->coords;
+                const Eigen::VectorXd& q = system->uniform_electric_field;
+                const double d = p.dot(q);
                 _e += system->ext_chrgs[a]->charge_value * d;
             }
         }

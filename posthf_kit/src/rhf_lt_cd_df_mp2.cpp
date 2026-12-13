@@ -13,6 +13,9 @@
 
 extern "C" {
 #include <cblas.h>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 }
 
 namespace {
@@ -35,7 +38,7 @@ namespace {
     void sort_matrix_row_by_row(ublas::matrix<MV>& values,
                                 ublas::matrix<PM>& indices)
     {
-        for (std::size_t i = 0; i < values.n_rows; ++i) {
+        for (std::size_t i = 0; i < values.rows(); ++i) {
             ublas::vector<MV> row = ublas::row(values, i);
             ublas::permutation_matrix<PM> pivot(row.size());
             std::stable_sort(pivot.begin(),
@@ -53,8 +56,8 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     std::shared_ptr<const System> system,
     std::shared_ptr<const PostHFQuasiTwoElectronIntegralEngineFactory>
         quasi_two_e_ie_factory,
-    const arma::mat& P,
-    const arma::mat& F,
+    const Eigen::MatrixXd& P,
+    const Eigen::MatrixXd& F,
     unsigned long memory_pool,
     const Quadrature& quadrature,
     const double threshold,
@@ -98,16 +101,16 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     //            calc_J();
     //
     //            m_max_J_shells =
-    //                arma::zeros<arma::vec>(m_posthf_aux_bs_info.m_no_shells);
+    //                Eigen::VectorXd::Zero(m_posthf_aux_bs_info.m_no_shells);
     //
     //            set_max_J_shells();
     //
     //            calc_W();
     //
     //            m_max_W_shells =
-    //                arma::zeros<arma::vec>(m_posthf_aux_bs_info.m_no_shells);
+    //                Eigen::VectorXd::Zero(m_posthf_aux_bs_info.m_no_shells);
     //
-    //            m_max_W = arma::zeros<arma::vec>(m_n_posthf_aux);
+    //            m_max_W = Eigen::VectorXd::Zero(m_n_posthf_aux);
     //
     //            set_max_W_shells();
     //        }
@@ -150,10 +153,9 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     //                        pairs.push_back(std::make_pair(i, j));
     //            }
     //
-    //            arma::mat I3 = arma::zeros<arma::mat> (m_n_posthf_aux,
-    //            B_size);
+    //            Eigen::MatrixXd I3 = Eigen::MatrixXd::Zero(m_n_posthf_aux, //            B_size);
     //
-    //            m_B = arma::zeros<arma::mat>(B_size, m_n_posthf_aux);
+    //            m_B = Eigen::MatrixXd::Zero(B_size, m_n_posthf_aux);
     //
     //            m_max_no_ACD_requests = sp.size();
     //            m_ACD_requests.reserve(m_max_no_ACD_requests);
@@ -227,7 +229,7 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     //                                                         k - b3));
     //                                if(std::abs(result) * m_max_W(i) >
     //                                m_int_tresh)
-    //                                    cblas_daxpy(m_W.n_cols, result,
+    //                                    cblas_daxpy(m_W.cols(), result,
     //                                    &m_W(i, 0),
     //                                                1, &m_B(offset, 0), 1);
     //                            }
@@ -240,10 +242,10 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     ///*
     //            cblas_dgemm(CblasRowMajor,
     //                        CblasTrans,
-    //                        CblasNoTrans, I3.n_cols, m_W.n_cols,
-    //                        I3.n_rows, 1.0, &I3(0, 0),
-    //                        I3.n_cols, &m_W(0, 0), m_W.n_cols,
-    //                        0.0, &m_B(0, 0), m_B.n_cols);
+    //                        CblasNoTrans, I3.cols(), m_W.cols(),
+    //                        I3.rows(), 1.0, &I3(0, 0),
+    //                        I3.cols(), &m_W(0, 0), m_W.cols(),
+    //                        0.0, &m_B(0, 0), m_B.cols());
     //*/
     //            m_B_max.resize(B_size);
     //
@@ -257,7 +259,7 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     //        }
     //
     ///*testing prescreening */
-    //        arma::mat prscr(m_n, m_n);
+    //        Eigen::MatrixXd prscr = Eigen::MatrixXd::Zero(m_n, m_n);
     //        for(std::size_t i = 0; i < m_n; ++i)
     //            for(std::size_t j = 0; j < m_n; ++j)
     //                prscr(i, j) = m_schwartz.max_integral_orb2(i, j);
@@ -278,8 +280,8 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     //
     //                m_eps = meps / w;
     //
-    //                arma::mat L_d (m_n, m_no_occ);
-    //                arma::mat L_u (m_n, m_no_virt);
+    //                Eigen::MatrixXd L_d = Eigen::MatrixXd::Zero(m_n, m_no_occ);
+    //                Eigen::MatrixXd L_u = Eigen::MatrixXd::Zero(m_n, m_no_virt);
     //
     //                {
     //                    Logger::Section section(Log::instance(), "creating
@@ -293,27 +295,26 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     //                        for(std::size_t j = 0; j < m_no_virt; ++j)
     //                            L_u(i, j) = m_L(i, j + m_no_occ);
     //
-    //                    arma::mat LTF(L_d.n_cols, m_F.n_rows);
+    //                    Eigen::MatrixXd LTF = Eigen::MatrixXd::Zero(L_d.cols(), m_F.rows());
     //                    boost::numeric::bindings::atlas::gemm(CblasTrans,CblasNoTrans,
-    //                    1.0, L_d, m_F, 0.0, LTF); arma::mat LTFL(LTF.n_rows,
-    //                    L_d.n_cols);
+    //                    1.0, L_d, m_F, 0.0, LTF); Eigen::MatrixXd LTFL = Eigen::MatrixXd::Zero(LTF.rows(), //                    L_d.cols());
     //                    boost::numeric::bindings::atlas::gemm(LTF, L_d, LTFL);
-    //                    arma::mat expd = exp(0.5 * t * LTFL);
-    //                    arma::mat L = L_d;
+    //                    Eigen::MatrixXd expd = exp(0.5 * t * LTFL);
+    //                    Eigen::MatrixXd L = L_d;
     //                    boost::numeric::bindings::atlas::gemm(L, expd, L_d);
     //
-    //                    LTF.resize(L_u.n_cols, m_F.n_rows);
+    //                    LTF.resize(L_u.cols(), m_F.rows());
     //                    boost::numeric::bindings::atlas::gemm(CblasTrans,CblasNoTrans,
-    //                    1.0, L_u, m_F, 0.0, LTF); LTFL.resize(LTF.n_rows,
-    //                    L_u.n_cols);
+    //                    1.0, L_u, m_F, 0.0, LTF); LTFL.resize(LTF.rows(),
+    //                    L_u.cols());
     //                    boost::numeric::bindings::atlas::gemm(LTF, L_u, LTFL);
     //                    expd = exp(-0.5 * t * LTFL);
     //                    L = L_u;
     //                    boost::numeric::bindings::atlas::gemm(L, expd, L_u);
     //                }
     //
-    //                arma::vec L_d_max(m_n);
-    //                arma::vec L_u_max(m_n);
+    //                Eigen::VectorXd L_d_max = Eigen::VectorXd::Zero(m_n);
+    //                Eigen::VectorXd L_u_max = Eigen::VectorXd::Zero(m_n);
     //
     //                for(std::size_t i = 0; i < m_n; ++i) {
     //                    double max = 0;
@@ -368,27 +369,27 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     //
     //                /* sorting L_d and L_u rows */
     //
-    //                arma::mat L_d_T = trans(L_d);
-    //                arma::mat L_u_T = trans(L_u);
+    //                Eigen::MatrixXd L_d_T = L_d.transpose();
+    //                Eigen::MatrixXd L_u_T = L_u.transpose();
     //
     //                /*testing prescreening */
-    //                arma::mat abs_L_d_T(L_d_T.n_rows, L_d_T.n_cols);
-    //                arma::mat abs_L_u(L_u.n_rows, L_u.n_cols);
-    //                for(std::size_t i = 0; i < abs_L_d_T.n_rows; ++i)
-    //                    for(std::size_t j = 0; j < abs_L_d_T.n_cols; ++j)
+    //                Eigen::MatrixXd abs_L_d_T = Eigen::MatrixXd::Zero(L_d_T.rows(), L_d_T.cols());
+    //                Eigen::MatrixXd abs_L_u = Eigen::MatrixXd::Zero(L_u.rows(), L_u.cols());
+    //                for(std::size_t i = 0; i < abs_L_d_T.rows(); ++i)
+    //                    for(std::size_t j = 0; j < abs_L_d_T.cols(); ++j)
     //                        abs_L_d_T(i, j) = std::abs(L_d_T(i, j));
-    //                for(std::size_t i = 0; i < abs_L_u.n_rows; ++i)
-    //                    for(std::size_t j = 0; j < abs_L_u.n_cols; ++j)
+    //                for(std::size_t i = 0; i < abs_L_u.rows(); ++i)
+    //                    for(std::size_t j = 0; j < abs_L_u.cols(); ++j)
     //                        abs_L_u(i, j) = std::abs(L_u(i, j));
     //
-    //                arma::mat prscr_d = abs_L_d_T * prscr;
-    //                arma::mat prscr_d_u = prscr_d * abs_L_u;
+    //                Eigen::MatrixXd prscr_d = abs_L_d_T * prscr;
+    //                Eigen::MatrixXd prscr_d_u = prscr_d * abs_L_u;
     //
-    //                arma::vec PR = arma::zeros<arma::vec>(prscr_d_u.n_rows);
-    //                arma::vec PRT = arma::zeros<arma::vec>(prscr_d_u.n_cols);
+    //                Eigen::VectorXd PR = Eigen::VectorXd::Zero(prscr_d_u.rows());
+    //                Eigen::VectorXd PRT = Eigen::VectorXd::Zero(prscr_d_u.cols());
     //                double PR_max = 0;
-    //                for(std::size_t i = 0; i < prscr_d_u.n_rows; ++i)
-    //                    for(std::size_t a = 0; a < prscr_d_u.n_cols; ++a) {
+    //                for(std::size_t i = 0; i < prscr_d_u.rows(); ++i)
+    //                    for(std::size_t a = 0; a < prscr_d_u.cols(); ++a) {
     //                        const double val = prscr_d_u(i, a);
     //                        if(val > PR(i))
     //                            PR(i) = val;
@@ -399,15 +400,15 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     //                    }
     //               /*                      */
     //
-    //                ublas::matrix<unsigned> L_d_ind(L_d.n_rows, L_d.n_cols);
-    //                ublas::matrix<unsigned> L_u_ind(L_u.n_rows, L_u.n_cols);
+    //                ublas::matrix<unsigned> L_d_ind(L_d.rows(), L_d.cols());
+    //                ublas::matrix<unsigned> L_u_ind(L_u.rows(), L_u.cols());
     //
     //                sort_matrix_row_by_row(L_d, L_d_ind);
     //                sort_matrix_row_by_row(L_u, L_u_ind);
     //
-    //                ublas::matrix<unsigned> L_d_T_ind(L_d_T.n_rows,
-    //                L_d_T.n_cols); ublas::matrix<unsigned>
-    //                L_u_T_ind(L_u_T.n_rows, L_u_T.n_cols);
+    //                ublas::matrix<unsigned> L_d_T_ind(L_d_T.rows(),
+    //                L_d_T.cols()); ublas::matrix<unsigned>
+    //                L_u_T_ind(L_u_T.rows(), L_u_T.cols());
     //
     //                sort_matrix_row_by_row(L_d_T, L_d_T_ind);
     //                sort_matrix_row_by_row(L_u_T, L_u_T_ind);
@@ -473,8 +474,7 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     //
     //                Log::instance().write("ia pairs", (double) count);
     //
-    //                arma::mat Btr = arma::zeros<arma::mat> (count,
-    //                m_n_posthf_aux);
+    //                Eigen::MatrixXd Btr = Eigen::MatrixXd::Zero(count, //                m_n_posthf_aux);
     //                {
     //                    Logger::Section
     //                    transformation_section(Log::instance(),
@@ -515,18 +515,18 @@ RHF_LT_CD_DF_MP2::RHF_LT_CD_DF_MP2(
     //                }
     //
     //                unsigned long cc = 0;
-    //                for(unsigned long i = 0; i < Btr.n_rows; ++i)
-    //                    for(unsigned long j = 0; j < Btr.n_cols; ++j)
+    //                for(unsigned long i = 0; i < Btr.rows(); ++i)
+    //                    for(unsigned long j = 0; j < Btr.cols(); ++j)
     //                        if(std::abs(Btr(i, j)) > m_eps)
     //                           cc++;
     //
     //                Log::instance().write("Btr density", double(cc) /
-    //                double(Btr.n_rows * Btr.n_cols));
+    //                double(Btr.rows() * Btr.cols()));
     //
     //                double partial_e_J = 0;
     //                double partial_e_K = 0;
     //
-    //                arma::vec DG = arma::zeros<arma::vec>(ia_pairs.size());
+    //                Eigen::VectorXd DG = Eigen::VectorXd::Zero(ia_pairs.size());
     //
     //                {
     //                    Logger::Section DG_section(Log::instance(), "DG
@@ -699,14 +699,14 @@ void RHF_LT_CD_DF_MP2::set_max_W_shells()
 void RHF_LT_CD_DF_MP2::calc_W()
 {
 
-    const unsigned n = m_J.n_rows;
+    const unsigned n = m_J.rows();
 
-    m_W.resize(n, n);
+    la::resize(m_W, n, n);
 
-    arma::mat J12(n, n);
+    Eigen::MatrixXd J12 = Eigen::MatrixXd::Zero(n, n);
 
     //    if(!sqrt(m_J, m_W, J12))
-    m_W = inv(real(sqrtmat(m_J)));
+    m_W = la::sqrtmat_sympd(m_J).inverse();
 }
 
 void RHF_LT_CD_DF_MP2::calc_L()

@@ -11,7 +11,7 @@
 
 #include <memory>
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 namespace niedoida {
     namespace property {
@@ -23,37 +23,37 @@ namespace niedoida {
         class NalewajskiAnalysis: public BondOrderAnalysis {
         public:
             NalewajskiAnalysis(
-                const arma::mat& P_alpha,
-                const arma::mat& P_beta ,
-                const arma::mat& S,
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta ,
+                const Eigen::MatrixXd& S,
                 const std::vector<std::size_t>& first_orbital_in_fragment,
                 const std::vector<std::size_t>& no_orbitals_in_fragment,
                 const std::vector<std::size_t>& no_core_states_in_fragment,
                 const std::vector<std::size_t>& no_deg_states_in_fragment,
                 const std::vector<std::size_t>& no_deg_electrons_in_fragment,
-                const arma::mat& fo_coefficients);
+                const Eigen::MatrixXd& fo_coefficients);
 
-            const arma::mat& bond_orders() const {
+            const Eigen::MatrixXd& bond_orders() const {
                 return m_bond_orders;
             }
 
-            const arma::vec& atomic_covalent_contributions() const {
+            const Eigen::VectorXd& atomic_covalent_contributions() const {
                 return v_c_a;
             }
 
-            const arma::vec& atomic_ionic_contributions() const {
+            const Eigen::VectorXd& atomic_ionic_contributions() const {
                 return v_i_a;
             }
 
-            const arma::mat& interatomic_contributions() const {
+            const Eigen::MatrixXd& interatomic_contributions() const {
                 return v_ab;
             }
 
         private:
-            arma::mat m_bond_orders;
-            arma::vec v_c_a;
-            arma::vec v_i_a;
-            arma::mat v_ab;
+            Eigen::MatrixXd m_bond_orders;
+            Eigen::VectorXd v_c_a;
+            Eigen::VectorXd v_i_a;
+            Eigen::MatrixXd v_ab;
 
             /**
              * @brief Generator of unique isoenergetic electronic configurations
@@ -67,7 +67,7 @@ namespace niedoida {
                  * @brief constructor of fragment configurations generator
                  *
                  */
-                FragmentConfig(const arma::mat& C1, 
+                FragmentConfig(const Eigen::MatrixXd& C1,
                                unsigned _no_core_states,
                                unsigned _no_deg_states,
                                unsigned _no_deg_electrons);
@@ -86,7 +86,7 @@ namespace niedoida {
                  * @brief density matrix for the configuration created by the last
                  * calling of next_config() which has returned true
                  */
-                const arma::mat& density_matrix(core::Spin s) const
+                const Eigen::MatrixXd& density_matrix(core::Spin s) const
                 {
                     return P[s];
                 }
@@ -110,7 +110,7 @@ namespace niedoida {
                 {
                     // knot structure used by quasi-recursive algorithm
                     // of generating unique combinations
-                    typedef arma::vec::iterator iterator;
+                    typedef Eigen::VectorXd::iterator iterator;
                     struct knot {
                         knot(iterator _r, unsigned _k, knot* _owner)
                             : r0(_r), r(_r), k(_k), previous(_owner) {};
@@ -123,11 +123,11 @@ namespace niedoida {
                     iterator r1;
                     unsigned long c;
                     bool is_next;
-                    void make_reset(unsigned n, unsigned k, arma::vec& v);
+                    void make_reset(unsigned n, unsigned k, Eigen::VectorXd& v);
                     void find_next();
                 public:
-                    OccGenerator(unsigned n, unsigned k, arma::vec& v);
-                    void reset(unsigned n, unsigned k, arma::vec& v);
+                    OccGenerator(unsigned n, unsigned k, Eigen::VectorXd& v);
+                    void reset(unsigned n, unsigned k, Eigen::VectorXd& v);
                     bool next();
                     unsigned long count() {return c;}
                 };
@@ -135,10 +135,10 @@ namespace niedoida {
                 unsigned no_core_states;
                 unsigned no_deg_electrons; // no of electrons in degenerated valence shell
                 unsigned no_deg_states;    // no of degenerated states (not incl. spin deg.)
-                arma::vec occ_core, occ_deg_alpha, occ_deg_beta;
-                const arma::mat C;
-                arma::mat P_core;
-                arma::mat P[core::NO_SPINS];
+                Eigen::VectorXd occ_core, occ_deg_alpha, occ_deg_beta;
+                const Eigen::MatrixXd C;
+                Eigen::MatrixXd P_core;
+                Eigen::MatrixXd P[core::NO_SPINS];
                 bool no_more_conf;
 
             }; // class FragmentConfig

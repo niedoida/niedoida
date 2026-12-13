@@ -26,8 +26,8 @@ namespace niedoida {
             TDKS_DressedTDA(
                 Multiplicity multiplicity,
                 std::shared_ptr<const core::System> system,
-                const arma::mat C,
-                const arma::vec eps,
+                const Eigen::MatrixXd C,
+                const Eigen::VectorXd eps,
                 std::shared_ptr<const core::TwoElectronIntegralEngineFactory>,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -36,18 +36,18 @@ namespace niedoida {
                 double diagonalization_threshold,
                 std::shared_ptr<XCMultiKernelGenerator> generator,
                 const std::vector <Dress_matrix>& dress,
-                arma::mat v_0,
+                Eigen::MatrixXd v_0,
                 double hf_exchange_contribution = 0.0);
 
-            arma::mat gradient(const std::vector<unsigned>&, unsigned) override;
+            Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned) override;
 
         private:
             class MultiSigma: public Base::MultiSigma {
             public:
                 MultiSigma(
                     std::shared_ptr<const core::System> system,
-                    const arma::mat& mo_coeffs,
-                    const arma::vec& eps,
+                    const Eigen::MatrixXd& mo_coeffs,
+                    const Eigen::VectorXd& eps,
                     std::size_t no_frozen,
                     std::size_t no_deleted,
                     Multiplicity mult,
@@ -57,7 +57,7 @@ namespace niedoida {
                     double hf_exchange_contribution);
 
             protected:
-                std::vector<arma::mat > calc(const std::vector<arma::mat >&) const;
+                std::vector<Eigen::MatrixXd > calc(const std::vector<Eigen::MatrixXd >&) const;
                 core::PseudoFockMultiMatrixGenerator* m_fock_matrix_generator;
                 std::shared_ptr<XCMultiKernelGenerator> m_xc_kernel_generator;
                 const std::vector <Dress_matrix> m_dress;

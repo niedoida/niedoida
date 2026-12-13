@@ -15,7 +15,7 @@
 namespace niedoida {
     namespace core {
         void OS1OneElectronIntegralGradientEngine::overlap_gradient(
-            std::size_t A, arma::mat& gx, arma::mat& gy, arma::mat& gz) const
+            std::size_t A, Eigen::MatrixXd& gx, Eigen::MatrixXd& gy, Eigen::MatrixXd& gz) const
         {
             clear_matrices(gx, gy, gz);
 
@@ -46,7 +46,7 @@ namespace niedoida {
                      ++Asi) {
                     const Shell& As = _shells[Asi];
 
-                    for (unsigned Ass = 0; Ass < As.coeffs.n_rows; ++Ass) {
+                    for (unsigned Ass = 0; Ass < As.coeffs.rows(); ++Ass) {
 
                         const unsigned Al = As.l[Ass];
 
@@ -59,7 +59,7 @@ namespace niedoida {
                              ++Bsi) {
                             const Shell& Bs = _shells[Bsi];
 
-                            for (unsigned Bss = 0; Bss < Bs.coeffs.n_rows;
+                            for (unsigned Bss = 0; Bss < Bs.coeffs.rows();
                                  ++Bss) {
 
                                 const unsigned Bl = Bs.l[Bss];
@@ -89,9 +89,9 @@ namespace niedoida {
                                                              xAB,
                                                              yAB,
                                                              zAB,
-                                                             gx.memptr(),
-                                                             gy.memptr(),
-                                                             gz.memptr(),
+                                                             gx.data(),
+                                                             gy.data(),
+                                                             gz.data(),
                                                              _no_contractions,
                                                              Ai,
                                                              Bi);
@@ -105,9 +105,9 @@ namespace niedoida {
                 }
             }
 
-            gx += trans(gx);
-            gy += trans(gy);
-            gz += trans(gz);
+            gx += gx.transpose().eval();
+            gy += gy.transpose().eval();
+            gz += gz.transpose().eval();
         }
     }
 }

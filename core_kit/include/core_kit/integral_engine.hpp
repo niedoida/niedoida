@@ -21,6 +21,7 @@
 #include "core_kit/spin.hpp"
 
 #include <hdf5.h>
+#include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
 
@@ -45,10 +46,10 @@ namespace niedoida {
         public:
 	  virtual ~OneElectronIntegralEngine() {};
 
-	  virtual const arma::mat& overlap_matrix() const = 0;
-	  virtual const arma::mat& kinetic_matrix() const = 0;
-	  virtual const arma::mat& external_potential_matrix_from_ext_chrgs() const = 0;
-	  virtual const arma::mat& external_potential_matrix_from_nucl() const = 0;
+	  virtual const Eigen::MatrixXd& overlap_matrix() const = 0;
+	  virtual const Eigen::MatrixXd& kinetic_matrix() const = 0;
+	  virtual const Eigen::MatrixXd& external_potential_matrix_from_ext_chrgs() const = 0;
+	  virtual const Eigen::MatrixXd& external_potential_matrix_from_nucl() const = 0;
 	  
         };
 
@@ -149,24 +150,24 @@ namespace niedoida {
             virtual ~QuasiOneElectronIntegralEngine() {};
 
             virtual void set_density_matrix(
-                const arma::mat&,
-                const arma::mat&) = 0;
+                const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&) = 0;
             
             virtual void set_density_matrix_for_CPHF(
-                const arma::mat&,
-                const arma::mat&,
-                const arma::mat&,
-                const arma::mat&
+                const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&
                 ) =0;
             
             
-            virtual void calc_matrix_core_gradient( const arma::mat& , const std::vector<unsigned>& atoms) = 0;
+            virtual void calc_matrix_core_gradient( const Eigen::MatrixXd& , const std::vector<unsigned>& atoms) = 0;
 
-            virtual const arma::mat& integrals(Spin) const = 0;
-            virtual const arma::mat& integrals_dC(Spin) const = 0;
+            virtual const Eigen::MatrixXd& integrals(Spin) const = 0;
+            virtual const Eigen::MatrixXd& integrals_dC(Spin) const = 0;
             virtual double energy() const = 0;
-            virtual arma::mat energy_gradient(const std::vector<unsigned>& atoms) = 0;
-            virtual const std::vector<arma::cube>& matrix_core_gradient( ) const = 0;
+            virtual Eigen::MatrixXd energy_gradient(const std::vector<unsigned>& atoms) = 0;
+            virtual const std::vector<la::Tensor3>& matrix_core_gradient( ) const = 0;
         };
 
 /**

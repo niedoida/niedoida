@@ -13,7 +13,7 @@
 
 #include <boost/multi_array.hpp>
 
-#include <armadillo>
+#include <Eigen/Dense>
 #include <vector>
 #include <functional>
 
@@ -45,7 +45,7 @@ namespace niedoida {
              */
             virtual void prepare_storage(
                 std::vector<request_type>& eq_reqs,
-                arma::vec& buf) const = 0;
+                Eigen::VectorXd& buf) const = 0;
 
             /**
              * @brief get all symmetry equivalent requests
@@ -53,7 +53,7 @@ namespace niedoida {
             virtual void get_equivalent_requests(
                 const request_type& request,
                 std::vector<request_type>& eq_reqs,
-                arma::vec& buf) = 0;
+                Eigen::VectorXd& buf) = 0;
         };
 
 /**
@@ -71,12 +71,12 @@ namespace niedoida {
 
             void prepare_storage(
                 std::vector<request_type>& /*eq_reqs*/,
-                arma::vec& /*buf*/) const {}
+                Eigen::VectorXd& /*buf*/) const {}
 
             void get_equivalent_requests(
                 const request_type& /*request*/,
                 std::vector<request_type>& /*eq_reqs*/,
-                arma::vec& /*buf*/) {}
+                Eigen::VectorXd& /*buf*/) {}
         };
 
 /**
@@ -96,12 +96,12 @@ namespace niedoida {
     
             void prepare_storage(
                 std::vector<request_type>& eq_reqs,
-                arma::vec& buf) const;
+                Eigen::VectorXd& buf) const;
 
             void get_equivalent_requests(
                 const request_type& request,
                 std::vector<request_type>& eq_reqs,
-                arma::vec& buf);
+                Eigen::VectorXd& buf);
 
         private:
             double* transform_values(double *buf_pos,
@@ -112,7 +112,7 @@ namespace niedoida {
                              const Shell *shell,
                              std::vector<bool>& mask);
 
-            bool is_diagonal(const arma::mat&);
+            bool is_diagonal(const Eigen::MatrixXd&);
 
             std::vector<Shell*> m_shells;    
             std::vector<unsigned> m_shell_sizes;

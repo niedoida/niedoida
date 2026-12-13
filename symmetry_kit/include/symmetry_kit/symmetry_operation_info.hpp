@@ -5,7 +5,7 @@
 #ifndef NIEDOIDA_SYMMETRY_KIT_SYMMETRY_OPERATION_INFO_HPP
 #define NIEDOIDA_SYMMETRY_KIT_SYMMETRY_OPERATION_INFO_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 #include <string>
 
 #include <boost/rational.hpp>
@@ -14,16 +14,16 @@ namespace niedoida {
     namespace symmetry {
         class SymmetryOperationInfo {
         public:
-            explicit SymmetryOperationInfo(const arma::mat&);
+            explicit SymmetryOperationInfo(const Eigen::MatrixXd&);
 
             const std::string& label() const;
             bool is_proper() const;
-            const arma::vec3& direction() const;
+            const Eigen::Vector3d& direction() const;
             const boost::rational<unsigned>& fold() const;
 
         private:
             bool _is_proper;
-            arma::vec3 _direction;
+            Eigen::Vector3d _direction;
             boost::rational<unsigned> _fold;
             std::string _label;
         };
@@ -44,7 +44,7 @@ namespace niedoida {
             return _fold;
         }
 
-        inline const arma::vec3& SymmetryOperationInfo::direction() const
+        inline const Eigen::Vector3d& SymmetryOperationInfo::direction() const
         {
             return _direction;
         }

@@ -17,40 +17,40 @@ namespace niedoida {
         class MullikenAnalysis: public DetailedPopulationAnalysis {
         public:
             MullikenAnalysis(const core::BasisSet& basis_set,
-                             const arma::mat& S,
-                             const arma::mat& P_alpha,
-                             const arma::mat& P_beta);
+                             const Eigen::MatrixXd& S,
+                             const Eigen::MatrixXd& P_alpha,
+                             const Eigen::MatrixXd& P_beta);
 
-            const arma::vec& atomic_populations(core::Spin s) const {
+            const Eigen::VectorXd& atomic_populations(core::Spin s) const {
                 return m_atomic_populations[s];
             };
 
-            arma::vec atomic_populations() const {
+            Eigen::VectorXd atomic_populations() const {
                 return 
                     m_atomic_populations[core::SPIN_ALPHA] + 
                     m_atomic_populations[core::SPIN_BETA];
             };
 
-            arma::vec orbital_populations() const {
+            Eigen::VectorXd orbital_populations() const {
                 return 
                     m_orbital_populations[core::SPIN_ALPHA] + 
                     m_orbital_populations[core::SPIN_BETA];
             };
 
-            arma::mat overlap_populations() const {
+            Eigen::MatrixXd overlap_populations() const {
                 return 
                     m_overlap_populations[core::SPIN_ALPHA] + 
                     m_overlap_populations[core::SPIN_BETA];
             };
 
-            const arma::mat& overlap_populations(core::Spin s) const {
+            const Eigen::MatrixXd& overlap_populations(core::Spin s) const {
                 return m_overlap_populations[s];
             };
 
         private:
-            arma::vec m_atomic_populations[core::NO_SPINS];
-            arma::vec m_orbital_populations[core::NO_SPINS];
-            arma::mat m_overlap_populations[core::NO_SPINS];
+            Eigen::VectorXd m_atomic_populations[core::NO_SPINS];
+            Eigen::VectorXd m_orbital_populations[core::NO_SPINS];
+            Eigen::MatrixXd m_overlap_populations[core::NO_SPINS];
         };
     }
 }

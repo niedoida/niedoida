@@ -7,7 +7,7 @@
 namespace niedoida {
     namespace symmetry {
         CiSymmetryGroup::CiSymmetryGroup() :
-            FiniteSymmetryGroup({-1 * arma::eye<arma::mat>(3, 3)})
+            FiniteSymmetryGroup({-1 * Eigen::MatrixXd::Identity(3, 3)})
         {
         }
     }

@@ -5,6 +5,9 @@
 #include "core_test_utils.hpp"
 #include "compat_kit/g94_basis_set_builder.hpp"
 #include "compat_kit/molcas_basis_set_builder.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 std::unique_ptr<niedoida::core::BasisSetBuilder> create_bs_builder(
     std::string format,
@@ -23,18 +26,18 @@ std::unique_ptr<niedoida::core::BasisSetBuilder> create_bs_builder(
     return basis_set_builder;
 }
 
-arma::mat orthonormalize_basis( const arma::mat& S, double threshold )
+Eigen::MatrixXd orthonormalize_basis( const Eigen::MatrixXd& S, double threshold )
 {
-    const std::size_t n = S.n_rows;
-    arma::vec lambda;
-    arma::mat beta;
-    arma::eig_sym( lambda, beta, S );
+    const std::size_t n = S.rows();
+    Eigen::VectorXd lambda;
+    Eigen::MatrixXd beta;
+    la::eig_sym( lambda, beta, S );
 
     std::size_t m = 0;
     while( lambda( m ) < threshold && m < n - 1 )
         m++;
 
-    beta = beta.cols( m, n - 1 );
+    beta = beta.middleCols(m, (n - 1) - m + 1).eval();
 
     for( std::size_t i=0; i < n - m; ++i )
         beta.col( i ) /= std::sqrt( lambda( i + m ) );

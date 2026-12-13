@@ -8,7 +8,7 @@
 #include "grid_kit/product_grid.hpp"
 
 #include <functional>
-#include <armadillo>
+#include <Eigen/Dense>
 
 namespace niedoida {
     namespace grid {
@@ -23,9 +23,9 @@ namespace niedoida {
 
             std::vector<std::size_t> _allowed_sizes;
 
-            std::vector<arma::vec3> _atom_coords;
+            std::vector<Eigen::Vector3d> _atom_coords;
             std::vector<const core::Shell*> _shells;
-            std::vector<arma::vec3> _shell_coords;
+            std::vector<Eigen::Vector3d> _shell_coords;
 
             mutable std::size_t _prev_a;
             mutable double _prev_r;

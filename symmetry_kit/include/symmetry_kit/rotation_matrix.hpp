@@ -5,14 +5,14 @@
 #ifndef NIEDOIDA_SYMMETRY_KIT_ROTATION_MATRIX_HPP
 #define NIEDOIDA_SYMMETRY_KIT_ROTATION_MATRIX_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 #include <boost/math/quaternion.hpp>
 
 namespace niedoida {
     namespace symmetry {
-        arma::mat33 rotation_matrix(const boost::math::quaternion<double>& q);
-        arma::mat33 rotation_matrix(const int n, const arma::vec& vec);
+        Eigen::Matrix3d rotation_matrix(const boost::math::quaternion<double>& q);
+        Eigen::Matrix3d rotation_matrix(const int n, const Eigen::VectorXd& vec);
     }
 }
 

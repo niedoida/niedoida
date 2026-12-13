@@ -14,8 +14,8 @@ namespace niedoida {
                 std::optional<compat::MoldenFileBuilder> molden_file_builder)
     {
         double Ee = 0;
-        arma::mat P_alpha = scf.density_matrix(core::SPIN_ALPHA);
-        arma::mat P_beta = scf.density_matrix(core::SPIN_BETA);
+        Eigen::MatrixXd P_alpha = scf.density_matrix(core::SPIN_ALPHA);
+        Eigen::MatrixXd P_beta = scf.density_matrix(core::SPIN_BETA);
 
         for (unsigned i = 0; !scf.is_converged() && i < max_no_iterations;
              ++i) {
@@ -25,18 +25,18 @@ namespace niedoida {
             const double dE = scf.electronic_energy() * energy_unit - Ee;
             Ee = scf.electronic_energy() * energy_unit;
 
-            const arma::mat dP_alpha =
+            const Eigen::MatrixXd dP_alpha =
                 P_alpha - scf.density_matrix(core::SPIN_ALPHA);
-            const arma::mat dP_beta =
+            const Eigen::MatrixXd dP_beta =
                 P_beta - scf.density_matrix(core::SPIN_BETA);
 
             P_alpha = scf.density_matrix(core::SPIN_ALPHA);
             P_beta = scf.density_matrix(core::SPIN_BETA);
 
-            const std::size_t n = dP_alpha.n_rows;
+            const std::size_t n = dP_alpha.rows();
 
-            const double norm_f_P = std::max(arma::norm(dP_alpha, "fro"),
-                                             arma::norm(dP_beta, "fro"));
+            const double norm_f_P = std::max(dP_alpha.norm(),
+                                             dP_beta.norm());
             const double norm_rms_P = norm_f_P / (n * n);
 
             double norm_max_P = 0;

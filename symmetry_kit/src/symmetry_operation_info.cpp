@@ -7,6 +7,9 @@
 #include "symmetry_kit/rotation_matrix.hpp"
 
 #include <stdexcept>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
     boost::rational<unsigned> farey(double x, unsigned n = 16)
@@ -62,17 +65,17 @@ namespace {
         }
     }
 
-    arma::vec axis_direction(const arma::mat& R)
+    Eigen::VectorXd axis_direction(const Eigen::MatrixXd& R)
     {
-        const double d = arma::det(R);
-        arma::cx_vec eigen_values;
-        arma::cx_mat eigen_vectors;
-        arma::eig_gen(eigen_values, eigen_vectors, R);
+        const double d = R.determinant();
+        Eigen::VectorXcd eigen_values;
+        Eigen::MatrixXcd eigen_vectors;
+        la::eig_gen(eigen_values, eigen_vectors, R);
 
-        for (unsigned i = 0; i < eigen_values.n_rows; ++i)
+        for (unsigned i = 0; i < eigen_values.rows(); ++i)
             if (std::abs(eigen_values(i).real() - d) < 1e-3 &&
                 std::abs(eigen_values(i).imag()) < 1e-3)
-                return arma::real(eigen_vectors.col(i));
+                return eigen_vectors.col(i).real();
 
         throw std::runtime_error(
             "axis_direction: matrix has no eigenvalue equal to its determinant");
@@ -82,35 +85,35 @@ namespace {
 namespace niedoida {
     namespace symmetry {
 
-        SymmetryOperationInfo::SymmetryOperationInfo(const arma::mat& R) :
-            _is_proper(arma::det(R) > 0),
+        SymmetryOperationInfo::SymmetryOperationInfo(const Eigen::MatrixXd& R) :
+            _is_proper(R.determinant() > 0),
             _direction(axis_direction(R))
         {
-            const arma::vec3 x = {1, 0, 0};
-            const arma::vec3 y = {0, 1, 0};
-            const arma::vec3 z = {0, 0, 1};
+            const Eigen::Vector3d x{{1, 0, 0}};
+            const Eigen::Vector3d y{{0, 1, 0}};
+            const Eigen::Vector3d z{{0, 0, 1}};
 
-            if (arma::norm(R - arma::eye<arma::mat>(3, 3), "inf") < 1e-3) {
+            if (la::norm_inf(R - Eigen::MatrixXd::Identity(3, 3)) < 1e-3) {
                 _direction = z;
                 _fold = boost::rational<unsigned>(1, 1);
                 _label = "C1";
-            } else if (arma::norm(R + arma::eye<arma::mat>(3, 3), "inf") <
+            } else if (la::norm_inf(R + Eigen::MatrixXd::Identity(3, 3)) <
                        1e-3) {
                 _direction = z;
                 _fold = boost::rational<unsigned>(1, 2);
                 _label = "i";
             } else {
                 const unsigned f = _is_proper
-                                       ? proper_axis_fold(arma::trace(R))
-                                       : improper_axis_fold(arma::trace(R));
+                                       ? proper_axis_fold(R.trace())
+                                       : improper_axis_fold(R.trace());
                 if (f > 1) {
-                    const arma::mat A = rotation_matrix((_is_proper ? 1 : -1) *
+                    const Eigen::MatrixXd A = rotation_matrix((_is_proper ? 1 : -1) *
                                                             static_cast<int>(f),
                                                         _direction);
-                    arma::mat B = A;
+                    Eigen::MatrixXd B = A;
 
                     for (unsigned i = 1; i < 2 * f; ++i) {
-                        if (arma::norm(R - B, "inf") < 1e-3) {
+                        if (la::norm_inf(R - B) < 1e-3) {
                             _fold = boost::rational<unsigned>(i, f);
                             break;
                         }
@@ -125,20 +128,20 @@ namespace niedoida {
                     _label += '^' + std::to_string(_fold.numerator());
 
                 if (!_is_proper && _fold.denominator() == 1) {
-                    if (arma::norm(arma::cross(_direction, z)) < 1e-3)
+                    if (la::norm2(la::cross(_direction, z)) < 1e-3)
                         _label += "h";
-                    else if (arma::norm(arma::cross(_direction, x)) < 1e-3)
+                    else if (la::norm2(la::cross(_direction, x)) < 1e-3)
                         _label += "vyz";
-                    else if (arma::norm(arma::cross(_direction, y)) < 1e-3)
+                    else if (la::norm2(la::cross(_direction, y)) < 1e-3)
                         _label += "vxz";
-                    else if (std::abs(arma::dot(_direction, z)) < 1e-3)
+                    else if (std::abs(_direction.cwiseProduct(z).sum()) < 1e-3)
                         _label += 'd';
                 } else {
-                    if (std::abs(arma::dot(_direction, x) - 1) < 1e-3)
+                    if (std::abs(_direction.cwiseProduct(x).sum() - 1) < 1e-3)
                         _label += "x";
-                    else if (std::abs(arma::dot(_direction, y) - 1) < 1e-3)
+                    else if (std::abs(_direction.cwiseProduct(y).sum() - 1) < 1e-3)
                         _label += "y";
-                    else if (std::abs(arma::dot(_direction, z) - 1) < 1e-3)
+                    else if (std::abs(_direction.cwiseProduct(z).sum() - 1) < 1e-3)
                         _label += "z";
                 }
             }

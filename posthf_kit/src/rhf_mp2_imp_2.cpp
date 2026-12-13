@@ -8,6 +8,9 @@
 #include "posthf_kit/canonical_mp2.hpp"
 
 #include <cstring>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -18,8 +21,8 @@ namespace niedoida {
             std::shared_ptr<
                 const niedoida::core::TwoElectronIntegralEngineFactory>
                 two_e_ie_factory,
-            const arma::vec& e,
-            const arma::mat& C,
+            const Eigen::VectorXd& e,
+            const Eigen::MatrixXd& C,
             unsigned long memory_pool,
             unsigned no_frozen,
             unsigned no_deleted,
@@ -30,7 +33,7 @@ namespace niedoida {
             m_system(system),
             m_bs_info(system->basis_set),
             m_e(e),
-            m_n(C.n_rows),
+            m_n(C.rows()),
             m_no_frozen(no_frozen),
             m_no_deleted(no_deleted),
             m_memory_pool(memory_pool),
@@ -53,11 +56,11 @@ namespace niedoida {
                 for (unsigned j = 0; j <= i; ++j)
                     m_pairs.push_back(std::make_pair(i, j));
 
-            m_C_occ.resize(m_n, m_no_occ);
+            la::resize(m_C_occ, m_n, m_no_occ);
             for (unsigned i = 0; i < m_n; ++i)
                 for (unsigned j = 0; j < m_no_occ; ++j)
                     m_C_occ(i, j) = C(i, j + m_no_frozen);
-            m_C_virt.resize(m_n, m_no_virt);
+            la::resize(m_C_virt, m_n, m_no_virt);
             for (unsigned i = 0; i < m_n; ++i)
                 for (unsigned j = 0; j < m_no_virt; ++j)
                     m_C_virt(i, j) = C(i, j + m_no_occ + m_no_frozen);
@@ -75,12 +78,12 @@ namespace niedoida {
             const unsigned max_no_ijs = determine_passes();
             m_trans_pool.reset(new double[m_no_virt * m_n * max_no_ijs]);
 
-            m_TT_3.resize(m_no_virt, m_n);
-            m_TT_4.resize(m_no_virt, m_no_virt);
-            m_C_sprs.resize(m_bs_info.m_no_shells);
-            m_C_prs.resize(m_n);
-            m_C_occ_pr.resize(m_n);
-            m_C_virt_pr.resize(m_n);
+            la::resize(m_TT_3, m_no_virt, m_n);
+            la::resize(m_TT_4, m_no_virt, m_no_virt);
+            la::resize(m_C_sprs, m_bs_info.m_no_shells);
+            la::resize(m_C_prs, m_n);
+            la::resize(m_C_occ_pr, m_n);
+            la::resize(m_C_virt_pr, m_n);
             m_e2 = 0;
 
             const unsigned no_pairs = m_sspg.shell_pairs().size();
@@ -324,12 +327,12 @@ namespace niedoida {
             m_T_1.resize(
                 boost::extents[m_bs_info.m_max_shell_size]
                               [m_bs_info.m_max_shell_size][m_n][i_range]);
-            m_TT_2.resize(m_no_virt, i_range);
+            la::resize(m_TT_2, m_no_virt, i_range);
 
-            arma::mat TT_1(m_n, i_range);
+            Eigen::MatrixXd TT_1 = Eigen::MatrixXd::Zero(m_n, i_range);
 
-            arma::mat m_C_occ_T = m_C_occ.t();
-            arma::mat m_C_virt_T = m_C_virt.t();
+            Eigen::MatrixXd m_C_occ_T = m_C_occ.transpose();
+            Eigen::MatrixXd m_C_virt_T = m_C_virt.transpose();
 
             for (;;) {
                 {
@@ -564,10 +567,10 @@ namespace niedoida {
             const unsigned no_virt,
             const unsigned n,
             double* T_3,
-            arma::vec& e,
+            Eigen::VectorXd& e,
             const unsigned no_occ,
             const unsigned no_frozen,
-            arma::mat& C_virt) :
+            Eigen::MatrixXd& C_virt) :
             m_no_ijs(no_ijs),
             m_dc(dc),
             m_first(first),
@@ -583,8 +586,8 @@ namespace niedoida {
             m_C_virt(C_virt)
         {
             m_e2 = 0;
-            m_TT_3.resize(m_no_virt, m_n);
-            m_TT_4.resize(m_no_virt, m_no_virt);
+            la::resize(m_TT_3, m_no_virt, m_n);
+            la::resize(m_TT_4, m_no_virt, m_no_virt);
         }
 
         RHF_MP2_IMP_2::WorkHorse_13::WorkHorse_13(
@@ -600,16 +603,16 @@ namespace niedoida {
             const niedoida::core::BasisSetInfo& bs_info,
             const niedoida::core::SchwartzEstimator& schwartz,
             const double int_tresh,
-            const arma::vec& C_sprs,
+            const Eigen::VectorXd& C_sprs,
             std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> q_2ei,
             niedoida::core::IntegralCache& cache,
             std::mutex& cache_mutex,
             std::mutex* T3_mutex,
-            const arma::vec& C_occ_pr,
-            const arma::vec& C_prs,
-            const arma::vec& C_virt_pr,
-            const arma::mat& C_occ,
-            const arma::mat& C_virt,
+            const Eigen::VectorXd& C_occ_pr,
+            const Eigen::VectorXd& C_prs,
+            const Eigen::VectorXd& C_virt_pr,
+            const Eigen::MatrixXd& C_occ,
+            const Eigen::MatrixXd& C_virt,
             double* T_3,
             const unsigned no_virt,
             Batch& batch,

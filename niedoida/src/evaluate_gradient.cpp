@@ -9,6 +9,9 @@
 #include "td_kit/cis.hpp"
 #include "td_kit/cis_gradient.hpp"
 #include "td_kit/tdks_tda.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -32,7 +35,7 @@ namespace niedoida {
             new_system->symmetry_info->finite_symmetry_group();
         const std::vector<std::vector<unsigned>>& fsg_perm_rep =
             new_system->symmetry_info->perm_rep();
-        const std::vector<arma::mat>& fsg_cart_rep = fsg.elements();
+        const std::vector<Eigen::MatrixXd>& fsg_cart_rep = fsg.elements();
 
         // update
         std::shared_ptr<core::TotalEFieldPotentialFactory> ef_potential_factory(
@@ -66,33 +69,33 @@ namespace niedoida {
             ef_energy_factory->make(new_system);
 
         new_system->external_potential_matrix.reset(
-            new arma::mat(ef_potential->potential_matrix()));
+            new Eigen::MatrixXd(ef_potential->potential_matrix()));
         new_system->efield_energy.reset(new double(ef_energy->energy()));
         new_system->basis_set.overlap_matrix.reset(
-            new arma::mat(one_e_ie->overlap_matrix()));
+            new Eigen::MatrixXd(one_e_ie->overlap_matrix()));
         new_system->basis_set.kinetic_matrix.reset(
-            new arma::mat(one_e_ie->kinetic_matrix()));
+            new Eigen::MatrixXd(one_e_ie->kinetic_matrix()));
 
         const double threshold = 0;
 
-        arma::mat fS(one_e_ie->overlap_matrix());
+        Eigen::MatrixXd fS(one_e_ie->overlap_matrix());
 
-        const std::size_t n = fS.n_rows;
-        arma::vec lambda(n);
-        arma::mat beta;
-        arma::eig_sym(lambda, beta, fS);
+        const std::size_t n = fS.rows();
+        Eigen::VectorXd lambda = Eigen::VectorXd::Zero(n);
+        Eigen::MatrixXd beta;
+        la::eig_sym(lambda, beta, fS);
         fS = beta;
 
         std::size_t granica = 0;
         while (lambda(granica) < threshold && granica < n - 1)
             granica++;
 
-        fS = fS.cols(granica, n - 1);
+        fS = fS.middleCols(granica, (n - 1) - granica + 1).eval();
 
         for (std::size_t i = 0; i < n - granica; i++)
             fS.col(i) /= std::sqrt(lambda(i + granica));
 
-        new_system->basis_set.the_basis.reset(new arma::mat(fS));
+        new_system->basis_set.the_basis.reset(new Eigen::MatrixXd(fS));
 
         new_system->basis_set.schwartz_estimator.reset(
             new core::SchwartzEstimator(
@@ -110,8 +113,8 @@ namespace niedoida {
         // print_coords(*new_system);
 
         double Ee = 0;
-        arma::mat P_alpha = scf0->density_matrix(core::SPIN_ALPHA);
-        arma::mat P_beta = scf0->density_matrix(core::SPIN_BETA);
+        Eigen::MatrixXd P_alpha = scf0->density_matrix(core::SPIN_ALPHA);
+        Eigen::MatrixXd P_beta = scf0->density_matrix(core::SPIN_BETA);
 
         for (unsigned i = 0;
              !scf0->is_converged() && i < ctx->max_no_scf_iterations;
@@ -121,18 +124,18 @@ namespace niedoida {
             const double dE = scf0->electronic_energy() - Ee;
             Ee = scf0->electronic_energy();
 
-            const arma::mat dP_alpha =
+            const Eigen::MatrixXd dP_alpha =
                 P_alpha - scf0->density_matrix(core::SPIN_ALPHA);
-            const arma::mat dP_beta =
+            const Eigen::MatrixXd dP_beta =
                 P_beta - scf0->density_matrix(core::SPIN_BETA);
 
             P_alpha = scf0->density_matrix(core::SPIN_ALPHA);
             P_beta = scf0->density_matrix(core::SPIN_BETA);
 
             const double norm_1_P =
-                std::max(arma::norm(dP_alpha, 1), arma::norm(dP_beta, 1));
-            const double norm_f_P = std::max(arma::norm(dP_alpha, "fro"),
-                                             arma::norm(dP_beta, "fro"));
+                std::max(la::norm1(dP_alpha), la::norm1(dP_beta));
+            const double norm_f_P = std::max(dP_alpha.norm(),
+                                             dP_beta.norm());
 
             io::Log::instance().write(niedoida::io::Logger::NORMAL, "E", Ee);
             io::Log::instance().write(niedoida::io::Logger::NORMAL, "dE", dE);
@@ -160,7 +163,7 @@ namespace niedoida {
 
         *energy = new_Ee + new_Enn;
 
-        arma::mat full_coeffs;
+        Eigen::MatrixXd full_coeffs;
         if (ctx->gType == TimeDependent) {
             const unsigned no_frozen = ctx->gData->no_frozen;
             const unsigned no_deleted = ctx->gData->no_deleted;
@@ -212,11 +215,11 @@ namespace niedoida {
             }
 
             full_coeffs = rtd->coefficients(true);
-            arma::vec full_energies = rtd->energies(true);
+            Eigen::VectorXd full_energies = rtd->energies(true);
 
-            std::vector<arma::mat> full_coeffs_v = td::transform_ci_coeffs(
+            std::vector<Eigen::MatrixXd> full_coeffs_v = td::transform_ci_coeffs(
                 full_coeffs, no_occ, no_virt, no_frozen, no_deleted);
-            if (ctx->gData->last_coeffs.n_rows == 0) {
+            if (ctx->gData->last_coeffs.rows() == 0) {
                 ctx->gData->last_coeffs =
                     full_coeffs_v[ctx->gData->state_of_interest];
             } else {
@@ -224,8 +227,9 @@ namespace niedoida {
                 int actual_state_ind = -1;
                 for (std::size_t state_it = 0; state_it < full_coeffs_v.size();
                      state_it++) {
-                    double prod = fabs(arma::accu(full_coeffs_v[state_it] %
-                                                  (ctx->gData->last_coeffs)));
+                    double prod = fabs(full_coeffs_v[state_it]
+                                         .cwiseProduct(ctx->gData->last_coeffs)
+                                         .sum());
                     if (prod > max_prod) {
                         max_prod = prod;
                         actual_state_ind = state_it;
@@ -259,7 +263,7 @@ namespace niedoida {
         }
 
         const std::size_t no_unique_atoms = unique_atoms.size();
-        arma::mat unique_atoms_gradient;
+        Eigen::MatrixXd unique_atoms_gradient;
         if (ctx->gType == TimeDependent) {
             const unsigned no_frozen = ctx->gData->no_frozen;
             const unsigned no_deleted = ctx->gData->no_deleted;
@@ -306,14 +310,14 @@ namespace niedoida {
                                      unique_atoms);
         }
 
-        arma::mat all_atoms_gradient(no_atoms, 3);
+        Eigen::MatrixXd all_atoms_gradient = Eigen::MatrixXd::Zero(no_atoms, 3);
 
         done = std::vector<bool>(no_atoms, false);
 
         for (std::size_t i = 0; i < no_unique_atoms; ++i) {
             const std::size_t a = unique_atoms[i];
 
-            const arma::rowvec de = unique_atoms_gradient.row(i);
+            const Eigen::RowVectorXd de = unique_atoms_gradient.row(i);
 
             all_atoms_gradient.row(a) = de;
 
@@ -322,36 +326,36 @@ namespace niedoida {
             for (std::size_t e = 0; e < fsg_cart_rep.size(); ++e) {
 
                 const std::vector<unsigned>& pr = fsg_perm_rep[e];
-                const arma::mat& cr = fsg_cart_rep[e];
+                const Eigen::MatrixXd& cr = fsg_cart_rep[e];
 
                 const unsigned b = pr[a];
 
                 if (done[b])
                     continue;
 
-                arma::mat CR(3, 3);
+                Eigen::MatrixXd CR = Eigen::MatrixXd::Zero(3, 3);
 
                 for (int i = 0; i < 3; ++i)
                     for (int j = 0; j < 3; ++j)
                         CR(i, j) = cr(i, j);
 
-                all_atoms_gradient.row(b) = trans(CR * trans(de));
+                all_atoms_gradient.row(b) = (CR * de.transpose()).transpose();
 
                 done[b] = true;
             }
         }
 
         // transform gradient to input coordinates
-        arma::mat A(3, 3);
+        Eigen::MatrixXd A = Eigen::MatrixXd::Zero(3, 3);
 
         for (int i = 0; i < 3; ++i)
             for (int j = 0; j < 3; ++j)
                 A(i, j) =
                     new_system->symmetry_info->rotation_to_std_frame()(i, j);
 
-        A = inv(A);
+        A = A.inverse();
 
-        all_atoms_gradient = arma::trans(A * arma::trans(all_atoms_gradient));
+        all_atoms_gradient = (A * all_atoms_gradient.transpose()).transpose();
 
         for (std::size_t a = 0; a < no_atoms; ++a)
             for (int k = 0; k < 3; ++k)

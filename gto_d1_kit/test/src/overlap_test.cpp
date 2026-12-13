@@ -4,7 +4,10 @@
 
 #include <boost/test/unit_test.hpp>
 #include "gto_d1_kit/gto_d1.hpp"
-#include <armadillo>
+#include <Eigen/Dense>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 using namespace boost::unit_test; 
 
@@ -18,23 +21,23 @@ const double yAB = 2.3;
 const double zAB = 1.6;
 
 #define CHECK_GRADIENT(grad, ref_grad)                                       \
-    for (unsigned i = 0; i < grad.n_rows; ++i)                               \
-        for (unsigned j = 0; j < grad.n_cols; ++j)                           \
+    for (unsigned i = 0; i < grad.dimension(0); ++i)                               \
+        for (unsigned j = 0; j < grad.dimension(1); ++j)                           \
             for (int k = 0; k < 3; ++k)                                      \
                 BOOST_CHECK_CLOSE(grad(i, j, k), ref_grad(i, j, k), 1e-5)
 
 #define GENERATE_TEST_CASE(m, n, d)                                          \
-    arma::cube grad(2 * m + 1, 2 * n + 1, 3, arma::fill::zeros);             \
-    arma::cube ref_grad(2 * m + 1, 2 * n + 1, 3, arma::fill::zeros);         \
+    la::Tensor3 grad = la::zeros(2 * m + 1, 2 * n + 1, 3);             \
+    la::Tensor3 ref_grad = la::zeros(2 * m + 1, 2 * n + 1, 3);         \
     unsigned index = 0;                                                      \
             for(unsigned k = 0; k < 3; ++k)                            \
                 for(unsigned j = 0; j < 2 * n + 1; ++j)                \
                     for(unsigned i = 0; i < 2 * m + 1; ++i, ++index)            \
                 ref_grad(i, j, k) = d[index];                                \
     overlap_gradient_##m##n(ae, be, cc, xAB, yAB, zAB,                       \
-                            grad.slice(0).begin(),                           \
-                            grad.slice(1).begin(),                           \
-                            grad.slice(2).begin(),                           \
+                            la::slice(grad, 0).data(),                           \
+                            la::slice(grad, 1).data(),                           \
+                            la::slice(grad, 2).data(),                           \
                             2 * n + 1, 0, 0);                                \
     CHECK_GRADIENT(grad, ref_grad)
 

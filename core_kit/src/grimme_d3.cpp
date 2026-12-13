@@ -41090,7 +41090,7 @@ namespace niedoida {
                 8.8584,  8.0125,  29.8135, 26.3157, 19.1885, 15.8542, 16.1305,
                 15.6161, 15.1226, 16.1576};
 
-            static arma::mat r0ab(NO_ELEMENTS, NO_ELEMENTS);
+            static Eigen::MatrixXd r0ab = Eigen::MatrixXd::Zero(NO_ELEMENTS, NO_ELEMENTS);
             static double C6[NO_ELEMENTS][NO_ELEMENTS][MAX_COORD_NUMBER]
                             [MAX_COORD_NUMBER][3];
             static unsigned no_C6_entries[NO_ELEMENTS];
@@ -41152,11 +41152,11 @@ namespace niedoida {
             } _init;
 
             std::vector<double>
-            coordination_numbers(const arma::mat& coords,
+            coordination_numbers(const Eigen::MatrixXd& coords,
                                  const std::vector<unsigned>& z,
                                  const double k)
             {
-                const std::size_t no_atoms = coords.n_rows;
+                const std::size_t no_atoms = coords.rows();
                 std::vector<double> cn(no_atoms, 0);
 
                 for (std::size_t a = 0; a < no_atoms; ++a) {
@@ -41212,7 +41212,7 @@ namespace niedoida {
             }
         }
 
-        double grimme_d3(const arma::mat& coords,
+        double grimme_d3(const Eigen::MatrixXd& coords,
                          const std::vector<unsigned> z,
                          double rs6,
                          double rs8,
@@ -41224,7 +41224,7 @@ namespace niedoida {
         {
             const std::vector<double> cn = coordination_numbers(coords, z, 16);
 
-            const std::size_t no_atoms = coords.n_rows;
+            const std::size_t no_atoms = coords.rows();
 
             double e6 = 0;
             double e8 = 0;
@@ -41276,7 +41276,7 @@ namespace niedoida {
 
             std::vector<unsigned> present(94, 0);
 
-            arma::mat coords(no_atoms, 3);
+            Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(no_atoms, 3);
             std::vector<unsigned> z(no_atoms);
 
             for (std::size_t a = 0; a < no_atoms; ++a) {

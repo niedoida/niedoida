@@ -6,7 +6,7 @@
 #define CPHF_HESSIAN_HPP
 
 #include<vector>
-#include<armadillo>
+#include <Eigen/Core>
 #include<cphf_kit/cphf_linear_response.hpp>
 
 namespace niedoida {
@@ -32,12 +32,12 @@ namespace niedoida {
     class CPHF_Hessian{
     private:
       CPHF_linearResponse& cphf_linearResponse;
-      std::vector< arma::mat > calculated_U_matrices; // used by calc_u_matrixes and get_U;
+      std::vector< Eigen::MatrixXd > calculated_U_matrices; // used by calc_u_matrixes and get_U;
     public:
       CPHF_Hessian(CPHF_linearResponse& );
-      arma::mat calculate_CPHF_Hessian_given_DDE(const std::vector<std::pair<arma::mat,arma::mat>> & collectionOf_DDE_over_DxDkappa);  
-      void calc_u_matrices(const std::vector<std::pair<arma::mat,arma::mat>> & collectionOf_DDE_over_DxDkappa);
-      std::vector< arma::mat > get_U();
+      Eigen::MatrixXd calculate_CPHF_Hessian_given_DDE(const std::vector<std::pair<Eigen::MatrixXd,Eigen::MatrixXd>> & collectionOf_DDE_over_DxDkappa);
+      void calc_u_matrices(const std::vector<std::pair<Eigen::MatrixXd,Eigen::MatrixXd>> & collectionOf_DDE_over_DxDkappa);
+      std::vector< Eigen::MatrixXd > get_U();
     };
   }
 }

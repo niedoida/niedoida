@@ -26,8 +26,8 @@ namespace niedoida {
             RHF_LT_CD_DF_MP2(
                 std::shared_ptr<const System> system,
                 std::shared_ptr<const PostHFQuasiTwoElectronIntegralEngineFactory> quasi_two_e_ie_factory,
-                const arma::mat& P,
-                const arma::mat& F,
+                const Eigen::MatrixXd& P,
+                const Eigen::MatrixXd& F,
                 unsigned long memory_pool,
                 const Quadrature& quadrature,
                 const double threshold,
@@ -50,8 +50,8 @@ namespace niedoida {
             unsigned m_n_posthf_aux;
             unsigned m_n_posthf_aux_shells;
             CholeskyLocalization m_cl;
-            arma::mat m_P;
-            arma::mat m_F;
+            Eigen::MatrixXd m_P;
+            Eigen::MatrixXd m_F;
 
             unsigned m_max_no_pair_requests;
             std::vector<QuasiTwoElectronIntegralEngine::PairRequest> m_pair_requests;
@@ -62,16 +62,16 @@ namespace niedoida {
             unsigned m_no_occ;
             unsigned m_no_virt;
 
-            arma::mat m_J;
-            arma::vec m_max_J_shells;
-            arma::vec m_max_W_shells;
-            arma::vec m_max_W;
-            arma::mat m_W;
-            arma::mat m_L;
+            Eigen::MatrixXd m_J;
+            Eigen::VectorXd m_max_J_shells;
+            Eigen::VectorXd m_max_W_shells;
+            Eigen::VectorXd m_max_W;
+            Eigen::MatrixXd m_W;
+            Eigen::MatrixXd m_L;
             std::vector<std::pair<unsigned, unsigned> > m_significant_B_pairs;
-            arma::mat m_B;
+            Eigen::MatrixXd m_B;
             std::vector<unsigned long> m_B_offset;
-            arma::vec m_B_max;
+            Eigen::VectorXd m_B_max;
 
             void calc_J();
             void set_max_J_shells();

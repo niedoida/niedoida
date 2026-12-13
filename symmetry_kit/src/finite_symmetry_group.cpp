@@ -12,24 +12,27 @@
 #include <cassert>
 #include <list>
 #include <set>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
 
     class matrix_approx_eq {
-        arma::mat m_x;
+        Eigen::MatrixXd m_x;
         double m_eps;
 
     public:
-        matrix_approx_eq(const arma::mat& x, double eps) : m_x(x), m_eps(eps) {}
+        matrix_approx_eq(const Eigen::MatrixXd& x, double eps) : m_x(x), m_eps(eps) {}
 
-        bool operator()(const arma::mat& x) const
+        bool operator()(const Eigen::MatrixXd& x) const
         {
-            assert(m_x.n_rows == x.n_rows && m_x.n_cols == x.n_cols);
-            return arma::approx_equal(x, m_x, "absdiff", m_eps);
+            assert(m_x.rows() == x.rows() && m_x.cols() == x.cols());
+            return x.size() == 0 || (x - m_x).cwiseAbs().maxCoeff() <= m_eps;
         }
     };
 
-    typedef std::vector<arma::mat> Elements;
+    typedef std::vector<Eigen::MatrixXd> Elements;
 
     Elements generate(const Elements& generators)
     {
@@ -37,7 +40,7 @@ namespace {
 
         Elements elements;
         // Add identity as first element
-        elements.push_back(arma::mat(3, 3, arma::fill::eye));
+        elements.push_back(Eigen::MatrixXd::Identity(3, 3));
         // For starters use the generators as elements. Do not assume
         // the generators are all distinct - it's easy to build
         // generator set containing duplicate elements.
@@ -61,7 +64,7 @@ namespace {
                 for (Elements::const_iterator j = elements.begin();
                      j != elements.end();
                      ++j) {
-                    const arma::mat e = (*i) * (*j);
+                    const Eigen::MatrixXd e = (*i) * (*j);
 
                     if (find_if(elements.begin(),
                                 elements.end(),
@@ -84,11 +87,11 @@ namespace {
         return elements;
     }
 
-    arma::umat cayley_table(const Elements& elements)
+    Eigen::Matrix<std::size_t, Eigen::Dynamic, Eigen::Dynamic> cayley_table(const Elements& elements)
     {
         const unsigned size = elements.size();
 
-        arma::umat ct(size, size);
+        Eigen::Matrix<std::size_t, Eigen::Dynamic, Eigen::Dynamic> ct(size, size);
 
         for (unsigned row = 0; row < size; ++row)
             for (unsigned col = 0; col < size; ++col) {
@@ -104,11 +107,11 @@ namespace {
         return ct;
     }
 
-    arma::uvec elements_order(const arma::umat& cayley_table)
+    Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> elements_order(const Eigen::Matrix<std::size_t, Eigen::Dynamic, Eigen::Dynamic>& cayley_table)
     {
-        const unsigned size = cayley_table.n_cols;
+        const unsigned size = cayley_table.cols();
 
-        arma::uvec orders(size);
+        Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> orders(size);
 
         for (unsigned i = 0; i < size; ++i) {
             unsigned order = 1;
@@ -128,11 +131,11 @@ namespace {
     }
 
     std::vector<std::vector<unsigned>>
-    determine_conj_classes(const arma::umat& cayley_table)
+    determine_conj_classes(const Eigen::Matrix<std::size_t, Eigen::Dynamic, Eigen::Dynamic>& cayley_table)
     {
         std::vector<std::vector<unsigned>> conj_classes;
 
-        const unsigned group_order = cayley_table.n_rows;
+        const unsigned group_order = cayley_table.rows();
         std::vector<unsigned> Inv(group_order);
 
         for (unsigned i = 0; i < group_order; i++)
@@ -169,11 +172,11 @@ namespace {
         return conj_classes;
     }
 
-    void sort_and_clean_char_table(arma::cx_mat& char_table)
+    void sort_and_clean_char_table(Eigen::MatrixXcd& char_table)
     {
         const double eps = 1e-10;
-        char_table.each_col([eps](arma::cx_vec& chi) {
-            for (std::complex<double>& c : chi) {
+        for (Eigen::Index k = 0; k < char_table.cols(); ++k) {
+            for (std::complex<double>& c : char_table.col(k)) {
                 const double real = c.real();
                 const double imag = c.imag();
                 if (std::abs(real) < eps && std::abs(imag) < eps)
@@ -183,9 +186,9 @@ namespace {
                 else if (std::abs(imag) < eps)
                     c = std::complex<double>(real, 0.);
             }
-        });
+        }
 
-        const unsigned size = char_table.n_cols;
+        const unsigned size = char_table.cols();
         for (unsigned i = 0; i < size; i++) {
             double max = char_table(0, i).real();
             unsigned max_ind = i;
@@ -196,12 +199,12 @@ namespace {
                     max_ind = j;
                 }
             }
-            char_table.swap_cols(i, max_ind);
+            char_table.col(i).swap(char_table.col(max_ind));
         }
     }
     // funkcja ta buduje macierze (M_R)_{ST} o elementach c_{RST}
 
-    arma::cube build_ms(const arma::umat& cayley_table,
+    la::Tensor3 build_ms(const Eigen::Matrix<std::size_t, Eigen::Dynamic, Eigen::Dynamic>& cayley_table,
                         const std::vector<std::vector<unsigned>>& conj_classes)
     {
         const unsigned no_cc = conj_classes.size();
@@ -209,7 +212,7 @@ namespace {
         for (const std::vector<unsigned>& ConjClas : conj_classes)
             cc_sizes.push_back(ConjClas.size());
 
-        arma::cube Ms(no_cc, no_cc, no_cc, arma::fill::zeros);
+        la::Tensor3 Ms = la::zeros(no_cc, no_cc, no_cc);
 
         for (unsigned R = 0; R < no_cc; R++)
             for (unsigned S = 0; S < no_cc; S++)
@@ -230,13 +233,13 @@ namespace {
         return Ms;
     }
 
-    arma::cx_mat
-    build_char_table(const arma::umat& cayley_table,
+    Eigen::MatrixXcd
+    build_char_table(const Eigen::Matrix<std::size_t, Eigen::Dynamic, Eigen::Dynamic>& cayley_table,
                      const std::vector<std::vector<unsigned>>& conj_classes)
     {
         // Argumenty funkcji:
         //
-        // arma::mat& cayley_table to tabela mnozenia w grupie;
+        // Eigen::MatrixXd& cayley_table to tabela mnozenia w grupie;
         // Konwencje:
         // lewy indeks(indeks wiersza)  odpowiada elementowi stojącemu po
         // lewej  stronie znaku dzialania grupowego. prawy indeks(indeks
@@ -251,16 +254,16 @@ namespace {
 
         // pomocnicza wielkosci: rzad grupy, liosc klas sprzezonosci oraz
         // ilosci elelentow w kolejnych klasach sprzezonosci
-        const unsigned group_order = cayley_table.n_rows;
+        const unsigned group_order = cayley_table.rows();
         std::vector<unsigned> cc_sizes;
         for (const std::vector<unsigned>& cc : conj_classes)
             cc_sizes.push_back(cc.size());
 
         // budujemy macierze M wystepujace w algorytmie Burnsidea i
         // (wspolnie) je diagonalizujemy
-        const arma::cube Ms = build_ms(cayley_table, conj_classes);
+        const la::Tensor3 Ms = build_ms(cayley_table, conj_classes);
 
-        arma::cx_cube cxMs(Ms, arma::zeros<arma::cube>(arma::size(Ms)));
+        const la::CxTensor3 cxMs = Ms.cast<std::complex<double>>();
 
         // Analizyjemy wspolne wektory wlasne i wyciagamy z nich informacje o
         // charakterach (jeden wektro wlasny - jeden wiersz w tab charakterow)
@@ -270,9 +273,10 @@ namespace {
         // analizyjemy wspolne wektory wlasne i wyciagamy z nich informacje
         // o charakterach (jeden wektor wlasny - jeden wiersz w tab
         // charakterow)
-        arma::cx_mat Chis;
-        dec.get_basis().each_col(
-            [&Chis, &cc_sizes, &group_order](arma::cx_vec Chi) {
+        Eigen::MatrixXcd Chis;
+        const Eigen::MatrixXcd basis = dec.get_basis();
+        for (Eigen::Index k = 0; k < basis.cols(); ++k) {
+                Eigen::VectorXcd Chi = basis.col(k);
                 // najpierw z wektora bazowego robimy wektor, ktory bedzie
                 // proporcjonalny do wiersza w tab charakterow
                 for (unsigned i = 0; i < cc_sizes.size(); ++i)
@@ -282,29 +286,29 @@ namespace {
                 for (unsigned i = 0; i < cc_sizes.size(); ++i)
                     norm += (cc_sizes[i]) * real(conj(Chi(i)) * Chi(i));
                 Chi /= std::sqrt(norm / group_order);
-                const arma::cx_double z = Chi(0) / std::abs(Chi(0));
+                const std::complex<double> z = Chi(0) / std::abs(Chi(0));
                 Chi /= z;
-                Chis = arma::join_rows(Chis, Chi);
-            });
+                Chis = la::join_rows(Chis, Chi);
+        }
 
         sort_and_clean_char_table(Chis);
 
-        return Chis.t();
+        return Chis.adjoint();
     }
 
-    arma::mat build_real_character_table(const arma::cx_mat ct)
+    Eigen::MatrixXd build_real_character_table(const Eigen::MatrixXcd ct)
     {
-        arma::mat rct;
+        Eigen::MatrixXd rct;
 
         // simply pass real characters, collect pairs of conjugate complex
         // characters
-        for (std::size_t i = 0; i < ct.n_rows; ++i) {
-            if (norm(imag(ct.row(i))) < 1e-10)
-                rct.insert_rows(rct.n_rows, real(ct.row(i)));
+        for (std::size_t i = 0; i < ct.rows(); ++i) {
+            if (ct.row(i).imag().norm() < 1e-10)
+                rct = la::join_cols(rct, ct.row(i).real());
             else
                 for (std::size_t j = 0; j < i; ++j)
-                    if (norm(imag(ct.row(i)) + imag(ct.row(j))) < 1e-10) {
-                        rct.insert_rows(rct.n_rows, 2 * real(ct.row(j)));
+                    if ((ct.row(i).imag() + ct.row(j).imag()).norm() < 1e-10) {
+                        rct = la::join_cols(rct, 2 * ct.row(j).real());
                         break;
                     }
         }
@@ -312,7 +316,7 @@ namespace {
         return rct;
     }
 
-    arma::mat sort_character_table(const arma::mat& character_table,
+    Eigen::MatrixXd sort_character_table(const Eigen::MatrixXd& character_table,
                                    unsigned ecc,
                                    unsigned pacc,
                                    std::optional<unsigned> icc,
@@ -320,19 +324,19 @@ namespace {
                                    std::optional<unsigned> shcc,
                                    std::optional<unsigned> svcc)
     {
-        std::vector<arma::rowvec> t(character_table.n_rows);
-        for (size_t i = 0; i < character_table.n_rows; ++i)
+        std::vector<Eigen::RowVectorXd> t(character_table.rows());
+        for (size_t i = 0; i < character_table.rows(); ++i)
             t[i] = character_table.row(i);
 
         std::sort(t.begin(),
                   t.end(),
                   [&ecc, &pacc, &icc, &shcc, &c2hcc, &svcc](
-                      const arma::rowvec& a, const arma::rowvec& b) -> bool {
+                      const Eigen::RowVectorXd& a, const Eigen::RowVectorXd& b) -> bool {
                       std::vector<unsigned> used_indices;
-                      arma::irowvec x(a.n_cols);
-                      arma::irowvec y(b.n_cols);
+                      Eigen::Matrix<long long, 1, Eigen::Dynamic> x(a.cols());
+                      Eigen::Matrix<long long, 1, Eigen::Dynamic> y(b.cols());
 
-                      for (unsigned i = 0; i < x.n_cols; ++i) {
+                      for (unsigned i = 0; i < x.cols(); ++i) {
                           x(i) = std::round(1000 * a(i));
                           y(i) = std::round(1000 * b(i));
                       }
@@ -407,7 +411,7 @@ namespace {
                       std::vector<unsigned> all_indices;
                       std::vector<unsigned> diff;
 
-                      for (unsigned i = 0; i < a.n_cols; ++i)
+                      for (unsigned i = 0; i < a.cols(); ++i)
                           all_indices.push_back(i);
 
                       std::set_difference(all_indices.begin(),
@@ -416,8 +420,8 @@ namespace {
                                           used_indices.end(),
                                           std::inserter(diff, diff.begin()));
 
-                      arma::irowvec x_sliced(diff.size());
-                      arma::irowvec y_sliced(diff.size());
+                      Eigen::Matrix<long long, 1, Eigen::Dynamic> x_sliced(diff.size());
+                      Eigen::Matrix<long long, 1, Eigen::Dynamic> y_sliced(diff.size());
 
                       for (unsigned i = 0; i < diff.size(); ++i) {
                           x_sliced(i) = x(diff[i]);
@@ -429,7 +433,7 @@ namespace {
                                                           y_sliced.end());
                   });
 
-        arma::mat A(character_table.n_rows, character_table.n_cols);
+        Eigen::MatrixXd A = Eigen::MatrixXd::Zero(character_table.rows(), character_table.cols());
         for (unsigned i = 0; i < t.size(); ++i)
             A.row(i) = t[i];
         return A;
@@ -488,11 +492,11 @@ namespace {
 namespace niedoida {
     namespace symmetry {
         FiniteSymmetryGroup::FiniteSymmetryGroup(
-            const std::vector<arma::mat>& generators) :
+            const std::vector<Eigen::MatrixXd>& generators) :
             _elements(generate(generators)),
             _cayley_table(cayley_table(_elements)),
             _abelian(
-                arma::all(arma::vectorise(_cayley_table == _cayley_table.t()))),
+                (_cayley_table.array() == _cayley_table.transpose().array()).all()),
             _conjugacy_classes(determine_conj_classes(_cayley_table)),
             _element_order(elements_order(_cayley_table)),
             _character_table(
@@ -520,9 +524,9 @@ namespace niedoida {
                 if (e.fold().numerator() > 1)
                     continue;
 
-                const arma::vec3 x = {1, 0, 0};
-                const arma::vec3 y = {0, 1, 0};
-                const arma::vec3 z = {0, 0, 1};
+                const Eigen::Vector3d x{{1, 0, 0}};
+                const Eigen::Vector3d y{{0, 1, 0}};
+                const Eigen::Vector3d z{{0, 0, 1}};
 
                 if (e.label().front() == 'C' && e.fold().denominator() == 1)
                     eidx = i;
@@ -530,31 +534,31 @@ namespace niedoida {
                     iidx = i;
                 else if (e.label().front() == 'C' &&
                          e.fold().denominator() == 2 &&
-                         std::abs(arma::dot(e.direction(), z)) < 1e-3)
+                         std::abs(e.direction().cwiseProduct(z).sum()) < 1e-3)
                     c2hidx = i;
                 else if (e.label().front() == 'S' &&
                          e.fold().denominator() == 1 &&
-                         arma::norm(arma::cross(e.direction(), z)) < 1e-3)
+                         la::norm2(la::cross(e.direction(), z)) < 1e-3)
                     shidx = i;
                 else if (e.label().front() == 'S' &&
                          e.fold().denominator() == 1 &&
-                         (arma::norm(arma::cross(e.direction(), x)) < 1e-3 ||
-                          arma::norm(arma::cross(e.direction(), y)) < 1e-3))
+                         (la::norm2(la::cross(e.direction(), x)) < 1e-3 ||
+                          la::norm2(la::cross(e.direction(), y)) < 1e-3))
                     svidx = i;
                 else if (e.label().front() == 'S' &&
                          e.fold().denominator() == 1 &&
-                         std::abs(arma::dot(e.direction(), z)) < 1e-3)
+                         std::abs(e.direction().cwiseProduct(z).sum()) < 1e-3)
                     sdidx = i;
 
                 if (e.label().front() == 'S' &&
-                    std::abs(arma::dot(e.direction(), z) - 1) < 1e-3 &&
+                    std::abs(e.direction().cwiseProduct(z).sum() - 1) < 1e-3 &&
                     e.fold().denominator() > piafold) {
                     piaidx = i;
                     piafold = e.fold().denominator();
                 }
 
                 if (e.label().front() == 'C' &&
-                    std::abs(arma::dot(e.direction(), z) - 1) < 1e-3 &&
+                    std::abs(e.direction().cwiseProduct(z).sum() - 1) < 1e-3 &&
                     e.fold().denominator() > ppafold) {
                     ppaidx = i;
                     ppafold = e.fold().denominator();
@@ -562,12 +566,12 @@ namespace niedoida {
 
                 if (e.label().front() == 'C' &&
                     e.fold().denominator() == 3 &&
-                    std::abs(arma::dot(e.direction(), z)) < 0.6)
+                    std::abs(e.direction().cwiseProduct(z).sum()) < 0.6)
                     cubic_c3idx = i;
 
                 if (e.label().front() == 'C' &&
                     e.fold().denominator() == 5 &&
-                    std::abs(arma::dot(e.direction(), z)) < 0.6)
+                    std::abs(e.direction().cwiseProduct(z).sum()) < 0.6)
                     cubic_c5idx = i;
             }
 
@@ -630,7 +634,7 @@ namespace niedoida {
             _real_character_table = sort_character_table(
                 _real_character_table, ecc, pacc, icc, shcc, c2hcc, svcc);
 
-            for (unsigned i = 0; i < _real_character_table.n_rows; ++i) {
+            for (unsigned i = 0; i < _real_character_table.rows(); ++i) {
                 switch (static_cast<int>(
                     std::round(_real_character_table(i, ecc)))) {
                 case 5:
@@ -691,12 +695,12 @@ namespace niedoida {
 
         unsigned FiniteSymmetryGroup::rank() const { return _elements.size(); }
 
-        const std::vector<arma::mat>& FiniteSymmetryGroup::elements() const
+        const std::vector<Eigen::MatrixXd>& FiniteSymmetryGroup::elements() const
         {
             return _elements;
         }
 
-        const arma::uvec& FiniteSymmetryGroup::element_order() const
+        const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& FiniteSymmetryGroup::element_order() const
         {
             return _element_order;
         }
@@ -709,17 +713,17 @@ namespace niedoida {
             return _conjugacy_classes;
         }
 
-        const arma::umat& FiniteSymmetryGroup::multiplication_table() const
+        const Eigen::Matrix<std::size_t, Eigen::Dynamic, Eigen::Dynamic>& FiniteSymmetryGroup::multiplication_table() const
         {
             return _cayley_table;
         }
 
-        const arma::cx_mat& FiniteSymmetryGroup::character_table() const
+        const Eigen::MatrixXcd& FiniteSymmetryGroup::character_table() const
         {
             return _character_table;
         }
 
-        const arma::mat& FiniteSymmetryGroup::real_character_table() const
+        const Eigen::MatrixXd& FiniteSymmetryGroup::real_character_table() const
         {
             return _real_character_table;
         }
@@ -730,11 +734,11 @@ namespace niedoida {
             return _real_character_labels;
         }
 
-        std::vector<arma::mat>
-        FiniteSymmetryGroup::_merge(const std::vector<arma::mat>& v1,
-                                    const std::vector<arma::mat>& v2)
+        std::vector<Eigen::MatrixXd>
+        FiniteSymmetryGroup::_merge(const std::vector<Eigen::MatrixXd>& v1,
+                                    const std::vector<Eigen::MatrixXd>& v2)
         {
-            std::vector<arma::mat> v(v1);
+            std::vector<Eigen::MatrixXd> v(v1);
             std::copy(v2.begin(), v2.end(), std::back_inserter(v));
             return v;
         }

@@ -5,8 +5,9 @@
 #ifndef ADAPTER_HPP
 #define ADAPTER_HPP
 
-#include<armadillo>
+#include <Eigen/Dense>
 #include<el_stat_prop_kit/direction_enum.hpp>
+#include "misc_kit/linear_algebra.hpp"
 
 
 namespace el_stat_prop {
@@ -29,31 +30,31 @@ namespace el_stat_prop {
      *          lifetimes of the created bits objects.
      *
      * Caveats: Convention for rotation_to_std_frame and translation_to_std_frame():
-     *                      coords_inpCrd = R.t() * coords_stdCrd + t
+     *                      coords_inpCrd = R.transpose() * coords_stdCrd + t
      *          where:
      *          SystemAdapterAbstractBase system& = ...
-     *          const arma::mat & R = system.rotation_to_std_frame();
-     *          const arma::vec & t = system.translation_to_std_frame();
+     *          const Eigen::MatrixXd & R = system.rotation_to_std_frame();
+     *          const Eigen::VectorXd & t = system.translation_to_std_frame();
      */
 
     class SystemAdapterAbstractBase {
     public:
         // Data: positions in physical-space:
         virtual unsigned n_atoms() const = 0;
-        virtual arma::vec3 atom_coords_std_frame(unsigned atom) const = 0;
+        virtual Eigen::Vector3d atom_coords_std_frame(unsigned atom) const = 0;
         // Data: basis and 1e-integrals:    
         virtual unsigned n_basis() const = 0;
-        virtual arma::span atomic_basis_span(unsigned atom) const = 0;
-        virtual arma::mat33 rotation_to_std_frame() const = 0;
-        virtual arma::vec3 translation_to_std_frame() const = 0;
-        virtual arma::mat overlap_matrix() const = 0;
-        virtual arma::mat sqrt_overlap_matrix() const = 0;
-        virtual arma::mat inv_sqrt_overlap_matrix() const = 0;
-        virtual arma::mat r_std_oritent_matrix(Direction) const = 0;
-        virtual arma::mat rr_std_oritent_matrix(Direction, Direction) const = 0;
+        virtual niedoida::la::Span atomic_basis_span(unsigned atom) const = 0;
+        virtual Eigen::Matrix3d rotation_to_std_frame() const = 0;
+        virtual Eigen::Vector3d translation_to_std_frame() const = 0;
+        virtual Eigen::MatrixXd overlap_matrix() const = 0;
+        virtual Eigen::MatrixXd sqrt_overlap_matrix() const = 0;
+        virtual Eigen::MatrixXd inv_sqrt_overlap_matrix() const = 0;
+        virtual Eigen::MatrixXd r_std_oritent_matrix(Direction) const = 0;
+        virtual Eigen::MatrixXd rr_std_oritent_matrix(Direction, Direction) const = 0;
         // Data: Charge distribution:        
         virtual double nuclei_charge(unsigned atom) const = 0;
-        virtual arma::mat density_operator(int spin) const = 0; // alpha = 0, beta = 1
+        virtual Eigen::MatrixXd density_operator(int spin) const = 0; // alpha = 0, beta = 1
         // Destructors:
         virtual ~SystemAdapterAbstractBase() = 0;
     };
@@ -78,18 +79,18 @@ namespace el_stat_prop {
     class SystemAdapterBase : public SystemAdapterAbstractBase {
     public:
         unsigned n_atoms() const override;
-        arma::vec3 atom_coords_std_frame(unsigned atom) const override;
+        Eigen::Vector3d atom_coords_std_frame(unsigned atom) const override;
         unsigned n_basis() const override;
-        arma::span atomic_basis_span(unsigned atom) const override;
-        arma::mat33 rotation_to_std_frame() const override;
-        arma::vec3 translation_to_std_frame() const override;
-        arma::mat overlap_matrix() const override;
-        arma::mat sqrt_overlap_matrix() const override;
-        arma::mat inv_sqrt_overlap_matrix() const override;
-        arma::mat r_std_oritent_matrix(Direction) const override;
-        arma::mat rr_std_oritent_matrix(Direction, Direction) const override;
+        niedoida::la::Span atomic_basis_span(unsigned atom) const override;
+        Eigen::Matrix3d rotation_to_std_frame() const override;
+        Eigen::Vector3d translation_to_std_frame() const override;
+        Eigen::MatrixXd overlap_matrix() const override;
+        Eigen::MatrixXd sqrt_overlap_matrix() const override;
+        Eigen::MatrixXd inv_sqrt_overlap_matrix() const override;
+        Eigen::MatrixXd r_std_oritent_matrix(Direction) const override;
+        Eigen::MatrixXd rr_std_oritent_matrix(Direction, Direction) const override;
         double nuclei_charge(unsigned atom) const override;
-        arma::mat density_operator(int spin) const override;
+        Eigen::MatrixXd density_operator(int spin) const override;
     };
 
 } // end of namespace el_stat_prop

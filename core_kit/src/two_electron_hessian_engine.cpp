@@ -17,11 +17,11 @@ namespace niedoida {
 
         OS1TwoElectronD2IntegralEngine::OS1TwoElectronD2IntegralEngine(
             std::shared_ptr<const System> system) :
-            _r(arma::zeros<arma::mat>(system->atoms.size(), 3))
+            _r(Eigen::MatrixXd::Zero(system->atoms.size(), 3))
         {
             _no_atoms = system->atoms.size();
             for (std::size_t C = 0; C < _no_atoms; ++C) {
-                const arma::vec coords = system->atoms[C]->coords;
+                const Eigen::VectorXd coords = system->atoms[C]->coords;
                 _r(C, 0) = coords[0];
                 _r(C, 1) = coords[1];
                 _r(C, 2) = coords[2];
@@ -57,9 +57,9 @@ namespace niedoida {
                          subshell < Abs.valence_shells()[Asi]->l().size();
                          ++subshell) {
 
-                        arma::vec row(Abs.valence_shells()[Asi]
+                        Eigen::VectorXd row = Eigen::VectorXd::Zero(Abs.valence_shells()[Asi]
                                           ->contraction_coeffs()
-                                          .n_cols);
+                                          .cols());
 
                         for (unsigned iterator = 0; iterator < row.size();
                              ++iterator)
@@ -363,7 +363,7 @@ namespace niedoida {
 
             const unsigned N = Al + Bl + Cl + Dl;
 
-            arma::vec bs(N + 3);
+            Eigen::VectorXd bs = Eigen::VectorXd::Zero(N + 3);
 
             const std::size_t As_exps_size = As.exps.size();
             const std::size_t Bs_exps_size = Bs.exps.size();
@@ -406,7 +406,7 @@ namespace niedoida {
                                 (xpq * xpq + ypq * ypq + zpq * zpq);
 
                             misc::fast_boys.generalized_boys(
-                                N + 2, alpha_rpq_2, cccc, bs.memptr());
+                                N + 2, alpha_rpq_2, cccc, bs.data());
 
                             unsigned firstInd, secondInd;
                             size_t atoms[] = {A, B, C, D};
@@ -438,7 +438,7 @@ namespace niedoida {
                                         xD,
                                         yD,
                                         zD,
-                                        bs.memptr(),
+                                        bs.data(),
                                         d2eexx,
                                         d2eexy,
                                         d2eexz,

@@ -8,17 +8,17 @@
 
 namespace niedoida {
     namespace symmetry {
-        std::vector<unsigned> create_perm_rep(const arma::mat& cart_rep,
-                                              const arma::mat& coords,
+        std::vector<unsigned> create_perm_rep(const Eigen::MatrixXd& cart_rep,
+                                              const Eigen::MatrixXd& coords,
                                               double tol_dist)
         {
-            std::vector<unsigned> perm_rep(coords.n_cols);
+            std::vector<unsigned> perm_rep(coords.cols());
 
-            for (unsigned a = 0; a < coords.n_cols; ++a) {
-                const arma::vec tmp = cart_rep * coords.col(a);
+            for (unsigned a = 0; a < coords.cols(); ++a) {
+                const Eigen::VectorXd tmp = cart_rep * coords.col(a);
                 bool found = false;
-                for (unsigned b = 0; b < coords.n_cols; ++b) {
-                    if (arma::norm(tmp - coords.col(b), 2) < tol_dist) {
+                for (unsigned b = 0; b < coords.cols(); ++b) {
+                    if ((tmp - coords.col(b)).norm() < tol_dist) {
                         perm_rep[a] = b;
                         found = true;
                         break;

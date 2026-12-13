@@ -22,7 +22,7 @@ namespace niedoida {
         public:
             virtual ~InitialGuess() = default;
 
-            virtual const arma::mat& density_matrix(Spin) const = 0;
+            virtual const Eigen::MatrixXd& density_matrix(Spin) const = 0;
         };
 
 /**
@@ -30,7 +30,7 @@ namespace niedoida {
  */
         class InitialGuessWithMO: public InitialGuess {
         public:
-            virtual const arma::mat& mo_coefficients(Spin s) const = 0;
+            virtual const Eigen::MatrixXd& mo_coefficients(Spin s) const = 0;
         };
 
 
@@ -40,17 +40,17 @@ namespace niedoida {
         class InitialGuessHCore : public InitialGuess {
         public:
             InitialGuessHCore(unsigned no_basis_functions) {
-                m_P[SPIN_ALPHA].zeros(no_basis_functions, no_basis_functions);
-                m_P[SPIN_BETA ].zeros(no_basis_functions, no_basis_functions);
+                m_P[SPIN_ALPHA].setZero(no_basis_functions, no_basis_functions);
+                m_P[SPIN_BETA ].setZero(no_basis_functions, no_basis_functions);
             }
     
-            const arma::mat& density_matrix(Spin s) const
+            const Eigen::MatrixXd& density_matrix(Spin s) const
                 {
                     return m_P[s]; 
                 }
 
         private:
-            arma::mat m_P[NO_SPINS];
+            Eigen::MatrixXd m_P[NO_SPINS];
         };
 
 /**
@@ -62,13 +62,13 @@ namespace niedoida {
                                   unsigned /*no_electrons_alpha*/,
                                   unsigned /*no_electrons_beta*/);
 
-            const arma::mat& density_matrix(Spin s) const
+            const Eigen::MatrixXd& density_matrix(Spin s) const
                 {
                     return m_P[s]; 
                 }
 
         private:
-            arma::mat m_P[NO_SPINS];
+            Eigen::MatrixXd m_P[NO_SPINS];
         };
 
 /** 
@@ -86,19 +86,19 @@ namespace niedoida {
                                  const std::vector<std::pair<unsigned, unsigned> > & /*mo_transpose_alpha*/,
                                  const std::vector<std::pair<unsigned, unsigned> > & /*mo_transpose_beta*/);
 
-            const arma::mat& mo_coefficients(Spin s) const
+            const Eigen::MatrixXd& mo_coefficients(Spin s) const
                 {
                     return m_C[s]; 
                 }
 
-            const arma::mat& density_matrix(Spin s) const
+            const Eigen::MatrixXd& density_matrix(Spin s) const
                 {
                     return m_P[s]; 
                 }
 
         private:
-            arma::mat m_P[NO_SPINS];
-            arma::mat m_C[NO_SPINS];
+            Eigen::MatrixXd m_P[NO_SPINS];
+            Eigen::MatrixXd m_C[NO_SPINS];
         };
 
     }

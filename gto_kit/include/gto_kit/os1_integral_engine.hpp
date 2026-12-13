@@ -10,6 +10,7 @@
 #include <boost/multi_array.hpp>
 #include <vector>
 #include "gto_kit/os1_constants.hpp"
+#include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
   namespace gto {
@@ -31,8 +32,8 @@ namespace niedoida {
 	  unsigned l_min;
 	  unsigned l_max;
 	  std::vector<unsigned> l;
-	  arma::vec primitive_exps;
-	  arma::mat prenormed_contraction_coeffs;
+	  Eigen::VectorXd primitive_exps;
+	  Eigen::MatrixXd prenormed_contraction_coeffs;
 	  unsigned size;
 	  unsigned cartesian_size;
 	  unsigned naive_size;
@@ -41,7 +42,7 @@ namespace niedoida {
 	std::vector<Shell> shells;
 	double primitive_exps_max;
 	double primitive_exps_min;
-	std::vector<arma::mat> cart_to_spher_matrices;
+	std::vector<Eigen::MatrixXd> cart_to_spher_matrices;
 	unsigned size;
 	unsigned max_l;
 	unsigned max_primitive_size;
@@ -638,31 +639,31 @@ namespace niedoida {
 
     public:
       OS1OneElectronIntegralEngine(const core::System&);
-      const arma::mat& overlap_matrix() const override; //override abstract: core::OneElectronIntegralEngine::overlap_matrix()
-      const arma::mat& kinetic_matrix() const override; //override abstract: core::OneElectronIntegralEngine::kinetic_matrix()
-      const arma::mat& external_potential_matrix_from_ext_chrgs() const override; //override abstract: core::OneElectronIntegralEngine::external_potential_matrix_from_ext_chrgs()
-      const arma::mat& external_potential_matrix_from_nucl() const override; //override abstract: core::OneElectronIntegralEngine::external_potential_matrix_from_nucl()
-      //const arma::mat& external_potential_matrix() const override; //override abstract: core::OneElectronIntegralEngine::external_potential_matrix()
-      const arma::mat& adiabatic_correction_matrix() const;
+      const Eigen::MatrixXd& overlap_matrix() const override; //override abstract: core::OneElectronIntegralEngine::overlap_matrix()
+      const Eigen::MatrixXd& kinetic_matrix() const override; //override abstract: core::OneElectronIntegralEngine::kinetic_matrix()
+      const Eigen::MatrixXd& external_potential_matrix_from_ext_chrgs() const override; //override abstract: core::OneElectronIntegralEngine::external_potential_matrix_from_ext_chrgs()
+      const Eigen::MatrixXd& external_potential_matrix_from_nucl() const override; //override abstract: core::OneElectronIntegralEngine::external_potential_matrix_from_nucl()
+      //const Eigen::MatrixXd& external_potential_matrix() const override; //override abstract: core::OneElectronIntegralEngine::external_potential_matrix()
+      const Eigen::MatrixXd& adiabatic_correction_matrix() const;
 
     private:
       const core::System& m_system;
       FlatBasisSet m_fbs;
       mutable std::unique_ptr<double[]> memory_pool;
 
-      arma::mat m_overlap_matrix;
-      arma::mat m_kinetic_matrix;
-      arma::mat m_external_potential_matrix_from_ext_chrgs;
-      arma::mat m_external_potential_matrix_from_nucl;
-      //arma::mat m_external_potential_matrix;
-      arma::mat m_adiabatic_correction_matrix;
+      Eigen::MatrixXd m_overlap_matrix;
+      Eigen::MatrixXd m_kinetic_matrix;
+      Eigen::MatrixXd m_external_potential_matrix_from_ext_chrgs;
+      Eigen::MatrixXd m_external_potential_matrix_from_nucl;
+      //Eigen::MatrixXd m_external_potential_matrix;
+      Eigen::MatrixXd m_adiabatic_correction_matrix;
 
       void calc_noncoulombic_matrices();
-      void calc_external_matrix(const arma::mat & positions, const arma::vec & charges, arma::mat & external_potential_matrix);
+      void calc_external_matrix(const Eigen::MatrixXd & positions, const Eigen::VectorXd & charges, Eigen::MatrixXd & external_potential_matrix);
       void calc_external_matrix_from_ext_chrgs();
       void calc_external_matrix_from_nucl();
       //void calc_external_matrix();
-      void update_shells_external(const FlatBasisSet::Shell&, const FlatBasisSet::Shell&, const arma::mat & positions, const arma::vec & charges, arma::mat & external_potential_matrix); 
+      void update_shells_external(const FlatBasisSet::Shell&, const FlatBasisSet::Shell&, const Eigen::MatrixXd & positions, const Eigen::VectorXd & charges, Eigen::MatrixXd & external_potential_matrix);
       void update_shells_noncoulombic(const FlatBasisSet::Shell&, const FlatBasisSet::Shell&);
 
       boost::multi_array<double, 4> A;  
@@ -677,15 +678,15 @@ namespace niedoida {
     public:
       OS1MultipoleIntegralEngine(const core::System&);
 
-      const std::vector<arma::mat>& dipole_matrices() const;
-      const arma::field<arma::mat>& quadrupole_matrices() const;
+      const std::vector<Eigen::MatrixXd>& dipole_matrices() const;
+      const la::Field<Eigen::MatrixXd>& quadrupole_matrices() const;
 
     private:
-      arma::mat m_overlap_matrix;
-      arma::mat m_kinetic_matrix;
-      std::vector<arma::mat> m_dipole_matrices;
-      arma::field<arma::mat> m_quadrupole_matrices;
-      arma::mat m_adiabatic_correction_matrix;
+      Eigen::MatrixXd m_overlap_matrix;
+      Eigen::MatrixXd m_kinetic_matrix;
+      std::vector<Eigen::MatrixXd> m_dipole_matrices;
+      la::Field<Eigen::MatrixXd> m_quadrupole_matrices;
+      Eigen::MatrixXd m_adiabatic_correction_matrix;
 
       void diagonal(const FlatBasisSet::Shell&);
       void nondiagonal(const FlatBasisSet::Shell&, const FlatBasisSet::Shell&);
@@ -772,49 +773,49 @@ namespace niedoida {
     };
 
     inline
-    const arma::mat& OS1OneElectronIntegralEngine::overlap_matrix() const
+    const Eigen::MatrixXd& OS1OneElectronIntegralEngine::overlap_matrix() const
     {
       return m_overlap_matrix;
     }
 
     inline
-    const arma::mat& OS1OneElectronIntegralEngine::kinetic_matrix() const
+    const Eigen::MatrixXd& OS1OneElectronIntegralEngine::kinetic_matrix() const
     {
       return m_kinetic_matrix;
     }
 
     inline
-    const arma::mat& OS1OneElectronIntegralEngine::external_potential_matrix_from_ext_chrgs() const
+    const Eigen::MatrixXd& OS1OneElectronIntegralEngine::external_potential_matrix_from_ext_chrgs() const
     {
       return m_external_potential_matrix_from_ext_chrgs;
     }
 
     inline
-    const arma::mat& OS1OneElectronIntegralEngine::external_potential_matrix_from_nucl() const
+    const Eigen::MatrixXd& OS1OneElectronIntegralEngine::external_potential_matrix_from_nucl() const
     {
       return m_external_potential_matrix_from_nucl;
     }
 
     //inline
-    //const arma::mat& OS1OneElectronIntegralEngine::external_potential_matrix() const
+    //const Eigen::MatrixXd& OS1OneElectronIntegralEngine::external_potential_matrix() const
     //{
     //  return m_external_potential_matrix;
     //}
 
     inline
-    const arma::mat& OS1OneElectronIntegralEngine::adiabatic_correction_matrix() const
+    const Eigen::MatrixXd& OS1OneElectronIntegralEngine::adiabatic_correction_matrix() const
     {
       return m_adiabatic_correction_matrix;
     }
 
     inline
-    const std::vector<arma::mat >& OS1MultipoleIntegralEngine::dipole_matrices() const
+    const std::vector<Eigen::MatrixXd >& OS1MultipoleIntegralEngine::dipole_matrices() const
     {
       return m_dipole_matrices;
     }
 
     inline
-    const arma::field<arma::mat >& OS1MultipoleIntegralEngine::quadrupole_matrices() const
+    const la::Field<Eigen::MatrixXd >& OS1MultipoleIntegralEngine::quadrupole_matrices() const
     {
       return m_quadrupole_matrices;
     }

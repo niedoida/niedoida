@@ -134,7 +134,7 @@ namespace niedoida {
                     sg(a, r, i, _accuracy / 1e6);
                 const std::size_t bs = block->size;
 
-                pf(a, bs, block->coords.memptr(), block->weights.memptr());
+                pf(a, bs, block->coords.data(), block->weights.data());
 
                 block->weights *= r2;
 

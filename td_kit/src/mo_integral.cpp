@@ -14,14 +14,14 @@ namespace niedoida {
     namespace td {
         MOOneEIntGenerator::MOOneEIntGenerator(
             std::unique_ptr<core::OneElectronIntegralEngine> one_e_ie_engine,
-            const arma::mat& mo_coeffs) :
+            const Eigen::MatrixXd& mo_coeffs) :
             m_1ei(std::move(one_e_ie_engine)),
             m_mo_coeffs(mo_coeffs)
         {
-            arma::mat ao_matrix = m_1ei->kinetic_matrix() +
+            Eigen::MatrixXd ao_matrix = m_1ei->kinetic_matrix() +
                                   m_1ei->external_potential_matrix_from_nucl();
-            arma::mat tmp = ao_matrix * mo_coeffs;
-            arma::mat m_one_e_int_matrix_mo = trans(mo_coeffs) * tmp;
+            Eigen::MatrixXd tmp = ao_matrix * mo_coeffs;
+            Eigen::MatrixXd m_one_e_int_matrix_mo = mo_coeffs.transpose() * tmp;
         }
 
         double MOOneEIntGenerator::value(std::size_t i, std::size_t j) const
@@ -32,7 +32,7 @@ namespace niedoida {
         MOTwoEIntGenerator::MOTwoEIntGenerator(
             std::shared_ptr<const core::System> system,
             std::unique_ptr<core::TwoElectronIntegralEngine> two_e_int_eng,
-            const arma::mat& mo_coeffs) :
+            const Eigen::MatrixXd& mo_coeffs) :
             m_system(system),
             m_bs_info(system->basis_set),
             m_2ie(std::move(two_e_int_eng)),
@@ -47,7 +47,7 @@ namespace niedoida {
 
             const std::size_t max_shell_size2 =
                 m_bs_info.m_max_shell_size * m_bs_info.m_max_shell_size;
-            m_buf.set_size(max_shell_size2 * max_shell_size2,
+            m_buf.resize(max_shell_size2 * max_shell_size2,
                            m_max_no_requests);
 
             core::ShellQuartetIndexGenerator sq_begin(m_bs_info.m_no_shells);
@@ -110,7 +110,7 @@ namespace niedoida {
 
                         if (max_integral > m_threshold) {
                             const core::Request request = {
-                                *i, false, m_buf.colptr(m_requests.size())};
+                                *i, false, m_buf.col(m_requests.size()).data()};
 
                             m_requests.push_back(request);
                         }
@@ -143,7 +143,7 @@ namespace niedoida {
                                    std::size_t j,
                                    std::size_t k,
                                    std::size_t l,
-                                   const arma::mat& mo_coeffs,
+                                   const Eigen::MatrixXd& mo_coeffs,
                                    double g_ao)
             {
                 double m_g = 0;

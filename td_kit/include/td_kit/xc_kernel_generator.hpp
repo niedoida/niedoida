@@ -24,6 +24,7 @@
 #include <mutex>
 
 #include <deque>
+#include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
     namespace td {
@@ -38,13 +39,14 @@ namespace niedoida {
                 std::size_t max_cache_size);
 
             void set_density_matrix(
-                const arma::mat&,
-                const arma::mat&,
-                const std::vector<arma::cube>&);
+                const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&,
+                const std::vector<la::Tensor3>&);
 
-            const arma::mat& integrals(std::size_t, core::Spin, core::Spin) const;
+            // view of slice n of the stored kernel tensor (valid while *this lives)
+            Eigen::Map<const Eigen::MatrixXd> integrals(std::size_t, core::Spin, core::Spin) const;
 
-            const arma::field<arma::mat>& gradient(const std::vector<unsigned>& atoms, std::size_t state, core::Spin, core::Spin);
+            const la::Field<Eigen::MatrixXd>& gradient(const std::vector<unsigned>& atoms, std::size_t state, core::Spin, core::Spin);
 
         protected:
             void update();
@@ -83,24 +85,24 @@ namespace niedoida {
 
             std::size_t m_no_matrices;
 
-            arma::cube m_P;
-            std::vector<arma::cube> m_fake_P;
+            la::Tensor3 m_P;
+            std::vector<la::Tensor3> m_fake_P;
 
             struct BlockData {
                 BlockData(std::size_t no_contractions):
                     b2g_map(new std::size_t [no_contractions]) {}
 
                 std::unique_ptr<std::size_t[]> b2g_map;
-                arma::cube P;
-                std::vector<arma::cube> fake_P;
-                std::vector<arma::cube> xc_ints;
-                arma::field<arma::mat> xc_derivs;
+                la::Tensor3 P;
+                std::vector<la::Tensor3> fake_P;
+                std::vector<la::Tensor3> xc_ints;
+                la::Field<Eigen::MatrixXd> xc_derivs;
             };
 
             struct Result {
                 std::mutex mutex;
-                std::vector<arma::cube> xc_ints;
-                arma::field<arma::mat> xc_derivs;
+                std::vector<la::Tensor3> xc_ints;
+                la::Field<Eigen::MatrixXd> xc_derivs;
                 double density_integral;
             };
 
@@ -113,8 +115,8 @@ namespace niedoida {
                     const core::Grid& grid,
                     xc::XCFunctional xc_functional,
                     std::unique_ptr<core::AOValueEngine> ao_value_engine,
-                    const arma::cube& P,
-                    const std::vector<arma::cube>& fake_P,
+                    const la::Tensor3& P,
+                    const std::vector<la::Tensor3>& fake_P,
                     Cache& cache,
                     Queue& queue,
                     Result& result):
@@ -189,8 +191,8 @@ namespace niedoida {
                 Queue& _queue;
                 Result& _result;
 
-                const arma::cube& _P;
-                const std::vector<arma::cube>& _fake_P;
+                const la::Tensor3& _P;
+                const std::vector<la::Tensor3>& _fake_P;
                 double _density_integral;
                 bool _polarized;
                 unsigned _cycle;

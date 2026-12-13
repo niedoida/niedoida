@@ -2007,10 +2007,10 @@ namespace niedoida {
             const unsigned ket_naive_size = naive_size_3 * naive_size_4;
             const unsigned bra_naive_size = naive_size_1 * naive_size_2;
 
-            const arma::vec& coords1 = es1.atom->coords;
-            const arma::vec& coords2 = es2.atom->coords;
-            const arma::vec& coords3 = es3.atom->coords;
-            const arma::vec& coords4 = es4.atom->coords;
+            const Eigen::VectorXd& coords1 = es1.atom->coords;
+            const Eigen::VectorXd& coords2 = es2.atom->coords;
+            const Eigen::VectorXd& coords3 = es3.atom->coords;
+            const Eigen::VectorXd& coords4 = es4.atom->coords;
 
             double* memory_pointer = memory_pool.get();
 

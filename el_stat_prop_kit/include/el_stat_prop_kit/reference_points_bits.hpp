@@ -5,7 +5,7 @@
 #ifndef REFERENCE_POINTS_BITS_HPP
 #define REFERENCE_POINTS_BITS_HPP
 
-#include<armadillo>
+#include <Eigen/Dense>
 
 #include<el_stat_prop_kit/reference_points_tags.hpp>
 #include<el_stat_prop_kit/adapter.hpp>
@@ -19,7 +19,7 @@ namespace el_stat_prop {
     class ReferencePointBit {
     public:
         explicit ReferencePointBit(const SystemAdapterAbstractBase&);
-        virtual arma::vec3 reference_point() const = 0;
+        virtual Eigen::Vector3d reference_point() const = 0;
         virtual ~ReferencePointBit() = 0;
         const SystemAdapterAbstractBase& m_system;
     };
@@ -32,7 +32,7 @@ namespace el_stat_prop {
     public:
         using tag_t = StdOrientReferencePointTag;
         StdOrientReferencePointBit(tag_t, const SystemAdapterAbstractBase&);
-        arma::vec3 reference_point() const override;
+        Eigen::Vector3d reference_point() const override;
     };
 
     // *****************************************************************************
@@ -41,7 +41,7 @@ namespace el_stat_prop {
     public:
         using tag_t = InpOrientReferencePointTag;
         InpOrientReferencePointBit(tag_t, const SystemAdapterAbstractBase&);
-        arma::vec3 reference_point() const override;
+        Eigen::Vector3d reference_point() const override;
     };
 
     // *****************************************************************************
@@ -50,7 +50,7 @@ namespace el_stat_prop {
     public:
         using tag_t = AtomReferencePointTag;
         AtomReferencePointBit(tag_t, const SystemAdapterAbstractBase&);
-        arma::vec3 reference_point() const override;
+        Eigen::Vector3d reference_point() const override;
     public:
         const tag_t m_tag;
     };

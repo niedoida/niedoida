@@ -36,25 +36,25 @@ namespace niedoida {
                 const std::shared_ptr<const TotalEFieldEnergyFactory>,
                 const std::shared_ptr<const FockMatrixGeneratorFactory>);
 
-            const arma::mat& fo_coefficients(Spin) const;
+            const Eigen::MatrixXd& fo_coefficients(Spin) const;
             unsigned no_core_states() const;
             unsigned no_deg_states() const;
             unsigned no_deg_electrons() const;
-            const arma::mat& average_density_matrix(Spin) const;
+            const Eigen::MatrixXd& average_density_matrix(Spin) const;
 
         private:
             unsigned m_no_core_states;
             unsigned m_no_deg_electrons; // no of electrons in degenerated valence shell
             unsigned m_no_deg_states;    // no of degenerated states (not incl. spin deg.)
 
-            arma::mat C;
-            arma::mat P_avr[NO_SPINS];
+            Eigen::MatrixXd C;
+            Eigen::MatrixXd P_avr[NO_SPINS];
         };
 
 // inline functions
 
         inline 
-        const arma::mat& AtomicFragment::fo_coefficients(Spin) const 
+        const Eigen::MatrixXd& AtomicFragment::fo_coefficients(Spin) const
         {
             return C;
         }
@@ -79,7 +79,7 @@ namespace niedoida {
 
 
         inline 
-        const arma::mat& AtomicFragment::average_density_matrix(Spin s) const
+        const Eigen::MatrixXd& AtomicFragment::average_density_matrix(Spin s) const
         {
             return P_avr[s];
         }

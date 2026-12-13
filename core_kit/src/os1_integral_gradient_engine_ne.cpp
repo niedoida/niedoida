@@ -9,7 +9,7 @@
 namespace niedoida {
     namespace core {
         void OS1OneElectronIntegralGradientEngine::ne_gradient(
-            std::size_t D, arma::mat& gx, arma::mat& gy, arma::mat& gz) const
+            std::size_t D, Eigen::MatrixXd& gx, Eigen::MatrixXd& gy, Eigen::MatrixXd& gz) const
         {
             clear_matrices(gx, gy, gz);
 
@@ -50,7 +50,7 @@ namespace niedoida {
                              ++Asi) {
                             const Shell& As = _shells[Asi];
 
-                            for (unsigned Ass = 0; Ass < As.coeffs.n_rows;
+                            for (unsigned Ass = 0; Ass < As.coeffs.rows();
                                  ++Ass) {
 
                                 const unsigned Al = As.l[Ass];
@@ -65,7 +65,7 @@ namespace niedoida {
                                     const Shell& Bs = _shells[Bsi];
 
                                     for (unsigned Bss = 0;
-                                         Bss < Bs.coeffs.n_rows;
+                                         Bss < Bs.coeffs.rows();
                                          ++Bss) {
 
                                         const unsigned Bl = Bs.l[Bss];
@@ -105,13 +105,13 @@ namespace niedoida {
                                                         (rp[1] - yC) +
                                                     (rp[2] - zC) * (rp[2] - zC);
 
-                                                arma::vec bs(N + 2);
+                                                Eigen::VectorXd bs = Eigen::VectorXd::Zero(N + 2);
                                                 misc::fast_boys
                                                     .generalized_boys(
                                                         N + 1,
                                                         cp2 * gamma,
                                                         ccc,
-                                                        bs.memptr());
+                                                        bs.data());
 
                                                 if (D == A)
                                                     gto_vne_gradient(
@@ -129,10 +129,10 @@ namespace niedoida {
                                                         xC,
                                                         yC,
                                                         zC,
-                                                        bs.memptr(),
-                                                        gx.memptr(),
-                                                        gy.memptr(),
-                                                        gz.memptr(),
+                                                        bs.data(),
+                                                        gx.data(),
+                                                        gy.data(),
+                                                        gz.data(),
                                                         _no_contractions,
                                                         Ai,
                                                         Bi);
@@ -153,10 +153,10 @@ namespace niedoida {
                                                         xC,
                                                         yC,
                                                         zC,
-                                                        bs.memptr(),
-                                                        gx.memptr(),
-                                                        gy.memptr(),
-                                                        gz.memptr(),
+                                                        bs.data(),
+                                                        gx.data(),
+                                                        gy.data(),
+                                                        gz.data(),
                                                         _no_contractions,
                                                         Ai,
                                                         Bi);
@@ -177,10 +177,10 @@ namespace niedoida {
                                                         xC,
                                                         yC,
                                                         zC,
-                                                        bs.memptr(),
-                                                        gx.memptr(),
-                                                        gy.memptr(),
-                                                        gz.memptr(),
+                                                        bs.data(),
+                                                        gx.data(),
+                                                        gy.data(),
+                                                        gz.data(),
                                                         _no_contractions,
                                                         Ai,
                                                         Bi);

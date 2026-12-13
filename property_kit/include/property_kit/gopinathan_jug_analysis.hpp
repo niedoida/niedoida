@@ -19,15 +19,15 @@ namespace niedoida {
         class GopinathanAnalysis: public BondOrderAnalysis {
         public:
             GopinathanAnalysis(const core::BasisSet& basis_set,
-                               const arma::mat& ort_P_alpha,
-                               const arma::mat& ort_P_beta);
+                               const Eigen::MatrixXd& ort_P_alpha,
+                               const Eigen::MatrixXd& ort_P_beta);
 
-            const arma::mat& bond_orders() const {
+            const Eigen::MatrixXd& bond_orders() const {
                 return m_bond_orders;
             };
 
         private:
-            arma::mat m_bond_orders;
+            Eigen::MatrixXd m_bond_orders;
         };
     }
 }

@@ -3,7 +3,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "td_kit/cis_gradient.hpp"
-#include "armadillo"
 #include "core_kit/dFock.hpp"
 #include "core_kit/os1_integral_gradient_engine.hpp"
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
@@ -16,8 +15,8 @@ namespace niedoida {
         CIS_gradient::CIS_gradient(
             CIS_gradient::Multiplicity multiplicity,
             std::shared_ptr<const core::System> system,
-            const arma::mat C,
-            const arma::vec eps,
+            const Eigen::MatrixXd C,
+            const Eigen::VectorXd eps,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory>,
             unsigned no_frozen,
             unsigned no_deleted,
@@ -33,10 +32,8 @@ namespace niedoida {
             _no_occ = system->no_electrons(core::SPIN_ALPHA);
             _no_orbitals = eps.size();
             _no_virt = _no_orbitals - _no_occ;
-            _C_virt = C.submat(arma::span(0, _no_orbitals - 1),
-                               arma::span(_no_occ, _no_orbitals - 1));
-            _C_occ = C.submat(arma::span(0, _no_orbitals - 1),
-                              arma::span(0, _no_occ - 1));
+            _C_virt = C(Eigen::seq(0, _no_orbitals - 1), Eigen::seq(_no_occ, _no_orbitals - 1));
+            _C_occ = C(Eigen::seq(0, _no_orbitals - 1), Eigen::seq(0, _no_occ - 1));
             _C = C;
             _mult = multiplicity;
             _no_atoms = system->atoms.size();
@@ -44,26 +41,26 @@ namespace niedoida {
             _state_ind = state_ind;
         }
 
-        std::vector<arma::mat> transform_ci_coeffs(arma::mat ci_coeffs_v,
+        std::vector<Eigen::MatrixXd> transform_ci_coeffs(Eigen::MatrixXd ci_coeffs_v,
                                                    unsigned m_no_occ,
                                                    unsigned m_no_virt,
                                                    unsigned m_no_frozen,
                                                    unsigned m_no_deleted)
         {
-            const std::size_t no_rows = ci_coeffs_v.n_rows;
-            const std::size_t no_cols = ci_coeffs_v.n_cols;
+            const std::size_t no_rows = ci_coeffs_v.rows();
+            const std::size_t no_cols = ci_coeffs_v.cols();
 
             const std::size_t eno = m_no_occ - m_no_frozen;
             const std::size_t env = m_no_virt - m_no_deleted;
 
             assert(no_rows == eno * env);
 
-            std::vector<arma::mat> ci_coeffs(no_cols);
+            std::vector<Eigen::MatrixXd> ci_coeffs(no_cols);
 
             // all the operations we gonna do are easier to express using
             // matrices, so transform the vectors we've got to matrices
             for (std::size_t n = 0; n < no_cols; ++n) {
-                ci_coeffs[n].set_size(eno, env);
+                ci_coeffs[n].resize(eno, env);
 
                 // double* p = &(ci_coeffs[n](0, 0));
                 for (std::size_t i = 0; i < no_rows; ++i)
@@ -73,11 +70,11 @@ namespace niedoida {
             return ci_coeffs;
         }
 
-        arma::mat CIS_gradient::calc_cis_gradient(
+        Eigen::MatrixXd CIS_gradient::calc_cis_gradient(
             std::shared_ptr<const core::System> system,
-            const arma::mat C,
-            const arma::vec eps,
-            const arma::mat coeffs,
+            const Eigen::MatrixXd C,
+            const Eigen::VectorXd eps,
+            const Eigen::MatrixXd coeffs,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
                 ie_factory,
             std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen)
@@ -85,7 +82,7 @@ namespace niedoida {
 
             // const std::size_t no_atoms = system->atoms.size();
 
-            arma::vec eps_virt(_no_virt);
+            Eigen::VectorXd eps_virt = Eigen::VectorXd::Zero(_no_virt);
 
             for (unsigned virt_ind = 0; virt_ind < _no_virt; virt_ind++) {
                 eps_virt(virt_ind) = eps(virt_ind + _no_occ);
@@ -94,41 +91,41 @@ namespace niedoida {
             std::unique_ptr<core::FockMatrixGenerator> m_fock_matrix_generator =
                 fm_gen->make(system);
 
-            std::vector<arma::mat> dS_x_occ_occ;
-            std::vector<arma::mat> dS_y_occ_occ;
-            std::vector<arma::mat> dS_z_occ_occ;
+            std::vector<Eigen::MatrixXd> dS_x_occ_occ;
+            std::vector<Eigen::MatrixXd> dS_y_occ_occ;
+            std::vector<Eigen::MatrixXd> dS_z_occ_occ;
 
-            std::vector<arma::mat> dFock_x_occ_occ;
-            std::vector<arma::mat> dFock_y_occ_occ;
-            std::vector<arma::mat> dFock_z_occ_occ;
+            std::vector<Eigen::MatrixXd> dFock_x_occ_occ;
+            std::vector<Eigen::MatrixXd> dFock_y_occ_occ;
+            std::vector<Eigen::MatrixXd> dFock_z_occ_occ;
 
-            std::vector<arma::mat> dS_x_occ_virt;
-            std::vector<arma::mat> dS_y_occ_virt;
-            std::vector<arma::mat> dS_z_occ_virt;
+            std::vector<Eigen::MatrixXd> dS_x_occ_virt;
+            std::vector<Eigen::MatrixXd> dS_y_occ_virt;
+            std::vector<Eigen::MatrixXd> dS_z_occ_virt;
 
-            std::vector<arma::mat> dFock_x_occ_virt;
-            std::vector<arma::mat> dFock_y_occ_virt;
-            std::vector<arma::mat> dFock_z_occ_virt;
+            std::vector<Eigen::MatrixXd> dFock_x_occ_virt;
+            std::vector<Eigen::MatrixXd> dFock_y_occ_virt;
+            std::vector<Eigen::MatrixXd> dFock_z_occ_virt;
 
-            std::vector<arma::mat> dS_x_virt_virt;
-            std::vector<arma::mat> dS_y_virt_virt;
-            std::vector<arma::mat> dS_z_virt_virt;
+            std::vector<Eigen::MatrixXd> dS_x_virt_virt;
+            std::vector<Eigen::MatrixXd> dS_y_virt_virt;
+            std::vector<Eigen::MatrixXd> dS_z_virt_virt;
 
-            std::vector<arma::mat> dFock_x_virt_virt;
-            std::vector<arma::mat> dFock_y_virt_virt;
-            std::vector<arma::mat> dFock_z_virt_virt;
+            std::vector<Eigen::MatrixXd> dFock_x_virt_virt;
+            std::vector<Eigen::MatrixXd> dFock_y_virt_virt;
+            std::vector<Eigen::MatrixXd> dFock_z_virt_virt;
 
-            std::vector<arma::mat> u_x_occ_virt;
-            std::vector<arma::mat> u_y_occ_virt;
-            std::vector<arma::mat> u_z_occ_virt;
+            std::vector<Eigen::MatrixXd> u_x_occ_virt;
+            std::vector<Eigen::MatrixXd> u_y_occ_virt;
+            std::vector<Eigen::MatrixXd> u_z_occ_virt;
 
-            std::vector<arma::mat> u_x_virt_occ;
-            std::vector<arma::mat> u_y_virt_occ;
-            std::vector<arma::mat> u_z_virt_occ;
+            std::vector<Eigen::MatrixXd> u_x_virt_occ;
+            std::vector<Eigen::MatrixXd> u_y_virt_occ;
+            std::vector<Eigen::MatrixXd> u_z_virt_occ;
 
-            std::vector<arma::mat> psFx;
-            std::vector<arma::mat> psFy;
-            std::vector<arma::mat> psFz;
+            std::vector<Eigen::MatrixXd> psFx;
+            std::vector<Eigen::MatrixXd> psFy;
+            std::vector<Eigen::MatrixXd> psFz;
 
             core::PseudoFockMultiMatrixGenerator pfm_gen(
                 system,
@@ -160,20 +157,20 @@ namespace niedoida {
             unsigned u_size = _unique_atoms.size();
             if (_no_virt > 0) {
                 for (unsigned u_ind = 0; u_ind < u_size; u_ind++) {
-                    u_x_virt_occ.push_back(-trans(dS_x_occ_virt[u_ind]));
-                    u_y_virt_occ.push_back(-trans(dS_y_occ_virt[u_ind]));
-                    u_z_virt_occ.push_back(-trans(dS_z_occ_virt[u_ind]));
+                    u_x_virt_occ.push_back(-dS_x_occ_virt[u_ind].transpose());
+                    u_y_virt_occ.push_back(-dS_y_occ_virt[u_ind].transpose());
+                    u_z_virt_occ.push_back(-dS_z_occ_virt[u_ind].transpose());
                 }
             } else {
                 for (unsigned u_ind = 0; u_ind < u_size; u_ind++) {
-                    u_z_virt_occ.push_back(arma::zeros<arma::mat>(0, 0));
-                    u_z_virt_occ.push_back(arma::zeros<arma::mat>(0, 0));
-                    u_z_virt_occ.push_back(arma::zeros<arma::mat>(0, 0));
+                    u_z_virt_occ.push_back(Eigen::MatrixXd::Zero(0, 0));
+                    u_z_virt_occ.push_back(Eigen::MatrixXd::Zero(0, 0));
+                    u_z_virt_occ.push_back(Eigen::MatrixXd::Zero(0, 0));
                 }
             }
-            std::vector<arma::mat> ci_coeffs_vec_mat = transform_ci_coeffs(
+            std::vector<Eigen::MatrixXd> ci_coeffs_vec_mat = transform_ci_coeffs(
                 coeffs, _no_occ, _no_virt, _no_frozen, _no_deleted);
-            arma::mat pF_ov, pF_oo, pF_vv;
+            Eigen::MatrixXd pF_ov, pF_oo, pF_vv;
             calc_pseudo_fock(ci_coeffs_vec_mat, pfm_gen, pF_ov, pF_oo, pF_vv);
             calc_psF(system,
                      psFx,
@@ -186,7 +183,7 @@ namespace niedoida {
                      dS_y_occ_occ,
                      dS_z_occ_occ,
                      fm_gen);
-            std::vector<arma::mat> Z_vec =
+            std::vector<Eigen::MatrixXd> Z_vec =
                 calc_Z_vector(pF_oo,
                               pF_vv,
                               ci_coeffs_vec_mat[_state_ind],
@@ -195,7 +192,7 @@ namespace niedoida {
                               eps,
                               ie_factory,
                               fm_gen);
-            arma::mat z_vec_grad = gradient_from_z_vector(system,
+            Eigen::MatrixXd z_vec_grad = gradient_from_z_vector(system,
                                                           _C,
                                                           eps,
                                                           _unique_atoms,
@@ -237,13 +234,13 @@ namespace niedoida {
                               eps_virt,
                               ci_coeffs_vec_mat[_state_ind]);
 
-            arma::mat cis_gradient = m_fock_matrix_generator->energy_gradient(
+            Eigen::MatrixXd cis_gradient = m_fock_matrix_generator->energy_gradient(
                 system, _C, eps, _unique_atoms);
             cis_gradient += z_vec_grad;
             for (std::size_t n = 0; n < _unique_atoms.size(); n++) {
-                arma::mat multi_sigma_core_dx;
-                arma::mat multi_sigma_core_dy;
-                arma::mat multi_sigma_core_dz;
+                Eigen::MatrixXd multi_sigma_core_dx;
+                Eigen::MatrixXd multi_sigma_core_dy;
+                Eigen::MatrixXd multi_sigma_core_dz;
 
                 calc_sigma_gradient_core(ci_coeffs_vec_mat,
                                          pfm_gen,
@@ -254,25 +251,25 @@ namespace niedoida {
                                          multi_sigma_core_dy,
                                          multi_sigma_core_dz);
 
-                arma::mat multi_sigma_x =
+                Eigen::MatrixXd multi_sigma_x =
                     calc_sigma_gradient(ci_coeffs_vec_mat[_state_ind],
-                                        -trans(dS_x_occ_virt[n]),
+                                        -dS_x_occ_virt[n].transpose(),
                                         -0.5 * dS_x_occ_occ[n],
                                         -0.5 * dS_x_virt_virt[n],
                                         pF_ov,
                                         pF_oo,
                                         pF_vv);
-                arma::mat multi_sigma_y =
+                Eigen::MatrixXd multi_sigma_y =
                     calc_sigma_gradient(ci_coeffs_vec_mat[_state_ind],
-                                        -trans(dS_y_occ_virt[n]),
+                                        -dS_y_occ_virt[n].transpose(),
                                         -0.5 * dS_y_occ_occ[n],
                                         -0.5 * dS_y_virt_virt[n],
                                         pF_ov,
                                         pF_oo,
                                         pF_vv);
-                arma::mat multi_sigma_z =
+                Eigen::MatrixXd multi_sigma_z =
                     calc_sigma_gradient(ci_coeffs_vec_mat[_state_ind],
-                                        -trans(dS_z_occ_virt[n]),
+                                        -dS_z_occ_virt[n].transpose(),
                                         -0.5 * dS_z_occ_occ[n],
                                         -0.5 * dS_z_virt_virt[n],
                                         pF_ov,
@@ -280,28 +277,25 @@ namespace niedoida {
                                         pF_vv);
 
                 cis_gradient(n, 0) +=
-                    arma::accu(ci_coeffs_vec_mat[_state_ind] %
-                               (+multi_sigma_core_dx + multi_sigma_x)) +
+                    ci_coeffs_vec_mat[_state_ind].cwiseProduct(multi_sigma_core_dx + multi_sigma_x).sum() +
                     _d_delta_eps_accu_dx[n];
 
                 cis_gradient(n, 1) +=
-                    arma::accu(ci_coeffs_vec_mat[_state_ind] %
-                               (+multi_sigma_core_dy + multi_sigma_y)) +
+                    ci_coeffs_vec_mat[_state_ind].cwiseProduct(multi_sigma_core_dy + multi_sigma_y).sum() +
                     _d_delta_eps_accu_dy[n];
 
                 cis_gradient(n, 2) +=
-                    arma::accu(ci_coeffs_vec_mat[_state_ind] %
-                               (+multi_sigma_core_dz + multi_sigma_z)) +
+                    ci_coeffs_vec_mat[_state_ind].cwiseProduct(multi_sigma_core_dz + multi_sigma_z).sum() +
                     _d_delta_eps_accu_dz[n];
             }
             return cis_gradient;
         }
 
-        arma::mat energy_gradient_cis(
+        Eigen::MatrixXd energy_gradient_cis(
             std::shared_ptr<const core::System> system,
-            const arma::mat C,
-            const arma::vec eps,
-            const arma::mat coefs,
+            const Eigen::MatrixXd C,
+            const Eigen::VectorXd eps,
+            const Eigen::MatrixXd coefs,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
                 ie_factory,
             std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen,

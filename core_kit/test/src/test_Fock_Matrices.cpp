@@ -71,12 +71,12 @@ std::shared_ptr<const niedoida::core::FockMatrixGeneratorFactory> create_simple_
     std::unique_ptr<core::OneElectronIntegralEngine> one_e_ie = one_e_ie_factory->make( system );
     std::unique_ptr<core::EFieldPotential> ef_potential = ef_potential_factory->make( system );
     //std::unique_ptr<core::EFieldEnergy> ef_energy = ef_energy_factory->make(system);
-    system->external_potential_matrix.reset( new arma::mat( ef_potential->potential_matrix() ) );
+    system->external_potential_matrix.reset( new Eigen::MatrixXd( ef_potential->potential_matrix() ) );
     //system->efield_energy.reset(new double(ef_energy->energy()));
-    system->basis_set.overlap_matrix.reset( new arma::mat( one_e_ie->overlap_matrix() ) );
-    system->basis_set.kinetic_matrix.reset( new arma::mat( one_e_ie->kinetic_matrix() ) );
+    system->basis_set.overlap_matrix.reset( new Eigen::MatrixXd( one_e_ie->overlap_matrix() ) );
+    system->basis_set.kinetic_matrix.reset( new Eigen::MatrixXd( one_e_ie->kinetic_matrix() ) );
 
-    system->basis_set.the_basis.reset( new arma::mat( orthonormalize_basis( one_e_ie->overlap_matrix(), 1e-6 ) ) );
+    system->basis_set.the_basis.reset( new Eigen::MatrixXd( orthonormalize_basis( one_e_ie->overlap_matrix(), 1e-6 ) ) );
     system->basis_set.schwartz_estimator.reset( new core::SchwartzEstimator( *system, *two_e_ie_factory->make( system ) ) );
 
     return fm_gen_factory;
@@ -162,12 +162,12 @@ std::shared_ptr<const niedoida::core::FockMatrixGeneratorFactory> create_simple_
         std::unique_ptr<core::OneElectronIntegralEngine> one_e_ie = one_e_ie_factory->make( system );
         std::unique_ptr<core::EFieldPotential> ef_potential = ef_potential_factory->make( system );
         //std::unique_ptr<core::EFieldEnergy> ef_energy = ef_energy_factory->make(system);
-        system->external_potential_matrix.reset( new arma::mat( ef_potential->potential_matrix() ) );
+        system->external_potential_matrix.reset( new Eigen::MatrixXd( ef_potential->potential_matrix() ) );
         //system->efield_energy.reset(new double(ef_energy->energy()));
-        system->basis_set.overlap_matrix.reset( new arma::mat( one_e_ie->overlap_matrix() ) );
-        system->basis_set.kinetic_matrix.reset( new arma::mat( one_e_ie->kinetic_matrix() ) );
+        system->basis_set.overlap_matrix.reset( new Eigen::MatrixXd( one_e_ie->overlap_matrix() ) );
+        system->basis_set.kinetic_matrix.reset( new Eigen::MatrixXd( one_e_ie->kinetic_matrix() ) );
 
-        system->basis_set.the_basis.reset( new arma::mat( orthonormalize_basis( one_e_ie->overlap_matrix(), 1e-6 ) ) );
+        system->basis_set.the_basis.reset( new Eigen::MatrixXd( orthonormalize_basis( one_e_ie->overlap_matrix(), 1e-6 ) ) );
         system->basis_set.schwartz_estimator.reset( new core::SchwartzEstimator( *system, *two_e_ie_factory->make( system ) ) );
 
         return fm_gen_factory;

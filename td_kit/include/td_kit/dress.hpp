@@ -9,6 +9,7 @@
 
 #include "td_kit/mo_integral.hpp"
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
+#include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
     namespace td {
@@ -27,7 +28,7 @@ namespace niedoida {
 
             ~Dress_matrix() {};
 
-            arma::mat operator() (const arma::mat& ci_coeffs) const;
+            Eigen::MatrixXd operator() (const Eigen::MatrixXd& ci_coeffs) const;
             double denominator() const;
             DiagonalInts diagonalInts() const;
             void set_denominator(double new_denominator);
@@ -47,10 +48,10 @@ namespace niedoida {
 
             Dress(
                 const std::shared_ptr<const core::System>& system,
-                const arma::mat& tddft_coeffs,
-                const arma::vec& calculated_tddft_energies,
-                const arma::mat& mo_coeffs,
-                const arma::vec& eps,
+                const Eigen::MatrixXd& tddft_coeffs,
+                const Eigen::VectorXd& calculated_tddft_energies,
+                const Eigen::MatrixXd& mo_coeffs,
+                const Eigen::VectorXd& eps,
                 const unsigned& no_states,
                 std::shared_ptr<const MOOneEIntGenerator> mo_one_e_int_gen,
                 std::shared_ptr<MOTwoEIntGenerator> mo_two_e_int_gen,
@@ -58,8 +59,8 @@ namespace niedoida {
                 const double delta,
                 unsigned state);
 
-            void update_dress(const arma::vec& new_tddft_energies,
-                              const arma::mat& new_coeffs);
+            void update_dress(const Eigen::VectorXd& new_tddft_energies,
+                              const Eigen::MatrixXd& new_coeffs);
 
             std::vector<Dress_matrix> get_dress_matrix() const;
 
@@ -67,17 +68,17 @@ namespace niedoida {
             const unsigned no_occ;
             const unsigned no_states;
             const unsigned no_virt; 
-            arma::mat coeffs;
-            arma::vec tddft_energies;
-            const arma::mat m_mo_coeffs;
+            Eigen::MatrixXd coeffs;
+            Eigen::VectorXd tddft_energies;
+            const Eigen::MatrixXd m_mo_coeffs;
             Full_dress single_excitations_vector;
             
         private:
             void getHdd ( std::vector< std::pair < std::pair<std::size_t, std::size_t>, double> > &H_dd_vector, 
-                    const double double_excitation_min_energy, const double double_excitation_max_energy, const arma::vec& eps);
+                    const double double_excitation_min_energy, const double double_excitation_max_energy, const Eigen::VectorXd& eps);
             
             void makePseudoDensityMatrix( const std::vector< std::pair < std::pair<std::size_t, std::size_t>, double> > &H_dd_vector,
-                                          std::vector<arma::cube> &fakeP );
+                                          std::vector<la::Tensor3> &fakeP );
             
             std::map< std::size_t, std::size_t > m_ia2fakePind;
         };

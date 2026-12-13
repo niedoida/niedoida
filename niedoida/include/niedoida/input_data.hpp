@@ -15,7 +15,7 @@
 #include <optional>
 #include<vector> // user request header
 #include<string> // user request header
-#include<armadillo> // user request header
+#include <Eigen/Dense> // user request header
 #include<core_kit/periodic_table.hpp> // user request header
 #include<io_kit/logger.hpp> // user request header
 
@@ -72,10 +72,10 @@ namespace niedoida {
         struct AtomInfo {
             std::string label; // fill-strategy: none
             const core::Isotope* isotope; // fill-strategy: none
-            arma::vec3 coords; // fill-strategy: none
+            Eigen::Vector3d coords; // fill-strategy: none
         };
         struct ChargeInfo {
-            arma::vec3 coords; // fill-strategy: none
+            Eigen::Vector3d coords; // fill-strategy: none
             double charge_value; // fill-strategy: none
         };
         struct FragmentInfo {
@@ -324,7 +324,7 @@ namespace niedoida {
         std::vector<FragmentInfo> fragments; // optional-sequence of std::vector<FragmentInfo>::value_type fragments[index]; // fill-strategy: delegated, yaml-key: "fragments"->index
         int charge=0; // fill-strategy: optional-scalar, yaml-key: "charge"
         unsigned multiplicity=1; // fill-strategy: optional-scalar, yaml-key: "multiplicity"
-        arma::vec external_electric_field{3, arma::fill::zeros}; // fill-strategy: optional, yaml-key: "external_electric_field"
+        Eigen::VectorXd external_electric_field{Eigen::VectorXd::Zero(3)}; // fill-strategy: optional, yaml-key: "external_electric_field"
         double tol_dist=5e-3; // fill-strategy: optional-scalar, yaml-key: "tol_dist"
         SCFParams scf_params; // fill-strategy: delegated, yaml-key: "scf"
         CDFTParams cdft_params; // fill-strategy: delegated, yaml-key: "cdft"

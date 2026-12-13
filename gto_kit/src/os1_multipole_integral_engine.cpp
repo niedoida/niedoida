@@ -9,6 +9,9 @@
 #include <numbers>
 #include <algorithm>
 #include <cmath>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 
 namespace niedoida {
@@ -44,14 +47,14 @@ namespace niedoida {
                               [fbs.max_l + 1][fbs.max_l + 1][3]);
 
             m_dipole_matrices.resize(3);
-            m_quadrupole_matrices.set_size(3, 3);
+            m_quadrupole_matrices.resize(3, 3);
 
             for (unsigned i = 0; i < 3; ++i) {
                 m_dipole_matrices[i] =
-                    arma::zeros<arma::mat>(fbs.size, fbs.size);
+                    Eigen::MatrixXd::Zero(fbs.size, fbs.size);
                 for (unsigned j = 0; j <= i; ++j)
                     m_quadrupole_matrices(i, j) =
-                        arma::zeros<arma::mat>(fbs.size, fbs.size);
+                        Eigen::MatrixXd::Zero(fbs.size, fbs.size);
             }
 
             for (unsigned i = 0; i < fbs.shells.size(); ++i)
@@ -69,10 +72,10 @@ namespace niedoida {
             M_2.resize(boost::extents[0][0][0][0][0]);
 
             for (unsigned i = 0; i < 3; ++i) {
-                m_dipole_matrices[i] = symmatu(m_dipole_matrices[i]);
+                m_dipole_matrices[i] = la::symmatu(m_dipole_matrices[i]);
                 for (unsigned j = 0; j <= i; ++j) {
                     m_quadrupole_matrices(i, j) =
-                        symmatu(m_quadrupole_matrices(i, j));
+                        la::symmatu(m_quadrupole_matrices(i, j));
                     m_quadrupole_matrices(j, i) = m_quadrupole_matrices(i, j);
                 }
             }

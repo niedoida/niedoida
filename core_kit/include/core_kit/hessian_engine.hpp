@@ -16,60 +16,60 @@ namespace niedoida{
     
       void d2_overlap(std::size_t A, 
 		      std::size_t B, 
-		      arma::mat &d2sxx,
-		      arma::mat &d2sxy,
-		      arma::mat &d2sxz,
-		      arma::mat &d2syy,
-		      arma::mat &d2syz,
-		      arma::mat &d2szz) const;
+		      Eigen::MatrixXd &d2sxx,
+		      Eigen::MatrixXd &d2sxy,
+		      Eigen::MatrixXd &d2sxz,
+		      Eigen::MatrixXd &d2syy,
+		      Eigen::MatrixXd &d2syz,
+		      Eigen::MatrixXd &d2szz) const;
     
       void d2_kinetic(std::size_t A, 
 		      std::size_t B, 
-		      arma::mat &d2kxx,
-		      arma::mat &d2kxy,
-		      arma::mat &d2kxz,
-		      arma::mat &d2kyy,
-		      arma::mat &d2kyz,
-		      arma::mat &d2kzz) const;
+		      Eigen::MatrixXd &d2kxx,
+		      Eigen::MatrixXd &d2kxy,
+		      Eigen::MatrixXd &d2kxz,
+		      Eigen::MatrixXd &d2kyy,
+		      Eigen::MatrixXd &d2kyz,
+		      Eigen::MatrixXd &d2kzz) const;
     
       void d2_ne(std::size_t D,
 		 std::size_t E, 
-		 arma::mat &d2nexx,
-		 arma::mat &d2nexy,
-		 arma::mat &d2nexz,
-		 arma::mat &d2neyx,
-		 arma::mat &d2neyy,
-		 arma::mat &d2neyz,
-		 arma::mat &d2nezx,
-		 arma::mat &d2nezy,
-		 arma::mat &d2nezz) const;
+		 Eigen::MatrixXd &d2nexx,
+		 Eigen::MatrixXd &d2nexy,
+		 Eigen::MatrixXd &d2nexz,
+		 Eigen::MatrixXd &d2neyx,
+		 Eigen::MatrixXd &d2neyy,
+		 Eigen::MatrixXd &d2neyz,
+		 Eigen::MatrixXd &d2nezx,
+		 Eigen::MatrixXd &d2nezy,
+		 Eigen::MatrixXd &d2nezz) const;
     
     
     private:
       void clear_overlap_kinetic_matrices(
-					  arma::mat &d2sxx,
-					  arma::mat &d2sxy,
-					  arma::mat &d2sxz,
-					  arma::mat &d2syy,
-					  arma::mat &d2syz,
-					  arma::mat &d2szz) const;
+					  Eigen::MatrixXd &d2sxx,
+					  Eigen::MatrixXd &d2sxy,
+					  Eigen::MatrixXd &d2sxz,
+					  Eigen::MatrixXd &d2syy,
+					  Eigen::MatrixXd &d2syz,
+					  Eigen::MatrixXd &d2szz) const;
     
       void clear_coulomb_matrices(
-				  arma::mat &d2nexx,
-				  arma::mat &d2nexy,
-				  arma::mat &d2nexz,
-				  arma::mat &d2neyx,
-				  arma::mat &d2neyy,
-				  arma::mat &d2neyz,
-				  arma::mat &d2nezx,
-				  arma::mat &d2nezy,
-				  arma::mat &d2nezz) const;
+				  Eigen::MatrixXd &d2nexx,
+				  Eigen::MatrixXd &d2nexy,
+				  Eigen::MatrixXd &d2nexz,
+				  Eigen::MatrixXd &d2neyx,
+				  Eigen::MatrixXd &d2neyy,
+				  Eigen::MatrixXd &d2neyz,
+				  Eigen::MatrixXd &d2nezx,
+				  Eigen::MatrixXd &d2nezy,
+				  Eigen::MatrixXd &d2nezz) const;
     
       std::size_t _no_atoms;
-      arma::mat _xAB;
-      arma::mat _yAB;
-      arma::mat _zAB;
-      arma::mat _r;
+      Eigen::MatrixXd _xAB;
+      Eigen::MatrixXd _yAB;
+      Eigen::MatrixXd _zAB;
+      Eigen::MatrixXd _r;
     
       std::size_t _no_contractions;
       std::vector<std::size_t> _first_contraction_on_atom;
@@ -78,8 +78,8 @@ namespace niedoida{
     
       struct Shell {
         std::vector<unsigned> l;
-        arma::vec exps;
-        arma::mat coeffs;
+        Eigen::VectorXd exps;
+        Eigen::MatrixXd coeffs;
       };
 
       std::vector<std::size_t> _first_shell_on_atom;
@@ -89,21 +89,21 @@ namespace niedoida{
 
     void energy_hessian_from_cphf(
 				       std::shared_ptr<const System> system,
-				       const arma::mat &C,
-				       const arma::vec &eps,
+				       const Eigen::MatrixXd &C,
+				       const Eigen::VectorXd &eps,
 				       const std::vector<unsigned>& atoms,
-				       std::vector< arma::mat > & dS_x_occ_occ,
-				       std::vector< arma::mat > & dS_y_occ_occ,
-				       std::vector< arma::mat > & dS_z_occ_occ,
-				       std::vector< arma::mat > & dS_x_occ_virt,
-				       std::vector< arma::mat > & dS_y_occ_virt,
-				       std::vector< arma::mat > & dS_z_occ_virt,
-				       std::vector< arma::mat > & dFock_x_occ_virt,
-				       std::vector< arma::mat > & dFock_y_occ_virt,
-				       std::vector< arma::mat > & dFock_z_occ_virt,
-				       std::vector< arma::mat > & u_x,
-				       std::vector< arma::mat > & u_y,
-				       std::vector< arma::mat > & u_z,
+				       std::vector< Eigen::MatrixXd > & dS_x_occ_occ,
+				       std::vector< Eigen::MatrixXd > & dS_y_occ_occ,
+				       std::vector< Eigen::MatrixXd > & dS_z_occ_occ,
+				       std::vector< Eigen::MatrixXd > & dS_x_occ_virt,
+				       std::vector< Eigen::MatrixXd > & dS_y_occ_virt,
+				       std::vector< Eigen::MatrixXd > & dS_z_occ_virt,
+				       std::vector< Eigen::MatrixXd > & dFock_x_occ_virt,
+				       std::vector< Eigen::MatrixXd > & dFock_y_occ_virt,
+				       std::vector< Eigen::MatrixXd > & dFock_z_occ_virt,
+				       std::vector< Eigen::MatrixXd > & u_x,
+				       std::vector< Eigen::MatrixXd > & u_y,
+				       std::vector< Eigen::MatrixXd > & u_z,
 				       std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
 				       std::shared_ptr<const FockMatrixGeneratorFactory> fm_gen);
 
@@ -133,14 +133,14 @@ namespace niedoida{
 			 double* const d2eezy,
 			 double* const d2eezz) const ;
     
-      arma::mat _r;
+      Eigen::MatrixXd _r;
     
       std::vector<std::size_t> _first_contraction_on_atom;
     
       struct Subshell {
         unsigned int l;
-        arma::vec exps;
-        arma::vec coeffs;
+        Eigen::VectorXd exps;
+        Eigen::VectorXd coeffs;
       };
       std::size_t _no_atoms;
       std::vector<std::size_t> _first_subshell_on_atom;

@@ -13,7 +13,7 @@ namespace niedoida {
             core::Atom& atom = *system.atoms[a];
             for (int k = 0; k < 3; ++k) {
                 int ix = 3 * a + k;
-                VecGetValues(coords, 1, &ix, atom.coords.memptr() + k);
+                VecGetValues(coords, 1, &ix, atom.coords.data() + k);
                 atom.coords[k] /= COORDS_SCALE;
             }
         }

@@ -16,6 +16,9 @@
 #include "misc_kit/threadpool.hpp"
 
 #include "io_kit/io_kit.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -25,7 +28,7 @@ namespace niedoida {
             std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
             W_Batch& batch,
             const BasisSetInfo& aux_bs_info,
-            arma::mat& W) :
+            Eigen::MatrixXd& W) :
             m_q_2ie(std::move(q_ie)),
             m_batch(batch),
             m_aux_bs_info(aux_bs_info),
@@ -47,9 +50,9 @@ namespace niedoida {
             ACDIntegralCache& aux_cache,
             std::mutex& cache_mutex,
             const Prescreening& prescreening,
-            const arma::mat* const P,
-            const arma::mat& max_P_shells,
-            const arma::vec& max_W_shells,
+            const Eigen::MatrixXd* const P,
+            const Eigen::MatrixXd& max_P_shells,
+            const Eigen::VectorXd& max_W_shells,
             c_Batch& batch,
             const BasisSetInfo& bs_info,
             const BasisSetInfo& aux_bs_info,
@@ -69,9 +72,9 @@ namespace niedoida {
             m_batch(batch)
         {
             m_c[SPIN_ALPHA] =
-                arma::zeros<arma::vec>(m_aux_bs_info.m_no_contractions);
+                Eigen::VectorXd::Zero(m_aux_bs_info.m_no_contractions);
             m_c[SPIN_BETA] =
-                arma::zeros<arma::vec>(m_aux_bs_info.m_no_contractions);
+                Eigen::VectorXd::Zero(m_aux_bs_info.m_no_contractions);
 
             m_max_no_ACD_requests = m_q_2ie->preferred_no_ACD_requests();
             m_ACD_requests.reserve(m_max_no_ACD_requests);
@@ -93,9 +96,9 @@ namespace niedoida {
             ACDIntegralCache& aux_cache,
             std::mutex& cache_mutex,
             const Prescreening& prescreening,
-            const arma::vec& d,
-            const arma::vec& max_d_shells,
-            const arma::vec& max_W_shells,
+            const Eigen::VectorXd& d,
+            const Eigen::VectorXd& max_d_shells,
+            const Eigen::VectorXd& max_W_shells,
             c_Batch& batch,
             const BasisSetInfo& bs_info,
             const BasisSetInfo& aux_bs_info,
@@ -112,8 +115,7 @@ namespace niedoida {
             m_max_W_shells(max_W_shells),
             m_batch(batch)
         {
-            m_J = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                         m_bs_info.m_no_contractions);
+            m_J = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             m_max_no_ACD_requests = m_q_2ie->preferred_no_ACD_requests();
             m_ACD_requests.reserve(m_max_no_ACD_requests);
@@ -154,32 +156,27 @@ namespace niedoida {
             m_threshold = threshold / system->basis_set.real_size() /
                           system->basis_set.real_size();
 
-            m_P[SPIN_ALPHA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
-            m_P[SPIN_BETA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_P[SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_P[SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-            m_max_P_shells = arma::zeros<arma::mat>(m_bs_info.m_no_shells,
-                                                    m_bs_info.m_no_shells);
+            m_max_P_shells = Eigen::MatrixXd::Zero(m_bs_info.m_no_shells, m_bs_info.m_no_shells);
 
-            m_J = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                         m_bs_info.m_no_contractions);
-            m_W = arma::zeros<arma::mat>(m_aux_bs_info.m_no_contractions,
-                                         m_aux_bs_info.m_no_contractions);
+            m_J = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_W = Eigen::MatrixXd::Zero(m_aux_bs_info.m_no_contractions, m_aux_bs_info.m_no_contractions);
 
-            m_max_W_shells = arma::zeros<arma::vec>(m_aux_bs_info.m_no_shells);
+            m_max_W_shells = Eigen::VectorXd::Zero(m_aux_bs_info.m_no_shells);
 
             m_d[SPIN_ALPHA] =
-                arma::zeros<arma::vec>(m_aux_bs_info.m_no_contractions);
+                Eigen::VectorXd::Zero(m_aux_bs_info.m_no_contractions);
             m_d[SPIN_BETA] =
-                arma::zeros<arma::vec>(m_aux_bs_info.m_no_contractions);
+                Eigen::VectorXd::Zero(m_aux_bs_info.m_no_contractions);
 
-            m_max_d_shells = arma::zeros<arma::vec>(m_aux_bs_info.m_no_shells);
+            m_max_d_shells = Eigen::VectorXd::Zero(m_aux_bs_info.m_no_shells);
 
             m_c[SPIN_ALPHA] =
-                arma::zeros<arma::vec>(m_aux_bs_info.m_no_contractions);
+                Eigen::VectorXd::Zero(m_aux_bs_info.m_no_contractions);
             m_c[SPIN_BETA] =
-                arma::zeros<arma::vec>(m_aux_bs_info.m_no_contractions);
+                Eigen::VectorXd::Zero(m_aux_bs_info.m_no_contractions);
 
             ShellPairIndexGenerator sp_begin(m_aux_bs_info.m_no_shells);
             ShellPairIndexGenerator sp_end = sp_begin.make_end();
@@ -205,7 +202,7 @@ namespace niedoida {
         }
 
         void DenFitJMatrixGenerator::set_density_matrix(
-            const arma::mat& P_alpha, const arma::mat& P_beta, bool incremental)
+            const Eigen::MatrixXd& P_alpha, const Eigen::MatrixXd& P_beta, bool incremental)
         {
             niedoida::io::Log::Section section("DF-J");
 
@@ -214,7 +211,7 @@ namespace niedoida {
             m_P[SPIN_ALPHA] = P_alpha;
             m_P[SPIN_BETA] = P_beta;
 
-            m_unpolarized = norm(P_alpha - P_beta, "inf") == 0;
+            m_unpolarized = la::norm_inf(P_alpha - P_beta) == 0;
 
             set_max_P_shells(m_P);
 
@@ -225,16 +222,16 @@ namespace niedoida {
             if (m_unpolarized)
                 m_d[SPIN_BETA] = m_d[SPIN_ALPHA];
 
-            const arma::vec d_total = m_d[SPIN_ALPHA] + m_d[SPIN_BETA];
+            const Eigen::VectorXd d_total = m_d[SPIN_ALPHA] + m_d[SPIN_BETA];
 
             set_max_d_shells(d_total);
 
             update();
 
-            m_J = symmatu(m_J);
+            m_J = la::symmatu(m_J);
         }
 
-        void DenFitJMatrixGenerator::set_max_P_shells(const arma::mat P[2])
+        void DenFitJMatrixGenerator::set_max_P_shells(const Eigen::MatrixXd P[2])
         {
             for (unsigned i = 0; i < m_bs_info.m_no_shells; ++i)
                 for (unsigned j = 0; j <= i; ++j) {
@@ -275,7 +272,7 @@ namespace niedoida {
             }
         }
 
-        void DenFitJMatrixGenerator::set_max_d_shells(const arma::vec& d)
+        void DenFitJMatrixGenerator::set_max_d_shells(const Eigen::VectorXd& d)
         {
             for (unsigned i = 0; i < m_aux_bs_info.m_no_shells; ++i) {
                 double max = 0;
@@ -289,17 +286,17 @@ namespace niedoida {
             }
         }
 
-        const arma::mat& DenFitJMatrixGenerator::coulomb_matrix() const
+        const Eigen::MatrixXd& DenFitJMatrixGenerator::coulomb_matrix() const
         {
             return m_J;
         }
 
-        const arma::vec& DenFitJMatrixGenerator::d_alpha() const
+        const Eigen::VectorXd& DenFitJMatrixGenerator::d_alpha() const
         {
             return m_d[SPIN_ALPHA];
         }
 
-        const arma::vec& DenFitJMatrixGenerator::d_beta() const
+        const Eigen::VectorXd& DenFitJMatrixGenerator::d_beta() const
         {
             return m_d[SPIN_BETA];
         }
@@ -350,14 +347,13 @@ namespace niedoida {
                 }
             }
 
-            arma::mat partial = m_W;
-            m_W = arma::zeros<arma::mat>(m_aux_bs_info.m_no_contractions,
-                                         m_aux_bs_info.m_no_contractions);
+            Eigen::MatrixXd partial = m_W;
+            m_W = Eigen::MatrixXd::Zero(m_aux_bs_info.m_no_contractions, m_aux_bs_info.m_no_contractions);
 
             boost::mpi::all_reduce(m_comm,
-                                   partial.memptr(),
-                                   partial.n_elem,
-                                   m_W.memptr(),
+                                   partial.data(),
+                                   partial.size(),
+                                   m_W.data(),
                                    std::plus<double>());
         }
 
@@ -425,8 +421,7 @@ namespace niedoida {
         void DenFitJMatrixGenerator::invert_W()
         {
             m_inverted_W =
-                arma::inv(m_W + m_perturbation * arma::eye<arma::mat>(
-                                                     m_W.n_rows, m_W.n_cols));
+                (m_W + m_perturbation * Eigen::MatrixXd::Identity(m_W.rows(), m_W.cols())).inverse();
         }
 
         void DenFitJMatrixGenerator::build_c_vector()
@@ -448,8 +443,8 @@ namespace niedoida {
                                     m_aux_bs_info,
                                     m_cycle,
                                     m_unpolarized);
-            m_c[SPIN_ALPHA].zeros();
-            m_c[SPIN_BETA].zeros();
+            m_c[SPIN_ALPHA].setZero();
+            m_c[SPIN_BETA].setZero();
             {
                 std::unique_ptr<niedoida::misc::Dispatcher> d(
                     niedoida::misc::dispatcher(m_comm, m_no_shell_ACDs));
@@ -487,19 +482,19 @@ namespace niedoida {
                 }
             }
 
-            arma::vec partial = m_c[SPIN_ALPHA];
+            Eigen::VectorXd partial = m_c[SPIN_ALPHA];
             for (std::size_t i = 0;
                  i < niedoida::misc::GlobalThreadPool::no_threads();
                  ++i)
                 partial += c_workhorses[i].m_c[SPIN_ALPHA];
 
             m_c[SPIN_ALPHA] =
-                arma::zeros<arma::vec>(m_aux_bs_info.m_no_contractions);
+                Eigen::VectorXd::Zero(m_aux_bs_info.m_no_contractions);
 
             boost::mpi::all_reduce(m_comm,
-                                   partial.memptr(),
-                                   partial.n_elem,
-                                   m_c[SPIN_ALPHA].memptr(),
+                                   partial.data(),
+                                   partial.size(),
+                                   m_c[SPIN_ALPHA].data(),
                                    std::plus<double>());
 
             if (!m_unpolarized) {
@@ -510,12 +505,12 @@ namespace niedoida {
                     partial += c_workhorses[i].m_c[SPIN_BETA];
 
                 m_c[SPIN_BETA] =
-                    arma::zeros<arma::vec>(m_aux_bs_info.m_no_contractions);
+                    Eigen::VectorXd::Zero(m_aux_bs_info.m_no_contractions);
 
                 boost::mpi::all_reduce(m_comm,
-                                       partial.memptr(),
-                                       partial.n_elem,
-                                       m_c[SPIN_BETA].memptr(),
+                                       partial.data(),
+                                       partial.size(),
+                                       m_c[SPIN_BETA].data(),
                                        std::plus<double>());
             }
         }
@@ -592,14 +587,14 @@ namespace niedoida {
         }
 
         void DenFitJMatrixGenerator::c_WorkHorse::partial_build_c_vector(
-            const arma::mat P[2], const ACDRequest& request)
+            const Eigen::MatrixXd P[2], const ACDRequest& request)
         {
 
-            const arma::mat& P_alpha = P[SPIN_ALPHA];
-            const arma::mat& P_beta = P[SPIN_BETA];
+            const Eigen::MatrixXd& P_alpha = P[SPIN_ALPHA];
+            const Eigen::MatrixXd& P_beta = P[SPIN_BETA];
 
-            double* c_alpha = m_c[SPIN_ALPHA].memptr();
-            double* c_beta = m_c[SPIN_ALPHA].memptr();
+            double* c_alpha = m_c[SPIN_ALPHA].data();
+            double* c_beta = m_c[SPIN_ALPHA].data();
 
             const unsigned s1 = request.shells[0];
             const unsigned s2 = request.shells[1];
@@ -647,9 +642,9 @@ namespace niedoida {
 
         void
         DenFitJMatrixGenerator::c_WorkHorse::partial_build_c_vector_unpolarized(
-            const arma::mat& P, const ACDRequest& request)
+            const Eigen::MatrixXd& P, const ACDRequest& request)
         {
-            double* c = m_c[SPIN_ALPHA].memptr();
+            double* c = m_c[SPIN_ALPHA].data();
             const unsigned s1 = request.shells[0];
             const unsigned s2 = request.shells[1];
             const unsigned s3 = request.shells[2];
@@ -693,8 +688,8 @@ namespace niedoida {
 
         void DenFitJMatrixGenerator::calc_d_vector()
         {
-            arma::vec c_bis = m_c[SPIN_ALPHA];
-            arma::mat W = m_W;
+            Eigen::VectorXd c_bis = m_c[SPIN_ALPHA];
+            Eigen::MatrixXd W = m_W;
 
             m_d[SPIN_ALPHA] = m_inverted_W * m_c[SPIN_ALPHA];
             c_bis -= W * m_d[SPIN_ALPHA];
@@ -710,7 +705,7 @@ namespace niedoida {
 
         void DenFitJMatrixGenerator::update()
         {
-            arma::vec d_total = m_d[SPIN_ALPHA] + m_d[SPIN_BETA];
+            Eigen::VectorXd d_total = m_d[SPIN_ALPHA] + m_d[SPIN_BETA];
             std::deque<d_WorkHorse> d_workhorses;
             for (std::size_t i = 0;
                  i < niedoida::misc::GlobalThreadPool::no_threads();
@@ -727,7 +722,7 @@ namespace niedoida {
                                     m_bs_info,
                                     m_aux_bs_info,
                                     m_cycle);
-            m_J.zeros();
+            m_J.setZero();
             {
                 std::unique_ptr<niedoida::misc::Dispatcher> d(
                     niedoida::misc::dispatcher(m_comm, m_no_shell_ACDs));
@@ -756,19 +751,18 @@ namespace niedoida {
                 }
             }
 
-            arma::mat partial = m_J;
+            Eigen::MatrixXd partial = m_J;
             for (std::size_t i = 0;
                  i < niedoida::misc::GlobalThreadPool::no_threads();
                  ++i)
                 partial += d_workhorses[i].m_J;
 
-            m_J = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                         m_bs_info.m_no_contractions);
+            m_J = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             boost::mpi::all_reduce(m_comm,
-                                   partial.memptr(),
-                                   partial.n_elem,
-                                   m_J.memptr(),
+                                   partial.data(),
+                                   partial.size(),
+                                   m_J.data(),
                                    std::plus<double>());
         }
 
@@ -840,7 +834,7 @@ namespace niedoida {
         }
 
         void DenFitJMatrixGenerator::d_WorkHorse::partial_update(
-            const arma::vec& d, const ACDRequest& request)
+            const Eigen::VectorXd& d, const ACDRequest& request)
         {
             const unsigned s1 = request.shells[0];
             const unsigned s2 = request.shells[1];

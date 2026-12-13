@@ -92,14 +92,14 @@ namespace YAML {
     };
 
     template<>
-    struct convert<arma::vec> {
-        static bool decode( const Node& n, arma::vec& v )
+    struct convert<Eigen::VectorXd> {
+        static bool decode( const Node& n, Eigen::VectorXd& v )
         {
             if( !n.IsSequence() )
                 return false;
 
             const std::size_t s = n.size();
-            v.set_size( s );
+            v.resize( s );
 	    try {
 	      for( std::size_t i = 0; i < s; ++i )
 		v( i ) = n[i].as<double>();

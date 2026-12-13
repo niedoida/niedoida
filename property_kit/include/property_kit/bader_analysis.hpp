@@ -25,24 +25,24 @@ namespace niedoida {
             private grid::GridIntegralImplementation {
         public:
             BaderAnalysis(std::shared_ptr<const core::System> system,
-                          const arma::mat& P,
+                          const Eigen::MatrixXd& P,
                           std::unique_ptr<core::AOValueEngine> ao_value_engine);
 
-            arma::vec atomic_populations() const
+            Eigen::VectorXd atomic_populations() const
             {
                 return m_atomic_populations;
             };
 
         private:
             double density(
-                const arma::mat& P,
+                const Eigen::MatrixXd& P,
                 const boost::multi_array<double, 2>& ao_values_buf);
 
             void assign(
                 const boost::multi_array<double, 3>& cube,
                 boost::multi_array<unsigned, 3>& cell_assignements);
 
-            arma::vec m_atomic_populations;
+            Eigen::VectorXd m_atomic_populations;
         };
     }
 }

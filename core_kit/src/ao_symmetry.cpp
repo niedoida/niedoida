@@ -3,10 +3,13 @@
 #include "core_kit/basis_set_info.hpp"
 
 #include "symmetry_kit/wigner_matrices.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace core {
-        arma::cube ao_rotations(const System& system)
+        la::Tensor3 ao_rotations(const System& system)
         {
             const symmetry::FiniteSymmetryGroup& fsg =
                 system.symmetry_info->finite_symmetry_group();
@@ -14,31 +17,25 @@ namespace niedoida {
 
             const unsigned n = fsg.elements().size();
 
-            arma::cube R(bsi.m_no_contractions,
-                         bsi.m_no_contractions,
-                         n,
-                         arma::fill::zeros);
+            la::Tensor3 R = la::zeros(bsi.m_no_contractions, bsi.m_no_contractions, n);
 
             for (unsigned o = 0; o < n; ++o) {
 
-                const arma::mat& op = fsg.elements()[o];
+                const Eigen::MatrixXd& op = fsg.elements()[o];
 
                 for (unsigned a = 0; a < system.atoms.size(); ++a) {
                     const AtomicBasisSet& abs =
                         *system.basis_set.atomic_basis_sets()[a];
 
-                    arma::mat ar(
-                        abs.real_size(), abs.real_size(), arma::fill::zeros);
+                    Eigen::MatrixXd ar = Eigen::MatrixXd::Zero(abs.real_size(), abs.real_size());
 
                     unsigned c = 0;
                     for (unsigned s = 0; s < abs.valence_shells().size(); ++s) {
                         const Shell& shell = *abs.valence_shells()[s];
-                        const std::vector<arma::mat> D =
-                            symmetry::wigner_matrices(shell.l_max(), op);
+                        const std::vector<Eigen::MatrixXd> D = symmetry::wigner_matrices(shell.l_max(), op);
                         for (unsigned l : shell.l()) {
-                            const arma::mat& d = D[l];
-                            ar.submat(
-                                c, c, c + d.n_rows - 1, c + d.n_cols - 1) = d;
+                            const Eigen::MatrixXd& d = D[l];
+                            ar.block(c, c, (c + d.rows() - 1) - c + 1, (c + d.cols() - 1) - c + 1) = d;
                             c += 2 * l + 1;
                         }
                     }
@@ -47,35 +44,34 @@ namespace niedoida {
                     const unsigned b = system.symmetry_info->perm_rep()[o][a];
                     const unsigned bc = bsi.m_first_contraction_in_atom[b];
 
-                    R.slice(o).submat(
-                        bc, ac, bc + ar.n_rows - 1, ac + ar.n_cols - 1) = ar;
+                    la::slice(R, o).block(bc, ac, (bc + ar.rows() - 1) - bc + 1, (ac + ar.cols() - 1) - ac + 1) = ar;
                 }
             }
 
             return R;
         }
 
-        arma::cube ao_projections(const System& system)
+        la::Tensor3 ao_projections(const System& system)
         {
             const unsigned bs = system.basis_set.real_size();
             const niedoida::symmetry::FiniteSymmetryGroup& fsg =
                 system.symmetry_info->finite_symmetry_group();
-            const arma::mat Chi = fsg.real_character_table();
-            const arma::cube R = ao_rotations(system);
-            arma::cube P(bs, bs, Chi.n_rows, arma::fill::zeros);
+            const Eigen::MatrixXd Chi = fsg.real_character_table();
+            const la::Tensor3 R = ao_rotations(system);
+            la::Tensor3 P = la::zeros(bs, bs, Chi.rows());
 
-            for (unsigned nu = 0; nu < Chi.n_rows; ++nu) {
+            for (unsigned nu = 0; nu < Chi.rows(); ++nu) {
                 double s = 0;
                 for (unsigned cc = 0; cc < fsg.conjugacy_classes().size(); ++cc)
                     for (unsigned op : fsg.conjugacy_classes()[cc]) {
-                        P.slice(nu) += Chi(nu, cc) * R.slice(op);
+                        la::slice(P, nu) += Chi(nu, cc) * la::slice(R, op);
                         s += Chi(nu, cc) * Chi(nu, cc);
                     }
 
-                P.slice(nu) /= fsg.rank();
+                la::slice(P, nu) /= fsg.rank();
 
                 if (std::abs(s - fsg.rank()) < 1e-5)
-                    P.slice(nu) *= Chi(nu, 0);
+                    la::slice(P, nu) *= Chi(nu, 0);
             }
 
             return P;

@@ -5,7 +5,7 @@
 #ifndef ELECTRON_DENSITY_FRAGMENTS_BITS_HPP
 #define ELECTRON_DENSITY_FRAGMENTS_BITS_HPP
 
-#include<armadillo>
+#include <Eigen/Dense>
 
 #include<el_stat_prop_kit/fragments_tags.hpp>
 #include<el_stat_prop_kit/adapter.hpp>
@@ -19,8 +19,8 @@ namespace el_stat_prop {
     class FragmentBit {
     public:
         explicit FragmentBit(const SystemAdapterAbstractBase&);
-        virtual arma::mat trim_electron_operator(const arma::mat&) const = 0;
-        virtual arma::vec trim_nuclei_contraction_coeffs(const arma::vec&) const = 0;
+        virtual Eigen::MatrixXd trim_electron_operator(const Eigen::MatrixXd&) const = 0;
+        virtual Eigen::VectorXd trim_nuclei_contraction_coeffs(const Eigen::VectorXd&) const = 0;
         virtual ~FragmentBit() = 0;
     public:
         const SystemAdapterAbstractBase& m_system;
@@ -34,8 +34,8 @@ namespace el_stat_prop {
     public:
         using tag_t = MullikenTag;
         MullikenBit(tag_t, const SystemAdapterAbstractBase&);
-        arma::mat trim_electron_operator(const arma::mat&) const override;
-        arma::vec trim_nuclei_contraction_coeffs(const arma::vec&) const override;
+        Eigen::MatrixXd trim_electron_operator(const Eigen::MatrixXd&) const override;
+        Eigen::VectorXd trim_nuclei_contraction_coeffs(const Eigen::VectorXd&) const override;
     public:
         const tag_t m_tag;
     };
@@ -46,8 +46,8 @@ namespace el_stat_prop {
     public:
         using tag_t = LowdinTag;
         LowdinBit(tag_t, const SystemAdapterAbstractBase&);
-        arma::mat trim_electron_operator(const arma::mat&) const override;
-        arma::vec trim_nuclei_contraction_coeffs(const arma::vec&) const override;
+        Eigen::MatrixXd trim_electron_operator(const Eigen::MatrixXd&) const override;
+        Eigen::VectorXd trim_nuclei_contraction_coeffs(const Eigen::VectorXd&) const override;
     public:
         const tag_t m_tag;
     };

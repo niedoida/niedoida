@@ -21,25 +21,25 @@ namespace niedoida {
         class MayerAnalysis: public BondOrderAnalysis {
         public:
             MayerAnalysis(const core::BasisSet& basis_set,
-                          const arma::mat& P_alpha,
-                          const arma::mat& P_beta);
+                          const Eigen::MatrixXd& P_alpha,
+                          const Eigen::MatrixXd& P_beta);
 
-            const arma::mat& bond_orders() const {
+            const Eigen::MatrixXd& bond_orders() const {
                 return m_bond_orders;
             };
 
-            const arma::vec& free_valences() const {
+            const Eigen::VectorXd& free_valences() const {
                 return m_free_valences;
             };
 
-            const arma::vec& total_valences() const {
+            const Eigen::VectorXd& total_valences() const {
                 return m_total_valences;
             };
 
         private:
-            arma::mat m_bond_orders;
-            arma::vec m_free_valences;
-            arma::vec m_total_valences;
+            Eigen::MatrixXd m_bond_orders;
+            Eigen::VectorXd m_free_valences;
+            Eigen::VectorXd m_total_valences;
         };
     }
 }

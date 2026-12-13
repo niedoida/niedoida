@@ -5,7 +5,7 @@
 #ifndef ELECTRON_DENSITY_PROPERTIES_BITS_HPP
 #define ELECTRON_DENSITY_PROPERTIES_BITS_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 #include "el_stat_prop_kit/adapter.hpp"
 #include "el_stat_prop_kit/bit_from_tag.hpp" // we use template<...> struct PossibleBitsList
@@ -21,13 +21,13 @@ namespace el_stat_prop {
     class PropertyBit {
     public:
         explicit PropertyBit(const SystemAdapterAbstractBase&);
-        virtual arma::mat electron_operator() const = 0;
-        virtual arma::vec nuclei_contraction_coeffs() const = 0;
-        virtual double value_electron(arma::mat density_matrix_alpha,
-                                      arma::mat density_matrix_beta) const;
+        virtual Eigen::MatrixXd electron_operator() const = 0;
+        virtual Eigen::VectorXd nuclei_contraction_coeffs() const = 0;
+        virtual double value_electron(Eigen::MatrixXd density_matrix_alpha,
+                                      Eigen::MatrixXd density_matrix_beta) const;
         virtual double
         value_electron() const; // density matrices taken from m_system
-        virtual double value_nuclei(arma::vec nuclei_charges) const;
+        virtual double value_nuclei(Eigen::VectorXd nuclei_charges) const;
         virtual double value_nuclei() const; // atom charges taken from m_system
         virtual double value() const;
         virtual ~PropertyBit() = default;
@@ -44,8 +44,8 @@ namespace el_stat_prop {
     public:
         using tag_t = ChargeTag;
         ChargeBit(tag_t, const SystemAdapterAbstractBase&);
-        arma::mat electron_operator() const override;
-        arma::vec nuclei_contraction_coeffs() const override;
+        Eigen::MatrixXd electron_operator() const override;
+        Eigen::VectorXd nuclei_contraction_coeffs() const override;
     };
 
     // *****************************************************************************
@@ -54,8 +54,8 @@ namespace el_stat_prop {
     public:
         using tag_t = DipoleMomentTag;
         DipoleMomentBit(tag_t, const SystemAdapterAbstractBase&);
-        arma::mat electron_operator() const override;
-        arma::vec nuclei_contraction_coeffs() const override;
+        Eigen::MatrixXd electron_operator() const override;
+        Eigen::VectorXd nuclei_contraction_coeffs() const override;
 
     public:
         using ReferencePointBitsList =
@@ -72,8 +72,8 @@ namespace el_stat_prop {
     public:
         using tag_t = QuadrupoleMomentTag;
         QuadrupoleMomentBit(tag_t, const SystemAdapterAbstractBase&);
-        arma::mat electron_operator() const override;
-        arma::vec nuclei_contraction_coeffs() const override;
+        Eigen::MatrixXd electron_operator() const override;
+        Eigen::VectorXd nuclei_contraction_coeffs() const override;
 
     public:
         using ReferencePointBitsList =

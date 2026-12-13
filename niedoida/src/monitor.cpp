@@ -33,7 +33,7 @@ namespace niedoida {
         std::shared_ptr<core::System> system = deep_copy(*(ctx->system));
         update_coords(*system, xx);
 
-        arma::mat coords(system->atoms.size(), 3);
+        Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(system->atoms.size(), 3);
 
         for (std::size_t i = 0; i < system->atoms.size(); ++i)
             for (std::size_t j = 0; j < 3; ++j)
@@ -55,7 +55,7 @@ namespace niedoida {
         Vec gg;
         misc::tao_get_gradient(tao, &gg);
 
-        arma::mat gradient(system->atoms.size(), 3);
+        Eigen::MatrixXd gradient = Eigen::MatrixXd::Zero(system->atoms.size(), 3);
 
         for (std::size_t a = 0; a < ctx->system->atoms.size(); ++a) {
             for (int k = 0; k < 3; ++k) {
@@ -66,14 +66,14 @@ namespace niedoida {
 
         gradient *= COORDS_SCALE;
 
-        arma::mat rtsf(3, 3);
+        Eigen::MatrixXd rtsf = Eigen::MatrixXd::Zero(3, 3);
 
         for (int i = 0; i < 3; ++i)
             for (int j = 0; j < 3; ++j)
                 rtsf(i, j) =
                     system->symmetry_info->rotation_to_std_frame()(i, j);
 
-        gradient = arma::trans(rtsf * arma::trans(gradient));
+        gradient = (rtsf * gradient.transpose()).transpose();
 
         io::Log::instance().write(
             niedoida::io::Logger::NORMAL, "gradient", gradient, fi);

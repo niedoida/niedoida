@@ -25,11 +25,10 @@ namespace niedoida {
         {
         }
 
-        arma::mat Dress_matrix::operator()(const arma::mat& ci_coeffs) const
+        Eigen::MatrixXd Dress_matrix::operator()(const Eigen::MatrixXd& ci_coeffs) const
         {
-            ci_coeffs.raw_print(std::cout);
-            arma::mat dress_for_sigma(
-                ci_coeffs.n_rows, ci_coeffs.n_cols, arma::fill::zeros);
+            std::cout << ci_coeffs << '\n';
+            Eigen::MatrixXd dress_for_sigma = Eigen::MatrixXd::Zero(ci_coeffs.rows(), ci_coeffs.cols());
 
             for (DiagonalInts::const_iterator iter = m_diagonal.begin();
                  iter != m_diagonal.end();

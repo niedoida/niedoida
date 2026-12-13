@@ -55,7 +55,7 @@ namespace niedoida {
                         max_l = shell->l_max();
                     std::vector<double> s_type_primitive_norms(
                         shell->primitive_exps().size());
-                    const arma::vec& primitive_exps = shell->primitive_exps();
+                    const Eigen::VectorXd& primitive_exps = shell->primitive_exps();
                     for (unsigned k = 0; k < shell->primitive_exps().size();
                          ++k) {
                         s_type_primitive_norms[k] =
@@ -76,14 +76,14 @@ namespace niedoida {
                     }
 
                     // prenorming contraction_coeffs in radial part
-                    arma::mat prenormed_contraction_coeffs =
+                    Eigen::MatrixXd prenormed_contraction_coeffs =
                         shell->contraction_coeffs();
                     const std::vector<unsigned>& l = shell->l();
                     for (unsigned p = 0;
-                         p < prenormed_contraction_coeffs.n_rows;
+                         p < prenormed_contraction_coeffs.rows();
                          ++p)
                         for (unsigned q = 0;
-                             q < prenormed_contraction_coeffs.n_cols;
+                             q < prenormed_contraction_coeffs.cols();
                              ++q)
                             prenormed_contraction_coeffs(p, q) *=
                                 std::sqrt(2 / std::tgamma(1.5 + l[p])) *

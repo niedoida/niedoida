@@ -11,10 +11,10 @@
 namespace {
     using namespace std::numbers;
 
-    std::vector<arma::mat> _generators(unsigned n)
+    std::vector<Eigen::MatrixXd> _generators(unsigned n)
     {
         return {
-            {
+            Eigen::MatrixXd{
                 { std::cos(pi / n), -std::sin(pi / n),  0.0 },
                 { std::sin(pi / n),  std::cos(pi / n),  0.0 },
                 {              0.0,               0.0, -1.0 }

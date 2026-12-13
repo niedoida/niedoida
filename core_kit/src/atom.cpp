@@ -9,7 +9,7 @@ namespace niedoida {
     namespace core {
 
         Atom::Atom(const Isotope& isotope,
-                   const arma::vec::fixed<3>& coords,
+                   const Eigen::Vector3d& coords,
                    const std::string& label) :
             isotope(&isotope),
             coords(coords),

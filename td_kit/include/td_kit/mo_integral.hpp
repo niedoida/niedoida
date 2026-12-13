@@ -18,15 +18,15 @@ namespace niedoida {
         public:
             MOOneEIntGenerator(
                 std::unique_ptr<core::OneElectronIntegralEngine> one_e_ie_engine,
-                const arma::mat& mo_coeffs);
+                const Eigen::MatrixXd& mo_coeffs);
 
             double value(std::size_t i, 
                          std::size_t j) const;
 
         private:
             std::unique_ptr<core::OneElectronIntegralEngine> m_1ei;
-            arma::mat m_mo_coeffs;
-            arma::mat m_one_e_int_matrix_mo;
+            Eigen::MatrixXd m_mo_coeffs;
+            Eigen::MatrixXd m_one_e_int_matrix_mo;
         };
 
 
@@ -35,7 +35,7 @@ namespace niedoida {
             MOTwoEIntGenerator(
                 std::shared_ptr<const core::System> system,
                 std::unique_ptr<core::TwoElectronIntegralEngine> two_ev_int_eng,
-                const arma::mat& mo_coeffs);
+                const Eigen::MatrixXd& mo_coeffs);
 
             double value(std::size_t i, 
                          std::size_t j, 
@@ -68,13 +68,13 @@ namespace niedoida {
             std::shared_ptr<const core::System> m_system;
             core::BasisSetInfo m_bs_info;
             std::unique_ptr<core::TwoElectronIntegralEngine> m_2ie;
-            arma::mat m_mo_coeffs;
+            Eigen::MatrixXd m_mo_coeffs;
 
             const std::size_t m_max_no_requests;
             core::SchwartzEstimator m_schwartz;
             const double m_threshold;
             std::vector<core::Request> m_requests;
-            arma::mat m_buf;
+            Eigen::MatrixXd m_buf;
 
             unsigned long m_no_shell_quartets;
             double m_g;

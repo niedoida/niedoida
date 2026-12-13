@@ -26,6 +26,7 @@
 #include "core_kit/os1_integral_gradient_engine.hpp"
 
 #include "misc_kit/threadpool.hpp"
+#include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
 
@@ -38,8 +39,8 @@ namespace niedoida {
             {
             };
 
-            virtual void set_density_matrix( const arma::mat&,
-                                             const arma::mat&,
+            virtual void set_density_matrix( const Eigen::MatrixXd&,
+                                             const Eigen::MatrixXd&,
                                              bool incremental = false ) = 0;
 
         };
@@ -52,27 +53,27 @@ namespace niedoida {
             };
 
 
-            virtual void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const arma::mat& P )  = 0;
+            virtual void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const Eigen::MatrixXd& P )  = 0;
         };
 
         class JMatrixGenerator: virtual public MatrixGenerator {
         public:
-            virtual const arma::mat& coulomb_matrix() const = 0;
+            virtual const Eigen::MatrixXd& coulomb_matrix() const = 0;
         };
 
         class JMatrixCoreGradientGenerator: virtual public MatrixCoreGradientGenerator {
         public:
-            virtual const std::vector<arma::cube>& coulomb_matrix_core_gradient() const = 0;
+            virtual const std::vector<la::Tensor3>& coulomb_matrix_core_gradient() const = 0;
         };
 
         class KMatrixGenerator: virtual public MatrixGenerator {
         public:
-            virtual const arma::mat& exchange_matrix( Spin ) const = 0;
+            virtual const Eigen::MatrixXd& exchange_matrix( Spin ) const = 0;
         };
 
         class KMatrixCoreGradientGenerator: virtual public MatrixCoreGradientGenerator {
         public:
-            virtual const std::vector<arma::cube>& exchange_matrix_core_gradient( ) const = 0;
+            virtual const std::vector<la::Tensor3>& exchange_matrix_core_gradient( ) const = 0;
         };
 
         class JKMatrixGenerator:
@@ -95,20 +96,20 @@ namespace niedoida {
             {
             }
 
-            void set_density_matrix( const arma::mat& P_alpha,
-                                     const arma::mat& P_beta,
+            void set_density_matrix( const Eigen::MatrixXd& P_alpha,
+                                     const Eigen::MatrixXd& P_beta,
                                      bool incremental = false )
             {
                 _j->set_density_matrix( P_alpha, P_beta, incremental );
                 _k->set_density_matrix( P_alpha, P_beta, incremental );
             }
 
-            const arma::mat& coulomb_matrix() const
+            const Eigen::MatrixXd& coulomb_matrix() const
             {
                 return _j->coulomb_matrix();
             }
 
-            const arma::mat& exchange_matrix( Spin s ) const
+            const Eigen::MatrixXd& exchange_matrix( Spin s ) const
             {
                 return _k->exchange_matrix( s );
             }
@@ -128,17 +129,17 @@ namespace niedoida {
             {
             }
 
-            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const arma::mat& P ) {
+            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const Eigen::MatrixXd& P ) {
                 _dj->calc_matrix_core_gradient( atoms, P );
                 _dk->calc_matrix_core_gradient( atoms, P );
             }
 
-            const std::vector<arma::cube>& coulomb_matrix_core_gradient() const
+            const std::vector<la::Tensor3>& coulomb_matrix_core_gradient() const
             {
                 return _dj->coulomb_matrix_core_gradient();
             }
 
-            const std::vector<arma::cube>& exchange_matrix_core_gradient( ) const
+            const std::vector<la::Tensor3>& exchange_matrix_core_gradient( ) const
             {
                 return _dk->exchange_matrix_core_gradient( );
             }
@@ -156,16 +157,16 @@ namespace niedoida {
                                       std::size_t cache_size,
                                       std::unique_ptr<ShellQuartetPetiteList> );
 
-            void set_density_matrix( const arma::mat&,
-                                     const arma::mat&,
+            void set_density_matrix( const Eigen::MatrixXd&,
+                                     const Eigen::MatrixXd&,
                                      bool incremental = false );
 
-            const arma::mat& coulomb_matrix() const;
+            const Eigen::MatrixXd& coulomb_matrix() const;
 
         private:
             void update( bool incremental );
             void set_max_P_shells( const std::size_t no_shells,
-                                   const arma::mat& P );
+                                   const Eigen::MatrixXd& P );
 
             std::shared_ptr<const System> m_system;
 
@@ -188,13 +189,13 @@ namespace niedoida {
 
             unsigned long m_no_shell_quartets;
 
-            arma::mat m_prev_P;
-            arma::mat m_P;
-            arma::mat m_delta_P;
+            Eigen::MatrixXd m_prev_P;
+            Eigen::MatrixXd m_P;
+            Eigen::MatrixXd m_delta_P;
 
-            arma::mat m_J;
+            Eigen::MatrixXd m_J;
 
-            arma::mat m_max_P_shells;
+            Eigen::MatrixXd m_max_P_shells;
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
@@ -224,29 +225,29 @@ namespace niedoida {
                     IntegralCache& cache,
                     std::mutex& cache_mutex,
                     const Prescreening& prescreening,
-                    const arma::mat& P,
-                    const arma::mat& delta_P,
-                    const arma::mat& max_P_shells,
+                    const Eigen::MatrixXd& P,
+                    const Eigen::MatrixXd& delta_P,
+                    const Eigen::MatrixXd& max_P_shells,
                     Batch& batch,
                     const BasisSetInfo& bs_info );
 
                 void reset( bool incremental );
                 void run();
 
-                arma::mat m_J;
-                std::vector<arma::cube> m_dJ;
+                Eigen::MatrixXd m_J;
+                std::vector<la::Tensor3> m_dJ;
             private:
                 double max_P( const ShellQuartetIndex& ) const;
 
-                void update_task( const arma::mat& P );
+                void update_task( const Eigen::MatrixXd& P );
 
                 void partial_update(
-                    const arma::mat& P,
+                    const Eigen::MatrixXd& P,
                     const Request& request,
                     double max_P );
 
                 void contract_integral(
-                    const arma::mat& P,
+                    const Eigen::MatrixXd& P,
                     const unsigned i,
                     const unsigned j,
                     const unsigned k,
@@ -264,13 +265,13 @@ namespace niedoida {
 
                 bool m_incremental;
                 const Prescreening& m_prescreening;
-                const arma::mat& m_P;
-                const arma::mat& m_delta_P;
+                const Eigen::MatrixXd& m_P;
+                const Eigen::MatrixXd& m_delta_P;
                 std::size_t m_max_no_requests;
                 std::vector<Request> m_requests;
                 boost::multi_array<double, 2> m_buf;
                 std::unique_ptr<double[] > m_max_P;
-                const arma::mat& m_max_P_shells;
+                const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
             };
 
@@ -279,7 +280,7 @@ namespace niedoida {
         };
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         StandardJMatrixGenerator::coulomb_matrix() const
         {
             return m_J;
@@ -287,7 +288,7 @@ namespace niedoida {
 
         inline
         void StandardJMatrixGenerator::WorkHorse::contract_integral(
-            const arma::mat& P,
+            const Eigen::MatrixXd& P,
             const unsigned i,
             const unsigned j,
             const unsigned k,
@@ -306,19 +307,19 @@ namespace niedoida {
                                                   double threshold,
                                                   std::size_t cache_size );
 
-            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const arma::mat& P );
+            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const Eigen::MatrixXd& P );
 
-            const std::vector<arma::cube>& coulomb_matrix_core_gradient() const;
+            const std::vector<la::Tensor3>& coulomb_matrix_core_gradient() const;
 
         private:
             void set_max_P_shells( const std::size_t no_shells,
-                                   const arma::mat& P );
+                                   const Eigen::MatrixXd& P );
 
-            void contract_d_integral( double dg, const arma::mat &P,
+            void contract_d_integral( double dg, const Eigen::MatrixXd &P,
                                       std::size_t i, std::size_t j, std::size_t k, std::size_t l,
                                       std::size_t atom_ind, std::size_t coord_ind );
 
-            double max_P2( const niedoida::core::ShellQuartetIndex& sq, const arma::mat& max_P_shells );
+            double max_P2( const niedoida::core::ShellQuartetIndex& sq, const Eigen::MatrixXd& max_P_shells );
 
             std::shared_ptr<const System> m_system;
 
@@ -342,13 +343,13 @@ namespace niedoida {
 
             unsigned long m_no_shell_quartets;
 
-            arma::mat m_prev_P;
-            arma::mat m_P;
-            arma::mat m_delta_P;
+            Eigen::MatrixXd m_prev_P;
+            Eigen::MatrixXd m_P;
+            Eigen::MatrixXd m_delta_P;
 
-            std::vector<arma::cube> m_dJ;
+            std::vector<la::Tensor3> m_dJ;
 
-            arma::mat m_max_P_shells;
+            Eigen::MatrixXd m_max_P_shells;
 
             //std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
@@ -374,7 +375,7 @@ namespace niedoida {
         };
 
         inline
-        const std::vector<arma::cube>&
+        const std::vector<la::Tensor3>&
         StandardJMatrixCoreGradientGenerator::coulomb_matrix_core_gradient() const
         {
             return m_dJ;
@@ -382,14 +383,14 @@ namespace niedoida {
 
 
         inline
-        void StandardJMatrixCoreGradientGenerator::contract_d_integral( double dg, const arma::mat &P,
+        void StandardJMatrixCoreGradientGenerator::contract_d_integral( double dg, const Eigen::MatrixXd &P,
                 std::size_t i, std::size_t j, std::size_t k, std::size_t l,
                 std::size_t atom_ind, std::size_t coord_ind ) {
 
-            m_dJ[atom_ind].slice( coord_ind )( i, j ) += 2* dg * ( P( k, l ) + P( l, k ) );
-            m_dJ[atom_ind].slice( coord_ind )( j, i ) += 2*dg * ( P( k, l ) + P( l, k ) );
-            m_dJ[atom_ind].slice( coord_ind )( k, l ) += 2*dg * ( P( i, j ) + P( j, i ) );
-            m_dJ[atom_ind].slice( coord_ind )( l, k ) += 2*dg * ( P( i, j ) +P( j, i ) );
+            la::slice(m_dJ[atom_ind],  coord_ind )( i, j ) += 2* dg * ( P( k, l ) + P( l, k ) );
+            la::slice(m_dJ[atom_ind],  coord_ind )( j, i ) += 2*dg * ( P( k, l ) + P( l, k ) );
+            la::slice(m_dJ[atom_ind],  coord_ind )( k, l ) += 2*dg * ( P( i, j ) + P( j, i ) );
+            la::slice(m_dJ[atom_ind],  coord_ind )( l, k ) += 2*dg * ( P( i, j ) +P( j, i ) );
 
         }
 
@@ -401,17 +402,17 @@ namespace niedoida {
                                       std::size_t cache_size,
                                       std::unique_ptr<ShellQuartetPetiteList> );
 
-            void set_density_matrix( const arma::mat&,
-                                     const arma::mat&,
+            void set_density_matrix( const Eigen::MatrixXd&,
+                                     const Eigen::MatrixXd&,
                                      bool incremental = false );
 
 
-            const arma::mat& exchange_matrix( Spin ) const;
+            const Eigen::MatrixXd& exchange_matrix( Spin ) const;
 
         private:
             void update( bool incremental, bool polarized );
             void set_max_P_shells( const std::size_t no_shells,
-                                   const arma::mat P[2],
+                                   const Eigen::MatrixXd P[2],
                                    bool polarized );
 
             std::shared_ptr<const System> m_system;
@@ -435,14 +436,14 @@ namespace niedoida {
 
             unsigned long m_no_shell_quartets;
 
-            arma::mat m_prev_P[2];
-            arma::mat m_P[2];
-            arma::mat m_delta_P[2];
+            Eigen::MatrixXd m_prev_P[2];
+            Eigen::MatrixXd m_P[2];
+            Eigen::MatrixXd m_delta_P[2];
 
-            arma::mat m_K[2];
-            std::vector<arma::cube> m_dK;
+            Eigen::MatrixXd m_K[2];
+            std::vector<la::Tensor3> m_dK;
 
-            arma::mat m_max_P_shells;
+            Eigen::MatrixXd m_max_P_shells;
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
@@ -472,9 +473,9 @@ namespace niedoida {
                     IntegralCache& cache,
                     std::mutex& cache_mutex,
                     const Prescreening& prescreening,
-                    const arma::mat * const P,
-                    const arma::mat * const delta_P,
-                    const arma::mat& max_P_shells,
+                    const Eigen::MatrixXd * const P,
+                    const Eigen::MatrixXd * const delta_P,
+                    const Eigen::MatrixXd& max_P_shells,
                     Batch& batch,
                     const BasisSetInfo & bs_info );
 
@@ -482,26 +483,26 @@ namespace niedoida {
                 void run();
 
 
-                arma::mat m_J;
-                arma::mat m_K[2];
+                Eigen::MatrixXd m_J;
+                Eigen::MatrixXd m_K[2];
 
             private:
                 double max_P( const ShellQuartetIndex& ) const;
 
-                void update_task( const arma::mat * const P );
+                void update_task( const Eigen::MatrixXd * const P );
 
                 void partial_update_polarized(
-                    const arma::mat P[2],
+                    const Eigen::MatrixXd P[2],
                     const Request& request,
                     double max_P );
 
                 void partial_update_unpolarized(
-                    const arma::mat& P,
+                    const Eigen::MatrixXd& P,
                     const Request& request,
                     double max_P );
 
                 void contract_integral_polarized(
-                    const arma::mat P[2],
+                    const Eigen::MatrixXd P[2],
                     unsigned i,
                     unsigned j,
                     unsigned k,
@@ -509,7 +510,7 @@ namespace niedoida {
                     double g );
 
                 void contract_integral_unpolarized(
-                    const arma::mat& P,
+                    const Eigen::MatrixXd& P,
                     const unsigned i,
                     const unsigned j,
                     const unsigned k,
@@ -528,13 +529,13 @@ namespace niedoida {
                 bool m_polarized;
                 bool m_incremental;
                 const Prescreening& m_prescreening;
-                const arma::mat * const m_P;
-                const arma::mat * const m_delta_P;
+                const Eigen::MatrixXd * const m_P;
+                const Eigen::MatrixXd * const m_delta_P;
                 std::size_t m_max_no_requests;
                 std::vector<Request> m_requests;
                 boost::multi_array<double, 2> m_buf;
                 std::unique_ptr<double[] > m_max_P;
-                const arma::mat& m_max_P_shells;
+                const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
             };
             std::deque<WorkHorse> m_workhorses;
@@ -542,7 +543,7 @@ namespace niedoida {
         };
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         StandardKMatrixGenerator::exchange_matrix( Spin s ) const
         {
             return m_K[s];
@@ -550,7 +551,7 @@ namespace niedoida {
 
         inline
         void StandardKMatrixGenerator::WorkHorse::contract_integral_polarized(
-            const arma::mat P[2],
+            const Eigen::MatrixXd P[2],
             unsigned i,
             unsigned j,
             unsigned k,
@@ -572,14 +573,14 @@ namespace niedoida {
 
         inline
         void StandardKMatrixGenerator::WorkHorse::contract_integral_unpolarized(
-            const arma::mat& P,
+            const Eigen::MatrixXd& P,
             const unsigned i,
             const unsigned j,
             const unsigned k,
             const unsigned l,
             const double g )
         {
-            arma::mat& K = m_K[SPIN_ALPHA];
+            Eigen::MatrixXd& K = m_K[SPIN_ALPHA];
 
             K( i, k ) -= P( j, l ) * g;
             K( i, l ) -= P( j, k ) * g;
@@ -598,19 +599,19 @@ namespace niedoida {
                                                   double threshold,
                                                   std::size_t cache_size );
 
-            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const arma::mat& P );
+            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const Eigen::MatrixXd& P );
 
-            const std::vector<arma::cube>& exchange_matrix_core_gradient() const;
+            const std::vector<la::Tensor3>& exchange_matrix_core_gradient() const;
 
         private:
             void set_max_P_shells( const std::size_t no_shells,
-                                   const arma::mat& P );
+                                   const Eigen::MatrixXd& P );
 
-            void contract_d_integral( double dg, const arma::mat &P,
+            void contract_d_integral( double dg, const Eigen::MatrixXd &P,
                                       std::size_t i, std::size_t j, std::size_t k, std::size_t l,
                                       std::size_t atom_ind, std::size_t coord_ind );
 
-            double max_P2( const niedoida::core::ShellQuartetIndex& sq, const arma::mat& max_P_shells );
+            double max_P2( const niedoida::core::ShellQuartetIndex& sq, const Eigen::MatrixXd& max_P_shells );
 
             std::shared_ptr<const System> m_system;
 
@@ -634,13 +635,13 @@ namespace niedoida {
 
             unsigned long m_no_shell_quartets;
 
-            arma::mat m_prev_P;
-            arma::mat m_P;
-            arma::mat m_delta_P;
+            Eigen::MatrixXd m_prev_P;
+            Eigen::MatrixXd m_P;
+            Eigen::MatrixXd m_delta_P;
 
-            std::vector<arma::cube> m_dK;
+            std::vector<la::Tensor3> m_dK;
 
-            arma::mat m_max_P_shells;
+            Eigen::MatrixXd m_max_P_shells;
 
             SignificantShellPairsGenerator m_sspg;
 
@@ -664,7 +665,7 @@ namespace niedoida {
         };
 
         inline
-        const std::vector<arma::cube>&
+        const std::vector<la::Tensor3>&
         StandardKMatrixCoreGradientGenerator::exchange_matrix_core_gradient() const
         {
             return m_dK;
@@ -672,18 +673,18 @@ namespace niedoida {
 
 
         inline
-        void StandardKMatrixCoreGradientGenerator::contract_d_integral( double dg, const arma::mat &P,
+        void StandardKMatrixCoreGradientGenerator::contract_d_integral( double dg, const Eigen::MatrixXd &P,
                 std::size_t i, std::size_t j, std::size_t k, std::size_t l,
                 std::size_t atom_ind, std::size_t coord_ind ) {
 
-            m_dK[atom_ind].slice( coord_ind )( i, k ) -= P( j, l ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( k, i ) -= P( l, j ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( i, l ) -= P( j, k ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( l, i ) -= P( k, j ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( j, k ) -= P( i, l ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( k, j ) -= P( l, i ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( j, l ) -= P( i, k ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( l, j ) -= P( k, i ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( i, k ) -= P( j, l ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( k, i ) -= P( l, j ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( i, l ) -= P( j, k ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( l, i ) -= P( k, j ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( j, k ) -= P( i, l ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( k, j ) -= P( l, i ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( j, l ) -= P( i, k ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( l, j ) -= P( k, i ) * dg;
 
         }
         class DenFitJMatrixGenerator: public JMatrixGenerator {
@@ -694,25 +695,25 @@ namespace niedoida {
                 double threshold,
                 std::size_t aux_cache_size );
 
-            void set_density_matrix( const arma::mat& P_alpha,
-                                     const arma::mat& P_beta,
+            void set_density_matrix( const Eigen::MatrixXd& P_alpha,
+                                     const Eigen::MatrixXd& P_beta,
                                      bool incremental );
 
-            const arma::mat& coulomb_matrix() const;
+            const Eigen::MatrixXd& coulomb_matrix() const;
 
-            const arma::vec& d_alpha() const;
+            const Eigen::VectorXd& d_alpha() const;
 
-            const arma::vec& d_beta() const;
+            const Eigen::VectorXd& d_beta() const;
 
         private:
 
-            void set_max_P_shells( const arma::mat P[2] );
+            void set_max_P_shells( const Eigen::MatrixXd P[2] );
 
             void calc_W();
 
             void set_max_W_shells();
 
-            void set_max_d_shells( const arma::vec& d );
+            void set_max_d_shells( const Eigen::VectorXd& d );
 
             void invert_W();
 
@@ -727,15 +728,15 @@ namespace niedoida {
             BasisSetInfo m_aux_bs_info;
             std::shared_ptr<const QuasiTwoElectronIntegralEngineFactory> m_q_2ie_factory;
             double m_threshold;
-            arma::mat m_J;
-            arma::mat m_W;
-            arma::vec m_max_W_shells;
-            arma::mat m_inverted_W;
-            arma::vec m_d[2];
-            arma::vec m_max_d_shells;
-            arma::vec m_c[2];
-            arma::mat m_P[2];
-            arma::mat m_max_P_shells;
+            Eigen::MatrixXd m_J;
+            Eigen::MatrixXd m_W;
+            Eigen::VectorXd m_max_W_shells;
+            Eigen::MatrixXd m_inverted_W;
+            Eigen::VectorXd m_d[2];
+            Eigen::VectorXd m_max_d_shells;
+            Eigen::VectorXd m_c[2];
+            Eigen::MatrixXd m_P[2];
+            Eigen::MatrixXd m_max_P_shells;
             bool m_unpolarized;
             double m_perturbation;
 
@@ -784,7 +785,7 @@ namespace niedoida {
                     std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
                     W_Batch& batch,
                     const BasisSetInfo& aux_bs_info,
-                    arma::mat& W );
+                    Eigen::MatrixXd& W );
 
                 void run();
 
@@ -794,7 +795,7 @@ namespace niedoida {
                 std::unique_ptr<QuasiTwoElectronIntegralEngine> m_q_2ie;
                 W_Batch& m_batch;
                 BasisSetInfo m_aux_bs_info;
-                arma::mat& m_W;
+                Eigen::MatrixXd& m_W;
 
                 std::vector<PairRequest> m_pair_requests;
                 std::size_t m_max_no_pair_requests;
@@ -825,9 +826,9 @@ namespace niedoida {
                     ACDIntegralCache& aux_cache,
                     std::mutex& cache_mutex,
                     const Prescreening& prescreening,
-                    const arma::mat * const P,
-                    const arma::mat& max_P_shells,
-                    const arma::vec& max_W_shells,
+                    const Eigen::MatrixXd * const P,
+                    const Eigen::MatrixXd& max_P_shells,
+                    const Eigen::VectorXd& max_W_shells,
                     c_Batch& batch,
                     const BasisSetInfo& bs_info,
                     const BasisSetInfo& aux_bs_info,
@@ -836,15 +837,15 @@ namespace niedoida {
 
                 void run();
 
-                arma::vec m_c[2];
+                Eigen::VectorXd m_c[2];
 
             private:
                 void build_c_vector_task();
 
-                void partial_build_c_vector( const arma::mat P[2],
+                void partial_build_c_vector( const Eigen::MatrixXd P[2],
                                              const ACDRequest& request );
 
-                void partial_build_c_vector_unpolarized( const arma::mat& P,
+                void partial_build_c_vector_unpolarized( const Eigen::MatrixXd& P,
                         const ACDRequest& request );
 
                 BasisSetInfo m_bs_info;
@@ -859,12 +860,12 @@ namespace niedoida {
 
                 bool m_unpolarized;
                 const Prescreening& m_prescreening;
-                const arma::mat * const m_P;
+                const Eigen::MatrixXd * const m_P;
                 std::size_t m_max_no_ACD_requests;
                 std::vector<ACDRequest> m_ACD_requests;
                 boost::multi_array<double, 2> m_buf_ACD;
-                const arma::mat& m_max_P_shells;
-                const arma::vec& m_max_W_shells;
+                const Eigen::MatrixXd& m_max_P_shells;
+                const Eigen::VectorXd& m_max_W_shells;
                 c_Batch& m_batch;
             };
 
@@ -878,9 +879,9 @@ namespace niedoida {
                     ACDIntegralCache& aux_cache,
                     std::mutex& cache_mutex,
                     const Prescreening& prescreening,
-                    const arma::vec& d,
-                    const arma::vec& max_d_shells,
-                    const arma::vec& max_W_shells,
+                    const Eigen::VectorXd& d,
+                    const Eigen::VectorXd& max_d_shells,
+                    const Eigen::VectorXd& max_W_shells,
                     c_Batch& batch,
                     const BasisSetInfo& bs_info,
                     const BasisSetInfo& aux_bs_info,
@@ -888,13 +889,13 @@ namespace niedoida {
 
                 void run();
 
-                arma::mat m_J;
+                Eigen::MatrixXd m_J;
 
             private:
                 void update_task();
 
                 void partial_update(
-                    const arma::vec& d,
+                    const Eigen::VectorXd& d,
                     const ACDRequest& request );
 
                 BasisSetInfo m_bs_info;
@@ -911,9 +912,9 @@ namespace niedoida {
                 std::size_t m_max_no_ACD_requests;
                 std::vector<ACDRequest> m_ACD_requests;
                 boost::multi_array<double, 2> m_buf_ACD;
-                const arma::vec& m_d;
-                const arma::vec& m_max_d_shells;
-                const arma::vec& m_max_W_shells;
+                const Eigen::VectorXd& m_d;
+                const Eigen::VectorXd& m_max_d_shells;
+                const Eigen::VectorXd& m_max_W_shells;
                 c_Batch& m_batch;
             };
 
@@ -928,19 +929,19 @@ namespace niedoida {
                                        std::size_t cache_size,
                                        std::unique_ptr<ShellQuartetPetiteList> );
 
-            void set_density_matrix( const arma::mat&,
-                                     const arma::mat&,
+            void set_density_matrix( const Eigen::MatrixXd&,
+                                     const Eigen::MatrixXd&,
                                      bool incremental = false );
 
 
-            const arma::mat& coulomb_matrix() const;
-            const arma::mat& exchange_matrix( Spin ) const;
+            const Eigen::MatrixXd& coulomb_matrix() const;
+            const Eigen::MatrixXd& exchange_matrix( Spin ) const;
 
         private:
             void update( bool incremental, bool polarized );
             void reduce( bool polarized );
             void set_max_P_shells( const std::size_t no_shells,
-                                   const arma::mat P[2],
+                                   const Eigen::MatrixXd P[2],
                                    bool polarized );
 
             std::shared_ptr<const System> m_system;
@@ -964,15 +965,15 @@ namespace niedoida {
 
             unsigned long m_no_shell_quartets;
 
-            arma::mat m_prev_P[2];
-            arma::mat m_P[2];
-            arma::mat m_delta_P[2];
+            Eigen::MatrixXd m_prev_P[2];
+            Eigen::MatrixXd m_P[2];
+            Eigen::MatrixXd m_delta_P[2];
 
-            arma::mat m_J;
-            arma::mat m_K[2];
-            arma::mat m_mu[2][3];
+            Eigen::MatrixXd m_J;
+            Eigen::MatrixXd m_K[2];
+            Eigen::MatrixXd m_mu[2][3];
 
-            arma::mat m_max_P_shells;
+            Eigen::MatrixXd m_max_P_shells;
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
@@ -1002,35 +1003,35 @@ namespace niedoida {
                     IntegralCache& cache,
                     std::mutex& cache_mutex,
                     const Prescreening& prescreening,
-                    const arma::mat * const P,
-                    const arma::mat * const delta_P,
-                    const arma::mat& max_P_shells,
+                    const Eigen::MatrixXd * const P,
+                    const Eigen::MatrixXd * const delta_P,
+                    const Eigen::MatrixXd& max_P_shells,
                     Batch& batch,
                     const BasisSetInfo& bs_info );
 
                 void reset( bool incremental, bool unpolarized );
                 void run();
 
-                arma::mat m_J;
-                arma::mat m_K[2];
+                Eigen::MatrixXd m_J;
+                Eigen::MatrixXd m_K[2];
 
             private:
                 double max_P( const ShellQuartetIndex& ) const;
 
-                void update_task( const arma::mat * const P );
+                void update_task( const Eigen::MatrixXd * const P );
 
                 void partial_update_polarized(
-                    const arma::mat P[2],
+                    const Eigen::MatrixXd P[2],
                     const Request& request,
                     double max_P );
 
                 void partial_update_unpolarized(
-                    const arma::mat& P,
+                    const Eigen::MatrixXd& P,
                     const Request& request,
                     double max_P );
 
                 void contract_integral_polarized(
-                    const arma::mat P[2],
+                    const Eigen::MatrixXd P[2],
                     unsigned i,
                     unsigned j,
                     unsigned k,
@@ -1038,7 +1039,7 @@ namespace niedoida {
                     double g );
 
                 void contract_integral_unpolarized(
-                    const arma::mat& P,
+                    const Eigen::MatrixXd& P,
                     const unsigned i,
                     const unsigned j,
                     const unsigned k,
@@ -1057,13 +1058,13 @@ namespace niedoida {
                 bool m_polarized;
                 bool m_incremental;
                 const Prescreening& m_prescreening;
-                const arma::mat * const m_P;
-                const arma::mat * const m_delta_P;
+                const Eigen::MatrixXd * const m_P;
+                const Eigen::MatrixXd * const m_delta_P;
                 std::size_t m_max_no_requests;
                 std::vector<Request> m_requests;
                 boost::multi_array<double, 2> m_buf;
                 std::unique_ptr<double[] > m_max_P;
-                const arma::mat& m_max_P_shells;
+                const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
             };
 
@@ -1072,14 +1073,14 @@ namespace niedoida {
         };
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         CombinedJKMatrixGenerator::coulomb_matrix() const
         {
             return m_J;
         }
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         CombinedJKMatrixGenerator::exchange_matrix( Spin s ) const
         {
             return m_K[s];
@@ -1087,7 +1088,7 @@ namespace niedoida {
 
         inline
         void CombinedJKMatrixGenerator::WorkHorse::contract_integral_polarized(
-            const arma::mat P[2],
+            const Eigen::MatrixXd P[2],
             unsigned i,
             unsigned j,
             unsigned k,
@@ -1127,7 +1128,7 @@ namespace niedoida {
 
         inline
         void CombinedJKMatrixGenerator::WorkHorse::contract_integral_unpolarized(
-            const arma::mat& P,
+            const Eigen::MatrixXd& P,
             const unsigned i,
             const unsigned j,
             const unsigned k,
@@ -1136,7 +1137,7 @@ namespace niedoida {
         {
             const double g4 = 4 * g;
 
-            arma::mat& _K = m_K[SPIN_ALPHA];
+            Eigen::MatrixXd& _K = m_K[SPIN_ALPHA];
 
             m_J( i, j ) += g4 * P( k, l );
             m_J( k, l ) += g4 * P( i, j );
@@ -1168,20 +1169,20 @@ namespace niedoida {
                                                    double threshold,
                                                    std::size_t cache_size );
 
-            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const arma::mat& P );
+            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const Eigen::MatrixXd& P );
 
-            const std::vector<arma::cube>& coulomb_matrix_core_gradient() const;
-            const std::vector<arma::cube>& exchange_matrix_core_gradient() const;
+            const std::vector<la::Tensor3>& coulomb_matrix_core_gradient() const;
+            const std::vector<la::Tensor3>& exchange_matrix_core_gradient() const;
 
         private:
             void set_max_P_shells( const std::size_t no_shells,
-                                   const arma::mat& P );
+                                   const Eigen::MatrixXd& P );
 
-            void contract_d_integral( double dg, const arma::mat &P,
+            void contract_d_integral( double dg, const Eigen::MatrixXd &P,
                                       std::size_t i, std::size_t j, std::size_t k, std::size_t l,
                                       std::size_t atom_ind, std::size_t coord_ind );
 
-            double max_P2( const niedoida::core::ShellQuartetIndex& sq, const arma::mat& max_P_shells );
+            double max_P2( const niedoida::core::ShellQuartetIndex& sq, const Eigen::MatrixXd& max_P_shells );
 
             std::shared_ptr<const System> m_system;
 
@@ -1205,14 +1206,14 @@ namespace niedoida {
 
             unsigned long m_no_shell_quartets;
 
-            arma::mat m_prev_P;
-            arma::mat m_P;
-            arma::mat m_delta_P;
+            Eigen::MatrixXd m_prev_P;
+            Eigen::MatrixXd m_P;
+            Eigen::MatrixXd m_delta_P;
 
-            std::vector<arma::cube> m_dJ;
-            std::vector<arma::cube> m_dK;
+            std::vector<la::Tensor3> m_dJ;
+            std::vector<la::Tensor3> m_dK;
 
-            arma::mat m_max_P_shells;
+            Eigen::MatrixXd m_max_P_shells;
 
 
             SignificantShellPairsGenerator m_sspg;
@@ -1237,14 +1238,14 @@ namespace niedoida {
         };
 
         inline
-        const std::vector<arma::cube>&
+        const std::vector<la::Tensor3>&
         CombinedJKMatrixCoreGradientGenerator::coulomb_matrix_core_gradient() const
         {
             return m_dJ;
         }
 
         inline
-        const std::vector<arma::cube>&
+        const std::vector<la::Tensor3>&
         CombinedJKMatrixCoreGradientGenerator::exchange_matrix_core_gradient() const
         {
             return m_dK;
@@ -1252,23 +1253,23 @@ namespace niedoida {
 
 
         inline
-        void CombinedJKMatrixCoreGradientGenerator::contract_d_integral( double dg, const arma::mat &P,
+        void CombinedJKMatrixCoreGradientGenerator::contract_d_integral( double dg, const Eigen::MatrixXd &P,
                 std::size_t i, std::size_t j, std::size_t k, std::size_t l,
                 std::size_t atom_ind, std::size_t coord_ind ) {
 
-            m_dJ[atom_ind].slice( coord_ind )( i, j ) += 2* dg * ( P( k, l ) + P( l, k ) );
-            m_dJ[atom_ind].slice( coord_ind )( j, i ) += 2*dg * ( P( k, l ) + P( l, k ) );
-            m_dJ[atom_ind].slice( coord_ind )( k, l ) += 2*dg * ( P( i, j ) + P( j, i ) );
-            m_dJ[atom_ind].slice( coord_ind )( l, k ) += 2*dg * ( P( i, j ) +P( j, i ) );
+            la::slice(m_dJ[atom_ind],  coord_ind )( i, j ) += 2* dg * ( P( k, l ) + P( l, k ) );
+            la::slice(m_dJ[atom_ind],  coord_ind )( j, i ) += 2*dg * ( P( k, l ) + P( l, k ) );
+            la::slice(m_dJ[atom_ind],  coord_ind )( k, l ) += 2*dg * ( P( i, j ) + P( j, i ) );
+            la::slice(m_dJ[atom_ind],  coord_ind )( l, k ) += 2*dg * ( P( i, j ) +P( j, i ) );
 
-            m_dK[atom_ind].slice( coord_ind )( i, k ) -= P( j, l ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( k, i ) -= P( l, j ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( i, l ) -= P( j, k ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( l, i ) -= P( k, j ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( j, k ) -= P( i, l ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( k, j ) -= P( l, i ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( j, l ) -= P( i, k ) * dg;
-            m_dK[atom_ind].slice( coord_ind )( l, j ) -= P( k, i ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( i, k ) -= P( j, l ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( k, i ) -= P( l, j ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( i, l ) -= P( j, k ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( l, i ) -= P( k, j ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( j, k ) -= P( i, l ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( k, j ) -= P( l, i ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( j, l ) -= P( i, k ) * dg;
+            la::slice(m_dK[atom_ind],  coord_ind )( l, j ) -= P( k, i ) * dg;
 
         }
         /**
@@ -1290,23 +1291,23 @@ namespace niedoida {
         public:
             virtual double energy() const = 0;
             virtual double electronic_energy() const = 0;
-            virtual const arma::mat& exchange_matrix_deriv_C( Spin s ) const = 0;
-            virtual void set_density_matrix_for_CPHF( const arma::mat&,
-                    const arma::mat&,
-                    const arma::mat&,
-                    const arma::mat& ) = 0;
-            virtual void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const arma::mat& P ) = 0;
+            virtual const Eigen::MatrixXd& exchange_matrix_deriv_C( Spin s ) const = 0;
+            virtual void set_density_matrix_for_CPHF( const Eigen::MatrixXd&,
+                    const Eigen::MatrixXd&,
+                    const Eigen::MatrixXd&,
+                    const Eigen::MatrixXd& ) = 0;
+            virtual void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const Eigen::MatrixXd& P ) = 0;
 
-            virtual std::vector<arma::cube> matrix_core_gradient(
+            virtual std::vector<la::Tensor3> matrix_core_gradient(
                 const std::vector<unsigned>& atoms ) const = 0;
-            virtual arma::mat energy_gradient( std::shared_ptr<const System> system,
-                                               const arma::mat& C,
-                                               const arma::vec& eps,
+            virtual Eigen::MatrixXd energy_gradient( std::shared_ptr<const System> system,
+                                               const Eigen::MatrixXd& C,
+                                               const Eigen::VectorXd& eps,
                                                const std::vector<unsigned>& atoms ) const = 0;
 
-            virtual arma::mat energy_hessian( std::shared_ptr<const System> system,
-                                              const arma::mat& C,
-                                              const arma::vec& eps,
+            virtual Eigen::MatrixXd energy_hessian( std::shared_ptr<const System> system,
+                                              const Eigen::MatrixXd& C,
+                                              const Eigen::VectorXd& eps,
                                               const std::vector<unsigned>& atoms,
                                               std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
                                               std::shared_ptr<const FockMatrixGeneratorFactory> fm_gen ) const = 0;
@@ -1327,36 +1328,36 @@ namespace niedoida {
                                          double fock_exchange_contrib,
                                          double xc_contrib );
 
-            void set_density_matrix( const arma::mat&,
-                                     const arma::mat&,
+            void set_density_matrix( const Eigen::MatrixXd&,
+                                     const Eigen::MatrixXd&,
                                      bool incremental = false );
 
-            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const arma::mat& P );
+            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const Eigen::MatrixXd& P );
 
-            void set_density_matrix_for_CPHF( const arma::mat&,
-                                              const arma::mat&,
-                                              const arma::mat&,
-                                              const arma::mat& );
+            void set_density_matrix_for_CPHF( const Eigen::MatrixXd&,
+                                              const Eigen::MatrixXd&,
+                                              const Eigen::MatrixXd&,
+                                              const Eigen::MatrixXd& );
 
-            const arma::mat& coulomb_matrix() const;
-            const std::vector<arma::cube>& coulomb_matrix_core_gradient() const;
-            const arma::mat& exchange_matrix( Spin ) const;
-            const std::vector<arma::cube>& exchange_matrix_core_gradient() const;
+            const Eigen::MatrixXd& coulomb_matrix() const;
+            const std::vector<la::Tensor3>& coulomb_matrix_core_gradient() const;
+            const Eigen::MatrixXd& exchange_matrix( Spin ) const;
+            const std::vector<la::Tensor3>& exchange_matrix_core_gradient() const;
 
             double energy() const;
             double electronic_energy() const;
-            const arma::mat& exchange_matrix_deriv_C( Spin s ) const;
-            arma::mat energy_gradient( std::shared_ptr<const System> system,
-                                       const arma::mat& C,
-                                       const arma::vec& eps,
+            const Eigen::MatrixXd& exchange_matrix_deriv_C( Spin s ) const;
+            Eigen::MatrixXd energy_gradient( std::shared_ptr<const System> system,
+                                       const Eigen::MatrixXd& C,
+                                       const Eigen::VectorXd& eps,
                                        const std::vector<unsigned>& atoms ) const;
 
-            std::vector<arma::cube> matrix_core_gradient(
+            std::vector<la::Tensor3> matrix_core_gradient(
                 const std::vector<unsigned>& atoms ) const;
 
-            arma::mat energy_hessian( std::shared_ptr<const System> system,
-                                      const arma::mat& C,
-                                      const arma::vec& eps,
+            Eigen::MatrixXd energy_hessian( std::shared_ptr<const System> system,
+                                      const Eigen::MatrixXd& C,
+                                      const Eigen::VectorXd& eps,
                                       const std::vector<unsigned>& atoms,
                                       std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
                                       std::shared_ptr<const FockMatrixGeneratorFactory> fm_gen ) const;
@@ -1369,19 +1370,19 @@ namespace niedoida {
             const double m_fock_exchange_contrib;
             const double m_xc_contrib;
 
-            arma::mat m_P[2];
-            arma::mat m_K[2];
+            Eigen::MatrixXd m_P[2];
+            Eigen::MatrixXd m_K[2];
         };
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         HybridKSFockMatrixGenerator::coulomb_matrix() const
         {
             return m_jk_matrix_generator->coulomb_matrix();
         }
 
         inline
-        const std::vector<arma::cube>&
+        const std::vector<la::Tensor3>&
         HybridKSFockMatrixGenerator::coulomb_matrix_core_gradient() const
         {
             return m_JK_matrix_core_gradient_generator->coulomb_matrix_core_gradient();
@@ -1389,21 +1390,21 @@ namespace niedoida {
 
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         HybridKSFockMatrixGenerator::exchange_matrix( Spin s ) const
         {
             return m_K[s];
         }
 
         inline
-        const std::vector<arma::cube>&
+        const std::vector<la::Tensor3>&
         HybridKSFockMatrixGenerator::exchange_matrix_core_gradient() const
         {
             return m_JK_matrix_core_gradient_generator->exchange_matrix_core_gradient();
         }
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         HybridKSFockMatrixGenerator::exchange_matrix_deriv_C( Spin s ) const
         {
             return m_K[s];
@@ -1416,48 +1417,48 @@ namespace niedoida {
         }
 
         inline
-        void HybridKSFockMatrixGenerator::set_density_matrix_for_CPHF( const arma::mat&,
-                const arma::mat&, const arma::mat&,
-                const arma::mat& ) {
+        void HybridKSFockMatrixGenerator::set_density_matrix_for_CPHF( const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&, const Eigen::MatrixXd&,
+                const Eigen::MatrixXd& ) {
 
         }
 
         inline
         double HybridKSFockMatrixGenerator::electronic_energy() const
         {
-            const arma::mat Pa = m_P[SPIN_ALPHA];
-            const arma::mat Ha =
+            const Eigen::MatrixXd Pa = m_P[SPIN_ALPHA];
+            const Eigen::MatrixXd Ha =
                 *m_system->basis_set.kinetic_matrix +
                 *m_system->external_potential_matrix +
                 0.5 * ( m_jk_matrix_generator->coulomb_matrix() +
                         m_fock_exchange_contrib * m_jk_matrix_generator->exchange_matrix( SPIN_ALPHA ) );
 
-            const arma::mat Pb = m_P[SPIN_BETA];
-            const arma::mat Hb =
+            const Eigen::MatrixXd Pb = m_P[SPIN_BETA];
+            const Eigen::MatrixXd Hb =
                 *m_system->basis_set.kinetic_matrix +
                 *m_system->external_potential_matrix +
                 0.5 * ( m_jk_matrix_generator->coulomb_matrix() +
                         m_fock_exchange_contrib * m_jk_matrix_generator->exchange_matrix( SPIN_BETA ) );
 
-            return trace( Pa * Ha + Pb * Hb ) + m_xc_contrib * m_xc_integral_engine->energy();
+            return (Pa * Ha + Pb * Hb).trace() + m_xc_contrib * m_xc_integral_engine->energy();
         }
 
         inline
-        arma::mat HybridKSFockMatrixGenerator::energy_hessian( std::shared_ptr<const System> system,
-                const arma::mat& C,
-                const arma::vec& eps,
+        Eigen::MatrixXd HybridKSFockMatrixGenerator::energy_hessian( std::shared_ptr<const System> system,
+                const Eigen::MatrixXd& C,
+                const Eigen::VectorXd& eps,
                 const std::vector<unsigned>& atoms,
                 std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
                 std::shared_ptr<const FockMatrixGeneratorFactory> fm_gen ) const
         {
-            return arma::zeros< arma::mat > ( 3, 3 );
+            return Eigen::MatrixXd::Zero(3, 3);
         }
 
         inline
-        std::vector<arma::cube> HybridKSFockMatrixGenerator::matrix_core_gradient(
+        std::vector<la::Tensor3> HybridKSFockMatrixGenerator::matrix_core_gradient(
             const std::vector<unsigned>& atoms ) const
         {
-            return std::vector<arma::cube> ( 1, arma::cube( 1, 1, 3, arma::fill::zeros ) );
+            return std::vector<la::Tensor3> ( 1, la::zeros(1, 1, 3) );
         }
 
         /**
@@ -1473,36 +1474,36 @@ namespace niedoida {
                                        std::unique_ptr<JMatrixGenerator>,
                                        std::unique_ptr<QuasiOneElectronIntegralEngine> );
 
-            void set_density_matrix( const arma::mat&,
-                                     const arma::mat&,
+            void set_density_matrix( const Eigen::MatrixXd&,
+                                     const Eigen::MatrixXd&,
                                      bool incremental = false );
 
-            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const arma::mat& P );
+            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const Eigen::MatrixXd& P );
 
-            void set_density_matrix_for_CPHF( const arma::mat&,
-                                              const arma::mat&,
-                                              const arma::mat&,
-                                              const arma::mat& );
+            void set_density_matrix_for_CPHF( const Eigen::MatrixXd&,
+                                              const Eigen::MatrixXd&,
+                                              const Eigen::MatrixXd&,
+                                              const Eigen::MatrixXd& );
 
-            const arma::mat& coulomb_matrix() const;
-            const std::vector<arma::cube>& coulomb_matrix_core_gradient() const;
-            const arma::mat& exchange_matrix( Spin ) const;
-            const std::vector<arma::cube>& exchange_matrix_core_gradient() const;
+            const Eigen::MatrixXd& coulomb_matrix() const;
+            const std::vector<la::Tensor3>& coulomb_matrix_core_gradient() const;
+            const Eigen::MatrixXd& exchange_matrix( Spin ) const;
+            const std::vector<la::Tensor3>& exchange_matrix_core_gradient() const;
 
             double energy() const;
             double electronic_energy() const;
-            const arma::mat& exchange_matrix_deriv_C( Spin s ) const;
-            arma::mat energy_gradient( std::shared_ptr<const System> system,
-                                       const arma::mat& C,
-                                       const arma::vec& eps,
+            const Eigen::MatrixXd& exchange_matrix_deriv_C( Spin s ) const;
+            Eigen::MatrixXd energy_gradient( std::shared_ptr<const System> system,
+                                       const Eigen::MatrixXd& C,
+                                       const Eigen::VectorXd& eps,
                                        const std::vector<unsigned>& atoms ) const;
 
-            std::vector<arma::cube> matrix_core_gradient(
+            std::vector<la::Tensor3> matrix_core_gradient(
                 const std::vector<unsigned>& atoms ) const;
 
-            arma::mat energy_hessian( std::shared_ptr<const System> system,
-                                      const arma::mat& C,
-                                      const arma::vec& eps,
+            Eigen::MatrixXd energy_hessian( std::shared_ptr<const System> system,
+                                      const Eigen::MatrixXd& C,
+                                      const Eigen::VectorXd& eps,
                                       const std::vector<unsigned>& atoms,
                                       std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
                                       std::shared_ptr<const FockMatrixGeneratorFactory> fm_gen ) const;
@@ -1512,43 +1513,43 @@ namespace niedoida {
             std::unique_ptr<JMatrixCoreGradientGenerator> m_J_matrix_core_gradient_generator;
             std::unique_ptr<QuasiOneElectronIntegralEngine> m_xc_integral_engine;
 
-            arma::mat m_P[2];
-            arma::mat m_K[2];
-            arma::mat m_K_dC[2];
-            arma::mat m_P_for_CPHF[2];
-            std::vector<arma::cube> m_dK;
+            Eigen::MatrixXd m_P[2];
+            Eigen::MatrixXd m_K[2];
+            Eigen::MatrixXd m_K_dC[2];
+            Eigen::MatrixXd m_P_for_CPHF[2];
+            std::vector<la::Tensor3> m_dK;
         };
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         PureKSFockMatrixGenerator::coulomb_matrix() const
         {
             return m_J_matrix_generator->coulomb_matrix();
         }
 
         inline
-        const std::vector<arma::cube>&
+        const std::vector<la::Tensor3>&
         PureKSFockMatrixGenerator::coulomb_matrix_core_gradient() const
         {
             return m_J_matrix_core_gradient_generator->coulomb_matrix_core_gradient();
         }
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         PureKSFockMatrixGenerator::exchange_matrix( Spin s ) const
         {
             return m_K[s];
         }
 
         inline
-        const std::vector<arma::cube>&
+        const std::vector<la::Tensor3>&
         PureKSFockMatrixGenerator::exchange_matrix_core_gradient() const
         {
             return m_xc_integral_engine->matrix_core_gradient();
         }
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         PureKSFockMatrixGenerator::exchange_matrix_deriv_C( Spin s ) const
         {
             return m_K_dC[s];
@@ -1563,24 +1564,24 @@ namespace niedoida {
         inline
         double PureKSFockMatrixGenerator::electronic_energy() const
         {
-            const arma::mat P = m_P[SPIN_ALPHA] + m_P[SPIN_BETA];
-            const arma::mat H =
+            const Eigen::MatrixXd P = m_P[SPIN_ALPHA] + m_P[SPIN_BETA];
+            const Eigen::MatrixXd H =
                 *m_system->basis_set.kinetic_matrix +
                 *m_system->external_potential_matrix +
                 0.5 * coulomb_matrix();
 
-            return trace( P * H ) + m_xc_integral_engine->energy();
+            return (P * H).trace() + m_xc_integral_engine->energy();
         }
 
         inline
-        arma::mat PureKSFockMatrixGenerator::energy_hessian( std::shared_ptr<const System> system,
-                const arma::mat& C,
-                const arma::vec& eps,
+        Eigen::MatrixXd PureKSFockMatrixGenerator::energy_hessian( std::shared_ptr<const System> system,
+                const Eigen::MatrixXd& C,
+                const Eigen::VectorXd& eps,
                 const std::vector<unsigned>& atoms,
                 std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
                 std::shared_ptr<const FockMatrixGeneratorFactory> fm_gen ) const
         {
-            return arma::zeros<arma::mat>( 3, 3 );
+            return Eigen::MatrixXd::Zero(3, 3);
         }
 
         class HFFockMatrixGenerator: public FockMatrixGenerator {
@@ -1588,36 +1589,36 @@ namespace niedoida {
             HFFockMatrixGenerator( std::shared_ptr<const System>,
                                    std::unique_ptr<JKMatrixGenerator> );
 
-            void set_density_matrix( const arma::mat&,
-                                     const arma::mat&,
+            void set_density_matrix( const Eigen::MatrixXd&,
+                                     const Eigen::MatrixXd&,
                                      bool incremental = false );
 
-            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const arma::mat& P );
+            void calc_matrix_core_gradient( std::vector<unsigned> &atoms, const Eigen::MatrixXd& P );
 
-            void set_density_matrix_for_CPHF( const arma::mat&,
-                                              const arma::mat&,
-                                              const arma::mat&,
-                                              const arma::mat& );
+            void set_density_matrix_for_CPHF( const Eigen::MatrixXd&,
+                                              const Eigen::MatrixXd&,
+                                              const Eigen::MatrixXd&,
+                                              const Eigen::MatrixXd& );
 
-            const arma::mat& coulomb_matrix() const;
-            const std::vector<arma::cube>& coulomb_matrix_core_gradient() const;
-            const arma::mat& exchange_matrix( Spin ) const;
-            const std::vector<arma::cube>& exchange_matrix_core_gradient() const;
+            const Eigen::MatrixXd& coulomb_matrix() const;
+            const std::vector<la::Tensor3>& coulomb_matrix_core_gradient() const;
+            const Eigen::MatrixXd& exchange_matrix( Spin ) const;
+            const std::vector<la::Tensor3>& exchange_matrix_core_gradient() const;
 
             double energy() const;
             double electronic_energy() const;
-            const arma::mat& exchange_matrix_deriv_C( Spin s ) const;
-            arma::mat energy_gradient( std::shared_ptr<const System> system,
-                                       const arma::mat& C,
-                                       const arma::vec& eps,
+            const Eigen::MatrixXd& exchange_matrix_deriv_C( Spin s ) const;
+            Eigen::MatrixXd energy_gradient( std::shared_ptr<const System> system,
+                                       const Eigen::MatrixXd& C,
+                                       const Eigen::VectorXd& eps,
                                        const std::vector<unsigned>& atoms ) const;
 
-            std::vector<arma::cube> matrix_core_gradient(
+            std::vector<la::Tensor3> matrix_core_gradient(
                 const std::vector<unsigned>& atoms ) const;
 
-            arma::mat energy_hessian( std::shared_ptr<const System> system,
-                                      const arma::mat& C,
-                                      const arma::vec& eps,
+            Eigen::MatrixXd energy_hessian( std::shared_ptr<const System> system,
+                                      const Eigen::MatrixXd& C,
+                                      const Eigen::VectorXd& eps,
                                       const std::vector<unsigned>& atoms,
                                       std::shared_ptr<const TwoElectronIntegralEngineFactory> ie_factory,
                                       std::shared_ptr<const FockMatrixGeneratorFactory> fm_gen ) const;
@@ -1627,39 +1628,39 @@ namespace niedoida {
             std::unique_ptr<JKMatrixGenerator> m_JK_matrix_generator;
             std::unique_ptr<JKMatrixCoreGradientGenerator> m_JK_matrix_core_gradient_generator;
 
-            arma::mat m_P[2];
+            Eigen::MatrixXd m_P[2];
         };
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         HFFockMatrixGenerator::coulomb_matrix() const
         {
             return m_JK_matrix_generator->coulomb_matrix();
         }
 
         inline
-        const std::vector<arma::cube>&
+        const std::vector<la::Tensor3>&
         HFFockMatrixGenerator::coulomb_matrix_core_gradient() const
         {
             return m_JK_matrix_core_gradient_generator->coulomb_matrix_core_gradient();
         }
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         HFFockMatrixGenerator::exchange_matrix( Spin s ) const
         {
             return m_JK_matrix_generator->exchange_matrix( s );
         }
 
         inline
-        const std::vector<arma::cube>&
+        const std::vector<la::Tensor3>&
         HFFockMatrixGenerator::exchange_matrix_core_gradient() const
         {
             return m_JK_matrix_core_gradient_generator->exchange_matrix_core_gradient();
         }
 
         inline
-        const arma::mat&
+        const Eigen::MatrixXd&
         HFFockMatrixGenerator::exchange_matrix_deriv_C( Spin s ) const
         {
             return m_JK_matrix_generator->exchange_matrix( s );
@@ -1674,21 +1675,21 @@ namespace niedoida {
         inline
         double HFFockMatrixGenerator::electronic_energy() const
         {
-            const arma::mat Pa = m_P[SPIN_ALPHA];
-            const arma::mat Ha =
+            const Eigen::MatrixXd Pa = m_P[SPIN_ALPHA];
+            const Eigen::MatrixXd Ha =
                 *m_system->basis_set.kinetic_matrix +
                 *m_system->external_potential_matrix +
                 0.5 * ( coulomb_matrix() +
                         exchange_matrix( SPIN_ALPHA ) );
 
-            const arma::mat Pb = m_P[SPIN_BETA];
-            const arma::mat Hb =
+            const Eigen::MatrixXd Pb = m_P[SPIN_BETA];
+            const Eigen::MatrixXd Hb =
                 *m_system->basis_set.kinetic_matrix +
                 *m_system->external_potential_matrix +
                 0.5 * ( coulomb_matrix() +
                         exchange_matrix( SPIN_BETA ) );
 
-            return trace( Pa * Ha + Pb * Hb );
+            return (Pa * Ha + Pb * Hb).trace();
         }
 
     }

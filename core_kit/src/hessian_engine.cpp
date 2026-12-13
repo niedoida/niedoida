@@ -13,20 +13,17 @@ namespace niedoida {
         OneElectronD2IntegralEngine::OneElectronD2IntegralEngine(
             std::shared_ptr<const System> system) :
             _no_atoms(system->atoms.size()),
-            _xAB(arma::zeros<arma::mat>(system->atoms.size(),
-                                        system->atoms.size())),
-            _yAB(arma::zeros<arma::mat>(system->atoms.size(),
-                                        system->atoms.size())),
-            _zAB(arma::zeros<arma::mat>(system->atoms.size(),
-                                        system->atoms.size())),
-            _r(arma::zeros<arma::mat>(system->atoms.size(), 3)),
+            _xAB(Eigen::MatrixXd::Zero(system->atoms.size(), system->atoms.size())),
+            _yAB(Eigen::MatrixXd::Zero(system->atoms.size(), system->atoms.size())),
+            _zAB(Eigen::MatrixXd::Zero(system->atoms.size(), system->atoms.size())),
+            _r(Eigen::MatrixXd::Zero(system->atoms.size(), 3)),
             _no_contractions(system->basis_set.real_size()),
             _charge(std::vector<unsigned int>(system->atoms.size()))
         {
             using namespace std::numbers;
 
             for (std::size_t C = 0; C < _no_atoms; ++C) {
-                const arma::vec coords = system->atoms[C]->coords;
+                const Eigen::VectorXd coords = system->atoms[C]->coords;
                 _r(C, 0) = coords[0];
                 _r(C, 1) = coords[1];
                 _r(C, 2) = coords[2];
@@ -66,10 +63,10 @@ namespace niedoida {
                         Abs.valence_shells()[Asi]->primitive_exps(),
                         Abs.valence_shells()[Asi]->contraction_coeffs()};
 
-                    for (unsigned p = 0; p < As.coeffs.n_rows; ++p) {
+                    for (unsigned p = 0; p < As.coeffs.rows(); ++p) {
                         const unsigned l = As.l[p];
 
-                        for (unsigned q = 0; q < As.coeffs.n_cols; ++q)
+                        for (unsigned q = 0; q < As.coeffs.cols(); ++q)
                             As.coeffs(p, q) *=
                                 std::sqrt(2 / std::tgamma(1.5 + l)) *
                                 std::pow(2 * As.exps[q], 0.75 + l / 2.0) *
@@ -82,129 +79,129 @@ namespace niedoida {
         }
 
         void OneElectronD2IntegralEngine::clear_overlap_kinetic_matrices(
-            arma::mat& d2sxx,
-            arma::mat& d2sxy,
-            arma::mat& d2sxz,
-            arma::mat& d2syy,
-            arma::mat& d2syz,
-            arma::mat& d2szz) const
+            Eigen::MatrixXd& d2sxx,
+            Eigen::MatrixXd& d2sxy,
+            Eigen::MatrixXd& d2sxz,
+            Eigen::MatrixXd& d2syy,
+            Eigen::MatrixXd& d2syz,
+            Eigen::MatrixXd& d2szz) const
         {
-            if (d2sxx.n_rows == _no_contractions &&
-                d2sxx.n_cols == _no_contractions)
-                d2sxx.zeros();
+            if (d2sxx.rows() == _no_contractions &&
+                d2sxx.cols() == _no_contractions)
+                d2sxx.setZero();
             else
                 d2sxx =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2sxy.n_rows == _no_contractions &&
-                d2sxy.n_cols == _no_contractions)
-                d2sxy.zeros();
+            if (d2sxy.rows() == _no_contractions &&
+                d2sxy.cols() == _no_contractions)
+                d2sxy.setZero();
             else
                 d2sxy =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2sxz.n_rows == _no_contractions &&
-                d2sxz.n_cols == _no_contractions)
-                d2sxz.zeros();
+            if (d2sxz.rows() == _no_contractions &&
+                d2sxz.cols() == _no_contractions)
+                d2sxz.setZero();
             else
                 d2sxz =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2syy.n_rows == _no_contractions &&
-                d2syy.n_cols == _no_contractions)
-                d2syy.zeros();
+            if (d2syy.rows() == _no_contractions &&
+                d2syy.cols() == _no_contractions)
+                d2syy.setZero();
             else
                 d2syy =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2syz.n_rows == _no_contractions &&
-                d2syz.n_cols == _no_contractions)
-                d2syz.zeros();
+            if (d2syz.rows() == _no_contractions &&
+                d2syz.cols() == _no_contractions)
+                d2syz.setZero();
             else
                 d2syz =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2szz.n_rows == _no_contractions &&
-                d2szz.n_cols == _no_contractions)
-                d2szz.zeros();
+            if (d2szz.rows() == _no_contractions &&
+                d2szz.cols() == _no_contractions)
+                d2szz.setZero();
             else
                 d2szz =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
         }
 
         void OneElectronD2IntegralEngine::clear_coulomb_matrices(
-            arma::mat& d2sxx,
-            arma::mat& d2sxy,
-            arma::mat& d2sxz,
-            arma::mat& d2syx,
-            arma::mat& d2syy,
-            arma::mat& d2syz,
-            arma::mat& d2szx,
-            arma::mat& d2szy,
-            arma::mat& d2szz) const
+            Eigen::MatrixXd& d2sxx,
+            Eigen::MatrixXd& d2sxy,
+            Eigen::MatrixXd& d2sxz,
+            Eigen::MatrixXd& d2syx,
+            Eigen::MatrixXd& d2syy,
+            Eigen::MatrixXd& d2syz,
+            Eigen::MatrixXd& d2szx,
+            Eigen::MatrixXd& d2szy,
+            Eigen::MatrixXd& d2szz) const
         {
-            if (d2sxx.n_rows == _no_contractions &&
-                d2sxx.n_cols == _no_contractions)
-                d2sxx.zeros();
+            if (d2sxx.rows() == _no_contractions &&
+                d2sxx.cols() == _no_contractions)
+                d2sxx.setZero();
             else
                 d2sxx =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2sxy.n_rows == _no_contractions &&
-                d2sxy.n_cols == _no_contractions)
-                d2sxy.zeros();
+            if (d2sxy.rows() == _no_contractions &&
+                d2sxy.cols() == _no_contractions)
+                d2sxy.setZero();
             else
                 d2sxy =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2sxz.n_rows == _no_contractions &&
-                d2sxz.n_cols == _no_contractions)
-                d2sxz.zeros();
+            if (d2sxz.rows() == _no_contractions &&
+                d2sxz.cols() == _no_contractions)
+                d2sxz.setZero();
             else
                 d2sxz =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2syx.n_rows == _no_contractions &&
-                d2syx.n_cols == _no_contractions)
-                d2syx.zeros();
+            if (d2syx.rows() == _no_contractions &&
+                d2syx.cols() == _no_contractions)
+                d2syx.setZero();
             else
                 d2syx =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2syy.n_rows == _no_contractions &&
-                d2syy.n_cols == _no_contractions)
-                d2syy.zeros();
+            if (d2syy.rows() == _no_contractions &&
+                d2syy.cols() == _no_contractions)
+                d2syy.setZero();
             else
                 d2syy =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2syz.n_rows == _no_contractions &&
-                d2syz.n_cols == _no_contractions)
-                d2syz.zeros();
+            if (d2syz.rows() == _no_contractions &&
+                d2syz.cols() == _no_contractions)
+                d2syz.setZero();
             else
                 d2syz =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2szx.n_rows == _no_contractions &&
-                d2szx.n_cols == _no_contractions)
-                d2szx.zeros();
+            if (d2szx.rows() == _no_contractions &&
+                d2szx.cols() == _no_contractions)
+                d2szx.setZero();
             else
                 d2szx =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2szy.n_rows == _no_contractions &&
-                d2szy.n_cols == _no_contractions)
-                d2szy.zeros();
+            if (d2szy.rows() == _no_contractions &&
+                d2szy.cols() == _no_contractions)
+                d2szy.setZero();
             else
                 d2szy =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
 
-            if (d2szz.n_rows == _no_contractions &&
-                d2szz.n_cols == _no_contractions)
-                d2szz.zeros();
+            if (d2szz.rows() == _no_contractions &&
+                d2szz.cols() == _no_contractions)
+                d2szz.setZero();
             else
                 d2szz =
-                    arma::zeros<arma::mat>(_no_contractions, _no_contractions);
+                    Eigen::MatrixXd::Zero(_no_contractions, _no_contractions);
         }
     }
 }

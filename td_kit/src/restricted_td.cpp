@@ -13,7 +13,7 @@
 namespace niedoida {
     namespace td {
         RestrictedTD::RestrictedTD(std::shared_ptr<const core::System> system,
-                                   const arma::vec eps,
+                                   const Eigen::VectorXd eps,
                                    unsigned no_frozen,
                                    unsigned no_deleted,
                                    unsigned no_roots) :
@@ -62,7 +62,7 @@ namespace niedoida {
             io::Log::instance().write(
                 io::Logger::VERBOSE, "m_ig_no_deleted", m_ig_no_deleted);
 
-            m_ig_delta_eps = arma::vec(small_n);
+            m_ig_delta_eps = Eigen::VectorXd(small_n);
             for (unsigned i = 0; i < m_small_part_occ; ++i)
                 for (unsigned a = 0; a < m_small_part_virt; ++a)
                     m_ig_delta_eps(i * m_small_part_virt + a) =
@@ -70,10 +70,10 @@ namespace niedoida {
 
             // Log::instance().write("m_ig_delta_eps", m_ig_delta_eps);
 
-            m_ig_v_0 = arma::zeros<arma::mat>(small_n, no_roots);
+            m_ig_v_0 = Eigen::MatrixXd::Zero(small_n, no_roots);
 
             // versors coresponding to the smallest energy
-            arma::vec orig_delta_eps(no_roots);
+            Eigen::VectorXd orig_delta_eps = Eigen::VectorXd::Zero(no_roots);
             std::vector<unsigned> excit(no_roots);
 
             for (unsigned i = 0; i < no_roots; ++i) {
@@ -99,8 +99,8 @@ namespace niedoida {
         }
 
         RestrictedTD::Sigma::Sigma(std::shared_ptr<const core::System> system,
-                                   const arma::mat& mo_coeffs,
-                                   const arma::vec& eps,
+                                   const Eigen::MatrixXd& mo_coeffs,
+                                   const Eigen::VectorXd& eps,
                                    std::size_t no_frozen,
                                    std::size_t no_deleted,
                                    Multiplicity mult,
@@ -110,18 +110,12 @@ namespace niedoida {
             m_no_occ(system->no_electrons(core::SPIN_ALPHA)),
             m_no_virt(system->basis_set.real_size() -
                       system->no_electrons(core::SPIN_ALPHA)),
-            m_delta_eps(m_no_occ - m_no_frozen, m_no_virt - m_no_deleted),
+            m_delta_eps(Eigen::MatrixXd::Zero(m_no_occ - m_no_frozen, m_no_virt - m_no_deleted)),
             m_full_mo_coeffs(mo_coeffs),
-            m_mo_coeffs(mo_coeffs.submat(
-                arma::span(0, m_no_occ + m_no_virt - 1),
-                arma::span(m_no_frozen,
-                           m_no_occ + m_no_virt - m_no_deleted - 1))),
+            m_mo_coeffs(mo_coeffs(Eigen::seq(0, m_no_occ + m_no_virt - 1), Eigen::seq(m_no_frozen, m_no_occ + m_no_virt - m_no_deleted - 1))),
             m_mo_coeffs_occ(
-                mo_coeffs.submat(arma::span(0, m_no_occ + m_no_virt - 1),
-                                 arma::span(m_no_frozen, m_no_occ - 1))),
-            m_mo_coeffs_virt(mo_coeffs.submat(
-                arma::span(0, m_no_occ + m_no_virt - 1),
-                arma::span(m_no_occ, m_no_occ + m_no_virt - m_no_deleted - 1))),
+                mo_coeffs(Eigen::seq(0, m_no_occ + m_no_virt - 1), Eigen::seq(m_no_frozen, m_no_occ - 1))),
+            m_mo_coeffs_virt(mo_coeffs(Eigen::seq(0, m_no_occ + m_no_virt - 1), Eigen::seq(m_no_occ, m_no_occ + m_no_virt - m_no_deleted - 1))),
             m_mult(mult),
             m_hf_x_contrib(hf_exchange_contribution)
         {
@@ -135,8 +129,8 @@ namespace niedoida {
 
         // FIXME: This function is as inneficient as only possible. It should
         // be fixed one day...
-        arma::vec RestrictedTD::Sigma::
-        operator()(const arma::vec& ci_coeffs_v) const
+        Eigen::VectorXd RestrictedTD::Sigma::
+        operator()(const Eigen::VectorXd& ci_coeffs_v) const
         {
 
             // sanity checks
@@ -145,28 +139,27 @@ namespace niedoida {
 
             // all the operations we gonna do are easier to express using
             // matrices, so transform the vector we've got to a matrix
-            arma::mat ci_coeffs(m_no_occ - m_no_frozen,
-                                m_no_virt - m_no_deleted);
+            Eigen::MatrixXd ci_coeffs = Eigen::MatrixXd::Zero(m_no_occ - m_no_frozen, m_no_virt - m_no_deleted);
 
-            std::copy(ci_coeffs_v.memptr(),
-                      ci_coeffs_v.memptr() + ci_coeffs_v.size(),
-                      ci_coeffs.memptr());
+            std::copy(ci_coeffs_v.data(),
+                      ci_coeffs_v.data() + ci_coeffs_v.size(),
+                      ci_coeffs.data());
 
-            const arma::mat sigma = calc(ci_coeffs);
+            const Eigen::MatrixXd sigma = calc(ci_coeffs);
 
             // and transform it back to a vector
-            arma::vec sigma_v(sigma.n_elem);
-            std::copy(sigma.memptr(),
-                      sigma.memptr() + sigma.n_elem,
-                      sigma_v.memptr());
+            Eigen::VectorXd sigma_v = Eigen::VectorXd::Zero(sigma.size());
+            std::copy(sigma.data(),
+                      sigma.data() + sigma.size(),
+                      sigma_v.data());
 
             return sigma_v;
         }
 
         RestrictedTD::MultiSigma::MultiSigma(
             std::shared_ptr<const core::System> system,
-            const arma::mat& mo_coeffs,
-            const arma::vec& eps,
+            const Eigen::MatrixXd& mo_coeffs,
+            const Eigen::VectorXd& eps,
             std::size_t no_frozen,
             std::size_t no_deleted,
             Multiplicity mult,
@@ -176,18 +169,12 @@ namespace niedoida {
             m_no_occ(system->no_electrons(core::SPIN_ALPHA)),
             m_no_virt(system->basis_set.real_size() -
                       system->no_electrons(core::SPIN_ALPHA)),
-            m_delta_eps(m_no_occ - m_no_frozen, m_no_virt - m_no_deleted),
+            m_delta_eps(Eigen::MatrixXd::Zero(m_no_occ - m_no_frozen, m_no_virt - m_no_deleted)),
             m_full_mo_coeffs(mo_coeffs),
-            m_mo_coeffs(mo_coeffs.submat(
-                arma::span(0, m_no_occ + m_no_virt - 1),
-                arma::span(m_no_frozen,
-                           m_no_occ + m_no_virt - m_no_deleted - 1))),
+            m_mo_coeffs(mo_coeffs(Eigen::seq(0, m_no_occ + m_no_virt - 1), Eigen::seq(m_no_frozen, m_no_occ + m_no_virt - m_no_deleted - 1))),
             m_mo_coeffs_occ(
-                mo_coeffs.submat(arma::span(0, m_no_occ + m_no_virt - 1),
-                                 arma::span(m_no_frozen, m_no_occ - 1))),
-            m_mo_coeffs_virt(mo_coeffs.submat(
-                arma::span(0, m_no_occ + m_no_virt - 1),
-                arma::span(m_no_occ, m_no_occ + m_no_virt - no_deleted - 1))),
+                mo_coeffs(Eigen::seq(0, m_no_occ + m_no_virt - 1), Eigen::seq(m_no_frozen, m_no_occ - 1))),
+            m_mo_coeffs_virt(mo_coeffs(Eigen::seq(0, m_no_occ + m_no_virt - 1), Eigen::seq(m_no_occ, m_no_occ + m_no_virt - no_deleted - 1))),
             m_mult(mult),
             m_hf_x_contrib(hf_exchange_contribution)
         {
@@ -201,11 +188,11 @@ namespace niedoida {
 
         // FIXME: This function is as inneficient as only possible. It should
         // be fixed one day...
-        arma::mat RestrictedTD::MultiSigma::
-        operator()(const arma::mat& ci_coeffs_v) const
+        Eigen::MatrixXd RestrictedTD::MultiSigma::
+        operator()(const Eigen::MatrixXd& ci_coeffs_v) const
         {
-            const std::size_t no_rows = ci_coeffs_v.n_rows;
-            const std::size_t no_cols = ci_coeffs_v.n_cols;
+            const std::size_t no_rows = ci_coeffs_v.rows();
+            const std::size_t no_cols = ci_coeffs_v.cols();
 
             const std::size_t eno = m_no_occ - m_no_frozen;
             const std::size_t env = m_no_virt - m_no_deleted;
@@ -213,20 +200,20 @@ namespace niedoida {
             // sanity checks
             assert(no_rows == eno * env);
 
-            std::vector<arma::mat> ci_coeffs(no_cols);
+            std::vector<Eigen::MatrixXd> ci_coeffs(no_cols);
 
             // all the operations we gonna do are easier to express using
             // matrices, so transform the vectors we've got to matrices
             for (std::size_t n = 0; n < no_cols; ++n) {
-                ci_coeffs[n].set_size(eno, env);
+                ci_coeffs[n].resize(eno, env);
 
                 for (std::size_t i = 0; i < no_rows; ++i)
                     ci_coeffs[n](i / env, i % env) = ci_coeffs_v(i, n);
             }
 
-            const std::vector<arma::mat> sigma = calc(ci_coeffs);
+            const std::vector<Eigen::MatrixXd> sigma = calc(ci_coeffs);
 
-            arma::mat sigma_v(no_rows, no_cols);
+            Eigen::MatrixXd sigma_v = Eigen::MatrixXd::Zero(no_rows, no_cols);
 
             for (std::size_t n = 0; n < no_cols; ++n)
                 for (std::size_t i = 0; i < no_rows; ++i)

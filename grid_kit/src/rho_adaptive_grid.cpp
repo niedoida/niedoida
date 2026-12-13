@@ -7,6 +7,8 @@
 #include <memory>
 #include <limits>
 
+namespace la = niedoida::la;
+
 namespace niedoida {
     namespace grid {
         RhoAdaptiveGrid::RhoAdaptiveGrid(
@@ -77,11 +79,9 @@ namespace niedoida {
             return _max_spherical_grid_size;
         }
 
-        arma::mat RhoAdaptiveGrid::overlap(const Grid::Block& block) const
+        Eigen::MatrixXd RhoAdaptiveGrid::overlap(const Grid::Block& block) const
         {
-            arma::mat result(m_bs_info.m_no_contractions,
-                             m_bs_info.m_no_contractions,
-                             arma::fill::zeros);
+            Eigen::MatrixXd result = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             std::shared_ptr<const BlockAOData> data =
                 block_ao_data(block, 1e-12, 0);

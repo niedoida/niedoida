@@ -21,8 +21,8 @@ namespace niedoida {
             RDressedCIS(
                 Multiplicity multiplicity,
                 std::shared_ptr<const core::System> system,
-                const arma::mat C,
-                const arma::vec eps,
+                const Eigen::MatrixXd C,
+                const Eigen::VectorXd eps,
                 std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -30,17 +30,17 @@ namespace niedoida {
                 unsigned no_iterations,
                 double diagonalization_threshold,
                 const std::vector <Dress_matrix>& dress,
-                arma::mat v_0);
+                Eigen::MatrixXd v_0);
 
-            arma::mat gradient(const std::vector<unsigned>&, unsigned state) override;
+            Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned state) override;
 
         private:
             class Sigma: public Base::Sigma {
             public:
                 Sigma(
                     std::shared_ptr<const core::System> system,
-                    const arma::mat& mo_coeffs,
-                    const arma::vec& eps,
+                    const Eigen::MatrixXd& mo_coeffs,
+                    const Eigen::VectorXd& eps,
                     std::size_t no_frozen,
                     std::size_t no_deleted,
                     Multiplicity mult,
@@ -48,7 +48,7 @@ namespace niedoida {
                     const std::vector <Dress_matrix>& dress);
 
             protected:
-                arma::mat calc(const arma::mat&) const;
+                Eigen::MatrixXd calc(const Eigen::MatrixXd&) const;
                 core::PseudoFockMatrixGenerator* m_fock_matrix_generator;
                 const std::vector <Dress_matrix> m_dress;    
             };

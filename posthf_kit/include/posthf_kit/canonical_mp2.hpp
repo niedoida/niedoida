@@ -36,11 +36,11 @@ namespace niedoida {
             NaiveMP2(const std::shared_ptr<const niedoida::core::System> system,
                      std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> two_e_int_eng,
                      const std::vector<double>& e,
-                     const arma::mat& C);
+                     const Eigen::MatrixXd& C);
 
             double energy_correction() const;
         private:
-            const arma::mat m_C;
+            const Eigen::MatrixXd m_C;
             const std::vector<double> m_e;
             unsigned m_no_elect_alpha;
             unsigned m_no_elect_beta;
@@ -50,7 +50,7 @@ namespace niedoida {
             std::vector<bool> m_occ_beta;
             std::vector<niedoida::core::Request> m_requests;
             boost::multi_array<double, 2> m_buf;
-            arma::vec m_gmo;
+            Eigen::VectorXd m_gmo;
             double m_energy;
     
             void integral_transform();
@@ -74,17 +74,17 @@ namespace niedoida {
         public:
             NaiveUMP2(const std::shared_ptr<const niedoida::core::System> system,
                       std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> two_e_int_eng,
-                      const arma::vec& e_alpha,
-                      const arma::vec& e_beta,
-                      const arma::mat& C_alpha,
-                      const arma::mat& C_beta);
+                      const Eigen::VectorXd& e_alpha,
+                      const Eigen::VectorXd& e_beta,
+                      const Eigen::MatrixXd& C_alpha,
+                      const Eigen::MatrixXd& C_beta);
 
             double energy_correction() const;
         private:
-            const arma::mat m_C_alpha;
-            const arma::mat m_C_beta;
-            const arma::vec m_e_alpha;
-            const arma::vec m_e_beta;
+            const Eigen::MatrixXd m_C_alpha;
+            const Eigen::MatrixXd m_C_beta;
+            const Eigen::VectorXd m_e_alpha;
+            const Eigen::VectorXd m_e_beta;
 
             unsigned m_no_elect_alpha;
             unsigned m_no_elect_beta;
@@ -94,7 +94,7 @@ namespace niedoida {
             std::vector<bool> m_occ_beta;
             std::vector<niedoida::core::Request> m_requests;
             boost::multi_array<double, 2> m_buf;
-            arma::vec m_gmo;
+            Eigen::VectorXd m_gmo;
             double m_energy;
     
             void integral_transform_AAAA();
@@ -136,8 +136,8 @@ namespace niedoida {
             RHF_MP2(
                 std::shared_ptr<const niedoida::core::System> system,
                 std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> two_e_int_eng,
-                const arma::vec& e,
-                const arma::mat& C,
+                const Eigen::VectorXd& e,
+                const Eigen::MatrixXd& C,
                 unsigned long memory_pool,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -148,7 +148,7 @@ namespace niedoida {
 
         private:
             const bool m_dc;
-            arma::vec m_e;
+            Eigen::VectorXd m_e;
             unsigned m_n;
             unsigned m_no_frozen;
             unsigned m_no_deleted;
@@ -160,8 +160,8 @@ namespace niedoida {
             unsigned m_max_no_requests;
             std::vector<niedoida::core::Request> m_requests;
   
-            arma::mat m_C_occ, m_C_virt, m_C_T_virt, m_C_T_occ;
-            arma::mat m_TT_1, m_TT_2, m_TT_3, m_TT_4, m_TT_5;
+            Eigen::MatrixXd m_C_occ, m_C_virt, m_C_T_virt, m_C_T_occ;
+            Eigen::MatrixXd m_TT_1, m_TT_2, m_TT_3, m_TT_4, m_TT_5;
   
             boost::multi_array<double, 1> m_buf;
             boost::multi_array<double, 3> m_T1;
@@ -196,8 +196,8 @@ namespace niedoida {
             RHF_MP2_IMP(
                 std::shared_ptr<const niedoida::core::System> system,
                 std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> two_e_int_eng,
-                const arma::vec& e,
-                const arma::mat& C,
+                const Eigen::VectorXd& e,
+                const Eigen::MatrixXd& C,
                 unsigned long memory_pool,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -208,7 +208,7 @@ namespace niedoida {
 
         private:
             const bool m_dc;
-            arma::vec m_e;
+            Eigen::VectorXd m_e;
             unsigned m_n;
             unsigned m_no_frozen;
             unsigned m_no_deleted;
@@ -225,9 +225,9 @@ namespace niedoida {
             unsigned m_no_occ_in_full_pass;
             unsigned m_overflow;
   
-            arma::mat m_C_occ, m_C_virt, m_C_T_virt, m_C_T_occ;
-            arma::mat m_Ci_occ, m_TT_1, m_TT_2, m_TT_2a, m_TT_3, m_TT_4;
-            arma::vec m_C_sprs;
+            Eigen::MatrixXd m_C_occ, m_C_virt, m_C_T_virt, m_C_T_occ;
+            Eigen::MatrixXd m_Ci_occ, m_TT_1, m_TT_2, m_TT_2a, m_TT_3, m_TT_4;
+            Eigen::VectorXd m_C_sprs;
   
             boost::multi_array<double, 1> m_buf;
             boost::multi_array<double, 4> m_T_1;
@@ -257,8 +257,8 @@ namespace niedoida {
             RHF_MP2_MINMEM(
                 std::shared_ptr<const niedoida::core::System> system,
                 std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> two_e_int_eng,
-                const arma::vec& e,
-                const arma::mat& C,
+                const Eigen::VectorXd& e,
+                const Eigen::MatrixXd& C,
                 unsigned long memory_pool,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -269,7 +269,7 @@ namespace niedoida {
 
         private:
             const bool m_dc;
-            arma::vec m_e;
+            Eigen::VectorXd m_e;
             unsigned m_n;
             unsigned m_no_frozen;
             unsigned m_no_deleted;
@@ -287,8 +287,8 @@ namespace niedoida {
             unsigned m_no_passes;
             double m_max_C_virt;
   
-            arma::mat m_C_occ, m_C_virt, m_C_T_virt, m_C_T_occ;
-            arma::mat m_I2_ij, m_I3_ij, m_I4_ij, m_P_prs, m_P_pr; 
+            Eigen::MatrixXd m_C_occ, m_C_virt, m_C_T_virt, m_C_T_occ;
+            Eigen::MatrixXd m_I2_ij, m_I3_ij, m_I4_ij, m_P_prs, m_P_pr;
   
             std::vector<std::pair<unsigned, unsigned> > m_ij;
             std::vector<std::pair<unsigned, unsigned> > m_ij_indices;
@@ -322,8 +322,8 @@ namespace niedoida {
             RHF_MP2_IMP_2(
                 std::shared_ptr<const niedoida::core::System> system,
                 std::shared_ptr<const niedoida::core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
-                const arma::vec& e,
-                const arma::mat& C,
+                const Eigen::VectorXd& e,
+                const Eigen::MatrixXd& C,
                 unsigned long memory_pool,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -337,7 +337,7 @@ namespace niedoida {
             const bool m_dc;
             std::shared_ptr<const niedoida::core::System> m_system;
             niedoida::core::BasisSetInfo m_bs_info;
-            arma::vec m_e;
+            Eigen::VectorXd m_e;
             unsigned m_n;
             unsigned m_no_frozen;
             unsigned m_no_deleted;
@@ -354,9 +354,9 @@ namespace niedoida {
 
             std::vector<std::pair<unsigned, unsigned> > m_pairs;
   
-            arma::mat m_C_occ, m_C_virt;
-            arma::mat m_TT_2, m_TT_3, m_TT_4;
-            arma::vec m_C_sprs, m_C_occ_pr, m_C_virt_pr, m_C_prs;
+            Eigen::MatrixXd m_C_occ, m_C_virt;
+            Eigen::MatrixXd m_TT_2, m_TT_3, m_TT_4;
+            Eigen::VectorXd m_C_sprs, m_C_occ_pr, m_C_virt_pr, m_C_prs;
 
             std::vector<std::pair<unsigned, unsigned> > m_full_passes;
 
@@ -397,10 +397,10 @@ namespace niedoida {
                           const unsigned no_virt,
                           const unsigned n,
                           double* T_3,
-                          arma::vec& e,
+                          Eigen::VectorXd& e,
                           const unsigned no_occ,
                           const unsigned no_frozen,
-                          arma::mat& C_virt);       
+                          Eigen::MatrixXd& C_virt);
                 double m_e2;
                 void reset(const unsigned first, const unsigned last,
                            const unsigned offset, const unsigned no_ijs);
@@ -414,13 +414,13 @@ namespace niedoida {
                 const std::vector<std::pair<unsigned, unsigned> >& m_pairs;
                 const unsigned m_no_virt;
                 const unsigned m_n;
-                arma::mat m_TT_3;
+                Eigen::MatrixXd m_TT_3;
                 double* m_T_3;
-                arma::mat m_TT_4;
-                arma::vec& m_e;
+                Eigen::MatrixXd m_TT_4;
+                Eigen::VectorXd& m_e;
                 const unsigned m_no_occ;
                 const unsigned m_no_frozen;
-                arma::mat& m_C_virt;
+                Eigen::MatrixXd& m_C_virt;
             };
 
             class WorkHorse_13 {
@@ -438,16 +438,16 @@ namespace niedoida {
                     const niedoida::core::BasisSetInfo& bs_info,
                     const niedoida::core::SchwartzEstimator& schwartz,
                     const double int_tresh,
-                    const arma::vec& C_sprs,
+                    const Eigen::VectorXd& C_sprs,
                     std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> q_2ei,
                     niedoida::core::IntegralCache& cache,
                     std::mutex& cache_mutex,
                     std::mutex* T3_mutex,
-                    const arma::vec& C_occ_pr,
-                    const arma::vec& C_prs,
-                    const arma::vec& C_virt_pr,
-                    const arma::mat& C_occ,
-                    const arma::mat& C_virt,
+                    const Eigen::VectorXd& C_occ_pr,
+                    const Eigen::VectorXd& C_prs,
+                    const Eigen::VectorXd& C_virt_pr,
+                    const Eigen::MatrixXd& C_occ,
+                    const Eigen::MatrixXd& C_virt,
                     double* T_3,
                     const unsigned m_no_virt,
                     Batch& batch,
@@ -471,20 +471,20 @@ namespace niedoida {
                 const niedoida::core::BasisSetInfo& m_bs_info;
                 const niedoida::core::SchwartzEstimator& m_schwartz;
                 double m_int_tresh;
-                const arma::vec& m_C_sprs;
+                const Eigen::VectorXd& m_C_sprs;
                 std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> m_2ei;
                 niedoida::core::IntegralCache& m_cache;
                 unsigned m_cycle;
                 std::mutex& m_cache_mutex;
                 std::mutex* m_T3_mutex;
-                const arma::vec& m_C_occ_pr;
-                const arma::vec& m_C_prs;
-                const arma::vec& m_C_virt_pr;
-                const arma::mat& m_C_occ;
-                const arma::mat& m_C_virt;
+                const Eigen::VectorXd& m_C_occ_pr;
+                const Eigen::VectorXd& m_C_prs;
+                const Eigen::VectorXd& m_C_virt_pr;
+                const Eigen::MatrixXd& m_C_occ;
+                const Eigen::MatrixXd& m_C_virt;
                 double* m_T_3;
                 boost::multi_array<double, 4> m_T_1;
-                arma::mat m_TT_2;
+                Eigen::MatrixXd m_TT_2;
                 unsigned m_no_virt;
                 Batch& m_batch;
                 unsigned m_chunk_size;
@@ -503,8 +503,8 @@ namespace niedoida {
             UHF_MP2_IMP_2(
                 std::shared_ptr<const niedoida::core::System> system,
                 std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> two_e_int_eng,
-                const arma::vec e[2],
-                const arma::mat C[2],
+                const Eigen::VectorXd e[2],
+                const Eigen::MatrixXd C[2],
                 unsigned long memory_pool,
                 unsigned no_frozen[2],
                 unsigned no_deleted[2],
@@ -518,7 +518,7 @@ namespace niedoida {
                 ST_BBBB,
                 ST_ABAB
             };
-            arma::vec m_e[2];
+            Eigen::VectorXd m_e[2];
             unsigned m_n;
             unsigned m_no_frozen[2];
             unsigned m_no_deleted[2];
@@ -535,9 +535,9 @@ namespace niedoida {
             double m_max_C_occ[2];
             double m_max_C_virt[2];
   
-            arma::mat m_C_occ[2], m_C_virt[2];
-            arma::mat m_TT_2, m_TT_3, m_TT_4;
-            arma::vec m_C_sprs[2], m_C_occ_pr[2], m_C_virt_pr[2], m_C_prs[2];
+            Eigen::MatrixXd m_C_occ[2], m_C_virt[2];
+            Eigen::MatrixXd m_TT_2, m_TT_3, m_TT_4;
+            Eigen::VectorXd m_C_sprs[2], m_C_occ_pr[2], m_C_virt_pr[2], m_C_prs[2];
 
             std::vector<std::pair<std::pair<unsigned, unsigned>, SpinType > > m_full_passes;
   
@@ -570,8 +570,8 @@ namespace niedoida {
             DF_RHF_MP2(
                 std::shared_ptr<const niedoida::core::System> system,
                 std::shared_ptr<const niedoida::core::PostHFQuasiTwoElectronIntegralEngineFactory> quasi_two_e_ie_factory,
-                const arma::vec& e,
-                const arma::mat& C,
+                const Eigen::VectorXd& e,
+                const Eigen::MatrixXd& C,
                 unsigned long memory_pool,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -589,7 +589,7 @@ namespace niedoida {
             std::shared_ptr<const niedoida::core::System> m_system;
             niedoida::core::BasisSetInfo m_bs_info;
             niedoida::core::BasisSetInfo m_posthf_aux_bs_info;
-            arma::vec m_e;
+            Eigen::VectorXd m_e;
             unsigned m_n;
             unsigned m_n_posthf_aux;
             unsigned m_n_posthf_aux_shells;
@@ -604,13 +604,13 @@ namespace niedoida {
             std::vector<niedoida::core::PairRequest> m_pair_requests;
             double m_e2;
             const niedoida::core::SchwartzEstimator& m_schwartz;
-            arma::vec m_max_J_shells;
+            Eigen::VectorXd m_max_J_shells;
 
             boost::multi_array<double, 2> m_buf_pair;
   
-            arma::mat m_C_occ, m_C_virt;
-            arma::mat m_W;
-            arma::mat m_J;
+            Eigen::MatrixXd m_C_occ, m_C_virt;
+            Eigen::MatrixXd m_W;
+            Eigen::MatrixXd m_J;
 
             boost::multi_array<double, 3> m_T_23;
 
@@ -643,7 +643,7 @@ namespace niedoida {
                           const unsigned no_frozen,
                           const unsigned n_posthf_aux,
                           double* T_23,
-                          arma::vec& e);       
+                          Eigen::VectorXd& e);
                 double m_e2;
                 void finalize();
             private:
@@ -657,8 +657,8 @@ namespace niedoida {
                 const unsigned m_no_frozen;
                 const unsigned m_n_posthf_aux;
                 double* m_T_23;
-                arma::vec& m_e;
-                arma::mat m_T_4;
+                Eigen::VectorXd& m_e;
+                Eigen::MatrixXd m_T_4;
             };
 
             Batch m_batch_3;
@@ -672,7 +672,7 @@ namespace niedoida {
                             const unsigned no_occ,
                             const unsigned n_posthf_aux,
                             double* T_23,
-                            const arma::mat& W);       
+                            const Eigen::MatrixXd& W);
                 void trans_3();
             private:
                 Batch& m_batch;
@@ -682,8 +682,8 @@ namespace niedoida {
                 const unsigned m_no_occ;
                 const unsigned m_n_posthf_aux;
                 double* m_T_23;
-                arma::mat m_buf_T23;
-                const arma::mat& m_W;
+                Eigen::MatrixXd m_buf_T23;
+                const Eigen::MatrixXd& m_W;
             };
 
             Batch m_batch_TT;
@@ -702,11 +702,11 @@ namespace niedoida {
                              const unsigned no_shell_pairs,
                              std::unique_ptr<niedoida::core::QuasiTwoElectronIntegralEngine> q_2_ie,
                              const niedoida::core::SchwartzEstimator& schwartz,
-                             const arma::vec& max_J_shells,
+                             const Eigen::VectorXd& max_J_shells,
                              const double int_tresh,
                              double* T_23,
-                             const arma::mat& C_occ,
-                             const arma::mat& C_virt);       
+                             const Eigen::MatrixXd& C_occ,
+                             const Eigen::MatrixXd& C_virt);
                 void calc_TT();
             private:
                 Batch& m_batch;
@@ -722,16 +722,16 @@ namespace niedoida {
                 boost::multi_array<double, 3> m_T_0;
                 std::unique_ptr<niedoida::core::QuasiTwoElectronIntegralEngine> m_q_2_ie;
                 const niedoida::core::SchwartzEstimator& m_schwartz;
-                const arma::vec& m_max_J_shells;
+                const Eigen::VectorXd& m_max_J_shells;
                 const double m_int_tresh;
                 std::vector<niedoida::core::ACDRequest> m_ACD_requests;
                 boost::multi_array<double, 2> m_buf_ACD;
                 unsigned m_max_no_ACD_requests;
-                arma::mat m_TT_1;
-                arma::mat m_TT_2;
+                Eigen::MatrixXd m_TT_1;
+                Eigen::MatrixXd m_TT_2;
                 double* m_T_23;
-                const arma::mat& m_C_occ;
-                const arma::mat& m_C_virt;
+                const Eigen::MatrixXd& m_C_occ;
+                const Eigen::MatrixXd& m_C_virt;
             };
 
             boost::mpi::communicator m_comm;

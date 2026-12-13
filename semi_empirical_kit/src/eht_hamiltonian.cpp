@@ -8,15 +8,15 @@
 
 namespace niedoida {
     namespace semi_empirical {
-        arma::mat eht_hamiltonian(std::shared_ptr<const core::System> system)
+        Eigen::MatrixXd eht_hamiltonian(std::shared_ptr<const core::System> system)
         {
-            const arma::mat S =
+            const Eigen::MatrixXd S =
                 gto::OS1OneElectronIntegralEngine(*system).overlap_matrix();
 
             const std::size_t no_atoms = system->atoms.size();
             const std::size_t no_orbs = system->basis_set.real_size();
 
-            arma::mat H(no_orbs, no_orbs, arma::fill::zeros);
+            Eigen::MatrixXd H = Eigen::MatrixXd::Zero(no_orbs, no_orbs);
 
             std::size_t p = 0;
             for (std::size_t a = 0; a < no_atoms; ++a) {

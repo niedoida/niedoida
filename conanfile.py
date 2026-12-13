@@ -4,8 +4,8 @@
 
 """Conan recipe that provides niedoida's third-party dependencies.
 
-Provided by Conan:  Boost (including Boost.MPI), Armadillo (with OpenBLAS
-for BLAS/LAPACK and HDF5), HDF5, yaml-cpp, and yacas (a build tool, from
+Provided by Conan:  Boost (including Boost.MPI), Eigen, OpenBLAS (BLAS,
+LAPACK and LAPACKE for Eigen), HDF5, yaml-cpp, and yacas (a build tool, from
 the local recipe in conan/recipes/yacas).
 
 Taken from the system:  MPI and PETSc.  ConanCenter has no PETSc package,
@@ -41,11 +41,7 @@ class NiedoidaConan(ConanFile):
         "boost/*:without_mpi": False,
         "boost/*:without_python": True,
         "boost/*:without_graph_parallel": True,
-        # Armadillo gets BLAS and LAPACK from OpenBLAS, as the old
-        # external_packages build did.
-        "armadillo/*:use_blas": "openblas",
-        "armadillo/*:use_lapack": "openblas",
-        "armadillo/*:use_hdf5": True,
+        # Eigen dispatches dense kernels to OpenBLAS (BLAS + LAPACKE).
         "openblas/*:build_lapack": True,
         "openblas/*:use_thread": False,
         "openblas/*:dynamic_arch": True,
@@ -53,7 +49,7 @@ class NiedoidaConan(ConanFile):
 
     def validate(self):
         # niedoida is C++23; building the dependencies with the same standard
-        # keeps the ABI of header-heavy libraries (Boost, Armadillo)
+        # keeps the ABI of header-heavy libraries (Boost, Eigen)
         # consistent.
         check_min_cppstd(self, 23)
 
@@ -62,7 +58,8 @@ class NiedoidaConan(ConanFile):
 
     def requirements(self):
         self.requires("boost/1.86.0")
-        self.requires("armadillo/12.6.4")
+        self.requires("eigen/3.4.0")
+        self.requires("openblas/0.3.30")
         self.requires("hdf5/1.14.6")
         self.requires("yaml-cpp/0.8.0")
 

@@ -20,12 +20,12 @@ namespace niedoida {
         }
 
         void MoldenFileBuilder::add_scf_step(double energy,
-                                             const arma::vec& mo_energies_alpha,
-                                             const arma::vec& mo_energies_beta,
-                                             const arma::mat& mo_coeffs_alpha,
-                                             const arma::mat& mo_coeffs_beta,
-                                             const arma::vec& mo_occups_alpha,
-                                             const arma::vec& mo_occups_beta)
+                                             const Eigen::VectorXd& mo_energies_alpha,
+                                             const Eigen::VectorXd& mo_energies_beta,
+                                             const Eigen::MatrixXd& mo_coeffs_alpha,
+                                             const Eigen::MatrixXd& mo_coeffs_beta,
+                                             const Eigen::VectorXd& mo_occups_alpha,
+                                             const Eigen::VectorXd& mo_occups_beta)
         {
             m_scf_energies.push_back(energy);
             m_mo_energies[core::SPIN_ALPHA] = mo_energies_alpha;
@@ -39,9 +39,9 @@ namespace niedoida {
         }
 
         void MoldenFileBuilder::add_scf_step(double energy,
-                                             const arma::vec& mo_energies,
-                                             const arma::mat& mo_coeffs,
-                                             const arma::vec& mo_occups)
+                                             const Eigen::VectorXd& mo_energies,
+                                             const Eigen::MatrixXd& mo_coeffs,
+                                             const Eigen::VectorXd& mo_occups)
         {
             m_scf_energies.push_back(energy);
             m_mo_energies[core::SPIN_ALPHA] = mo_energies;
@@ -52,10 +52,10 @@ namespace niedoida {
         }
 
         void MoldenFileBuilder::add_scf_step(double energy,
-                                             const arma::vec& mo_energies_alpha,
-                                             const arma::vec& mo_energies_beta,
-                                             const arma::mat& mo_coeffs_alpha,
-                                             const arma::mat& mo_coeffs_beta)
+                                             const Eigen::VectorXd& mo_energies_alpha,
+                                             const Eigen::VectorXd& mo_energies_beta,
+                                             const Eigen::MatrixXd& mo_coeffs_alpha,
+                                             const Eigen::MatrixXd& mo_coeffs_beta)
         {
             add_scf_step(energy,
                          mo_energies_alpha,
@@ -67,8 +67,8 @@ namespace niedoida {
         }
 
         void MoldenFileBuilder::add_scf_step(double energy,
-                                             const arma::vec& mo_energies,
-                                             const arma::mat& mo_coeffs)
+                                             const Eigen::VectorXd& mo_energies,
+                                             const Eigen::MatrixXd& mo_coeffs)
         {
             add_scf_step(energy,
                          mo_energies,

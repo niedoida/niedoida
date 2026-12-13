@@ -46,10 +46,10 @@ namespace niedoida {
 
             for (std::size_t i = 0; i < _n; ++i)
                 std::memcpy(coords + 3 * i,
-                            system->atoms[i]->coords.memptr(),
+                            system->atoms[i]->coords.data(),
                             3 * sizeof(double));
 
-            arma::mat distances(_n, _n, arma::fill::zeros);
+            Eigen::MatrixXd distances = Eigen::MatrixXd::Zero(_n, _n);
 
             double* const inv_distances = _inv_distances.get();
 
@@ -64,7 +64,7 @@ namespace niedoida {
             }
 
             for (std::size_t i = 0; i < _n; ++i) {
-                arma::colvec v(distances.col(i));
+                Eigen::VectorXd v = distances.col(i);
                 v(i) = std::numeric_limits<double>::max();
 
                 boost::numeric::ublas::permutation_matrix<>& pivot =
@@ -72,7 +72,7 @@ namespace niedoida {
 
                 std::stable_sort(pivot.begin(),
                                  pivot.end(),
-                                 misc::indirect_less<arma::colvec>(v));
+                                 misc::indirect_less<Eigen::VectorXd>(v));
             }
         }
 

@@ -6,37 +6,37 @@
 
 namespace niedoida {
     namespace scf {
-        arma::mat density_matrix(const arma::mat& C, unsigned no_occ)
+        Eigen::MatrixXd density_matrix(const Eigen::MatrixXd& C, unsigned no_occ)
         {
-            const unsigned n = C.n_rows;
-            arma::vec occ(n, arma::fill::zeros);
+            const unsigned n = C.rows();
+            Eigen::VectorXd occ = Eigen::VectorXd::Zero(n);
 
             std::fill_n(occ.begin(), no_occ, 1.0);
 
             return density_matrix(C, occ);
         }
 
-        arma::mat hole_density_matrix(const arma::mat& C, unsigned no_occ)
+        Eigen::MatrixXd hole_density_matrix(const Eigen::MatrixXd& C, unsigned no_occ)
         {
-            const unsigned n = C.n_rows;
-            arma::vec occ(n, arma::fill::zeros);
+            const unsigned n = C.rows();
+            Eigen::VectorXd occ = Eigen::VectorXd::Zero(n);
 
             std::fill_n(occ.begin() + no_occ, n - no_occ, 1.0);
 
             return density_matrix(C, occ);
         }
 
-        arma::mat density_matrix(const arma::mat& C, const arma::vec& occ)
+        Eigen::MatrixXd density_matrix(const Eigen::MatrixXd& C, const Eigen::VectorXd& occ)
         {
-            const unsigned n = C.n_rows;
+            const unsigned n = C.rows();
 
-            arma::mat D = C;
+            Eigen::MatrixXd D = C;
 
             for (unsigned i = 0; i < n; ++i)
-                for (unsigned j = 0; j < C.n_cols; ++j)
+                for (unsigned j = 0; j < C.cols(); ++j)
                     D(i, j) *= occ(j);
 
-            return D * trans(C);
+            return D * C.transpose();
         }
     }
 }

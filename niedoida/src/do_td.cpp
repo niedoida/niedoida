@@ -27,9 +27,9 @@ namespace {
                                unsigned no_frozen,
                                unsigned no_deleted,
                                const symmetry::FiniteSymmetryGroup& fsg,
-                               const arma::uvec& degeneracy,
-                               const arma::uvec& cc_sizes,
-                               const arma::uvec& mo_symmetry)
+                               const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& degeneracy,
+                               const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
+                               const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& mo_symmetry)
     {
         const unsigned eff_no_occ = no_occ - no_frozen;
         const unsigned eff_no_virt = no_virt - no_deleted;
@@ -45,12 +45,12 @@ namespace {
             io::Log::instance().write(
                 io::Logger::NORMAL,
                 "energies (eV)",
-                arma::vec(misc::hartree_to_ev * rtd.energies()));
+                Eigen::VectorXd(misc::hartree_to_ev * rtd.energies()));
 
             std::size_t a_max = 0;
             std::size_t i_max = 0;
             double max_v = 0;
-            for (std::size_t n = 0; n < rtd.coefficients().n_cols; ++n) {
+            for (std::size_t n = 0; n < rtd.coefficients().cols(); ++n) {
                 io::Log::instance().write(io::Logger::NORMAL,
                                           "state", n + 1);
                 io::Log::instance().write(io::Logger::NORMAL,
@@ -58,7 +58,7 @@ namespace {
                                           misc::hartree_to_ev * rtd.energies()(n));
 
                 std::vector<std::string> labels;
-                arma::vec values(rtd.coefficients().n_rows);
+                Eigen::VectorXd values = Eigen::VectorXd::Zero(rtd.coefficients().rows());
                 std::size_t k = 0;
                 for (std::size_t a = 0; a < eff_no_occ; ++a)
                     for (std::size_t i = 0; i < eff_no_virt; ++i) {
@@ -81,26 +81,25 @@ namespace {
                         }
                     }
 
-                arma::vec occ(eff_no_occ + eff_no_virt,
-                              arma::fill::zeros);
+                Eigen::VectorXd occ = Eigen::VectorXd::Zero(eff_no_occ + eff_no_virt);
 
                 for (unsigned i = 0; i < eff_no_occ; ++i)
                     occ(i) = 2;
                 occ(a_max) -= 1;
                 occ(i_max) += 1;
 
-                const arma::mat& rct = fsg.real_character_table();
+                const Eigen::MatrixXd rct = fsg.real_character_table();
                 const std::vector<std::string>& rcl =
                     fsg.real_character_labels();
 
-                const arma::uword ss =
+                const std::size_t ss =
                     core::state_symmetry(rct,
                                          cc_sizes,
                                          occ,
                                          degeneracy,
                                          mo_symmetry);
 
-                const std::string ss_label = (ss == arma::uword(-1))
+                const std::string ss_label = (ss == std::size_t(-1))
                     ? "?symmetry"
                     : rcl[ss];
 
@@ -137,9 +136,9 @@ namespace niedoida {
                std::shared_ptr<const grid::GridFactory> grid_factory,
                std::shared_ptr<const DFTMethod> dft_method,
                std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen,
-               const arma::uvec& degeneracy,
-               const arma::uvec& cc_sizes,
-               const arma::uvec& mo_symmetry)
+               const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& degeneracy,
+               const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
+               const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& mo_symmetry)
     {
         std::unique_ptr<td::RestrictedTD> rtd;
 
@@ -171,8 +170,8 @@ namespace niedoida {
             (scf->electronic_energy() + scf::nuclear_repulsion(system->atoms)) *
             energy_unit;
 
-        arma::vec energies;
-        arma::mat coeffs;
+        Eigen::VectorXd energies;
+        Eigen::MatrixXd coeffs;
         //        unsigned no_states_converged;
 
         const double dress_delta_energy =
@@ -207,8 +206,8 @@ namespace niedoida {
 
                     energies = rtd->energies();
                     coeffs = rtd->coefficients();
-                    arma::mat full_coeffs = rtd->coefficients(true);
-                    arma::vec full_energies = rtd->energies(true);
+                    Eigen::MatrixXd full_coeffs = rtd->coefficients(true);
+                    Eigen::VectorXd full_energies = rtd->energies(true);
 
                     print_excitation_info(*rtd, no_occ,
                                           no_virt, no_frozen,
@@ -248,7 +247,7 @@ namespace niedoida {
                          ++k) {
                         io::Log::instance().write(
                             io::Logger::TERSE, "dress iteration", k);
-                        arma::vec old_energies = energies;
+                        Eigen::VectorXd old_energies = energies;
 
                         rtd.reset(new td::RDressedCIS(
                             td::RestrictedTD::SINGLET,
@@ -298,7 +297,7 @@ namespace niedoida {
                             energies.size() != old_energies.size()) {
                             dress.update_dress(
                                 full_energies.head(no_states),
-                                full_coeffs.cols(0, no_states - 1));
+                                full_coeffs.middleCols(0, (no_states - 1) + 1));
                         } else {
                             break;
                         }
@@ -343,8 +342,8 @@ namespace niedoida {
 
                     energies = rtd->energies();
                     coeffs = rtd->coefficients();
-                    arma::mat full_coeffs = rtd->coefficients(true);
-                    arma::vec full_energies = rtd->energies(true);
+                    Eigen::MatrixXd full_coeffs = rtd->coefficients(true);
+                    Eigen::VectorXd full_energies = rtd->energies(true);
 
                     print_excitation_info(*rtd, no_occ,
                                           no_virt, no_frozen,
@@ -384,7 +383,7 @@ namespace niedoida {
                          ++k) {
                         io::Log::instance().write(
                             io::Logger::TERSE, "dress iteration", k);
-                        arma::vec old_energies = energies;
+                        Eigen::VectorXd old_energies = energies;
 
                         rtd.reset(new td::TDKS_DressedTDA(
                             td::RestrictedTD::SINGLET,
@@ -436,7 +435,7 @@ namespace niedoida {
                             energies.size() != old_energies.size()) {
                             dress.update_dress(
                                 full_energies.head(no_states),
-                                full_coeffs.cols(0, no_states - 1));
+                                full_coeffs.middleCols(0, (no_states - 1) + 1));
                         } else {
                             break;
                         }
@@ -455,10 +454,10 @@ namespace niedoida {
 
             if (energies.size() > 0) {
 
-                arma::vec f(energies.size());
+                Eigen::VectorXd f = Eigen::VectorXd::Zero(energies.size());
                 for (std::size_t n = 0; n < energies.size(); ++n) {
                     const double m =
-                        arma::norm(rtd->transition_dipoles().row(n), 2);
+                        rtd->transition_dipoles().row(n).norm();
                     const double m2 = m * m;
                     f(n) = 2.0 / 3.0 * energies(n) * m2;
                 }
@@ -469,11 +468,11 @@ namespace niedoida {
                 {
                     io::Log::Section section("NTO");
 
-                    for (std::size_t n = 0; n < coeffs.n_cols; ++n) {
+                    for (std::size_t n = 0; n < coeffs.cols(); ++n) {
                         io::Log::instance().write(
                             io::Logger::NORMAL, "state", n);
 
-                        arma::mat T(eff_no_occ, eff_no_virt);
+                        Eigen::MatrixXd T = Eigen::MatrixXd::Zero(eff_no_occ, eff_no_virt);
 
                         for (std::size_t a = 0; a < eff_no_occ; ++a)
                             for (std::size_t i = 0; i < eff_no_virt; ++i)
@@ -490,11 +489,11 @@ namespace niedoida {
                             io::Log::instance().write(
                                 io::Logger::NORMAL,
                                 "h coeffs",
-                                arma::vec(nto.h_orbs().col(i)));
+                                Eigen::VectorXd(nto.h_orbs().col(i)));
                             io::Log::instance().write(
                                 io::Logger::NORMAL,
                                 "e coeffs",
-                                arma::vec(nto.e_orbs().col(i)));
+                                Eigen::VectorXd(nto.e_orbs().col(i)));
                         }
                     }
                 }

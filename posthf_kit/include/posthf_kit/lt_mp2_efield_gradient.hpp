@@ -21,8 +21,8 @@ namespace niedoida {
             RHF_LT_AO_MP2_EFieldGradient(
                 std::shared_ptr<const System> system,
                 std::shared_ptr<const TwoElectronIntegralEngineFactory> two_e_int_eng_factory,
-                const arma::vec& e,
-                const arma::mat& C,
+                const Eigen::VectorXd& e,
+                const Eigen::MatrixXd& C,
                 unsigned long memory_pool,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -32,17 +32,17 @@ namespace niedoida {
 
         private:
             std::size_t m_memory_pool;
-            arma::vec m_e;
-            arma::vec m_ef;
+            Eigen::VectorXd m_e;
+            Eigen::VectorXd m_ef;
             double m_e2;
-            arma::mat m_X;
-            arma::mat m_Y;
+            Eigen::MatrixXd m_X;
+            Eigen::MatrixXd m_Y;
             std::unique_ptr<std::size_t[]> m_indices_buf2;
             std::unique_ptr<std::size_t[]> m_indices_buf3;
             std::unique_ptr<std::size_t[]> m_indices_buf4;
-            arma::vec m_X_local;
-            arma::vec m_X_local_sh;
-            arma::vec m_max_Y_sh;
+            Eigen::VectorXd m_X_local;
+            Eigen::VectorXd m_X_local_sh;
+            Eigen::VectorXd m_max_Y_sh;
 
             void make_local_matrices(const std::size_t, const std::size_t);
 
@@ -73,8 +73,8 @@ namespace niedoida {
             void trans4partial(std::size_t, std::size_t, std::size_t, std::size_t, double, Integrals&);
             void trans4partialdn(std::size_t, std::size_t, std::size_t, std::size_t, double, Integrals&);
             double energy_partial_contribution(Integrals_sh&, const Integrals&);
-            arma::mat Rup_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
-            arma::mat Rdn_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
+            Eigen::MatrixXd Rup_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
+            Eigen::MatrixXd Rdn_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
         };
 
         inline
@@ -87,8 +87,8 @@ namespace niedoida {
             RHF_LS_LT_AO_MP2_EFieldGradient(
                 std::shared_ptr<const System> system,
                 std::shared_ptr<const TwoElectronIntegralEngineFactory> two_e_int_eng_factory,
-                const arma::vec& e,
-                const arma::mat& C,
+                const Eigen::VectorXd& e,
+                const Eigen::MatrixXd& C,
                 unsigned long memory_pool,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -98,37 +98,37 @@ namespace niedoida {
 
         private:
             std::size_t m_memory_pool;
-            arma::vec m_e;
-            arma::vec m_ef;
+            Eigen::VectorXd m_e;
+            Eigen::VectorXd m_ef;
             double m_e2;
             double m_range_cutoff;
-            arma::mat m_X;
-            arma::mat m_Y;
+            Eigen::MatrixXd m_X;
+            Eigen::MatrixXd m_Y;
             std::unique_ptr<std::size_t[]> m_indices_buf2;
             std::unique_ptr<std::size_t[]> m_indices_buf3;
             std::unique_ptr<std::size_t[]> m_indices_buf4;
             OS1Implementation::FlatBasisSet m_fbs;
-            arma::vec m_X_local;
-            arma::vec m_X_local_sh;
-            arma::vec m_max_Y_sh;
+            Eigen::VectorXd m_X_local;
+            Eigen::VectorXd m_X_local_sh;
+            Eigen::VectorXd m_max_Y_sh;
 
-            arma::vec m_ranges;
+            Eigen::VectorXd m_ranges;
             boost::multi_array<double, 3> m_pair_centers;
-            arma::mat m_pair_ranges;
+            Eigen::MatrixXd m_pair_ranges;
             ublas::symmetric_matrix<bool> m_pair_significant;
-            arma::mat m_pair_max_values;
+            Eigen::MatrixXd m_pair_max_values;
             ublas::symmetric_matrix<bool> m_sh_pair_significant;
-            arma::mat m_sh_pair_ranges;
+            Eigen::MatrixXd m_sh_pair_ranges;
             boost::multi_array<double, 3> m_sh_pair_centers;
             boost::multi_array<double, 3> m_M_sh;
             boost::multi_array<double, 3> m_M;
-            arma::mat m_t_pair_ranges;
+            Eigen::MatrixXd m_t_pair_ranges;
             ublas::matrix<bool> m_t_pair_significant;
             boost::multi_array<double, 3> m_M_t;
-            arma::mat m_d_pair_ranges;
+            Eigen::MatrixXd m_d_pair_ranges;
             ublas::matrix<bool> m_d_pair_significant;
             boost::multi_array<double, 3> m_M_d;
-            arma::mat m_u_pair_ranges;
+            Eigen::MatrixXd m_u_pair_ranges;
             ublas::matrix<bool> m_u_pair_significant;
             boost::multi_array<double, 3> m_M_u;
 
@@ -181,8 +181,8 @@ namespace niedoida {
             void trans5partialup(std::size_t, std::size_t, std::size_t, std::size_t, double, Integrals&);
             void trans4partialdn(std::size_t, std::size_t, std::size_t, std::size_t, double, Integrals&);
 
-            arma::mat Rup_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
-            arma::mat Rdn_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
+            Eigen::MatrixXd Rup_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
+            Eigen::MatrixXd Rdn_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
         };
 
         inline

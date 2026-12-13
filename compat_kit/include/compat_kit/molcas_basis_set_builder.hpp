@@ -7,7 +7,7 @@
 
 #include "core_kit/basis_set_builder.hpp"
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 #include <iostream>
 #include <map>
@@ -38,8 +38,8 @@ namespace niedoida {
             struct MolcasShell {
             public:
                 unsigned l;
-                arma::vec exps;
-                arma::mat coeffs;
+                Eigen::VectorXd exps;
+                Eigen::MatrixXd coeffs;
             };    
 
             /**

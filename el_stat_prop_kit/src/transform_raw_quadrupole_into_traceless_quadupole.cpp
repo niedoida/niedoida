@@ -6,12 +6,12 @@
 
 namespace el_stat_prop {
 
-    arma::vec6 transform_raw_quadrupole_into_traceless_quadupole(const arma::vec6& raw) {
+    Eigen::Matrix<double, 6, 1> transform_raw_quadrupole_into_traceless_quadupole(const Eigen::Matrix<double, 6, 1>& raw) {
         const double& raw_xx = raw(0);
         const double& raw_yy = raw(3);
         const double& raw_zz = raw(5);
         const double raw_tr = raw_xx + raw_yy + raw_zz;
-        arma::vec6 traceless = 3 * raw;
+        Eigen::Matrix<double, 6, 1> traceless = 3 * raw;
         double& traceless_xx = traceless(0);
         double& traceless_yy = traceless(3);
         double& traceless_zz = traceless(5);

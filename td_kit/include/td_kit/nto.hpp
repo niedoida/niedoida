@@ -5,22 +5,22 @@
 #ifndef NIEOIDA_TD_KIT_NTO_HPP
 #define NIEOIDA_TD_KIT_NTO_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 namespace niedoida {
     namespace td {
         class NTO {
         public:
-            NTO(const arma::mat& T);
+            NTO(const Eigen::MatrixXd& T);
 
-            const arma::vec& coeffs() const;
-            const arma::mat& e_orbs() const;
-            const arma::mat& h_orbs() const;
+            const Eigen::VectorXd& coeffs() const;
+            const Eigen::MatrixXd& e_orbs() const;
+            const Eigen::MatrixXd& h_orbs() const;
 
         private:
-            arma::mat _o_orbs;
-            arma::mat _v_orbs;
-            arma::vec _coeffs;
+            Eigen::MatrixXd _o_orbs;
+            Eigen::MatrixXd _v_orbs;
+            Eigen::VectorXd _coeffs;
         };
     }
 }

@@ -13,7 +13,7 @@ namespace niedoida {
 
         const double eht_magic_K = 1.75;
 
-        arma::mat eht_hamiltonian(std::shared_ptr<const core::System>);
+        Eigen::MatrixXd eht_hamiltonian(std::shared_ptr<const core::System>);
     }
 }
 

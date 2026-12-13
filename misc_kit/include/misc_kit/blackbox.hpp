@@ -7,7 +7,7 @@
 
 #include <functional>
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 namespace niedoida {
     namespace misc {
@@ -17,14 +17,14 @@ namespace niedoida {
          */
         unsigned davidson_liu_diagonalize(
             std::function<
-                arma::vec(
-                    const arma::vec&)> ax,
-            const arma::vec& a_diagonal,
-            const arma::mat& v_0,
+                Eigen::VectorXd(
+                    const Eigen::VectorXd&)> ax,
+            const Eigen::VectorXd& a_diagonal,
+            const Eigen::MatrixXd& v_0,
             unsigned k_min,
             unsigned k_max,
-            arma::vec& lambda,
-            arma::mat& X,
+            Eigen::VectorXd& lambda,
+            Eigen::MatrixXd& X,
             unsigned iter_max = 10,
             double eps = 1e-10);
 
@@ -34,14 +34,14 @@ namespace niedoida {
          */
         unsigned davidson_liu_diagonalize(
             std::function<
-                arma::mat(
-                    const arma::mat&)> ax,
-            const arma::vec& a_diagonal,
-            const arma::mat& v_0,
+                Eigen::MatrixXd(
+                    const Eigen::MatrixXd&)> ax,
+            const Eigen::VectorXd& a_diagonal,
+            const Eigen::MatrixXd& v_0,
             unsigned k_min,
             unsigned k_max,
-            arma::vec& lambda,
-            arma::mat& X,
+            Eigen::VectorXd& lambda,
+            Eigen::MatrixXd& X,
             unsigned iter_max = 10,
             double eps = 1e-10);
     }

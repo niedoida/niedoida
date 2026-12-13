@@ -3,15 +3,18 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "property_kit/multipole_moments.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace property {
         DipoleMoment::DipoleMoment(
             std::shared_ptr<const core::System> system,
-            const std::vector<arma::mat>& dipole_matrices,
-            const arma::mat& P) :
-            d_n(3, arma::fill::zeros),
-            d_e(3, arma::fill::zeros)
+            const std::vector<Eigen::MatrixXd>& dipole_matrices,
+            const Eigen::MatrixXd& P) :
+            d_n(Eigen::VectorXd::Zero(3)),
+            d_e(Eigen::VectorXd::Zero(3))
         {
             // nuclear component
             for (unsigned a = 0; a < system->atoms.size(); ++a) {
@@ -31,10 +34,10 @@ namespace niedoida {
 
         QuadrupoleMoment::QuadrupoleMoment(
             std::shared_ptr<const core::System> system,
-            const arma::field<arma::mat>& quadrupole_matrices,
-            const arma::mat& P) :
-            q_n(3, 3, arma::fill::zeros),
-            q_e(3, 3, arma::fill::zeros)
+            const la::Field<Eigen::MatrixXd>& quadrupole_matrices,
+            const Eigen::MatrixXd& P) :
+            q_n(Eigen::MatrixXd::Zero(3, 3)),
+            q_e(Eigen::MatrixXd::Zero(3, 3))
         {
             // nuclear component
             for (unsigned a = 0; a < system->atoms.size(); ++a) {
@@ -47,7 +50,7 @@ namespace niedoida {
                                      system->atoms[a]->coords[l];
             }
 
-            q_n = 3 * q_n - trace(q_n) * arma::eye<arma::mat>(3, 3);
+            q_n = 3 * q_n - q_n.trace() * Eigen::MatrixXd::Identity(3, 3);
 
             // electronic component
             const unsigned n = system->basis_set.real_size();
@@ -58,7 +61,7 @@ namespace niedoida {
                             q_e(k, l) -=
                                 P(i, j) * quadrupole_matrices(k, l)(j, i);
 
-            q_e = 3 * q_e - trace(q_e) * arma::eye<arma::mat>(3, 3);
+            q_e = 3 * q_e - q_e.trace() * Eigen::MatrixXd::Identity(3, 3);
         }
     }
 }

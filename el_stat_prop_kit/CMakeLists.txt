@@ -44,4 +44,4 @@ set (SRCS
 
 add_library(el_stat_prop_kit ${SRCS} ${HDRS})
 target_include_directories(el_stat_prop_kit PUBLIC include)
-target_link_libraries(el_stat_prop_kit PUBLIC ${LA_LIBRARIES} ${Boost_LIBRARIES})
+target_link_libraries(el_stat_prop_kit PUBLIC misc_kit ${LA_LIBRARIES} ${Boost_LIBRARIES})

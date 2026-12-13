@@ -7,7 +7,7 @@
 namespace niedoida {
     namespace symmetry {
         OhSymmetryGroup::OhSymmetryGroup() :
-            OSymmetryGroup({-1 * arma::eye<arma::mat>(3, 3)})
+            OSymmetryGroup({-1 * Eigen::MatrixXd::Identity(3, 3)})
         {
         }
 

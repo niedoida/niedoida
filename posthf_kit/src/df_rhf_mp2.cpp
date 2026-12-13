@@ -6,6 +6,9 @@
 #include "posthf_kit/canonical_mp2.hpp"
 #include <deque>
 #include <numeric>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -16,8 +19,8 @@ namespace niedoida {
             std::shared_ptr<const niedoida::core::
                                 PostHFQuasiTwoElectronIntegralEngineFactory>
                 quasi_two_e_ie_factory,
-            const arma::vec& e,
-            const arma::mat& C,
+            const Eigen::VectorXd& e,
+            const Eigen::MatrixXd& C,
             unsigned long memory_pool,
             unsigned no_frozen,
             unsigned no_deleted,
@@ -28,7 +31,7 @@ namespace niedoida {
             m_bs_info(system->basis_set),
             m_posthf_aux_bs_info(*system->posthf_aux_basis_set),
             m_e(e),
-            m_n(C.n_rows),
+            m_n(C.rows()),
             m_n_posthf_aux(m_posthf_aux_bs_info.m_no_contractions),
             m_n_posthf_aux_shells(m_posthf_aux_bs_info.m_no_shells),
             m_no_frozen(no_frozen),
@@ -56,11 +59,11 @@ namespace niedoida {
 
             m_no_shell_pairs = std::distance(sp_begin, sp_end);
 
-            m_C_occ.set_size(m_n, m_no_occ);
+            m_C_occ.resize(m_n, m_no_occ);
             for (unsigned i = 0; i < m_n; ++i)
                 for (unsigned j = 0; j < m_no_occ; ++j)
                     m_C_occ(i, j) = C(i, j + m_no_frozen);
-            m_C_virt.set_size(m_n, m_no_virt);
+            m_C_virt.resize(m_n, m_no_virt);
             for (unsigned i = 0; i < m_n; ++i)
                 for (unsigned j = 0; j < m_no_virt; ++j)
                     m_C_virt(i, j) = C(i, j + m_no_occ + m_no_frozen);
@@ -75,8 +78,8 @@ namespace niedoida {
                               [m_posthf_aux_bs_info.m_max_shell_size *
                                m_posthf_aux_bs_info.m_max_shell_size]);
 
-            m_J.set_size(m_n_posthf_aux, m_n_posthf_aux);
-            m_J.zeros();
+            m_J.resize(m_n_posthf_aux, m_n_posthf_aux);
+            m_J.setZero();
 
             m_T_23.resize(boost::extents[m_no_occ][m_no_virt][m_n_posthf_aux]);
 
@@ -86,7 +89,7 @@ namespace niedoida {
             }
 
             m_max_J_shells =
-                arma::zeros<arma::vec>(m_posthf_aux_bs_info.m_no_shells);
+                Eigen::VectorXd::Zero(m_posthf_aux_bs_info.m_no_shells);
 
             set_max_J_shells();
 
@@ -193,7 +196,7 @@ namespace niedoida {
             const unsigned no_frozen,
             const unsigned n_posthf_aux,
             double* T_23,
-            arma::vec& e) :
+            Eigen::VectorXd& e) :
             m_batch(batch),
             m_dc(dc),
             m_first(first),
@@ -207,7 +210,7 @@ namespace niedoida {
             m_e(e)
         {
             m_e2 = 0;
-            m_T_4.resize(m_no_virt, m_no_virt);
+            la::resize(m_T_4, m_no_virt, m_no_virt);
         }
 
         DF_RHF_MP2::WorkHorse_TT::WorkHorse_TT(
@@ -224,11 +227,11 @@ namespace niedoida {
             std::unique_ptr<niedoida::core::QuasiTwoElectronIntegralEngine>
                 q_2_ie,
             const niedoida::core::SchwartzEstimator& schwartz,
-            const arma::vec& max_J_shells,
+            const Eigen::VectorXd& max_J_shells,
             const double int_tresh,
             double* T_23,
-            const arma::mat& C_occ,
-            const arma::mat& C_virt) :
+            const Eigen::MatrixXd& C_occ,
+            const Eigen::MatrixXd& C_virt) :
             m_batch(batch),
             m_first(first),
             m_last(last),
@@ -257,8 +260,8 @@ namespace niedoida {
                               [m_posthf_aux_bs_info.m_max_shell_size *
                                m_bs_info.m_max_shell_size *
                                m_bs_info.m_max_shell_size]);
-            m_TT_1.resize(m_no_occ, m_n);
-            m_TT_2.resize(m_no_occ, m_no_virt);
+            la::resize(m_TT_1, m_no_occ, m_n);
+            la::resize(m_TT_2, m_no_occ, m_no_virt);
         }
 
         DF_RHF_MP2::WorkHorse_3::WorkHorse_3(Batch& batch,
@@ -268,7 +271,7 @@ namespace niedoida {
                                              const unsigned no_occ,
                                              const unsigned n_posthf_aux,
                                              double* T_23,
-                                             const arma::mat& W) :
+                                             const Eigen::MatrixXd& W) :
             m_batch(batch),
             m_first(first),
             m_last(last),
@@ -278,7 +281,7 @@ namespace niedoida {
             m_T_23(T_23),
             m_W(W)
         {
-            m_buf_T23.resize(m_no_virt, m_n_posthf_aux);
+            la::resize(m_buf_T23, m_no_virt, m_n_posthf_aux);
         }
 
         void DF_RHF_MP2::calc_J()
@@ -365,21 +368,21 @@ namespace niedoida {
 
         void DF_RHF_MP2::calc_W()
         {
-            arma::vec d(m_J.n_rows);
-            arma::mat V(m_J.n_rows, m_J.n_cols);
-            arma::eig_sym(d, V, m_J);
+            Eigen::VectorXd d = Eigen::VectorXd::Zero(m_J.rows());
+            Eigen::MatrixXd V = Eigen::MatrixXd::Zero(m_J.rows(), m_J.cols());
+            la::eig_sym(d, V, m_J);
 
-            m_W = arma::diagmat(d);
+            m_W = d.asDiagonal();
 
-            for (unsigned i = 0; i < m_W.n_rows; ++i)
+            for (unsigned i = 0; i < m_W.rows(); ++i)
                 m_W(i, i) = std::pow(m_W(i, i), -0.5);
 
-            m_W = V * m_W * V.t();
+            m_W = V * m_W * V.transpose();
         }
 
         void DF_RHF_MP2::WorkHorse_TT::calc_TT()
         {
-            arma::mat TT_0(m_n, m_n);
+            Eigen::MatrixXd TT_0 = Eigen::MatrixXd::Zero(m_n, m_n);
 
             for (;;) {
                 {
@@ -489,7 +492,7 @@ namespace niedoida {
                             for (unsigned j = 0; j < m_n; ++j)
                                 TT_0(i, j) = m_T_0[w][i][j];
 
-                        m_TT_1 = m_C_occ.t() * TT_0;
+                        m_TT_1 = m_C_occ.transpose() * TT_0;
                         m_TT_2 = m_TT_1 * m_C_virt;
 
                         for (unsigned a = 0; a < m_no_virt; ++a)
@@ -508,7 +511,7 @@ namespace niedoida {
             // to be set another way
             unsigned chunk_size = 1;
 
-            arma::mat TT_23(m_no_virt, m_n_posthf_aux);
+            Eigen::MatrixXd TT_23 = Eigen::MatrixXd::Zero(m_no_virt, m_n_posthf_aux);
 
             for (;;) {
                 {
@@ -531,7 +534,7 @@ namespace niedoida {
                                 m_T_23[i * m_no_virt * m_n_posthf_aux +
                                        j * m_n_posthf_aux + a];
 
-                    m_buf_T23 = TT_23 * m_W.t();
+                    m_buf_T23 = TT_23 * m_W.transpose();
 
                     for (unsigned j = 0; j < m_no_virt; ++j)
                         for (unsigned a = 0; a < m_n_posthf_aux; ++a)
@@ -547,8 +550,8 @@ namespace niedoida {
             // to be set another way
             unsigned chunk_size = 1;
 
-            arma::mat T23i(m_no_virt, m_n_posthf_aux);
-            arma::mat T23j(m_no_virt, m_n_posthf_aux);
+            Eigen::MatrixXd T23i = Eigen::MatrixXd::Zero(m_no_virt, m_n_posthf_aux);
+            Eigen::MatrixXd T23j = Eigen::MatrixXd::Zero(m_no_virt, m_n_posthf_aux);
 
             for (;;) {
                 {
@@ -575,7 +578,7 @@ namespace niedoida {
                                                 p * m_n_posthf_aux + a];
                         }
 
-                    m_T_4 = T23i * T23j.t();
+                    m_T_4 = T23i * T23j.transpose();
 
                     for (unsigned a = 0; a < m_no_virt; ++a)
                         for (unsigned b = 0; b < (i == j ? a + 1 : m_no_virt);

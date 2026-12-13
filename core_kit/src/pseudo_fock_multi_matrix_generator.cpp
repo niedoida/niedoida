@@ -13,6 +13,9 @@
 #include <cmath>
 
 #include <boost/mpi/collectives.hpp>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace core {
@@ -29,7 +32,7 @@ namespace niedoida {
             const std::size_t no_shells = m_bs_info.m_shell_sizes.size();
 
             // shell compressed density matrices
-            m_max_P_shells = arma::zeros<arma::mat>(no_shells, no_shells);
+            m_max_P_shells = Eigen::MatrixXd::Zero(no_shells, no_shells);
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
@@ -47,33 +50,33 @@ namespace niedoida {
         }
 
         void PseudoFockMultiMatrixGenerator::set_density_matrix(
-            const std::vector<arma::cube>& P)
+            const std::vector<la::Tensor3>& P)
         {
-            m_no_matrices = P[SPIN_ALPHA].n_slices;
+            m_no_matrices = P[SPIN_ALPHA].dimension(2);
 
             double polarization_measure = 0;
             for (std::size_t i = 0; i < m_no_matrices; ++i)
                 polarization_measure +=
-                    norm(P[SPIN_ALPHA].slice(i) - P[SPIN_BETA].slice(i), "inf");
+                    la::norm_inf(la::slice(P[SPIN_ALPHA], i) - la::slice(P[SPIN_BETA], i));
 
             m_polarized = (polarization_measure != 0);
 
-            m_J.set_size(m_bs_info.m_no_contractions,
+            m_J.resize(m_bs_info.m_no_contractions,
                          m_bs_info.m_no_contractions,
                          m_no_matrices);
 
-            m_P[SPIN_ALPHA].set_size(m_bs_info.m_no_contractions,
+            m_P[SPIN_ALPHA].resize(m_bs_info.m_no_contractions,
                                      m_bs_info.m_no_contractions,
                                      m_no_matrices);
-            m_K[SPIN_ALPHA].set_size(m_bs_info.m_no_contractions,
+            m_K[SPIN_ALPHA].resize(m_bs_info.m_no_contractions,
                                      m_bs_info.m_no_contractions,
                                      m_no_matrices);
 
             if (m_polarized) {
-                m_P[SPIN_BETA].set_size(m_bs_info.m_no_contractions,
+                m_P[SPIN_BETA].resize(m_bs_info.m_no_contractions,
                                         m_bs_info.m_no_contractions,
                                         m_no_matrices);
-                m_K[SPIN_BETA].set_size(m_bs_info.m_no_contractions,
+                m_K[SPIN_BETA].resize(m_bs_info.m_no_contractions,
                                         m_bs_info.m_no_contractions,
                                         m_no_matrices);
             }
@@ -83,16 +86,10 @@ namespace niedoida {
             if (m_polarized)
                 m_P[SPIN_BETA] = P[SPIN_BETA];
 
-            m_J.zeros(m_bs_info.m_no_contractions,
-                      m_bs_info.m_no_contractions,
-                      m_no_matrices);
-            m_K[SPIN_ALPHA].zeros(m_bs_info.m_no_contractions,
-                                  m_bs_info.m_no_contractions,
-                                  m_no_matrices);
+            m_J = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
+            m_K[SPIN_ALPHA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
             if (m_polarized)
-                m_K[SPIN_BETA].zeros(m_bs_info.m_no_contractions,
-                                     m_bs_info.m_no_contractions,
-                                     m_no_matrices);
+                m_K[SPIN_BETA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
 
             set_max_P_shells();
 
@@ -171,16 +168,16 @@ namespace niedoida {
 
             std::unique_ptr<double[]> _reduce_buf(new double[chunk]);
 
-            double* _J = m_J.memptr();
-            double* _K_alpha = m_K[SPIN_ALPHA].memptr();
+            double* _J = m_J.data();
+            double* _K_alpha = m_K[SPIN_ALPHA].data();
 
             for (const WorkHorse& w : m_workhorses) {
                 m_J += w.m_J;
                 m_K[core::SPIN_ALPHA] += w.m_K[core::SPIN_ALPHA];
             }
 
-            no_steps = m_J.n_elem / chunk;
-            overflow = m_J.n_elem % chunk;
+            no_steps = m_J.size() / chunk;
+            overflow = m_J.size() % chunk;
 
             boost::mpi::communicator world;
 
@@ -234,7 +231,7 @@ namespace niedoida {
                 for (const WorkHorse& w : m_workhorses)
                     m_K[core::SPIN_BETA] += w.m_K[core::SPIN_BETA];
 
-                double* _K_beta = m_K[SPIN_BETA].memptr();
+                double* _K_beta = m_K[SPIN_BETA].data();
 
                 for (std::size_t i = 0; i < no_steps; ++i) {
                     std::memcpy(
@@ -267,8 +264,8 @@ namespace niedoida {
             IntegralCache* cache,
             std::mutex& cache_mutex,
             const Prescreening& prescreening,
-            const arma::cube* const P,
-            const arma::mat& max_P_shells,
+            const la::Tensor3* const P,
+            const Eigen::MatrixXd& max_P_shells,
             Batch& batch,
             const BasisSetInfo& bs_info) :
             m_bs_info(bs_info),
@@ -282,7 +279,7 @@ namespace niedoida {
             m_max_P(new double[m_max_no_requests]),
             m_max_P_shells(max_P_shells),
             m_batch(batch),
-            m_no_matrices(P->n_slices)
+            m_no_matrices(P->dimension(2))
         {
             m_requests.reserve(m_max_no_requests);
 
@@ -290,7 +287,7 @@ namespace niedoida {
                 m_bs_info.m_shell_sizes.begin(), m_bs_info.m_shell_sizes.end());
 
             const std::size_t max_shell_size2 = max_shell_size * max_shell_size;
-            m_buf.set_size(max_shell_size2 * max_shell_size2,
+            m_buf.resize(max_shell_size2 * max_shell_size2,
                            m_max_no_requests);
         }
 
@@ -298,18 +295,12 @@ namespace niedoida {
         {
             m_polarized = polarized;
 
-            m_no_matrices = m_P[SPIN_ALPHA].n_slices;
+            m_no_matrices = m_P[SPIN_ALPHA].dimension(2);
 
-            m_J.zeros(m_bs_info.m_no_contractions,
-                      m_bs_info.m_no_contractions,
-                      m_no_matrices);
-            m_K[SPIN_ALPHA].zeros(m_bs_info.m_no_contractions,
-                                  m_bs_info.m_no_contractions,
-                                  m_no_matrices);
+            m_J = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
+            m_K[SPIN_ALPHA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
             if (m_polarized)
-                m_K[SPIN_BETA].zeros(m_bs_info.m_no_contractions,
-                                     m_bs_info.m_no_contractions,
-                                     m_no_matrices);
+                m_K[SPIN_BETA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
 
             m_cycle += 1;
         }
@@ -393,7 +384,7 @@ namespace niedoida {
                         if (max_element > m_prescreening.threshold) {
 
                             const Request request = {
-                                *m_batch.sq, false, m_buf.colptr(r)};
+                                *m_batch.sq, false, m_buf.col(r).data()};
 
                             m_requests.push_back(request);
 

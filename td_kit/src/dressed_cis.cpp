@@ -20,8 +20,8 @@ namespace {
 namespace niedoida {
     namespace td {
         RDressedCIS::Sigma::Sigma(std::shared_ptr<const core::System> system,
-                                  const arma::mat& mo_coeffs,
-                                  const arma::vec& eps,
+                                  const Eigen::MatrixXd& mo_coeffs,
+                                  const Eigen::VectorXd& eps,
                                   std::size_t no_frozen,
                                   std::size_t no_deleted,
                                   Multiplicity mult,
@@ -34,28 +34,28 @@ namespace niedoida {
         {
         }
 
-        arma::mat RDressedCIS::Sigma::calc(const arma::mat& ci_coeffs) const
+        Eigen::MatrixXd RDressedCIS::Sigma::calc(const Eigen::MatrixXd& ci_coeffs) const
         {
             // calculate pseudo-fock matrix
-            const arma::mat P =
+            const Eigen::MatrixXd P =
                 core::pseudo_density_matrix(m_mo_coeffs, ci_coeffs);
 
             m_fock_matrix_generator->set_density_matrix(P, P);
 
-            const arma::mat J = m_fock_matrix_generator->coulomb_matrix();
+            const Eigen::MatrixXd J = m_fock_matrix_generator->coulomb_matrix();
 
-            const arma::mat K =
+            const Eigen::MatrixXd K =
                 m_fock_matrix_generator->exchange_matrix(core::SPIN_ALPHA);
 
-            const arma::mat F_ao = (m_mult == SINGLET) ? J + K : K;
+            const Eigen::MatrixXd F_ao = (m_mult == SINGLET) ? J + K : K;
 
             // transform the pseudo-fock matrix to the MO basis
-            const arma::mat A = F_ao * m_mo_coeffs_virt;
-            const arma::mat F_mo_ov = trans(m_mo_coeffs_occ) * A;
+            const Eigen::MatrixXd A = F_ao * m_mo_coeffs_virt;
+            const Eigen::MatrixXd F_mo_ov = m_mo_coeffs_occ.transpose() * A;
 
             // form the final result, including both diagonal and nondiagonal
             // terms
-            arma::mat sigma = ci_coeffs % m_delta_eps + F_mo_ov;
+            Eigen::MatrixXd sigma = ci_coeffs.cwiseProduct(m_delta_eps) + F_mo_ov;
 
             // dress the result
             for (std::size_t n = 0; n < m_dress.size(); ++n) {
@@ -70,8 +70,8 @@ namespace niedoida {
         RDressedCIS::RDressedCIS(
             Multiplicity multiplicity,
             std::shared_ptr<const core::System> system,
-            const arma::mat mo_coeffs,
-            const arma::vec eps,
+            const Eigen::MatrixXd mo_coeffs,
+            const Eigen::VectorXd eps,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
                 ie_factory,
             unsigned no_frozen,
@@ -80,8 +80,8 @@ namespace niedoida {
             unsigned no_iterations,
             double diagonalization_threshold,
             const std::vector<Dress_matrix>& dress,
-            arma::mat v_0) :
-            RestrictedTD(system, eps, no_frozen, no_deleted, v_0.n_cols)
+            Eigen::MatrixXd v_0) :
+            RestrictedTD(system, eps, no_frozen, no_deleted, v_0.cols())
         {
             assert(no_iterations >= 1);
             assert(system->no_electrons(core::SPIN_ALPHA) ==
@@ -104,7 +104,7 @@ namespace niedoida {
                         fm_gen,
                         dress);
 
-            arma::vec delta_eps(m_n);
+            Eigen::VectorXd delta_eps = Eigen::VectorXd::Zero(m_n);
             for (unsigned i = 0; i < m_no_occ - no_frozen; ++i)
                 for (unsigned a = m_no_occ;
                      a < m_no_occ + m_no_virt - no_deleted;
@@ -112,13 +112,13 @@ namespace niedoida {
                     delta_eps(i * (m_no_virt - no_deleted) + a - m_no_occ) =
                         eps(a) - eps(i + no_frozen);
 
-            std::function<arma::vec(const arma::vec&)> s(std::ref(sigma));
+            std::function<Eigen::VectorXd(const Eigen::VectorXd&)> s(std::ref(sigma));
         }
 
-        arma::mat RDressedCIS::gradient(const std::vector<unsigned>&,
+        Eigen::MatrixXd RDressedCIS::gradient(const std::vector<unsigned>&,
                                         unsigned state)
         {
-            arma::mat gradient;
+            Eigen::MatrixXd gradient;
 
             return gradient;
         }

@@ -9,14 +9,14 @@
 
 #include <string>
 
-#include <armadillo>
+#include <Eigen/Dense>
 namespace niedoida {
 	namespace misc{
 	std::string tao_solver_status_string(TaoConvergedReason reason);
 
-	arma::vec petsc2arma(Vec v);
+	Eigen::VectorXd petsc2arma(Vec v);
 
-	void arma2petsc(const arma::vec& u, Vec v);
+	void arma2petsc(const Eigen::VectorXd& u, Vec v);
 
 	// PETSc 3.17 renamed several TAO functions; these wrappers call
 	// whichever spelling the installed PETSc provides.

@@ -8,7 +8,7 @@
 #include <optional>
 #include <memory>
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 
 #include "compat_kit/molden_file_builder.hpp"
@@ -110,7 +110,7 @@ namespace niedoida {
 
 
     struct GeometryOptimizationData {
-        arma::mat last_coeffs;
+        Eigen::MatrixXd last_coeffs;
         unsigned multiplicity;
         unsigned no_frozen;
         unsigned no_deleted;
@@ -133,9 +133,9 @@ namespace niedoida {
                 std::shared_ptr<const grid::GridFactory> grid_factory,
                 std::shared_ptr<const DFTMethod> dft_method,
                 std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen,
-                const arma::uvec& degeneracy,
-                const arma::uvec& cc_sizes,
-                const arma::uvec& mo_symmetry);
+                const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& degeneracy,
+                const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
+                const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& mo_symmetry);
 
     void do_posthf(
         const InputData& input_data,
@@ -155,7 +155,7 @@ namespace niedoida {
         std::shared_ptr<const td::XCMultiKernelGeneratorFactory> xcmkfg_factory;
         double fock_exchange_contrib;
         std::shared_ptr<const core::System> system;
-        arma::mat P[2];
+        Eigen::MatrixXd P[2];
         unsigned max_no_scf_iterations;
     };
 
@@ -213,20 +213,20 @@ namespace niedoida {
                           const std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
                           const scf::SCF& scf );
 
-    arma::mat orthonormalize_basis( const arma::mat&, double threshold );
+    Eigen::MatrixXd orthonormalize_basis( const Eigen::MatrixXd&, double threshold );
     void print_job_info( const Config& config, const InputData& input_data );
     void print_basis_set( io::Logger& log, const core::BasisSet& bs );
     void print_population_analysis(
         const InputData& input_data,
         std::shared_ptr<const core::System> system, 
-        const arma::mat& P_alpha, 
-        const arma::mat& P_beta,
+        const Eigen::MatrixXd& P_alpha,
+        const Eigen::MatrixXd& P_beta,
         std::shared_ptr<const grid::GridFactory> grid_factory);
     void print_bond_order_analysis(
         const InputData& input_data,
         std::shared_ptr<const core::System> system, 
-        const arma::mat& P_alpha, 
-        const arma::mat& P_beta);
+        const Eigen::MatrixXd& P_alpha,
+        const Eigen::MatrixXd& P_beta);
 
 
     std::shared_ptr<core::System> create_system( const Config& config,

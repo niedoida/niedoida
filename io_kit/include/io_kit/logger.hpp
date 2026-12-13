@@ -10,8 +10,7 @@
 #include <string>
 #include <vector>
 
-
-#include <armadillo>
+#include <Eigen/Core>
 
 namespace niedoida {
     namespace io {
@@ -94,17 +93,50 @@ namespace niedoida {
                 write(vl, element_name, std::string(s), format);
             }
             
-            virtual void write(VerbosityLevel,
-                               const std::string& element_name,
-                               const arma::vec&,
-                               const VectorFormatInfo& = DEFAULT_VECTOR_FORMAT
-                ) = 0;
+            /**
+             * Writes a vector or a matrix.  Any Eigen expression is accepted;
+             * column vectors (compile-time single column) are printed as
+             * vectors, everything else as matrices.
+             */
+            template <typename Derived>
+            void write(VerbosityLevel vl,
+                       const std::string& element_name,
+                       const Eigen::MatrixBase<Derived>& x)
+            {
+                if constexpr (Derived::ColsAtCompileTime == 1)
+                    write_vector(vl, element_name, x, DEFAULT_VECTOR_FORMAT);
+                else
+                    write_matrix(vl, element_name, x, DEFAULT_MATRIX_FORMAT);
+            }
 
-            virtual void write(VerbosityLevel,
-                               const std::string& element_name,
-                               const arma::mat&,
-                               const MatrixFormatInfo& = DEFAULT_MATRIX_FORMAT
-                ) = 0;
+            template <typename Derived>
+            void write(VerbosityLevel vl,
+                       const std::string& element_name,
+                       const Eigen::MatrixBase<Derived>& x,
+                       const VectorFormatInfo& format)
+            {
+                write_vector(vl, element_name, x, format);
+            }
+
+            template <typename Derived>
+            void write(VerbosityLevel vl,
+                       const std::string& element_name,
+                       const Eigen::MatrixBase<Derived>& x,
+                       const MatrixFormatInfo& format)
+            {
+                write_matrix(vl, element_name, x, format);
+            }
+
+        protected:
+            virtual void write_vector(VerbosityLevel,
+                                      const std::string& element_name,
+                                      const Eigen::VectorXd&,
+                                      const VectorFormatInfo&) = 0;
+
+            virtual void write_matrix(VerbosityLevel,
+                                      const std::string& element_name,
+                                      const Eigen::MatrixXd&,
+                                      const MatrixFormatInfo&) = 0;
         };
 
         

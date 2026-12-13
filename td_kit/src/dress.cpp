@@ -6,6 +6,9 @@
 #include "io_kit/log.hpp"
 #include <cassert>
 #include <cmath>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace td {
@@ -15,7 +18,7 @@ namespace niedoida {
                 H_dd_vector,
             const double double_excitation_min_energy,
             const double double_excitation_max_energy,
-            const arma::vec& eps)
+            const Eigen::VectorXd& eps)
         {
 
             // I - poszukiwanie wzbudzen podwojnych o energiach od
@@ -74,10 +77,10 @@ namespace niedoida {
 
         Dress::Dress(
             const std::shared_ptr<const core::System>& system,
-            const arma::mat& tddft_coeffs,
-            const arma::vec& calculated_tddft_energies,
-            const arma::mat& mo_coeffs,
-            const arma::vec& eps,
+            const Eigen::MatrixXd& tddft_coeffs,
+            const Eigen::VectorXd& calculated_tddft_energies,
+            const Eigen::MatrixXd& mo_coeffs,
+            const Eigen::VectorXd& eps,
             const unsigned& no_states,
             std::shared_ptr<const MOOneEIntGenerator> mo_one_e_int_gen,
             std::shared_ptr<MOTwoEIntGenerator> mo_two_e_int_gen,
@@ -134,7 +137,7 @@ namespace niedoida {
                    double_excitation_min_energy,
                    double_excitation_max_energy,
                    eps);
-            std::vector<arma::cube> fakeP(2);
+            std::vector<la::Tensor3> fakeP(2);
 
             makePseudoDensityMatrix(H_dd_vector, fakeP);
 
@@ -264,17 +267,17 @@ namespace niedoida {
 
                     std::map<std::pair<std::size_t, std::size_t>, double>
                         diagonal_elements;
-                    arma::mat fake_Jocc = fm_gen.exchange_matrix(
+                    Eigen::MatrixXd fake_Jocc = fm_gen.exchange_matrix(
                         m_ia2fakePind[j], core::SPIN_ALPHA);
-                    arma::mat fake_Jvirt = fm_gen.exchange_matrix(
+                    Eigen::MatrixXd fake_Jvirt = fm_gen.exchange_matrix(
                         m_ia2fakePind[b + no_occ], core::SPIN_ALPHA);
                     // PRZYCIAC DO N_OCC X N_VIRT
-                    arma::mat fakeFocc =
-                        m_mo_coeffs.t() * fake_Jocc * m_mo_coeffs;
-                    arma::mat fakeFvirt =
-                        m_mo_coeffs.t() * fake_Jvirt * m_mo_coeffs;
+                    Eigen::MatrixXd fakeFocc =
+                        m_mo_coeffs.transpose() * fake_Jocc * m_mo_coeffs;
+                    Eigen::MatrixXd fakeFvirt =
+                        m_mo_coeffs.transpose() * fake_Jvirt * m_mo_coeffs;
 
-                    // arma::mat testFakeF( fakeF.n_rows, fakeF.n_cols,
+                    // Eigen::MatrixXd testFakeF( fakeF.rows(), fakeF.cols(),
                     // arma::fill::zeros );
                     //            std::cout << "Rozpatruje konfiguracje
                     //            podwojnie wzbudzona:" << std::endl
@@ -451,21 +454,21 @@ namespace niedoida {
             }
         }
 
-        void Dress::update_dress(const arma::vec& new_tddft_energies,
-                                 const arma::mat& new_coeffs)
+        void Dress::update_dress(const Eigen::VectorXd& new_tddft_energies,
+                                 const Eigen::MatrixXd& new_coeffs)
         {
 
             assert(single_excitations_vector.size() ==
                    new_tddft_energies.size());
-            arma::vec tmp_tddft_energies(tddft_energies);
+            Eigen::VectorXd tmp_tddft_energies = tddft_energies;
             Full_dress tmp_single_excitations_vector(single_excitations_vector);
 
-            const arma::mat overlap = trans(coeffs) * new_coeffs;
+            const Eigen::MatrixXd overlap = coeffs.transpose() * new_coeffs;
 
-            for (size_t i = 0; i < overlap.n_rows; ++i) {
+            for (size_t i = 0; i < overlap.rows(); ++i) {
                 double max_in_row = 0.0;
                 size_t new_position = 0;
-                for (size_t j = 0; j < overlap.n_cols; ++j) {
+                for (size_t j = 0; j < overlap.cols(); ++j) {
                     if (std::abs(overlap(i, j)) > max_in_row) {
                         max_in_row = std::abs(overlap(i, j));
                         new_position = j;

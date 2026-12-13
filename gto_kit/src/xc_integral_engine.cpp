@@ -14,6 +14,9 @@
 
 #include <algorithm>
 #include <cstring>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
     const double threshold = 1e-10;
@@ -33,17 +36,13 @@ namespace niedoida {
             m_grid(std::move(grid)),
             m_cache(max_cache_size)
         {
-            m_result.xc_ints[core::SPIN_ALPHA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_result.xc_ints[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-            m_result.xc_ints[core::SPIN_BETA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_result.xc_ints[core::SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-            m_result.xc_ints_dC[core::SPIN_ALPHA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_result.xc_ints_dC[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-            m_result.xc_ints_dC[core::SPIN_BETA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_result.xc_ints_dC[core::SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i) {
@@ -72,16 +71,14 @@ namespace niedoida {
             m_cache(max_cache_size)
         {
             m_result.xc_ints[core::SPIN_ALPHA] =
-                arma::zeros<arma::mat>(m_bs_info.m_no_contractions);
+                Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, 1);
 
             m_result.xc_ints[core::SPIN_BETA] =
-                arma::zeros<arma::mat>(m_bs_info.m_no_contractions);
+                Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, 1);
 
-            m_result.xc_ints_dC[core::SPIN_ALPHA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_result.xc_ints_dC[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-            m_result.xc_ints_dC[core::SPIN_BETA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_result.xc_ints_dC[core::SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i) {
@@ -97,8 +94,8 @@ namespace niedoida {
             }
         }
 
-        void XCIntegralEngine::set_density_matrix(const arma::mat& P_alpha,
-                                                  const arma::mat& P_beta)
+        void XCIntegralEngine::set_density_matrix(const Eigen::MatrixXd& P_alpha,
+                                                  const Eigen::MatrixXd& P_beta)
         {
             io::Log::Section section("grid integration");
 
@@ -111,7 +108,7 @@ namespace niedoida {
             // Note: I assume that no matter how the expression is actually
             // calculated, difference between _exactly_ the same matrices should
             // give _exactly_ 0. Fingers crossed...
-            m_polarized = norm(P_alpha - P_beta, "inf") != 0;
+            m_polarized = la::norm_inf(P_alpha - P_beta) != 0;
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
@@ -142,10 +139,10 @@ namespace niedoida {
         }
 
         void XCIntegralEngine::set_density_matrix_for_CPHF(
-            const arma::mat& P_alpha,
-            const arma::mat& P_beta,
-            const arma::mat& P_alpha_for_CPHF,
-            const arma::mat& P_beta_for_CPHF)
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            const Eigen::MatrixXd& P_alpha_for_CPHF,
+            const Eigen::MatrixXd& P_beta_for_CPHF)
         {
             io::Log::Section section("grid integration");
 
@@ -157,7 +154,7 @@ namespace niedoida {
 
             // Note: Krzyzowalismy palce przy "normalnych" macierzach
             // gestosci wiec teraz rowniez warto to zrobic.
-            m_polarized = norm(P_alpha_for_CPHF - P_beta_for_CPHF, "inf") != 0;
+            m_polarized = la::norm_inf(P_alpha_for_CPHF - P_beta_for_CPHF) != 0;
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
@@ -189,12 +186,10 @@ namespace niedoida {
 
         void XCIntegralEngine::update()
         {
-            m_result.xc_ints[core::SPIN_ALPHA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_result.xc_ints[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             if (m_polarized) {
-                m_result.xc_ints[core::SPIN_BETA] = arma::zeros<arma::mat>(
-                    m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+                m_result.xc_ints[core::SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
             }
 
             {
@@ -228,18 +223,14 @@ namespace niedoida {
 
         void XCIntegralEngine::update_dC()
         {
-            m_result.xc_ints[core::SPIN_ALPHA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_result.xc_ints[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-            m_result.xc_ints_dC[core::SPIN_ALPHA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_result.xc_ints_dC[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             if (m_polarized) {
-                m_result.xc_ints[core::SPIN_BETA] = arma::zeros<arma::mat>(
-                    m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+                m_result.xc_ints[core::SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-                m_result.xc_ints_dC[core::SPIN_BETA] = arma::zeros<arma::mat>(
-                    m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+                m_result.xc_ints_dC[core::SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
             }
 
             {
@@ -276,14 +267,14 @@ namespace niedoida {
             const std::size_t n =
                 m_bs_info.m_no_contractions * m_bs_info.m_no_contractions;
 
-            arma::mat partial_xc_ints = m_result.xc_ints[core::SPIN_ALPHA];
+            Eigen::MatrixXd partial_xc_ints = m_result.xc_ints[core::SPIN_ALPHA];
 
             boost::mpi::communicator comm;
 
             boost::mpi::all_reduce(comm,
-                                   partial_xc_ints.memptr(),
+                                   partial_xc_ints.data(),
                                    n,
-                                   m_result.xc_ints[core::SPIN_ALPHA].memptr(),
+                                   m_result.xc_ints[core::SPIN_ALPHA].data(),
                                    std::plus<double>());
 
             if (m_polarized) {
@@ -291,9 +282,9 @@ namespace niedoida {
 
                 boost::mpi::all_reduce(
                     comm,
-                    partial_xc_ints.memptr(),
+                    partial_xc_ints.data(),
                     n,
-                    m_result.xc_ints[core::SPIN_BETA].memptr(),
+                    m_result.xc_ints[core::SPIN_BETA].data(),
                     std::plus<double>());
 
             } else {
@@ -325,23 +316,23 @@ namespace niedoida {
             const std::size_t n =
                 m_bs_info.m_no_contractions * m_bs_info.m_no_contractions;
 
-            arma::mat partial_xc_ints = m_result.xc_ints[core::SPIN_ALPHA];
+            Eigen::MatrixXd partial_xc_ints = m_result.xc_ints[core::SPIN_ALPHA];
 
-            arma::mat partial_xc_ints_dC =
+            Eigen::MatrixXd partial_xc_ints_dC =
                 m_result.xc_ints_dC[core::SPIN_ALPHA];
 
             boost::mpi::communicator comm;
 
             boost::mpi::all_reduce(comm,
-                                   partial_xc_ints.memptr(),
+                                   partial_xc_ints.data(),
                                    n,
-                                   m_result.xc_ints[core::SPIN_ALPHA].memptr(),
+                                   m_result.xc_ints[core::SPIN_ALPHA].data(),
                                    std::plus<double>());
             boost::mpi::all_reduce(
                 comm,
-                partial_xc_ints_dC.memptr(),
+                partial_xc_ints_dC.data(),
                 n,
-                m_result.xc_ints_dC[core::SPIN_ALPHA].memptr(),
+                m_result.xc_ints_dC[core::SPIN_ALPHA].data(),
                 std::plus<double>());
 
             if (m_polarized) {
@@ -351,15 +342,15 @@ namespace niedoida {
 
                 boost::mpi::all_reduce(
                     comm,
-                    partial_xc_ints.memptr(),
+                    partial_xc_ints.data(),
                     n,
-                    m_result.xc_ints[core::SPIN_BETA].memptr(),
+                    m_result.xc_ints[core::SPIN_BETA].data(),
                     std::plus<double>());
                 boost::mpi::all_reduce(
                     comm,
-                    partial_xc_ints_dC.memptr(),
+                    partial_xc_ints_dC.data(),
                     n,
-                    m_result.xc_ints_dC[core::SPIN_BETA].memptr(),
+                    m_result.xc_ints_dC[core::SPIN_BETA].data(),
                     std::plus<double>());
 
             } else {
@@ -388,7 +379,7 @@ namespace niedoida {
                 comm, t, m_cache.no_misses, std::plus<double>());
         }
 
-        void XCIntegralEngine::Integrator::reset(const arma::mat* const P,
+        void XCIntegralEngine::Integrator::reset(const Eigen::MatrixXd* const P,
                                                  bool polarized)
         {
             _P = P;
@@ -397,8 +388,8 @@ namespace niedoida {
         }
 
         void
-        XCIntegralEngine::Integrator::reset(const arma::mat* const P,
-                                            const arma::mat* const P_for_CPHF,
+        XCIntegralEngine::Integrator::reset(const Eigen::MatrixXd* const P,
+                                            const Eigen::MatrixXd* const P_for_CPHF,
                                             bool polarized)
         {
             _P = P;
@@ -447,11 +438,6 @@ namespace niedoida {
             }
         }
 
-        void XCIntegralEngine::Integrator::reset_gradient(std::size_t no_atoms)
-        {
-            _result.energy_gradient.zeros(3, no_atoms);
-        }
-
         void XCIntegralEngine::Integrator::energy_gradient(
             const std::vector<unsigned>& atoms)
         {
@@ -493,9 +479,9 @@ namespace niedoida {
             for (std::size_t c = 0; c < no_block_contractions; ++c)
                 _block_data.b2g_map[c] = data->indices[c];
 
-            _block_data.P[core::SPIN_ALPHA].set_size(no_block_contractions,
+            _block_data.P[core::SPIN_ALPHA].resize(no_block_contractions,
                                                      no_block_contractions);
-            _block_data.P[core::SPIN_BETA].set_size(no_block_contractions,
+            _block_data.P[core::SPIN_BETA].resize(no_block_contractions,
                                                     no_block_contractions);
 
             for (std::size_t i = 0; i < no_block_contractions; ++i) {
@@ -509,35 +495,35 @@ namespace niedoida {
             }
 
             _block_data.P[core::SPIN_ALPHA] =
-                arma::symmatl(_block_data.P[core::SPIN_ALPHA]);
+                la::symmatl(_block_data.P[core::SPIN_ALPHA]);
             _block_data.P[core::SPIN_BETA] =
-                arma::symmatl(_block_data.P[core::SPIN_BETA]);
+                la::symmatl(_block_data.P[core::SPIN_BETA]);
 
-            _block_data.xc_ints[core::SPIN_ALPHA].zeros(no_block_contractions,
+            _block_data.xc_ints[core::SPIN_ALPHA].setZero(no_block_contractions,
                                                         no_block_contractions);
-            _block_data.xc_ints[core::SPIN_BETA].zeros(no_block_contractions,
+            _block_data.xc_ints[core::SPIN_BETA].setZero(no_block_contractions,
                                                        no_block_contractions);
 
             // matrices for local functionals
-            arma::mat C(block->size, no_block_contractions);
-            arma::mat B(block->size, no_block_contractions);
-            arma::vec vv(block->size);
-            arma::mat B_b(block->size, no_block_contractions);
-            arma::vec vv_b(block->size);
+            Eigen::MatrixXd C = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd B = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::VectorXd vv = Eigen::VectorXd::Zero(block->size);
+            Eigen::MatrixXd B_b = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::VectorXd vv_b = Eigen::VectorXd::Zero(block->size);
 
             // and for GGA corrections
-            arma::mat DX;
-            arma::mat DY;
-            arma::mat DZ;
-            arma::vec dx;
-            arma::vec dy;
-            arma::vec dz;
-            arma::vec vvg;
-            arma::vec dx_b;
-            arma::vec dy_b;
-            arma::vec dz_b;
-            arma::vec vvg_b;
-            arma::vec vvg_bb;
+            Eigen::MatrixXd DX;
+            Eigen::MatrixXd DY;
+            Eigen::MatrixXd DZ;
+            Eigen::VectorXd dx;
+            Eigen::VectorXd dy;
+            Eigen::VectorXd dz;
+            Eigen::VectorXd vvg;
+            Eigen::VectorXd dx_b;
+            Eigen::VectorXd dy_b;
+            Eigen::VectorXd dz_b;
+            Eigen::VectorXd vvg_b;
+            Eigen::VectorXd vvg_bb;
 
             // values(derivs)
             for (std::size_t p = 0; p < block->size; ++p)
@@ -545,13 +531,13 @@ namespace niedoida {
                     C(p, i) = data->values[p * no_block_contractions + i];
 
             if (_gga_functional) {
-                DX.set_size(block->size, no_block_contractions);
-                DY.set_size(block->size, no_block_contractions);
-                DZ.set_size(block->size, no_block_contractions);
+                DX.resize(block->size, no_block_contractions);
+                DY.resize(block->size, no_block_contractions);
+                DZ.resize(block->size, no_block_contractions);
 
-                vvg.set_size(block->size);
-                vvg_b.set_size(block->size);
-                vvg_bb.set_size(block->size);
+                vvg.resize(block->size);
+                vvg_b.resize(block->size);
+                vvg_bb.resize(block->size);
 
                 for (std::size_t p = 0; p < block->size; ++p)
                     for (std::size_t i = 0; i < no_block_contractions; ++i) {
@@ -565,34 +551,34 @@ namespace niedoida {
             }
 
             // common G = CP
-            arma::mat G = C * _block_data.P[core::SPIN_ALPHA];
-            arma::mat G_b = C * _block_data.P[core::SPIN_BETA];
+            Eigen::MatrixXd G = C * _block_data.P[core::SPIN_ALPHA];
+            Eigen::MatrixXd G_b = C * _block_data.P[core::SPIN_BETA];
 
-            arma::vec d(block->size);
-            arma::vec d_b(block->size);
+            Eigen::VectorXd d = Eigen::VectorXd::Zero(block->size);
+            Eigen::VectorXd d_b = Eigen::VectorXd::Zero(block->size);
             for (std::size_t p = 0; p < block->size; ++p) {
-                d(p) = dot(G.row(p), C.row(p));
-                d_b(p) = dot(G_b.row(p), C.row(p));
+                d(p) = G.row(p).dot(C.row(p));
+                d_b(p) = G_b.row(p).dot(C.row(p));
             }
 
             // density gradient
             if (_gga_functional) {
-                dx.set_size(block->size);
-                dy.set_size(block->size);
-                dz.set_size(block->size);
+                dx.resize(block->size);
+                dy.resize(block->size);
+                dz.resize(block->size);
 
-                dx_b.set_size(block->size);
-                dy_b.set_size(block->size);
-                dz_b.set_size(block->size);
+                dx_b.resize(block->size);
+                dy_b.resize(block->size);
+                dz_b.resize(block->size);
 
                 for (std::size_t p = 0; p < block->size; ++p) {
-                    dx(p) = 2 * dot(G.row(p), DX.row(p));
-                    dy(p) = 2 * dot(G.row(p), DY.row(p));
-                    dz(p) = 2 * dot(G.row(p), DZ.row(p));
+                    dx(p) = 2 * G.row(p).dot(DX.row(p));
+                    dy(p) = 2 * G.row(p).dot(DY.row(p));
+                    dz(p) = 2 * G.row(p).dot(DZ.row(p));
 
-                    dx_b(p) = 2 * dot(G_b.row(p), DX.row(p));
-                    dy_b(p) = 2 * dot(G_b.row(p), DY.row(p));
-                    dz_b(p) = 2 * dot(G_b.row(p), DZ.row(p));
+                    dx_b(p) = 2 * G_b.row(p).dot(DX.row(p));
+                    dy_b(p) = 2 * G_b.row(p).dot(DY.row(p));
+                    dz_b(p) = 2 * G_b.row(p).dot(DZ.row(p));
                 }
             }
 
@@ -658,10 +644,10 @@ namespace niedoida {
                     }
             }
 
-            arma::mat V = trans(C) * B;
-            arma::mat V_b = trans(C) * B_b;
+            Eigen::MatrixXd V = C.transpose() * B;
+            Eigen::MatrixXd V_b = C.transpose() * B_b;
 
-            // Fxc = V + trans(V)
+            // Fxc = V + V.transpose()
             for (std::size_t i = 0; i < no_block_contractions; ++i)
                 for (std::size_t j = 0; j <= i; ++j) {
                     _block_data.xc_ints[core::SPIN_ALPHA](i, j) =
@@ -687,9 +673,9 @@ namespace niedoida {
                 }
 
             _result.xc_ints[core::SPIN_ALPHA] =
-                arma::symmatl(_result.xc_ints[core::SPIN_ALPHA]);
+                la::symmatl(_result.xc_ints[core::SPIN_ALPHA]);
             _result.xc_ints[core::SPIN_BETA] =
-                arma::symmatl(_result.xc_ints[core::SPIN_BETA]);
+                la::symmatl(_result.xc_ints[core::SPIN_BETA]);
         }
 
         void
@@ -711,7 +697,7 @@ namespace niedoida {
             for (std::size_t c = 0; c < no_block_contractions; ++c)
                 _block_data.b2g_map[c] = data->indices[c];
 
-            _block_data.P[core::SPIN_ALPHA].set_size(no_block_contractions,
+            _block_data.P[core::SPIN_ALPHA].resize(no_block_contractions,
                                                      no_block_contractions);
 
             for (std::size_t i = 0; i < no_block_contractions; ++i)
@@ -722,25 +708,25 @@ namespace niedoida {
                 }
 
             _block_data.P[core::SPIN_ALPHA] =
-                arma::symmatl(_block_data.P[core::SPIN_ALPHA]);
+                la::symmatl(_block_data.P[core::SPIN_ALPHA]);
 
-            _block_data.xc_ints[core::SPIN_ALPHA].zeros(no_block_contractions,
+            _block_data.xc_ints[core::SPIN_ALPHA].setZero(no_block_contractions,
                                                         no_block_contractions);
 
             // matrices for local functionals
-            arma::mat C(block->size, no_block_contractions);
-            arma::mat B(block->size, no_block_contractions);
+            Eigen::MatrixXd C = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd B = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
 
-            arma::vec vv(block->size);
+            Eigen::VectorXd vv = Eigen::VectorXd::Zero(block->size);
 
             // and for GGA corrections
-            arma::mat DX;
-            arma::mat DY;
-            arma::mat DZ;
-            arma::vec dx;
-            arma::vec dy;
-            arma::vec dz;
-            arma::vec vvg;
+            Eigen::MatrixXd DX;
+            Eigen::MatrixXd DY;
+            Eigen::MatrixXd DZ;
+            Eigen::VectorXd dx;
+            Eigen::VectorXd dy;
+            Eigen::VectorXd dz;
+            Eigen::VectorXd vvg;
 
             // values(derivs)
             for (std::size_t p = 0; p < block->size; ++p)
@@ -748,11 +734,11 @@ namespace niedoida {
                     C(p, i) = data->values[p * no_block_contractions + i];
 
             if (_gga_functional) {
-                DX.set_size(block->size, no_block_contractions);
-                DY.set_size(block->size, no_block_contractions);
-                DZ.set_size(block->size, no_block_contractions);
+                DX.resize(block->size, no_block_contractions);
+                DY.resize(block->size, no_block_contractions);
+                DZ.resize(block->size, no_block_contractions);
 
-                vvg.set_size(block->size);
+                vvg.resize(block->size);
 
                 for (std::size_t p = 0; p < block->size; ++p)
                     for (std::size_t i = 0; i < no_block_contractions; ++i) {
@@ -765,24 +751,24 @@ namespace niedoida {
                     }
             }
 
-            const arma::mat G = C * _block_data.P[core::SPIN_ALPHA];
+            const Eigen::MatrixXd G = C * _block_data.P[core::SPIN_ALPHA];
 
             // density
-            arma::vec d(block->size);
+            Eigen::VectorXd d = Eigen::VectorXd::Zero(block->size);
             for (std::size_t p = 0; p < block->size; ++p) {
-                d(p) = dot(G.row(p), C.row(p));
+                d(p) = G.row(p).dot(C.row(p));
             }
 
             // density gradient
             if (_gga_functional) {
-                dx.set_size(block->size);
-                dy.set_size(block->size);
-                dz.set_size(block->size);
+                dx.resize(block->size);
+                dy.resize(block->size);
+                dz.resize(block->size);
 
                 for (std::size_t p = 0; p < block->size; ++p) {
-                    dx(p) = 2 * dot(G.row(p), DX.row(p));
-                    dy(p) = 2 * dot(G.row(p), DY.row(p));
-                    dz(p) = 2 * dot(G.row(p), DZ.row(p));
+                    dx(p) = 2 * G.row(p).dot(DX.row(p));
+                    dy(p) = 2 * G.row(p).dot(DY.row(p));
+                    dz(p) = 2 * G.row(p).dot(DZ.row(p));
                 }
             }
 
@@ -829,9 +815,9 @@ namespace niedoida {
                             vvg(p) * (dx(p) * DX(p, i) + dy(p) * DY(p, i) +
                                       dz(p) * DZ(p, i));
 
-            const arma::mat V = trans(C) * B;
+            const Eigen::MatrixXd V = C.transpose() * B;
 
-            // Fxc = V + trans(V)
+            // Fxc = V + V.transpose()
             for (std::size_t i = 0; i < no_block_contractions; ++i)
                 for (std::size_t j = 0; j <= i; ++j) {
                     _block_data.xc_ints[core::SPIN_ALPHA](i, j) =
@@ -851,7 +837,7 @@ namespace niedoida {
                 }
 
             _result.xc_ints[core::SPIN_ALPHA] =
-                arma::symmatl(_result.xc_ints[core::SPIN_ALPHA]);
+                la::symmatl(_result.xc_ints[core::SPIN_ALPHA]);
         }
 
         void
@@ -873,9 +859,9 @@ namespace niedoida {
             for (std::size_t c = 0; c < no_block_contractions; ++c)
                 _block_data.b2g_map[c] = data->indices[c];
 
-            _block_data.P[core::SPIN_ALPHA].set_size(no_block_contractions,
+            _block_data.P[core::SPIN_ALPHA].resize(no_block_contractions,
                                                      no_block_contractions);
-            _block_data.P_for_CPHF[core::SPIN_ALPHA].set_size(
+            _block_data.P_for_CPHF[core::SPIN_ALPHA].resize(
                 no_block_contractions, no_block_contractions);
 
             for (std::size_t i = 0; i < no_block_contractions; ++i)
@@ -889,31 +875,31 @@ namespace niedoida {
                 }
 
             _block_data.P[core::SPIN_ALPHA] =
-                arma::symmatl(_block_data.P[core::SPIN_ALPHA]);
+                la::symmatl(_block_data.P[core::SPIN_ALPHA]);
             _block_data.P_for_CPHF[core::SPIN_ALPHA] =
-                arma::symmatl(_block_data.P_for_CPHF[core::SPIN_ALPHA]);
+                la::symmatl(_block_data.P_for_CPHF[core::SPIN_ALPHA]);
 
-            _block_data.xc_ints[core::SPIN_ALPHA].zeros(no_block_contractions,
+            _block_data.xc_ints[core::SPIN_ALPHA].setZero(no_block_contractions,
                                                         no_block_contractions);
-            _block_data.xc_ints_dC[core::SPIN_ALPHA].zeros(
+            _block_data.xc_ints_dC[core::SPIN_ALPHA].setZero(
                 no_block_contractions, no_block_contractions);
 
             // matrices for local functionals
-            arma::mat C(block->size, no_block_contractions);
-            arma::mat B(block->size, no_block_contractions);
-            arma::mat B_dC(block->size, no_block_contractions);
+            Eigen::MatrixXd C = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd B = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd B_dC = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
 
-            arma::vec vv(block->size);
-            arma::vec vv_dC(block->size);
+            Eigen::VectorXd vv = Eigen::VectorXd::Zero(block->size);
+            Eigen::VectorXd vv_dC = Eigen::VectorXd::Zero(block->size);
 
             // and for GGA corrections
-            arma::mat DX;
-            arma::mat DY;
-            arma::mat DZ;
-            arma::vec dx;
-            arma::vec dy;
-            arma::vec dz;
-            arma::vec vvg;
+            Eigen::MatrixXd DX;
+            Eigen::MatrixXd DY;
+            Eigen::MatrixXd DZ;
+            Eigen::VectorXd dx;
+            Eigen::VectorXd dy;
+            Eigen::VectorXd dz;
+            Eigen::VectorXd vvg;
 
             // values(derivs)
             for (std::size_t p = 0; p < block->size; ++p)
@@ -921,11 +907,11 @@ namespace niedoida {
                     C(p, i) = data->values[p * no_block_contractions + i];
 
             if (_gga_functional) {
-                DX.set_size(block->size, no_block_contractions);
-                DY.set_size(block->size, no_block_contractions);
-                DZ.set_size(block->size, no_block_contractions);
+                DX.resize(block->size, no_block_contractions);
+                DY.resize(block->size, no_block_contractions);
+                DZ.resize(block->size, no_block_contractions);
 
-                vvg.set_size(block->size);
+                vvg.resize(block->size);
 
                 for (std::size_t p = 0; p < block->size; ++p)
                     for (std::size_t i = 0; i < no_block_contractions; ++i) {
@@ -938,27 +924,27 @@ namespace niedoida {
                     }
             }
 
-            const arma::mat G = C * _block_data.P[core::SPIN_ALPHA];
-            const arma::mat G_dC = C * _block_data.P_for_CPHF[core::SPIN_ALPHA];
+            const Eigen::MatrixXd G = C * _block_data.P[core::SPIN_ALPHA];
+            const Eigen::MatrixXd G_dC = C * _block_data.P_for_CPHF[core::SPIN_ALPHA];
 
             // density
-            arma::vec d(block->size);
-            arma::vec d_dC(block->size);
+            Eigen::VectorXd d = Eigen::VectorXd::Zero(block->size);
+            Eigen::VectorXd d_dC = Eigen::VectorXd::Zero(block->size);
             for (std::size_t p = 0; p < block->size; ++p) {
-                d(p) = dot(G.row(p), C.row(p));
-                d_dC(p) = dot(G_dC.row(p), C.row(p));
+                d(p) = G.row(p).dot(C.row(p));
+                d_dC(p) = G_dC.row(p).dot(C.row(p));
             }
 
             // density gradient
             if (_gga_functional) {
-                dx.set_size(block->size);
-                dy.set_size(block->size);
-                dz.set_size(block->size);
+                dx.resize(block->size);
+                dy.resize(block->size);
+                dz.resize(block->size);
 
                 for (std::size_t p = 0; p < block->size; ++p) {
-                    dx(p) = 2 * dot(G.row(p), DX.row(p));
-                    dy(p) = 2 * dot(G.row(p), DY.row(p));
-                    dz(p) = 2 * dot(G.row(p), DZ.row(p));
+                    dx(p) = 2 * G.row(p).dot(DX.row(p));
+                    dy(p) = 2 * G.row(p).dot(DY.row(p));
+                    dz(p) = 2 * G.row(p).dot(DZ.row(p));
                 }
             }
 
@@ -1008,10 +994,10 @@ namespace niedoida {
                             vvg(p) * (dx(p) * DX(p, i) + dy(p) * DY(p, i) +
                                       dz(p) * DZ(p, i));
 
-            const arma::mat V = trans(C) * B;
-            const arma::mat V_dC = trans(C) * B_dC;
+            const Eigen::MatrixXd V = C.transpose() * B;
+            const Eigen::MatrixXd V_dC = C.transpose() * B_dC;
 
-            // Fxc = V + trans(V)
+            // Fxc = V + V.transpose()
             for (std::size_t i = 0; i < no_block_contractions; ++i)
                 for (std::size_t j = 0; j <= i; ++j) {
                     _block_data.xc_ints[core::SPIN_ALPHA](i, j) =
@@ -1036,9 +1022,9 @@ namespace niedoida {
                 }
 
             _result.xc_ints[core::SPIN_ALPHA] =
-                arma::symmatl(_result.xc_ints[core::SPIN_ALPHA]);
+                la::symmatl(_result.xc_ints[core::SPIN_ALPHA]);
             _result.xc_ints_dC[core::SPIN_ALPHA] =
-                arma::symmatl(_result.xc_ints_dC[core::SPIN_ALPHA]);
+                la::symmatl(_result.xc_ints_dC[core::SPIN_ALPHA]);
         }
 
         std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
@@ -1138,7 +1124,7 @@ namespace niedoida {
             for (std::size_t c = 0; c < no_block_contractions; ++c)
                 _block_data.b2g_map[c] = data->indices[c];
 
-            _block_data.P[core::SPIN_ALPHA].set_size(no_block_contractions,
+            _block_data.P[core::SPIN_ALPHA].resize(no_block_contractions,
                                                      no_block_contractions);
 
             for (std::size_t i = 0; i < no_block_contractions; ++i)
@@ -1148,21 +1134,21 @@ namespace niedoida {
                                              _block_data.b2g_map[j]);
 
             _block_data.P[core::SPIN_ALPHA] =
-                arma::symmatl(_block_data.P[core::SPIN_ALPHA]);
+                la::symmatl(_block_data.P[core::SPIN_ALPHA]);
 
-            _block_data.xc_ints[core::SPIN_ALPHA].zeros(no_block_contractions,
+            _block_data.xc_ints[core::SPIN_ALPHA].setZero(no_block_contractions,
                                                         no_block_contractions);
 
             // values
-            arma::mat C(block->size, no_block_contractions);
+            Eigen::MatrixXd C = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
             for (std::size_t p = 0; p < block->size; ++p)
                 for (std::size_t i = 0; i < no_block_contractions; ++i)
                     C(p, i) = data->values[p * no_block_contractions + i];
 
             // derivs
-            arma::mat DX(block->size, no_block_contractions);
-            arma::mat DY(block->size, no_block_contractions);
-            arma::mat DZ(block->size, no_block_contractions);
+            Eigen::MatrixXd DX = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd DY = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd DZ = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
             for (std::size_t p = 0; p < block->size; ++p)
                 for (std::size_t i = 0; i < no_block_contractions; ++i) {
                     DX(p, i) = data->derivs_x[p * no_block_contractions + i];
@@ -1170,16 +1156,16 @@ namespace niedoida {
                     DZ(p, i) = data->derivs_z[p * no_block_contractions + i];
                 }
 
-            const arma::mat G = C * _block_data.P[core::SPIN_ALPHA];
+            const Eigen::MatrixXd G = C * _block_data.P[core::SPIN_ALPHA];
 
             // density
-            arma::vec d(block->size);
+            Eigen::VectorXd d = Eigen::VectorXd::Zero(block->size);
             for (std::size_t p = 0; p < block->size; ++p)
-                d(p) = dot(G.row(p), C.row(p));
+                d(p) = G.row(p).dot(C.row(p));
 
             const std::size_t no_atoms = atoms.size();
 
-            arma::mat de(3, no_atoms, arma::fill::zeros);
+            Eigen::MatrixXd de = Eigen::MatrixXd::Zero(3, no_atoms);
 
             for (std::size_t p = 0; p < block->size; ++p) {
 
@@ -1187,7 +1173,7 @@ namespace niedoida {
                 const xc::XCFunctionalData functional =
                     _lda_functional(rho, rho, 1);
 
-                arma::mat rho_deriv(3, no_atoms, arma::fill::zeros);
+                Eigen::MatrixXd rho_deriv = Eigen::MatrixXd::Zero(3, no_atoms);
 
                 for (std::size_t a = 0; a < no_atoms; ++a) {
                     const std::size_t atom = atoms[a];
@@ -1254,7 +1240,7 @@ namespace niedoida {
             for (std::size_t c = 0; c < no_block_contractions; ++c)
                 _block_data.b2g_map[c] = data->indices[c];
 
-            _block_data.P[core::SPIN_ALPHA].set_size(no_block_contractions,
+            _block_data.P[core::SPIN_ALPHA].resize(no_block_contractions,
                                                      no_block_contractions);
 
             for (std::size_t i = 0; i < no_block_contractions; ++i)
@@ -1264,21 +1250,21 @@ namespace niedoida {
                                              _block_data.b2g_map[j]);
 
             _block_data.P[core::SPIN_ALPHA] =
-                arma::symmatl(_block_data.P[core::SPIN_ALPHA]);
+                la::symmatl(_block_data.P[core::SPIN_ALPHA]);
 
-            _block_data.xc_ints[core::SPIN_ALPHA].zeros(no_block_contractions,
+            _block_data.xc_ints[core::SPIN_ALPHA].setZero(no_block_contractions,
                                                         no_block_contractions);
 
             // values
-            arma::mat C(block->size, no_block_contractions);
+            Eigen::MatrixXd C = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
             for (std::size_t p = 0; p < block->size; ++p)
                 for (std::size_t i = 0; i < no_block_contractions; ++i)
                     C(p, i) = data->values[p * no_block_contractions + i];
 
             // derivs
-            arma::mat DX(block->size, no_block_contractions);
-            arma::mat DY(block->size, no_block_contractions);
-            arma::mat DZ(block->size, no_block_contractions);
+            Eigen::MatrixXd DX = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd DY = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd DZ = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
             for (std::size_t p = 0; p < block->size; ++p)
                 for (std::size_t i = 0; i < no_block_contractions; ++i) {
                     DX(p, i) = data->derivs_x[p * no_block_contractions + i];
@@ -1287,12 +1273,12 @@ namespace niedoida {
                 }
 
             // second derivs
-            arma::mat DXX(block->size, no_block_contractions);
-            arma::mat DXY(block->size, no_block_contractions);
-            arma::mat DXZ(block->size, no_block_contractions);
-            arma::mat DYY(block->size, no_block_contractions);
-            arma::mat DYZ(block->size, no_block_contractions);
-            arma::mat DZZ(block->size, no_block_contractions);
+            Eigen::MatrixXd DXX = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd DXY = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd DXZ = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd DYY = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd DYZ = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
+            Eigen::MatrixXd DZZ = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
             for (std::size_t p = 0; p < block->size; ++p)
                 for (std::size_t i = 0; i < no_block_contractions; ++i) {
                     DXX(p, i) = data->derivs_xx[p * no_block_contractions + i];
@@ -1303,27 +1289,27 @@ namespace niedoida {
                     DZZ(p, i) = data->derivs_zz[p * no_block_contractions + i];
                 }
 
-            const arma::mat G = C * _block_data.P[core::SPIN_ALPHA];
+            const Eigen::MatrixXd G = C * _block_data.P[core::SPIN_ALPHA];
 
             // density
-            arma::vec d(block->size);
+            Eigen::VectorXd d = Eigen::VectorXd::Zero(block->size);
             for (std::size_t p = 0; p < block->size; ++p)
-                d(p) = dot(G.row(p), C.row(p));
+                d(p) = G.row(p).dot(C.row(p));
 
             // density gradient
-            arma::vec dx(block->size);
-            arma::vec dy(block->size);
-            arma::vec dz(block->size);
+            Eigen::VectorXd dx = Eigen::VectorXd::Zero(block->size);
+            Eigen::VectorXd dy = Eigen::VectorXd::Zero(block->size);
+            Eigen::VectorXd dz = Eigen::VectorXd::Zero(block->size);
 
             for (std::size_t p = 0; p < block->size; ++p) {
-                dx(p) = 2 * dot(G.row(p), DX.row(p));
-                dy(p) = 2 * dot(G.row(p), DY.row(p));
-                dz(p) = 2 * dot(G.row(p), DZ.row(p));
+                dx(p) = 2 * G.row(p).dot(DX.row(p));
+                dy(p) = 2 * G.row(p).dot(DY.row(p));
+                dz(p) = 2 * G.row(p).dot(DZ.row(p));
             }
 
             const std::size_t no_atoms = atoms.size();
 
-            arma::mat de(3, no_atoms, arma::fill::zeros);
+            Eigen::MatrixXd de = Eigen::MatrixXd::Zero(3, no_atoms);
 
             for (std::size_t p = 0; p < block->size; ++p) {
 
@@ -1333,7 +1319,7 @@ namespace niedoida {
                 const xc::XCFunctionalData functional =
                     _gga_functional(rho, rho, gamma, gamma, gamma, 1);
 
-                arma::mat rho_deriv(3, no_atoms, arma::fill::zeros);
+                Eigen::MatrixXd rho_deriv = Eigen::MatrixXd::Zero(3, no_atoms);
 
                 for (std::size_t a = 0; a < no_atoms; ++a) {
                     const std::size_t atom = atoms[a];
@@ -1371,7 +1357,7 @@ namespace niedoida {
                     }
                 }
 
-                arma::mat gamma_deriv(3, no_atoms, arma::fill::zeros);
+                Eigen::MatrixXd gamma_deriv = Eigen::MatrixXd::Zero(3, no_atoms);
 
                 for (std::size_t a = 0; a < no_atoms; ++a) {
                     const std::size_t atom = atoms[a];
@@ -1478,10 +1464,10 @@ namespace niedoida {
         {
         }
 
-        arma::mat
+        Eigen::MatrixXd
         XCIntegralEngine::energy_gradient(const std::vector<unsigned>& atoms)
         {
-            m_result.energy_gradient = arma::zeros<arma::mat>(3, atoms.size());
+            m_result.energy_gradient = Eigen::MatrixXd::Zero(3, atoms.size());
             m_result.density_integral = 0;
             m_result.energy = 0;
 
@@ -1501,8 +1487,10 @@ namespace niedoida {
                             m_queue.blocks.push(b);
                     }
 
+                    // m_result.energy_gradient is shared by all integrators
+                    // and was zeroed above; resetting it here raced with
+                    // integrators already running.
                     for (Integrator& w : m_integrators) {
-                        w.reset_gradient(atoms.size());
                         misc::ThreadPool::Task t(
                             std::bind(&Integrator::energy_gradient, &w, atoms));
                         misc::GlobalThreadPool::instance().schedule(t);

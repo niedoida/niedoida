@@ -31,7 +31,7 @@ namespace niedoida {
         private:
             double _density(const Grid::Block& block) const;
 
-            const arma::mat _density_matrix;
+            const Eigen::MatrixXd _density_matrix;
 
             std::unique_ptr<double[]> _overlap_buf;
             double _accuracy;

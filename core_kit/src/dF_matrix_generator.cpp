@@ -26,7 +26,7 @@
 
 namespace {
     double max_P2(const niedoida::core::ShellQuartetIndex& sq,
-                  const arma::mat& max_P_shells)
+                  const Eigen::MatrixXd& max_P_shells)
     {
         const unsigned s1 = sq[0];
         const unsigned s2 = sq[1];
@@ -50,13 +50,13 @@ namespace {
     }
 
     void contract_d_integral(double dg,
-                             const arma::mat& P,
+                             const Eigen::MatrixXd& P,
                              std::size_t i,
                              std::size_t j,
                              std::size_t k,
                              std::size_t l,
-                             arma::mat& dJ,
-                             arma::mat& dK)
+                             Eigen::MatrixXd& dJ,
+                             Eigen::MatrixXd& dK)
     {
         dJ(i, j) += 2 * dg * (P(k, l) + P(l, k));
         dJ(j, i) += 2 * dg * (P(k, l) + P(l, k));
@@ -77,15 +77,15 @@ namespace {
 namespace niedoida {
     namespace core {
         void dF_matrix_generator(std::shared_ptr<const core::System> system,
-                                 const arma::mat& C_mol,
-                                 const arma::vec eps,
-                                 arma::mat& P,
-                                 arma::mat& dKx,
-                                 arma::mat& dKy,
-                                 arma::mat& dKz,
-                                 arma::mat& dJx,
-                                 arma::mat& dJy,
-                                 arma::mat& dJz,
+                                 const Eigen::MatrixXd& C_mol,
+                                 const Eigen::VectorXd eps,
+                                 Eigen::MatrixXd& P,
+                                 Eigen::MatrixXd& dKx,
+                                 Eigen::MatrixXd& dKy,
+                                 Eigen::MatrixXd& dKz,
+                                 Eigen::MatrixXd& dJx,
+                                 Eigen::MatrixXd& dJy,
+                                 Eigen::MatrixXd& dJz,
                                  std::size_t atom_ind)
         {
 
@@ -97,11 +97,10 @@ namespace niedoida {
             std::size_t n_orbitals = eps.size();
             // std::size_t n_virt_alpha = n_orbitals - n_occ_alpha;
 
-            arma::mat C_occ = C_mol.submat(arma::span(0, n_orbitals - 1),
-                                           arma::span(0, n_occ_alpha - 1));
-            arma::mat C_occ_t = trans(C_occ);
+            Eigen::MatrixXd C_occ = C_mol(Eigen::seq(0, n_orbitals - 1), Eigen::seq(0, n_occ_alpha - 1));
+            Eigen::MatrixXd C_occ_t = C_occ.transpose();
 
-            arma::mat C_mol_t = trans(C_mol);
+            Eigen::MatrixXd C_mol_t = C_mol.transpose();
 
             // 2-el gradient
 
@@ -124,8 +123,8 @@ namespace niedoida {
             const std::size_t no_shells = bs_info.m_shell_sizes.size();
 
             // shell compressed density matrices
-            arma::mat max_P_shells =
-                arma::zeros<arma::mat>(no_shells, no_shells);
+            Eigen::MatrixXd max_P_shells =
+                Eigen::MatrixXd::Zero(no_shells, no_shells);
             for (std::size_t i = 0; i < no_shells; ++i)
                 for (std::size_t j = 0; j <= i; ++j) {
                     double max = 0;
@@ -154,13 +153,13 @@ namespace niedoida {
                 }
             }
 
-            dJx = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
-            dJy = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
-            dJz = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
+            dJx = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
+            dJy = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
+            dJz = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
 
-            dKx = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
-            dKy = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
-            dKz = arma::zeros<arma::mat>(n_orbitals, n_orbitals);
+            dKx = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
+            dKy = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
+            dKz = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
 
             const core::SignificantShellQuartetIndexGenerator sq_end =
                 sq_begin.make_end();

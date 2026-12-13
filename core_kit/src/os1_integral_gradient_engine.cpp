@@ -14,17 +14,17 @@ namespace niedoida {
             OS1OneElectronIntegralGradientEngine(
                 std::shared_ptr<const System> system) :
             _no_atoms(system->atoms.size()),
-            _xAB(system->atoms.size(), system->atoms.size(), arma::fill::zeros),
-            _yAB(system->atoms.size(), system->atoms.size(), arma::fill::zeros),
-            _zAB(system->atoms.size(), system->atoms.size(), arma::fill::zeros),
-            _r(system->atoms.size(), 3, arma::fill::zeros),
+            _xAB(Eigen::MatrixXd::Zero(system->atoms.size(), system->atoms.size())),
+            _yAB(Eigen::MatrixXd::Zero(system->atoms.size(), system->atoms.size())),
+            _zAB(Eigen::MatrixXd::Zero(system->atoms.size(), system->atoms.size())),
+            _r(Eigen::MatrixXd::Zero(system->atoms.size(), 3)),
             _no_contractions(system->basis_set.real_size()),
             _charge(std::vector<unsigned int>(system->atoms.size()))
         {
             using namespace std::numbers;
 
             for (std::size_t C = 0; C < _no_atoms; ++C) {
-                const arma::vec coords = system->atoms[C]->coords;
+                const Eigen::VectorXd coords = system->atoms[C]->coords;
                 _r(C, 0) = coords[0];
                 _r(C, 1) = coords[1];
                 _r(C, 2) = coords[2];
@@ -64,10 +64,10 @@ namespace niedoida {
                         Abs.valence_shells()[Asi]->primitive_exps(),
                         Abs.valence_shells()[Asi]->contraction_coeffs()};
 
-                    for (unsigned p = 0; p < As.coeffs.n_rows; ++p) {
+                    for (unsigned p = 0; p < As.coeffs.rows(); ++p) {
                         const unsigned l = As.l[p];
 
-                        for (unsigned q = 0; q < As.coeffs.n_cols; ++q)
+                        for (unsigned q = 0; q < As.coeffs.cols(); ++q)
                             As.coeffs(p, q) *=
                                 std::sqrt(2 / std::tgamma(1.5 + l)) *
                                 std::pow(2 * As.exps[q], 0.75 + l / 2.0) *
@@ -80,22 +80,22 @@ namespace niedoida {
         }
 
         void OS1OneElectronIntegralGradientEngine::clear_matrices(
-            arma::mat& gx, arma::mat& gy, arma::mat& gz) const
+            Eigen::MatrixXd& gx, Eigen::MatrixXd& gy, Eigen::MatrixXd& gz) const
         {
-            if (gx.n_rows == _no_contractions && gx.n_cols == _no_contractions)
-                gx.zeros();
+            if (gx.rows() == _no_contractions && gx.cols() == _no_contractions)
+                gx.setZero();
             else
-                gx.zeros(_no_contractions, _no_contractions);
+                gx.setZero(_no_contractions, _no_contractions);
 
-            if (gy.n_rows == _no_contractions && gy.n_cols == _no_contractions)
-                gy.zeros();
+            if (gy.rows() == _no_contractions && gy.cols() == _no_contractions)
+                gy.setZero();
             else
-                gy.zeros(_no_contractions, _no_contractions);
+                gy.setZero(_no_contractions, _no_contractions);
 
-            if (gz.n_rows == _no_contractions && gz.n_cols == _no_contractions)
-                gz.zeros();
+            if (gz.rows() == _no_contractions && gz.cols() == _no_contractions)
+                gz.setZero();
             else
-                gz.zeros(_no_contractions, _no_contractions);
+                gz.setZero(_no_contractions, _no_contractions);
         }
     }
 }

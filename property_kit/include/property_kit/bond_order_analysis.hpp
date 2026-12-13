@@ -5,7 +5,7 @@
 #ifndef NIEDOIDA_PROPERTY_KIT_BOND_ORDER_ANALYSIS_HPP
 #define NIEDOIDA_PROPERTY_KIT_BOND_ORDER_ANALYSIS_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 /**
  * @ingroup property_kit
@@ -18,7 +18,7 @@ public:
     BondOrderAnalysis(const BondOrderAnalysis&) = delete;
     BondOrderAnalysis& operator=(const BondOrderAnalysis&) = delete;
     virtual ~BondOrderAnalysis () {}
-    virtual const arma::mat& bond_orders() const = 0;
+    virtual const Eigen::MatrixXd& bond_orders() const = 0;
 };
 
 #endif

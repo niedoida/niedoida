@@ -11,10 +11,10 @@
 namespace niedoida {
     namespace property {
         LowdinAnalysis::LowdinAnalysis(const core::BasisSet& basis_set,
-                                       const arma::mat& ort_P_alpha,
-                                       const arma::mat& ort_P_beta)
+                                       const Eigen::MatrixXd& ort_P_alpha,
+                                       const Eigen::MatrixXd& ort_P_beta)
         {
-            assert(ort_P_alpha.n_rows == ort_P_beta.n_rows);
+            assert(ort_P_alpha.rows() == ort_P_beta.rows());
 
             const std::vector<std::size_t> m_no_contractions_in_atom =
                 no_contractions_in_atom(basis_set);
@@ -26,10 +26,10 @@ namespace niedoida {
 
             m_atomic_populations[core::SPIN_ALPHA] =
                 m_atomic_populations[core::SPIN_BETA] =
-                    arma::zeros<arma::vec>(no_atoms);
+                    Eigen::VectorXd::Zero(no_atoms);
             m_orbital_populations[core::SPIN_ALPHA] =
                 m_orbital_populations[core::SPIN_BETA] =
-                    arma::zeros<arma::vec>(basis_set.real_size());
+                    Eigen::VectorXd::Zero(basis_set.real_size());
 
             for (std::size_t a = 0; a < no_atoms; ++a) {
                 for (std::size_t i = m_first_contraction_in_atom[a];

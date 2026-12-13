@@ -10,22 +10,22 @@
 
 namespace niedoida {
     namespace core {
-        arma::mat pseudo_density_matrix(const arma::mat& mo_coeffs,
-                                        const arma::mat& ci_coeffs)
+        Eigen::MatrixXd pseudo_density_matrix(const Eigen::MatrixXd& mo_coeffs,
+                                        const Eigen::MatrixXd& ci_coeffs)
         {
-            typedef arma::mat::size_type size_type;
+            typedef Eigen::Index size_type;
 
-            const size_type eff_no_occ = ci_coeffs.n_rows;
-            const size_type eff_no_virt = ci_coeffs.n_cols;
+            const size_type eff_no_occ = ci_coeffs.rows();
+            const size_type eff_no_virt = ci_coeffs.cols();
             const size_type eff_no_orbs = eff_no_occ + eff_no_virt;
 
-            assert(mo_coeffs.n_cols == eff_no_orbs);
+            assert(mo_coeffs.cols() == eff_no_orbs);
 
-            const arma::mat C_occ = mo_coeffs.cols(0, eff_no_occ - 1);
-            const arma::mat C_virt =
-                mo_coeffs.cols(eff_no_occ, eff_no_orbs - 1);
+            const Eigen::MatrixXd C_occ = mo_coeffs.middleCols(0, (eff_no_occ - 1) + 1);
+            const Eigen::MatrixXd C_virt =
+                mo_coeffs.middleCols(eff_no_occ, (eff_no_orbs - 1) - eff_no_occ + 1);
 
-            return C_occ * ci_coeffs * trans(C_virt);
+            return C_occ * ci_coeffs * C_virt.transpose();
         }
 
         PseudoFockMatrixGenerator::PseudoFockMatrixGenerator(
@@ -43,7 +43,7 @@ namespace niedoida {
             const std::size_t no_shells = m_bs_info.m_shell_sizes.size();
 
             // shell compressed density matrices
-            m_max_P_shells = arma::zeros<arma::mat>(no_shells, no_shells);
+            m_max_P_shells = Eigen::MatrixXd::Zero(no_shells, no_shells);
 
             // initialize structures used by update
 
@@ -53,37 +53,32 @@ namespace niedoida {
                 m_bs_info.m_shell_sizes.begin(), m_bs_info.m_shell_sizes.end());
 
             const std::size_t max_shell_size2 = max_shell_size * max_shell_size;
-            m_buf.resize(max_shell_size2 * max_shell_size2, m_max_no_requests);
+            m_buf.setZero(max_shell_size2 * max_shell_size2, m_max_no_requests);
 
             ShellQuartetIndexGenerator sq_begin(no_shells);
             ShellQuartetIndexGenerator sq_end = sq_begin.make_end();
 
             m_no_shell_quartets = std::distance(sq_begin, sq_end);
 
-            m_P[SPIN_ALPHA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
-            m_P[SPIN_BETA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_P[SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_P[SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
-            m_J = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                         m_bs_info.m_no_contractions);
-            m_K[SPIN_ALPHA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
-            m_K[SPIN_BETA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_J = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_K[SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_K[SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
         }
 
         void
-        PseudoFockMatrixGenerator::set_density_matrix(const arma::mat& P_alpha,
-                                                      const arma::mat& P_beta)
+        PseudoFockMatrixGenerator::set_density_matrix(const Eigen::MatrixXd& P_alpha,
+                                                      const Eigen::MatrixXd& P_beta)
         {
             m_P[SPIN_ALPHA] = P_alpha;
             m_P[SPIN_BETA] = P_beta;
 
-            assert(m_P[SPIN_ALPHA].n_rows == m_system->basis_set.real_size());
-            assert(m_P[SPIN_ALPHA].n_cols == m_system->basis_set.real_size());
-            assert(m_P[SPIN_BETA].n_rows == m_system->basis_set.real_size());
-            assert(m_P[SPIN_BETA].n_cols == m_system->basis_set.real_size());
+            assert(m_P[SPIN_ALPHA].rows() == m_system->basis_set.real_size());
+            assert(m_P[SPIN_ALPHA].cols() == m_system->basis_set.real_size());
+            assert(m_P[SPIN_BETA].rows() == m_system->basis_set.real_size());
+            assert(m_P[SPIN_BETA].cols() == m_system->basis_set.real_size());
 
             update();
 
@@ -92,7 +87,7 @@ namespace niedoida {
                 m_J(i, i) *= 2;
         }
 
-        void PseudoFockMatrixGenerator::set_max_P_shells(const arma::mat P[2])
+        void PseudoFockMatrixGenerator::set_max_P_shells(const Eigen::MatrixXd P[2])
         {
             const std::size_t no_shells = m_bs_info.m_shell_sizes.size();
 
@@ -170,12 +165,9 @@ namespace niedoida {
 
         void PseudoFockMatrixGenerator::update()
         {
-            m_J = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                         m_bs_info.m_no_contractions);
-            m_K[SPIN_ALPHA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
-            m_K[SPIN_BETA] = arma::zeros<arma::mat>(
-                m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_J = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_K[SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
+            m_K[SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             set_max_P_shells(m_P);
 
@@ -201,7 +193,7 @@ namespace niedoida {
         }
 
         void
-        PseudoFockMatrixGenerator::update_task(const arma::mat P[2],
+        PseudoFockMatrixGenerator::update_task(const Eigen::MatrixXd P[2],
                                                unsigned long begin,
                                                unsigned long end,
                                                ShellQuartetIndexGenerator& i)
@@ -227,7 +219,7 @@ namespace niedoida {
 
                     if (max_element > m_treshold) {
 
-                        const Request request = {*i, false, m_buf.colptr(r)};
+                        const Request request = {*i, false, m_buf.col(r).data()};
 
                         m_requests.push_back(request);
 
@@ -251,7 +243,7 @@ namespace niedoida {
             } while (n != end && i != sq_end);
         }
 
-        void PseudoFockMatrixGenerator::partial_update(const arma::mat P[2],
+        void PseudoFockMatrixGenerator::partial_update(const Eigen::MatrixXd P[2],
                                                        const Request& request,
                                                        double max_P)
         {
@@ -374,26 +366,24 @@ namespace niedoida {
         {
             boost::mpi::communicator world;
 
-            const arma::mat partial_J = m_J;
-            m_J = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                         m_bs_info.m_no_contractions);
+            const Eigen::MatrixXd partial_J = m_J;
+            m_J = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
             boost::mpi::all_reduce(world,
-                                   partial_J.memptr(),
-                                   partial_J.n_elem,
-                                   m_J.memptr(),
+                                   partial_J.data(),
+                                   partial_J.size(),
+                                   m_J.data(),
                                    std::plus<double>());
 
-            arma::mat partial_K;
+            Eigen::MatrixXd partial_K;
             for (int s = SPIN_ALPHA; s <= SPIN_BETA; ++s) {
                 partial_K = m_K[s];
-                m_K[s] = arma::zeros<arma::mat>(m_bs_info.m_no_contractions,
-                                                m_bs_info.m_no_contractions);
+                m_K[s] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
                 boost::mpi::all_reduce(world,
-                                       partial_K.memptr(),
-                                       partial_K.n_elem,
-                                       m_K[s].memptr(),
+                                       partial_K.data(),
+                                       partial_K.size(),
+                                       m_K[s].data(),
                                        std::plus<double>());
             }
         }

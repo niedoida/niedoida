@@ -14,6 +14,7 @@
 #include <vector>
 
 #include <boost/multi_array.hpp>
+#include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
     namespace grid {
@@ -30,13 +31,13 @@ namespace niedoida {
 
 
         double density(
-            const arma::mat& P,
+            const Eigen::MatrixXd& P,
             std::size_t no_significant_contractions,
             double const* NIEDOIDA_RESTRICT overlap,
             std::size_t const* NIEDOIDA_RESTRICT contractions);
 
         std::pair<double, double> density(
-            const arma::mat P[2],
+            const Eigen::MatrixXd P[2],
             std::size_t no_significant_contractions,
             double const* NIEDOIDA_RESTRICT overlap,
             std::size_t const* NIEDOIDA_RESTRICT contractions);
@@ -95,9 +96,9 @@ namespace niedoida {
             core::BasisSetInfo m_bs_info;
             std::unique_ptr<core::AOValueEngine> m_ao_value_engine;
 
-            mutable arma::mat m_ao_values_buf;
-            mutable arma::cube m_ao_derivs_buf;
-            mutable arma::cube m_ao_derivs2_buf;
+            mutable Eigen::MatrixXd m_ao_values_buf;
+            mutable la::Tensor3 m_ao_derivs_buf;
+            mutable la::Tensor3 m_ao_derivs2_buf;
         };
 
 

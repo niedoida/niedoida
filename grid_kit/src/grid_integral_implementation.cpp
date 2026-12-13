@@ -10,6 +10,9 @@
 
 #include <algorithm>
 #include <numeric>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace grid {
@@ -32,15 +35,15 @@ namespace niedoida {
             // common set of significant contractions for the whole block is
             // found
 
-            if (block.size > m_ao_values_buf.n_cols)
-                m_ao_values_buf.set_size(m_bs_info.m_no_contractions,
+            if (block.size > m_ao_values_buf.cols())
+                m_ao_values_buf.resize(m_bs_info.m_no_contractions,
                                          block.size);
 
             // FIXME: don't allocate derivative buffer if derivs_order == 0
-            if (block.size > m_ao_derivs_buf.n_slices)
+            if (block.size > m_ao_derivs_buf.dimension(2))
                 m_ao_derivs_buf.resize(
                     3, m_bs_info.m_no_contractions, block.size);
-            if (block.size > m_ao_derivs2_buf.n_slices)
+            if (block.size > m_ao_derivs2_buf.dimension(2))
                 m_ao_derivs2_buf.resize(
                     6, m_bs_info.m_no_contractions, block.size);
 
@@ -49,10 +52,10 @@ namespace niedoida {
                 m_ao_value_engine->calc(
                     block.coords.col(p),
                     block.significant_shells[p],
-                    m_ao_values_buf.colptr(p),
-                    derivs_order > 0 ? m_ao_derivs_buf.slice(p).memptr()
+                    m_ao_values_buf.col(p).data(),
+                    derivs_order > 0 ? la::slice(m_ao_derivs_buf, p).data()
                                      : nullptr,
-                    derivs_order > 1 ? m_ao_derivs2_buf.slice(p).memptr()
+                    derivs_order > 1 ? la::slice(m_ao_derivs2_buf, p).data()
                                      : nullptr);
             }
 
@@ -74,11 +77,11 @@ namespace niedoida {
                         m_bs_info.m_shell_sizes[block.significant_shells[p][s]];
 
                 const double* NIEDOIDA_RESTRICT values =
-                    m_ao_values_buf.colptr(p);
+                    m_ao_values_buf.col(p).data();
                 const double* NIEDOIDA_RESTRICT derivs =
-                    m_ao_derivs_buf.slice(p).memptr();
+                    la::slice(m_ao_derivs_buf, p).data();
                 const double* NIEDOIDA_RESTRICT derivs2 =
-                    m_ao_derivs2_buf.slice(p).memptr();
+                    la::slice(m_ao_derivs2_buf, p).data();
                 PointAOData& point_ao_data = d->point_ao_data[p];
 
                 point_ao_data.max_value = 0;
@@ -180,7 +183,7 @@ namespace niedoida {
             }
 
             // mapping global indices to local ones
-            arma::uvec reverse_map(m_bs_info.m_no_contractions);
+            Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> reverse_map(m_bs_info.m_no_contractions);
 
             for (std::size_t i = 0, j = 0; i < m_bs_info.m_no_contractions; ++i)
                 if (block_contractions[i]) {
@@ -234,11 +237,11 @@ namespace niedoida {
                 point_ao_data.derivs_zz = d_zz;
 
                 const double* NIEDOIDA_RESTRICT values =
-                    m_ao_values_buf.colptr(p);
+                    m_ao_values_buf.col(p).data();
                 const double* NIEDOIDA_RESTRICT derivs =
-                    m_ao_derivs_buf.slice(p).memptr();
+                    la::slice(m_ao_derivs_buf, p).data();
                 const double* NIEDOIDA_RESTRICT derivs2 =
-                    m_ao_derivs2_buf.slice(p).memptr();
+                    la::slice(m_ao_derivs2_buf, p).data();
 
                 const std::size_t no_shells =
                     block.significant_shells[p].size();
@@ -304,7 +307,7 @@ namespace niedoida {
             return std::shared_ptr<BlockAOData>(d);
         }
 
-        double density(const arma::mat& P,
+        double density(const Eigen::MatrixXd& P,
                        std::size_t no_significant_contractions,
                        double const* NIEDOIDA_RESTRICT overlap,
                        std::size_t const* NIEDOIDA_RESTRICT contractions)
@@ -329,7 +332,7 @@ namespace niedoida {
         }
 
         std::pair<double, double>
-        density(const arma::mat P[2],
+        density(const Eigen::MatrixXd P[2],
                 std::size_t no_significant_contractions,
                 double const* NIEDOIDA_RESTRICT overlap,
                 std::size_t const* NIEDOIDA_RESTRICT contractions)

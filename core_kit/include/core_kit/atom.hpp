@@ -7,7 +7,7 @@
 
 #include <string>
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 #include "periodic_table.hpp"
 
@@ -24,11 +24,11 @@ namespace niedoida {
         class Atom {
         public:
             Atom(const Isotope& isotope, 
-                 const arma::vec::fixed<3>&, 
+                 const Eigen::Vector3d&,
                  const std::string& label);
 
             const Isotope* isotope;
-            arma::vec::fixed<3> coords;
+            Eigen::Vector3d coords;
             std::string label;
         };
     }

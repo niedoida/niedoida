@@ -11,10 +11,10 @@
       fields:
         - { cpp-type: 'std::string', cpp-name: label}
         - { cpp-type: "const core::Isotope*", cpp-name: isotope}
-        - { cpp-type: 'arma::vec3', cpp-name: coords}
+        - { cpp-type: 'Eigen::Vector3d', cpp-name: coords}
     - name: ChargeInfo # ta klasa ma zdefiniowana swoja wlasna konwersje z yaml-node.
       fields:
-        - { cpp-type: 'arma::vec3', cpp-name: coords}
+        - { cpp-type: 'Eigen::Vector3d', cpp-name: coords}
         - { cpp-type: double, cpp-name: charge_value}
     - name: FragmentInfo
       fields:
@@ -317,7 +317,7 @@
     - { cpp-type: 'std::vector<FragmentInfo>', cpp-name: fragments, container: optional-sequence, fill-strategy: delegated}
     - { cpp-type: int, cpp-name: charge, cpp-init: =0, fill-strategy: optional-scalar}
     - { cpp-type: unsigned, cpp-name: multiplicity, cpp-init: =1, fill-strategy: optional-scalar}
-    - { cpp-type: 'arma::vec', cpp-name: external_electric_field, cpp-init: '{3, arma::fill::zeros}', fill-strategy: optional}
+    - { cpp-type: 'Eigen::VectorXd', cpp-name: external_electric_field, cpp-init: '{Eigen::VectorXd::Zero(3)}', fill-strategy: optional}
     - { cpp-type: double, cpp-name: tol_dist, cpp-init: =5e-3, fill-strategy: optional-scalar}
     - { cpp-type: SCFParams, cpp-name: scf_params, fill-strategy: delegated, input-key: scf}
     - { cpp-type: CDFTParams, cpp-name: cdft_params, fill-strategy: delegated, input-key: cdft}

@@ -6,7 +6,7 @@
 #include "core_test_utils.hpp"
 
 std::shared_ptr<niedoida::core::System> create_simple_system( std::vector<std::string> symbols,
-        std::vector<arma::vec> input_coords,
+        std::vector<Eigen::VectorXd> input_coords,
         std::vector<std::string> labels,
         std::stringstream &basis ) {
     using namespace niedoida;
@@ -16,11 +16,11 @@ std::shared_ptr<niedoida::core::System> create_simple_system( std::vector<std::s
 
     for( unsigned atomInd = 0; atomInd < n ; atomInd++ ) {
         system->atoms.push_back( new core::Atom( core::get_isotope_by_symbol( symbols[atomInd] ),
-                                 arma::vec::fixed<3>( input_coords[atomInd] ),
+                                 Eigen::Vector3d( input_coords[atomInd] ),
                                  labels[atomInd] ) );
     }
 
-    arma::mat coords( 3, n );
+    Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(3, n);
     std::vector<unsigned> q( n );
 
     for( unsigned i = 0; i < n; ++i ) {
@@ -30,7 +30,7 @@ std::shared_ptr<niedoida::core::System> create_simple_system( std::vector<std::s
         q[i] = system->atoms[i]->isotope->element->atomic_number;
 
     }
-    system->symmetry_info.reset( new symmetry::SymmetryInfo( coords, q, 1e-6 ) );
+    system->symmetry_info.reset( new symmetry::SymmetryInfo(coords, q, 1e-6 ) );
 
     std::unique_ptr<core::BasisSetBuilder> basis_set_builder =
         create_bs_builder( "g94",
@@ -45,7 +45,7 @@ std::shared_ptr<niedoida::core::System> create_simple_system( std::vector<std::s
 
     system->charge = 0;
     system->multiplicity = 1;
-    system->uniform_electric_field = arma::vec( "0.0 , 0.0 , 0.0" );
+    system->uniform_electric_field = Eigen::VectorXd{{0.0, 0.0, 0.0}};
 
     return system;
 }
@@ -58,7 +58,7 @@ void perturb_system( std::shared_ptr<niedoida::core::System> system,
 
 std::shared_ptr<niedoida::core::System> create_system_H2_STO3G() {
     std::vector<std::string> symbols { "H", "H" };
-    std::vector<arma::vec> coords { arma::vec( "0.0 , 0.0 , -0.7" ), arma::vec( "0.0 , 0.0 , 0.7" ) };
+    std::vector<Eigen::VectorXd> coords { Eigen::VectorXd{{0.0, 0.0, -0.7}}, Eigen::VectorXd{{0.0, 0.0, 0.7}} };
     std::vector<std::string> labels { "H1", "H2" };
     std::stringstream basis;
 
@@ -75,7 +75,7 @@ std::shared_ptr<niedoida::core::System> create_system_H2_STO3G() {
 
 std::shared_ptr<niedoida::core::System> create_system_H2_3_21G() {
     std::vector<std::string> symbols { "H", "H" };
-    std::vector<arma::vec> coords { arma::vec( "0.0 , 0.0 , -0.7" ), arma::vec( "0.0 , 0.0 , 0.7" ) };
+    std::vector<Eigen::VectorXd> coords { Eigen::VectorXd{{0.0, 0.0, -0.7}}, Eigen::VectorXd{{0.0, 0.0, 0.7}} };
     std::vector<std::string> labels { "H1", "H2" };
     std::stringstream basis;
 
@@ -93,8 +93,8 @@ std::shared_ptr<niedoida::core::System> create_system_H2_3_21G() {
 
 std::shared_ptr<niedoida::core::System> create_system_H2O_3_21G() {
     std::vector<std::string> symbols { "H", "H", "O" };
-    std::vector<arma::vec> coords { arma::vec( "1.5 , 0.4 , 0.0" ), arma::vec( "-1.5 , 0.4 , 0.0" ),
-                                    arma::vec( "0.0 , -0.78 , 0.0" )};
+    std::vector<Eigen::VectorXd> coords { Eigen::VectorXd{{1.5, 0.4, 0.0}}, Eigen::VectorXd{{-1.5, 0.4, 0.0}},
+                                    Eigen::VectorXd{{0.0, -0.78, 0.0}}};
     std::vector<std::string> labels { "H1", "H2", "O1" };
     std::stringstream basis;
 

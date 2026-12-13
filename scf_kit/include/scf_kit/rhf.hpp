@@ -37,43 +37,43 @@ namespace niedoida {
             bool is_restricted() const override { return true; }
 
             void set_initial_density_matrix(
-                const arma::mat&,
-                const arma::mat&) override;
+                const Eigen::MatrixXd&,
+                const Eigen::MatrixXd&) override;
 
             bool next_iteration() override;
 
             bool is_converged() const override;
 
-            const arma::vec& mo_energies(core::Spin) const override;
-            const arma::mat& mo_coefficients(core::Spin) const override;
-            const arma::vec& mo_occupations(core::Spin) const override;
-            const arma::mat& density_matrix(core::Spin) const override;
+            const Eigen::VectorXd& mo_energies(core::Spin) const override;
+            const Eigen::MatrixXd& mo_coefficients(core::Spin) const override;
+            const Eigen::VectorXd& mo_occupations(core::Spin) const override;
+            const Eigen::MatrixXd& density_matrix(core::Spin) const override;
             double electronic_energy() const override;
             double efield_energy() const override;
             double energy() const override;
-            const arma::mat& fock_matrix(core::Spin) const override;
+            const Eigen::MatrixXd& fock_matrix(core::Spin) const override;
 
         private:
             bool do_next_iteration(bool allow_incremental);
 
             unsigned m_no_incremental;
 
-            const arma::mat m_S;
-            const arma::mat m_B;
-            const arma::mat m_h;
+            const Eigen::MatrixXd m_S;
+            const Eigen::MatrixXd m_B;
+            const Eigen::MatrixXd m_h;
 
             std::unique_ptr<core::Occupations> m_occ;
 
-            arma::mat m_P;
-            arma::mat m_prev_P;
+            Eigen::MatrixXd m_P;
+            Eigen::MatrixXd m_prev_P;
 
-            arma::mat m_C;
-            arma::vec m_n;
+            Eigen::MatrixXd m_C;
+            Eigen::VectorXd m_n;
 
-            arma::mat m_J;
-            arma::mat m_K;
-            arma::mat m_g;
-            arma::mat m_F;
+            Eigen::MatrixXd m_J;
+            Eigen::MatrixXd m_K;
+            Eigen::MatrixXd m_g;
+            Eigen::MatrixXd m_F;
 
             double m_E;
             double m_prev_E;
@@ -84,7 +84,7 @@ namespace niedoida {
             bool m_energy_converged;
             bool m_density_converged;
 
-            arma::vec m_epsilons;
+            Eigen::VectorXd m_epsilons;
 
             std::shared_ptr<const core::System> m_system;
             std::unique_ptr<core::FockMatrixGenerator> m_fock_matrix_generator;
@@ -96,25 +96,25 @@ namespace niedoida {
         };
 
         inline
-        const arma::vec& RHF::mo_energies(core::Spin) const
+        const Eigen::VectorXd& RHF::mo_energies(core::Spin) const
         {
             return m_epsilons;
         }
 
         inline
-        const arma::mat& RHF::mo_coefficients(core::Spin) const
+        const Eigen::MatrixXd& RHF::mo_coefficients(core::Spin) const
         {
             return m_C;
         }
 
         inline
-        const arma::vec& RHF::mo_occupations(core::Spin) const
+        const Eigen::VectorXd& RHF::mo_occupations(core::Spin) const
         {
             return m_n;
         }
 
         inline
-        const arma::mat& RHF::density_matrix(core::Spin) const
+        const Eigen::MatrixXd& RHF::density_matrix(core::Spin) const
         {
             return m_P;
         }
@@ -138,7 +138,7 @@ namespace niedoida {
         }
 
         inline
-        const arma::mat& RHF::fock_matrix(core::Spin) const
+        const Eigen::MatrixXd& RHF::fock_matrix(core::Spin) const
         {
             return m_F;
         }

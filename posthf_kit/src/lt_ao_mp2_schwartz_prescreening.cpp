@@ -7,6 +7,9 @@
 #include "core_kit/shell_quartet_index_generator.hpp"
 #include "misc_kit/dispatcher.hpp"
 #include "posthf_kit/lt_mp2_utils.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -20,20 +23,20 @@ namespace niedoida {
             LT_AO_MP2_2EIntegrals(system, std::move(two_e_int_eng)),
             m_eps(eps),
             m_schwartz(*system, *m_2ei),
-            m_B(m_n, m_n),
-            m_C(m_n, m_n)
+            m_B(Eigen::MatrixXd::Zero(m_n, m_n)),
+            m_C(Eigen::MatrixXd::Zero(m_n, m_n))
         {
         }
 
         void LT_AO_MP2_SchwartzPrescreening::matrices_max_elements()
         {
-            m_max_A_row.resize(m_n);
-            m_max_B_col.resize(m_n);
-            m_max_B_row.resize(m_n);
-            m_max_C_col.resize(m_n);
-            m_max_C_row.resize(m_n);
-            m_max_D_col.resize(m_n);
-            m_max_D_row.resize(m_n);
+            la::resize(m_max_A_row, m_n);
+            la::resize(m_max_B_col, m_n);
+            la::resize(m_max_B_row, m_n);
+            la::resize(m_max_C_col, m_n);
+            la::resize(m_max_C_row, m_n);
+            la::resize(m_max_D_col, m_n);
+            la::resize(m_max_D_row, m_n);
 
             m_max_A = 0;
             m_max_B = 0;
@@ -100,13 +103,13 @@ namespace niedoida {
 
         void LT_AO_MP2_SchwartzPrescreening::generate_A()
         {
-            m_A.resize(m_n, m_n);
+            la::resize(m_A, m_n, m_n);
 
             for (unsigned i = 0; i < m_n; ++i)
                 for (unsigned j = 0; j < m_n; ++j)
                     m_A(i, j) = m_schwartz.max_integral_orb2(i, j);
 
-            m_A_sh.resize(m_no_shells, m_no_shells);
+            la::resize(m_A_sh, m_no_shells, m_no_shells);
 
             for (std::size_t i = 0; i < m_no_shells; ++i) {
                 const unsigned pf = m_first_contraction_in_shell[i];
@@ -127,15 +130,15 @@ namespace niedoida {
             }
         }
 
-        void LT_AO_MP2_SchwartzPrescreening::generate_BCD(const arma::mat& X,
-                                                          const arma::mat& Y)
+        void LT_AO_MP2_SchwartzPrescreening::generate_BCD(const Eigen::MatrixXd& X,
+                                                          const Eigen::MatrixXd& Y)
         {
             // using Schwartz inequality
             double eps = 0; /* 1.0e-8 */
 
-            arma::vec V(m_n);
-            arma::vec W(m_n);
-            arma::vec Z(m_n);
+            Eigen::VectorXd V = Eigen::VectorXd::Zero(m_n);
+            Eigen::VectorXd W = Eigen::VectorXd::Zero(m_n);
+            Eigen::VectorXd Z = Eigen::VectorXd::Zero(m_n);
 
             for (std::size_t i = 0; i < m_n; ++i) {
                 double max1 = 0;
@@ -154,7 +157,7 @@ namespace niedoida {
                 Z(i) = std::max(V(i), W(i));
             }
 
-            arma::vec Z_sh(m_no_shells);
+            Eigen::VectorXd Z_sh = Eigen::VectorXd::Zero(m_no_shells);
 
             for (std::size_t j = 0; j < m_no_shells; ++j) {
                 double max = 0;
@@ -169,8 +172,8 @@ namespace niedoida {
 
             m_requests.clear();
 
-            m_B = arma::zeros<arma::mat>(m_n, m_n);
-            m_C = arma::zeros<arma::mat>(m_n, m_n);
+            m_B = Eigen::MatrixXd::Zero(m_n, m_n);
+            m_C = Eigen::MatrixXd::Zero(m_n, m_n);
 
             const ABCBShellQuartetIndexGenerator i_begin(m_no_shells);
             const ABCBShellQuartetIndexGenerator i_end = i_begin.make_end();
@@ -232,22 +235,22 @@ namespace niedoida {
                 }
             }
 
-            arma::mat partial = m_B;
-            m_B = arma::zeros<arma::mat>(m_n, m_n);
+            Eigen::MatrixXd partial = m_B;
+            m_B = Eigen::MatrixXd::Zero(m_n, m_n);
 
             boost::mpi::all_reduce(m_comm,
-                                   partial.memptr(),
+                                   partial.data(),
                                    m_n * m_n,
-                                   m_B.memptr(),
+                                   m_B.data(),
                                    std::plus<double>());
 
             partial = m_C;
-            m_C = arma::zeros<arma::mat>(m_n, m_n);
+            m_C = Eigen::MatrixXd::Zero(m_n, m_n);
 
             boost::mpi::all_reduce(m_comm,
-                                   partial.memptr(),
+                                   partial.data(),
                                    m_n * m_n,
-                                   m_B.memptr(),
+                                   m_B.data(),
                                    std::plus<double>());
 
             for (std::size_t mi = 0; mi < m_n; ++mi)
@@ -256,9 +259,9 @@ namespace niedoida {
                     m_C(mi, ni) = std::sqrt(std::abs(m_C(mi, ni)));
                 }
 
-            m_D1 = arma::zeros<arma::mat>(m_n, m_n);
-            m_D2 = arma::zeros<arma::mat>(m_n, m_n);
-            m_D = arma::zeros<arma::mat>(m_n, m_n);
+            m_D1 = Eigen::MatrixXd::Zero(m_n, m_n);
+            m_D2 = Eigen::MatrixXd::Zero(m_n, m_n);
+            m_D = Eigen::MatrixXd::Zero(m_n, m_n);
 
             for (std::size_t mi = 0; mi < m_n; ++mi) {
                 for (std::size_t ni = 0; ni < m_n; ++ni) {
@@ -270,10 +273,10 @@ namespace niedoida {
                 }
             }
 
-            m_A_sh.resize(m_no_shells, m_no_shells);
-            m_B_sh.resize(m_no_shells, m_no_shells);
-            m_C_sh.resize(m_no_shells, m_no_shells);
-            m_D_sh.resize(m_no_shells, m_no_shells);
+            la::resize(m_A_sh, m_no_shells, m_no_shells);
+            la::resize(m_B_sh, m_no_shells, m_no_shells);
+            la::resize(m_C_sh, m_no_shells, m_no_shells);
+            la::resize(m_D_sh, m_no_shells, m_no_shells);
 
             for (std::size_t i = 0; i < m_no_shells; ++i) {
                 const unsigned pf = m_first_contraction_in_shell[i];
@@ -310,8 +313,8 @@ namespace niedoida {
 
         void LT_AO_MP2_SchwartzPrescreening::handle_request(
             const niedoida::core::Request& r,
-            const arma::mat& X,
-            const arma::mat& Y)
+            const Eigen::MatrixXd& X,
+            const Eigen::MatrixXd& Y)
         {
             double* result = r.results;
 

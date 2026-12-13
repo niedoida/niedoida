@@ -5,7 +5,7 @@
 #include "misc_kit/dispatcher.hpp"
 
 #include <optional>
-#include <armadillo>
+#include <Eigen/Dense>
 
 
 #include "io_kit/log.hpp"
@@ -97,7 +97,7 @@ namespace niedoida {
 
             m_timer.stop();
 
-            arma::vec t(m_comm.size(), arma::fill::zeros);
+            Eigen::VectorXd t = Eigen::VectorXd::Zero(m_comm.size());
             double* p = &(t(0));
 
             if (m_comm.rank() == 0) {
@@ -119,7 +119,7 @@ namespace niedoida {
             boost::mpi::reduce(m_comm,
                                m_stats.get(),
                                m_comm.size(),
-                               t.memptr(),
+                               t.data(),
                                std::plus<double>(),
                                0);
 
@@ -302,7 +302,7 @@ namespace niedoida {
                     } else {
                         // there's another task to be done - send it to the
                         // slave which just finished the previous task
-                        const Dispatcher::Range& range = *_get_task(sender);
+                        const Dispatcher::Range range = *_get_task(sender);
                         const unsigned long buf[2] = {range.first,
                                                       range.second};
 

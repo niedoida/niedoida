@@ -16,17 +16,17 @@ namespace niedoida {
         {
         }
 
-        arma::mat CPHF_Hessian::calculate_CPHF_Hessian_given_DDE(
-            const std::vector<std::pair<arma::mat, arma::mat>>&
+        Eigen::MatrixXd CPHF_Hessian::calculate_CPHF_Hessian_given_DDE(
+            const std::vector<std::pair<Eigen::MatrixXd, Eigen::MatrixXd>>&
                 collectionOf_DDE_over_DxDkappa)
         {
             const unsigned Nperturbations =
                 collectionOf_DDE_over_DxDkappa.size();
-            arma::mat hessian(Nperturbations, Nperturbations);
+            Eigen::MatrixXd hessian = Eigen::MatrixXd::Zero(Nperturbations, Nperturbations);
             if (cphf_linearResponse.is_restricted()) {
-                std::vector<arma::mat> Dkappa_over_Dx(Nperturbations);
+                std::vector<Eigen::MatrixXd> Dkappa_over_Dx(Nperturbations);
                 for (unsigned pert = 0; pert < Nperturbations; pert++) {
-                    std::pair<arma::mat, arma::mat> DDE_over_DxDkappa =
+                    std::pair<Eigen::MatrixXd, Eigen::MatrixXd> DDE_over_DxDkappa =
                         collectionOf_DDE_over_DxDkappa[pert];
                     cphf_linearResponse.solveCPHFequations_given_DDE(
                         DDE_over_DxDkappa.first, DDE_over_DxDkappa.second);
@@ -37,15 +37,15 @@ namespace niedoida {
                     for (unsigned pertB = 0; pertB < Nperturbations; pertB++)
                         hessian(pertA, pertB) =
                             2 *
-                            arma::trace(collectionOf_DDE_over_DxDkappa[pertA]
-                                            .first.t() *
-                                        Dkappa_over_Dx[pertB]);
+                            (collectionOf_DDE_over_DxDkappa[pertA]
+                                            .first.transpose() *
+                                        Dkappa_over_Dx[pertB]).trace();
                 return hessian;
             } else {
-                std::vector<std::pair<arma::mat, arma::mat>> Dkappa_over_Dx_uhf(
+                std::vector<std::pair<Eigen::MatrixXd, Eigen::MatrixXd>> Dkappa_over_Dx_uhf(
                     Nperturbations);
                 for (unsigned pert = 0; pert < Nperturbations; pert++) {
-                    std::pair<arma::mat, arma::mat> DDE_over_DxDkappa =
+                    std::pair<Eigen::MatrixXd, Eigen::MatrixXd> DDE_over_DxDkappa =
                         collectionOf_DDE_over_DxDkappa[pert];
                     cphf_linearResponse.solveCPHFequations_given_DDE(
                         DDE_over_DxDkappa.first, DDE_over_DxDkappa.second);
@@ -56,24 +56,22 @@ namespace niedoida {
                 }
                 for (unsigned pertA = 0; pertA < Nperturbations; pertA++)
                     for (unsigned pertB = 0; pertB < Nperturbations; pertB++) {
-                        hessian(pertA, pertB) = arma::trace(
-                            collectionOf_DDE_over_DxDkappa[pertA].first.t() *
-                            Dkappa_over_Dx_uhf[pertB].first);
-                        hessian(pertA, pertB) += arma::trace(
-                            collectionOf_DDE_over_DxDkappa[pertA].second.t() *
-                            Dkappa_over_Dx_uhf[pertB].second);
+                        hessian(pertA, pertB) = (collectionOf_DDE_over_DxDkappa[pertA].first.transpose() *
+                            Dkappa_over_Dx_uhf[pertB].first).trace();
+                        hessian(pertA, pertB) += (collectionOf_DDE_over_DxDkappa[pertA].second.transpose() *
+                            Dkappa_over_Dx_uhf[pertB].second).trace();
                     }
                 return hessian;
             }
         }
 
-        std::vector<arma::mat> CPHF_Hessian::get_U()
+        std::vector<Eigen::MatrixXd> CPHF_Hessian::get_U()
         {
             return calculated_U_matrices;
         }
 
         void CPHF_Hessian::calc_u_matrices(
-            const std::vector<std::pair<arma::mat, arma::mat>>&
+            const std::vector<std::pair<Eigen::MatrixXd, Eigen::MatrixXd>>&
                 collectionOf_DDE_over_DxDkappa)
         {
             const unsigned Nperturbations =
@@ -81,7 +79,7 @@ namespace niedoida {
             if (cphf_linearResponse.is_restricted()) {
                 calculated_U_matrices.resize(Nperturbations);
                 for (unsigned pert = 0; pert < Nperturbations; pert++) {
-                    std::pair<arma::mat, arma::mat> DDE_over_DxDkappa =
+                    std::pair<Eigen::MatrixXd, Eigen::MatrixXd> DDE_over_DxDkappa =
                         collectionOf_DDE_over_DxDkappa[pert];
                     cphf_linearResponse.solveCPHFequations_given_DDE(
                         DDE_over_DxDkappa.first, DDE_over_DxDkappa.second);

@@ -5,19 +5,19 @@
 #ifndef NIEDOIDA_SCF_KIT_SCF_UTILS_HPP
 #define NIEDOIDA_SCF_KIT_SCF_UTILS_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 #include "core_kit/atom.hpp"
 
 namespace niedoida {
     namespace scf {
-        arma::mat density_matrix(const arma::mat& C, unsigned no_occ);
-        arma::mat hole_density_matrix(const arma::mat& C, unsigned no_occ);
-        arma::mat density_matrix(const arma::mat& C, const arma::vec& occ);
+        Eigen::MatrixXd density_matrix(const Eigen::MatrixXd& C, unsigned no_occ);
+        Eigen::MatrixXd hole_density_matrix(const Eigen::MatrixXd& C, unsigned no_occ);
+        Eigen::MatrixXd density_matrix(const Eigen::MatrixXd& C, const Eigen::VectorXd& occ);
         
-        void shift_fock_matrix(arma::mat& F, 
-                               const arma::mat& S,
-                               const arma::mat& C, 
+        void shift_fock_matrix(Eigen::MatrixXd& F,
+                               const Eigen::MatrixXd& S,
+                               const Eigen::MatrixXd& C,
                                double shift_1,
                                unsigned no_electrons_alpha);
         

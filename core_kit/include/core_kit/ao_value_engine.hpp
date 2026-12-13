@@ -7,7 +7,7 @@
 
 #include <vector>
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 namespace niedoida {
     namespace core {
@@ -16,7 +16,7 @@ namespace niedoida {
             virtual ~AOValueEngine() = default;
 
             virtual void calc(
-                const arma::vec::fixed<3>& coords, 
+                const Eigen::Vector3d& coords,
                 const std::vector<std::size_t>& significant_shells, 
                 double* const values, 
                 double* const derivs = 0,

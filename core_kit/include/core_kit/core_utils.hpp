@@ -9,7 +9,7 @@
 #include <vector>
 #include <string>
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 #include "ao_value_engine.hpp"
 #include "basis_set.hpp"
@@ -28,8 +28,8 @@ namespace niedoida {
 
         std::vector<std::size_t> no_contractions_in_atom(const BasisSet&);
         std::vector<std::size_t> first_contraction_in_atom(const BasisSet&);
-        arma::mat canonical_purification(const arma::mat& P, 
-                                         const arma::mat& S,
+        Eigen::MatrixXd canonical_purification(const Eigen::MatrixXd& P,
+                                         const Eigen::MatrixXd& S,
                                          double eps = 1e-10, unsigned n = 50);
 
     }

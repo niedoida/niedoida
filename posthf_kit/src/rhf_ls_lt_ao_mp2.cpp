@@ -21,6 +21,9 @@
 
 #include <ext/numeric>
 #include <stdexcept>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -114,8 +117,8 @@ namespace niedoida {
             std::shared_ptr<const niedoida::core::System> system,
             std::unique_ptr<niedoida::core::TwoElectronIntegralEngine>
                 two_e_int_eng,
-            const arma::vec& e,
-            const arma::mat& C,
+            const Eigen::VectorXd& e,
+            const Eigen::MatrixXd& C,
             unsigned long memory_pool,
             unsigned no_frozen,
             unsigned no_deleted,
@@ -164,7 +167,7 @@ namespace niedoida {
             {
                 niedoida::io::Log::Section section(
                     "calculating function ranges");
-                m_ranges = arma::zeros<arma::vec>(m_n);
+                m_ranges = Eigen::VectorXd::Zero(m_n);
                 calc_ranges(std::sqrt(m_range_cutoff));
             }
 
@@ -178,10 +181,10 @@ namespace niedoida {
                 for (std::size_t i = 0; i < m_n; ++i)
                     for (std::size_t j = 0; j <= i; ++j)
                         m_pair_significant[i][j] = true;
-                m_pair_ranges = arma::zeros<arma::mat>(m_n, m_n);
+                m_pair_ranges = Eigen::MatrixXd::Zero(m_n, m_n);
                 calc_pair_centers_ranges();
                 m_M.resize(boost::extents[m_n][m_n][3]);
-                m_pair_max_values = arma::zeros<arma::mat>(m_n, m_n);
+                m_pair_max_values = Eigen::MatrixXd::Zero(m_n, m_n);
                 memset(m_M.origin(), 0, m_n * m_n * 3 * sizeof(double));
                 calc_pair_multipoles();
                 calc_pair_ranges_2();
@@ -195,7 +198,7 @@ namespace niedoida {
                        0,
                        m_no_shells * m_no_shells * 3 * sizeof(double));
                 m_sh_pair_ranges =
-                    arma::zeros<arma::mat>(m_no_shells, m_no_shells);
+                    Eigen::MatrixXd::Zero(m_no_shells, m_no_shells);
                 calc_sh_pair_significant();
                 calc_sh_pair_centers_ranges_multipoles();
             }
@@ -216,7 +219,7 @@ namespace niedoida {
                     m_X = X_density_matrix(C, no_occ, m_no_frozen, m_ef, t);
                     m_Y = Y_density_matrix(C, no_occ, m_no_deleted, m_ef, t);
 
-                    m_max_Y_sh.resize(m_no_shells);
+                    la::resize(m_max_Y_sh, m_no_shells);
 
                     for (std::size_t i = 0; i < m_no_shells; ++i) {
                         const unsigned pf = m_first_contraction_in_shell[i];
@@ -243,8 +246,8 @@ namespace niedoida {
                     niedoida::io::Log::Section section(
                         "calculating centers, ranges and multipoles for down "
                         "transformed");
-                    m_d_pair_ranges = arma::zeros<arma::mat>(m_n, m_n);
-                    m_d_pair_significant.set_size(m_n, m_n);
+                    m_d_pair_ranges = Eigen::MatrixXd::Zero(m_n, m_n);
+                    m_d_pair_significant.resize(m_n, m_n);
                     m_d_pair_significant.fill(false);
                     for (std::size_t i = 0; i < m_n; ++i)
                         for (std::size_t j = 0; j < m_n; ++j)
@@ -258,8 +261,8 @@ namespace niedoida {
                     niedoida::io::Log::Section section(
                         "calculating centers, ranges and multipoles for up "
                         "transformed");
-                    m_u_pair_ranges = arma::zeros<arma::mat>(m_n, m_n);
-                    m_u_pair_significant.set_size(m_n, m_n);
+                    m_u_pair_ranges = Eigen::MatrixXd::Zero(m_n, m_n);
+                    m_u_pair_significant.resize(m_n, m_n);
                     m_u_pair_significant.fill(false);
                     for (std::size_t i = 0; i < m_n; ++i)
                         for (std::size_t j = 0; j < m_n; ++j)
@@ -273,8 +276,8 @@ namespace niedoida {
                     niedoida::io::Log::Section section(
                         "calculating centers, ranges and multipoles for "
                         "transformed");
-                    m_t_pair_ranges = arma::zeros<arma::mat>(m_n, m_n);
-                    m_t_pair_significant.set_size(m_n, m_n);
+                    m_t_pair_ranges = Eigen::MatrixXd::Zero(m_n, m_n);
+                    m_t_pair_significant.resize(m_n, m_n);
                     m_t_pair_significant.fill(false);
                     for (std::size_t i = 0; i < m_n; ++i)
                         for (std::size_t j = 0; j < m_n; ++j)
@@ -693,13 +696,10 @@ namespace niedoida {
                                             [SI.primitive_exps.size()]
                                             [SJ.primitive_exps.size()]);
 
-                    arma::mat RP[3] = {
-                        arma::zeros<arma::mat>(SI.primitive_exps.size(),
-                                               SJ.primitive_exps.size()),
-                        arma::zeros<arma::mat>(SI.primitive_exps.size(),
-                                               SJ.primitive_exps.size()),
-                        arma::zeros<arma::mat>(SI.primitive_exps.size(),
-                                               SJ.primitive_exps.size())};
+                    Eigen::MatrixXd RP[3] = {
+                        Eigen::MatrixXd::Zero(SI.primitive_exps.size(), SJ.primitive_exps.size()),
+                        Eigen::MatrixXd::Zero(SI.primitive_exps.size(), SJ.primitive_exps.size()),
+                        Eigen::MatrixXd::Zero(SI.primitive_exps.size(), SJ.primitive_exps.size())};
 
                     for (std::size_t LI = SI.l_min; LI <= SI.l_max; ++LI)
                         for (std::size_t MI = 0; MI < 2 * LI + 1; ++MI)
@@ -1177,12 +1177,12 @@ namespace niedoida {
             const double* pm0 = m_M.origin();
             const double* pmt0 = m_M_t.origin();
 
-            arma::mat AD2(ie - ib, m_n);
+            Eigen::MatrixXd AD2 = Eigen::MatrixXd::Zero(ie - ib, m_n);
             for (std::size_t i = ib; i < ie; ++i)
                 for (std::size_t j = 0; j < m_n; ++j)
                     AD2(i - ib, j) = 2 * m_A(i, j) * m_D(i, j);
 
-            arma::vec maxAD2(ie - ib);
+            Eigen::VectorXd maxAD2 = Eigen::VectorXd::Zero(ie - ib);
             for (std::size_t i = ib; i < ie; ++i)
                 maxAD2(i - ib) = 2 * m_max_A_row(i) * m_max_D_row(i);
 
@@ -1397,7 +1397,7 @@ namespace niedoida {
                 max_Y[i] = Y_max;
             }
 
-            arma::mat BC2(ie - ib, m_n);
+            Eigen::MatrixXd BC2 = Eigen::MatrixXd::Zero(ie - ib, m_n);
             for (std::size_t i = ib; i < ie; ++i)
                 for (std::size_t j = 0; j < m_n; ++j)
                     BC2(i - ib, j) = 2 * m_B(i, j) * m_C(i, j);
@@ -1729,12 +1729,12 @@ namespace niedoida {
             const double* pm0 = m_M.origin();
             const double* pmt0 = m_M_t.origin();
 
-            arma::mat AD2(ie - ib, m_n);
+            Eigen::MatrixXd AD2 = Eigen::MatrixXd::Zero(ie - ib, m_n);
             for (std::size_t i = ib; i < ie; ++i)
                 for (std::size_t j = 0; j < m_n; ++j)
                     AD2(i - ib, j) = 2 * m_A(i, j) * m_D(i, j);
 
-            arma::vec maxAD2(ie - ib);
+            Eigen::VectorXd maxAD2 = Eigen::VectorXd::Zero(ie - ib);
             for (std::size_t i = ib; i < ie; ++i)
                 maxAD2(i - ib) = 2 * m_max_A_row(i) * m_max_D_row(i);
 
@@ -2751,8 +2751,8 @@ namespace niedoida {
                                                    const std::size_t ie)
         {
 
-            m_X_local.resize(m_n);
-            m_X_local_sh.resize(m_no_shells);
+            la::resize(m_X_local, m_n);
+            la::resize(m_X_local_sh, m_no_shells);
 
             for (std::size_t ii = 0; ii < m_n; ++ii) {
                 double max = 0;
@@ -2772,8 +2772,8 @@ namespace niedoida {
                 m_X_local_sh(j) = max;
             }
 
-            m_D_local.resize(m_n, m_n);
-            m_D_sh_local.resize(m_no_shells, m_no_shells);
+            la::resize(m_D_local, m_n, m_n);
+            la::resize(m_D_sh_local, m_no_shells, m_no_shells);
 
             for (std::size_t mi = 0; mi < m_n; ++mi)
                 for (std::size_t ni = 0; ni < m_n; ++ni) {
@@ -2799,7 +2799,7 @@ namespace niedoida {
             }
 
             m_max_C_local = 0;
-            m_max_C_col_local = arma::zeros<arma::vec>(m_n);
+            m_max_C_col_local = Eigen::VectorXd::Zero(m_n);
 
             for (std::size_t mi = 0; mi < m_n; ++mi) {
                 double max = 0;
@@ -2813,7 +2813,7 @@ namespace niedoida {
             }
 
             m_max_B_local = 0;
-            m_max_B_col_local = arma::zeros<arma::vec>(m_n);
+            m_max_B_col_local = Eigen::VectorXd::Zero(m_n);
 
             for (std::size_t mi = 0; mi < m_n; ++mi) {
                 double max = 0;
@@ -2827,7 +2827,7 @@ namespace niedoida {
             }
 
             m_max_A_local = 0;
-            m_max_A_row_local = arma::zeros<arma::vec>(m_n);
+            m_max_A_row_local = Eigen::VectorXd::Zero(m_n);
 
             for (std::size_t mi = 0; mi < m_n; ++mi) {
                 double max = 0;
@@ -2840,7 +2840,7 @@ namespace niedoida {
                     m_max_A_local = max;
             }
 
-            m_max_D_col_local = arma::zeros<arma::vec>(m_n);
+            m_max_D_col_local = Eigen::VectorXd::Zero(m_n);
 
             for (std::size_t mi = 0; mi < m_n; ++mi) {
                 double max = 0;

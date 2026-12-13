@@ -96,7 +96,7 @@ namespace niedoida {
 
             m_timer.stop();
 
-            arma::vec t(m_comm.size(), arma::fill::zeros);
+            Eigen::VectorXd t = Eigen::VectorXd::Zero(m_comm.size());
             double* p = &(t(0));
 
             if (m_comm.rank() == 0) {
@@ -118,7 +118,7 @@ namespace niedoida {
             boost::mpi::reduce(m_comm,
                                m_stats.get(),
                                m_comm.size(),
-                               t.memptr(),
+                               t.data(),
                                std::plus<double>(),
                                0);
 

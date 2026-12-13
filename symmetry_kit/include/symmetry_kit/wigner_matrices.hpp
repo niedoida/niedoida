@@ -5,13 +5,13 @@
 #ifndef NIEDOIDA_SYMMETRY_KIT_WIGNER_MATRICES
 #define NIEDOIDA_SYMMETRY_KIT_WIGNER_MATRICES
 
-#include <armadillo>
+#include <Eigen/Dense>
 #include <vector>
 
 namespace niedoida {
     namespace symmetry {
-        std::vector<arma::mat> wigner_matrices(unsigned max_l,
-                                               const arma::mat& R);
+        std::vector<Eigen::MatrixXd> wigner_matrices(unsigned max_l,
+                                               const Eigen::MatrixXd& R);
     }
 }
 

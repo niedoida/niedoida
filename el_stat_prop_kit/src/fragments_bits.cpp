@@ -4,6 +4,9 @@
 
 #include<stdexcept>
 #include<el_stat_prop_kit/fragments_bits.hpp>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace el_stat_prop {
 
@@ -28,31 +31,31 @@ namespace el_stat_prop {
     m_tag(tag) {
     }
 
-    arma::mat MullikenBit::trim_electron_operator(const arma::mat& one_electron_operator) const {
+    Eigen::MatrixXd MullikenBit::trim_electron_operator(const Eigen::MatrixXd& one_electron_operator) const {
         // acquisition necessary data:
-        const arma::span atomic_spans = m_system.atomic_basis_span(m_tag.m_atom);
+        const la::Span atomic_spans = m_system.atomic_basis_span(m_tag.m_atom);
         const unsigned n_basis = m_system.n_basis();
         // formal argument validity check:
-        if (one_electron_operator.n_rows != n_basis || one_electron_operator.n_cols != n_basis) {
+        if (one_electron_operator.rows() != n_basis || one_electron_operator.cols() != n_basis) {
             std::string message = "The one_electron_operator formal argument has wrong shape.";
             throw std::invalid_argument(message);
         }
         // calculations: 
-        arma::mat result(n_basis, n_basis, arma::fill::zeros);
-        result.submat(arma::span::all, atomic_spans) = one_electron_operator.submat(arma::span::all, atomic_spans);
-        return ( result + result.t()) / 2.0;
+        Eigen::MatrixXd result = Eigen::MatrixXd::Zero(n_basis, n_basis);
+        result(Eigen::all, atomic_spans) = one_electron_operator(Eigen::all, atomic_spans);
+        return ( result + result.transpose()) / 2.0;
     }
 
-    arma::vec MullikenBit::trim_nuclei_contraction_coeffs(const arma::vec& nuclei_contraction_coeffs) const {
+    Eigen::VectorXd MullikenBit::trim_nuclei_contraction_coeffs(const Eigen::VectorXd& nuclei_contraction_coeffs) const {
         // acquisition necessary data:
         const unsigned n_atom = m_system.n_atoms();
         // formal argument validity check:
-        if (nuclei_contraction_coeffs.n_rows != n_atom) {
+        if (nuclei_contraction_coeffs.rows() != n_atom) {
             std::string message = "The nuclei_contraction_coeffs formal argument has wrong shape.";
             throw std::invalid_argument(message);
         }
         // calculations: 
-        arma::vec result(n_atom, arma::fill::zeros);
+        Eigen::VectorXd result = Eigen::VectorXd::Zero(n_atom);
         result(m_tag.m_atom) = nuclei_contraction_coeffs(m_tag.m_atom);
         return result;
     }
@@ -66,33 +69,33 @@ namespace el_stat_prop {
     m_tag(tag) {
     }
 
-    arma::mat LowdinBit::trim_electron_operator(const arma::mat& one_electron_operator) const {
+    Eigen::MatrixXd LowdinBit::trim_electron_operator(const Eigen::MatrixXd& one_electron_operator) const {
         // acquisition necessary data:
-        const arma::span atomic_spans = m_system.atomic_basis_span(m_tag.m_atom);
+        const la::Span atomic_spans = m_system.atomic_basis_span(m_tag.m_atom);
         const unsigned n_basis = m_system.n_basis();
         // formal argument validity check:
-        if (one_electron_operator.n_rows != n_basis || one_electron_operator.n_cols != n_basis) {
+        if (one_electron_operator.rows() != n_basis || one_electron_operator.cols() != n_basis) {
             std::string message = "The one_electron_operator formal argument has wrong shape.";
             throw std::invalid_argument(message);
         }
         // calculations:
-        const arma::mat tmp =
-                m_system.sqrt_overlap_matrix()(arma::span::all, atomic_spans) *
-                m_system.inv_sqrt_overlap_matrix()(atomic_spans, arma::span::all);
-        arma::mat result = tmp * one_electron_operator;
-        return (result + result.t()) / 2.0;
+        const Eigen::MatrixXd tmp =
+                m_system.sqrt_overlap_matrix()(Eigen::all, atomic_spans) *
+                m_system.inv_sqrt_overlap_matrix()(atomic_spans, Eigen::all);
+        Eigen::MatrixXd result = tmp * one_electron_operator;
+        return (result + result.transpose()) / 2.0;
     }
 
-    arma::vec LowdinBit::trim_nuclei_contraction_coeffs(const arma::vec& nuclei_contraction_coeffs) const {
+    Eigen::VectorXd LowdinBit::trim_nuclei_contraction_coeffs(const Eigen::VectorXd& nuclei_contraction_coeffs) const {
         // acquisition necessary data:
         const unsigned n_atom = m_system.n_atoms();
         // formal argument validity check:
-        if (nuclei_contraction_coeffs.n_rows != n_atom) {
+        if (nuclei_contraction_coeffs.rows() != n_atom) {
             std::string message = "The nuclei_contraction_coeffs formal argument has wrong shape.";
             throw std::invalid_argument(message);
         }
         // calculations: 
-        arma::vec result(n_atom, arma::fill::zeros);
+        Eigen::VectorXd result = Eigen::VectorXd::Zero(n_atom);
         result(m_tag.m_atom) = nuclei_contraction_coeffs(m_tag.m_atom);
         return result;
     }

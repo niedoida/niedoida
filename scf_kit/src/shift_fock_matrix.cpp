@@ -8,26 +8,26 @@
 
 namespace niedoida {
     namespace scf {
-        void shift_fock_matrix(arma::mat& F,
-                               const arma::mat& S,
-                               const arma::mat& C,
+        void shift_fock_matrix(Eigen::MatrixXd& F,
+                               const Eigen::MatrixXd& S,
+                               const Eigen::MatrixXd& C,
                                double shift,
                                unsigned no_electrons)
         {
-            const std::size_t n = F.n_rows;
+            const std::size_t n = F.rows();
 
-            assert(F.n_cols == n);
-            assert(S.n_rows == n);
-            assert(S.n_cols == n);
+            assert(F.cols() == n);
+            assert(S.rows() == n);
+            assert(S.cols() == n);
 
-            const arma::mat A = S * C;
+            const Eigen::MatrixXd A = S * C;
 
-            arma::mat B = shift * arma::eye<arma::mat>(n, n);
+            Eigen::MatrixXd B = shift * Eigen::MatrixXd::Identity(n, n);
 
             for (std::size_t i = 0; i < no_electrons; ++i)
                 B(i, i) = 0;
 
-            F += A * B * A.t();
+            F += A * B * A.transpose();
         }
     }
 }

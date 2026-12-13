@@ -6,7 +6,7 @@
 #define NIEDOIDA_POSTHF_KIT_LOCALIZATION_HPP
 
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 #include "core_kit/system.hpp"
 #include "core_kit/integral_engine.hpp"
@@ -19,7 +19,7 @@ namespace niedoida {
         public:
             virtual ~Localization() {}
 
-            virtual arma::mat localize_orbitals(const arma::mat& C) const = 0;
+            virtual Eigen::MatrixXd localize_orbitals(const Eigen::MatrixXd& C) const = 0;
         };
 
         class PipekMezeyLocalization: public Localization {
@@ -29,11 +29,11 @@ namespace niedoida {
             PipekMezeyLocalization(const std::shared_ptr<const niedoida::core::System> system,
                                    std::unique_ptr<niedoida::core::OneElectronIntegralEngine> one_e_int_eng);
 
-            arma::mat localize_orbitals(const arma::mat& C) const;
+            Eigen::MatrixXd localize_orbitals(const Eigen::MatrixXd& C) const;
 
         private:
             double localization_value();
-            arma::vec localization_gradient();
+            Eigen::VectorXd localization_gradient();
             void exponential_transformation();
         };
 
@@ -41,8 +41,8 @@ namespace niedoida {
         public:
             CholeskyLocalization(const std::shared_ptr<const niedoida::core::System> system);
 
-            arma::mat localize_orbitals(const arma::mat& C) const;
-            arma::mat localize_density_matrix(const arma::mat& P,
+            Eigen::MatrixXd localize_orbitals(const Eigen::MatrixXd& C) const;
+            Eigen::MatrixXd localize_density_matrix(const Eigen::MatrixXd& P,
                                               const bool skip_virtual = true) const;
             unsigned no_base() const;
             unsigned no_complement() const;

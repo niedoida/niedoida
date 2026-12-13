@@ -11,10 +11,10 @@
 namespace {
     using namespace std::numbers;
 
-    std::vector<arma::mat> _generators(unsigned n)
+    std::vector<Eigen::MatrixXd> _generators(unsigned n)
     {
         return {
-            {
+            Eigen::MatrixXd{
                 {std::cos(2 * pi / n), -std::sin(2 * pi / n), 0.0},
                 {std::sin(2 * pi / n),  std::cos(2 * pi / n), 0.0},
                 {0.0,                   0.0,                  1.0}
@@ -38,7 +38,7 @@ namespace niedoida {
         }
 
         CnSymmetryGroup::CnSymmetryGroup(
-            unsigned n, const std::vector<arma::mat>& super_generators) :
+            unsigned n, const std::vector<Eigen::MatrixXd>& super_generators) :
             FiniteSymmetryGroup(_merge(_generators(n), super_generators)),
             m_n(n)
         {

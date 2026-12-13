@@ -13,19 +13,19 @@ namespace niedoida {
       public:
 	OS1OneElectronIntegralGradientEngine(std::shared_ptr<const System> system);
 
-	  void overlap_gradient(std::size_t atom, arma::mat& sx, arma::mat& sy, arma::mat& sz) const;
-	  void kinetic_gradient(std::size_t atom, arma::mat& kx, arma::mat& ky, arma::mat& kz) const;
-	  void ne_gradient(std::size_t atom, arma::mat& nx, arma::mat& ny, arma::mat& nz) const;
+	  void overlap_gradient(std::size_t atom, Eigen::MatrixXd& sx, Eigen::MatrixXd& sy, Eigen::MatrixXd& sz) const;
+	  void kinetic_gradient(std::size_t atom, Eigen::MatrixXd& kx, Eigen::MatrixXd& ky, Eigen::MatrixXd& kz) const;
+	  void ne_gradient(std::size_t atom, Eigen::MatrixXd& nx, Eigen::MatrixXd& ny, Eigen::MatrixXd& nz) const;
 
 
      private:
-	 void clear_matrices(arma::mat& sx, arma::mat& sy, arma::mat& sz) const;
+	 void clear_matrices(Eigen::MatrixXd& sx, Eigen::MatrixXd& sy, Eigen::MatrixXd& sz) const;
 
 	 std::size_t _no_atoms;
-	 arma::mat _xAB;
-	 arma::mat _yAB;
-	 arma::mat _zAB;
-	 arma::mat _r;
+	 Eigen::MatrixXd _xAB;
+	 Eigen::MatrixXd _yAB;
+	 Eigen::MatrixXd _zAB;
+	 Eigen::MatrixXd _r;
 
 	 std::size_t _no_contractions;
 	 std::vector<std::size_t> _first_contraction_on_atom;
@@ -34,8 +34,8 @@ namespace niedoida {
 
 	 struct Shell {
 	     std::vector<unsigned> l;
-	     arma::vec exps;
-	     arma::mat coeffs;
+	     Eigen::VectorXd exps;
+	     Eigen::MatrixXd coeffs;
 	 };
 
 	 std::vector<std::size_t> _first_shell_on_atom;
@@ -47,19 +47,19 @@ namespace niedoida {
      public:
        OS1OneElectronIntegralGradientEngineHerm(std::shared_ptr<const System> system);
 
-	 void overlap_gradient(std::size_t atom, arma::mat& sx, arma::mat& sy, arma::mat& sz) const;
-	 void kinetic_gradient(std::size_t atom, arma::mat& kx, arma::mat& ky, arma::mat& kz) const;
-	 void ne_gradient(std::size_t atom, arma::mat& nx, arma::mat& ny, arma::mat& nz) const;
+	 void overlap_gradient(std::size_t atom, Eigen::MatrixXd& sx, Eigen::MatrixXd& sy, Eigen::MatrixXd& sz) const;
+	 void kinetic_gradient(std::size_t atom, Eigen::MatrixXd& kx, Eigen::MatrixXd& ky, Eigen::MatrixXd& kz) const;
+	 void ne_gradient(std::size_t atom, Eigen::MatrixXd& nx, Eigen::MatrixXd& ny, Eigen::MatrixXd& nz) const;
 
 
      private:
-	 void clear_matrices(arma::mat& sx, arma::mat& sy, arma::mat& sz) const;
+	 void clear_matrices(Eigen::MatrixXd& sx, Eigen::MatrixXd& sy, Eigen::MatrixXd& sz) const;
 
 	 std::size_t _no_atoms;
-	 arma::mat _xAB;
-	 arma::mat _yAB;
-	 arma::mat _zAB;
-	 arma::mat _r;
+	 Eigen::MatrixXd _xAB;
+	 Eigen::MatrixXd _yAB;
+	 Eigen::MatrixXd _zAB;
+	 Eigen::MatrixXd _r;
 
 	 std::size_t _no_contractions;
 	 std::vector<std::size_t> _first_contraction_on_atom;
@@ -68,8 +68,8 @@ namespace niedoida {
 
 	 struct Shell {
 	     std::vector<unsigned> l;
-	     arma::vec exps;
-	     arma::mat coeffs;
+	     Eigen::VectorXd exps;
+	     Eigen::MatrixXd coeffs;
 	 };
 
 	 std::vector<std::size_t> _first_shell_on_atom;
@@ -87,14 +87,14 @@ namespace niedoida {
      private:    
 	 void calc_subshell(std::size_t atom, std::size_t I, std::size_t J, std::size_t K, std::size_t L, double* const gx, double* const gy, double* const gz);
 
-	 arma::mat _r;
+	 Eigen::MatrixXd _r;
 
 	 std::vector<std::size_t> _first_contraction_on_atom;
 
 	 struct Subshell {
 	     unsigned int l;
-	     arma::vec exps;
-	     arma::vec coeffs;
+	     Eigen::VectorXd exps;
+	     Eigen::VectorXd coeffs;
 	 };
 
 	 std::vector<std::size_t> _first_subshell_on_atom;

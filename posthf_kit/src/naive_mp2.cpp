@@ -19,16 +19,16 @@ namespace niedoida {
             std::unique_ptr<niedoida::core::TwoElectronIntegralEngine>
                 two_e_int_eng,
             const std::vector<double>& e,
-            const arma::mat& C) :
+            const Eigen::MatrixXd& C) :
             BasisSetInfo(system->basis_set),
             m_C(C),
             m_e(e),
             m_no_elect_alpha(system->no_electrons(niedoida::core::SPIN_ALPHA)),
             m_no_elect_beta(system->no_electrons(niedoida::core::SPIN_BETA)),
-            m_n(m_C.n_rows),
+            m_n(m_C.rows()),
             m_2ei(std::move(two_e_int_eng))
         {
-            assert(m_C.n_rows == m_C.n_cols);
+            assert(m_C.rows() == m_C.cols());
 
             // Compute default occupations
             // FIXME -- occupations should be given
@@ -55,7 +55,7 @@ namespace niedoida {
             // in one vector, which should be replaced with segmented
             // transformation.
             try {
-                m_gmo = arma::zeros<arma::vec>(no_occ * (no_occ + 1) * no_virt *
+                m_gmo = Eigen::VectorXd::Zero(no_occ * (no_occ + 1) * no_virt *
                                                no_virt / 2);
             } catch (const std::bad_alloc&) {
                 throw std::runtime_error("Not enough memory to make in-memory "
@@ -69,7 +69,7 @@ namespace niedoida {
             compute_energy_correction();
 
             // clear unused memory
-            m_gmo.clear();
+            m_gmo.resize(0);
         }
 
         void NaiveMP2::integral_transform()
@@ -146,7 +146,7 @@ namespace niedoida {
                             if (std::fabs(g) < 1e-10)
                                 continue; // FIXME
 
-                            arma::vec::iterator gmo = m_gmo.begin();
+                            Eigen::VectorXd::iterator gmo = m_gmo.begin();
                             // iterate over all MO-quartets <ij|ab>
                             // where:
                             // i, j are occupied (at least in one spin symmetry)
@@ -248,7 +248,7 @@ namespace niedoida {
 
         void NaiveMP2::compute_energy_correction()
         {
-            arma::vec::iterator gmo = m_gmo.begin();
+            Eigen::VectorXd::iterator gmo = m_gmo.begin();
             m_energy = 0;
             // iterate over all MO-quartets <ij|ab>
             for (unsigned i = 0; i < m_n; ++i) {
@@ -345,10 +345,10 @@ namespace niedoida {
             const std::shared_ptr<const niedoida::core::System> system,
             std::unique_ptr<niedoida::core::TwoElectronIntegralEngine>
                 two_e_int_eng,
-            const arma::vec& e_alpha,
-            const arma::vec& e_beta,
-            const arma::mat& C_alpha,
-            const arma::mat& C_beta) :
+            const Eigen::VectorXd& e_alpha,
+            const Eigen::VectorXd& e_beta,
+            const Eigen::MatrixXd& C_alpha,
+            const Eigen::MatrixXd& C_beta) :
             BasisSetInfo(system->basis_set),
             m_C_alpha(C_alpha),
             m_C_beta(C_beta),
@@ -356,11 +356,11 @@ namespace niedoida {
             m_e_beta(e_beta),
             m_no_elect_alpha(system->no_electrons(niedoida::core::SPIN_ALPHA)),
             m_no_elect_beta(system->no_electrons(niedoida::core::SPIN_BETA)),
-            m_n(m_C_alpha.n_rows),
+            m_n(m_C_alpha.rows()),
             m_2ei(std::move(two_e_int_eng))
         {
-            assert(m_C_alpha.n_rows == m_C_alpha.n_rows);
-            assert(m_C_alpha.n_rows == m_C_beta.n_rows);
+            assert(m_C_alpha.rows() == m_C_alpha.rows());
+            assert(m_C_alpha.rows() == m_C_beta.rows());
             // Compute default occupations
             // FIXME -- occupations should be given
             // to constructor as an argument
@@ -387,7 +387,7 @@ namespace niedoida {
             // transformation.
             try {
                 m_gmo =
-                    arma::zeros<arma::vec>(no_occ * no_occ * no_virt * no_virt);
+                    Eigen::VectorXd::Zero(no_occ * no_occ * no_virt * no_virt);
             } catch (std::bad_alloc&) {
                 throw std::runtime_error("Not enough memory to make in-memory "
                                          "integral transformation");
@@ -412,7 +412,7 @@ namespace niedoida {
             compute_energy_correction_ABAB();
 
             // clear unused memory
-            m_gmo.clear();
+            m_gmo.resize(0);
         }
 
         void NaiveUMP2::integral_transform_AAAA()
@@ -493,7 +493,7 @@ namespace niedoida {
                             if (std::fabs(g) < 1e-10)
                                 continue; // FIXME
 
-                            arma::vec::iterator gmo = m_gmo.begin();
+                            Eigen::VectorXd::iterator gmo = m_gmo.begin();
                             // iterate over all MO-quartets <ij|ab>
                             // where i < j && a < b
                             // (only them are needed in case <++|++>
@@ -600,7 +600,7 @@ namespace niedoida {
 
         void NaiveUMP2::compute_energy_correction_AAAA()
         {
-            arma::vec::iterator gmo = m_gmo.begin();
+            Eigen::VectorXd::iterator gmo = m_gmo.begin();
             // iterate over all MO-quartets <ij|ab>
             for (unsigned i = 0; i < m_n; ++i) {
                 if (!m_occ_alpha[i])
@@ -704,7 +704,7 @@ namespace niedoida {
                             if (std::fabs(g) < 1e-10)
                                 continue; // FIXME
 
-                            arma::vec::iterator gmo = m_gmo.begin();
+                            Eigen::VectorXd::iterator gmo = m_gmo.begin();
                             // iterate over all MO-quartets <ij|ab>
                             for (unsigned i = 0; i < m_n; ++i) {
                                 if (!m_occ_beta[i])
@@ -807,7 +807,7 @@ namespace niedoida {
 
         void NaiveUMP2::compute_energy_correction_BBBB()
         {
-            arma::vec::iterator gmo = m_gmo.begin();
+            Eigen::VectorXd::iterator gmo = m_gmo.begin();
             // iterate over all MO-quartets <ij|ab>
             for (unsigned i = 0; i < m_n; ++i) {
                 if (!m_occ_beta[i])
@@ -911,7 +911,7 @@ namespace niedoida {
                             if (std::fabs(g) < 1e-10)
                                 continue; // FIXME
 
-                            arma::vec::iterator gmo = m_gmo.begin();
+                            Eigen::VectorXd::iterator gmo = m_gmo.begin();
                             // iterate over all MO-quartets <ij|ab>
                             for (unsigned i = 0; i < m_n; ++i) {
                                 if (!m_occ_alpha[i])
@@ -1001,7 +1001,7 @@ namespace niedoida {
 
         void NaiveUMP2::compute_energy_correction_ABAB()
         {
-            arma::vec::iterator gmo = m_gmo.begin();
+            Eigen::VectorXd::iterator gmo = m_gmo.begin();
             // iterate over all MO-quartets <ij|ab>
             for (unsigned i = 0; i < m_n; ++i) {
                 if (!m_occ_alpha[i])

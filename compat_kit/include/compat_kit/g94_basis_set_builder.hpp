@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 namespace niedoida {
     namespace compat {
@@ -37,8 +37,8 @@ namespace niedoida {
             public:
                 std::string type;
                 double scaling_factor;
-                arma::vec exps;
-                arma::mat coeffs;
+                Eigen::VectorXd exps;
+                Eigen::MatrixXd coeffs;
             };    
 
             struct Representation {

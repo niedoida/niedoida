@@ -57,14 +57,14 @@ namespace niedoida {
 
                     shell.l = l;
 
-                    shell.exps.set_size(no_primitives);
+                    shell.exps.resize(no_primitives);
                     for (unsigned p = 0; p < no_primitives; ++p) {
                         std::getline(is, line);
                         boost::algorithm::trim(line);
                         shell.exps(p) = std::stod(line);
                     }
 
-                    shell.coeffs.set_size(no_contractions, no_primitives);
+                    shell.coeffs.resize(no_contractions, no_primitives);
                     for (unsigned p = 0; p < no_primitives; ++p) {
                         std::getline(is, line);
                         boost::algorithm::trim(line);
@@ -97,7 +97,7 @@ namespace niedoida {
                 rep_map_it->second;
 
             for (unsigned i = 0; i < rep.shells.size(); ++i) {
-                const std::vector<unsigned> l(rep.shells[i].coeffs.n_rows,
+                const std::vector<unsigned> l(rep.shells[i].coeffs.rows(),
                                               rep.shells[i].l);
                 abs.add_valence_shell().fill(
                     l, rep.shells[i].exps, rep.shells[i].coeffs);

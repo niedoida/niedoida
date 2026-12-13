@@ -10,9 +10,9 @@
 #if 1
 
 namespace {
-    arma::mat ucoef(unsigned l)
+    Eigen::MatrixXd ucoef(unsigned l)
     {
-        arma::mat u(2 * l + 1, 2 * l + 1, arma::fill::zeros);
+        Eigen::MatrixXd u = Eigen::MatrixXd::Zero(2 * l + 1, 2 * l + 1);
 
         for (int m = -int(l); m <= int(l); ++m) {
             for (int n = -int(l); n <= int(l); ++n) {
@@ -29,9 +29,9 @@ namespace {
         return u;
     }
 
-    arma::mat vcoef(unsigned l)
+    Eigen::MatrixXd vcoef(unsigned l)
     {
-        arma::mat v(2 * l + 1, 2 * l + 1, arma::fill::zeros);
+        Eigen::MatrixXd v = Eigen::MatrixXd::Zero(2 * l + 1, 2 * l + 1);
 
         for (int m = -int(l); m <= int(l); ++m) {
 
@@ -58,9 +58,9 @@ namespace {
         return v;
     }
 
-    arma::mat wcoef(unsigned l)
+    Eigen::MatrixXd wcoef(unsigned l)
     {
-        arma::mat w(2 * l + 1, 2 * l + 1, arma::fill::zeros);
+        Eigen::MatrixXd w = Eigen::MatrixXd::Zero(2 * l + 1, 2 * l + 1);
 
         for (int m = -int(l); m <= int(l); ++m) {
 
@@ -85,13 +85,13 @@ namespace {
         return w;
     }
 
-    arma::mat polyfunc(const arma::mat& R1, const arma::mat& Rl, int l, int i)
+    Eigen::MatrixXd polyfunc(const Eigen::MatrixXd& R1, const Eigen::MatrixXd& Rl, int l, int i)
     {
         assert(l > 1);
 
         const int X = l - 1;
 
-        arma::mat A(2 * l + 1, 2 * l + 1, arma::fill::zeros);
+        Eigen::MatrixXd A = Eigen::MatrixXd::Zero(2 * l + 1, 2 * l + 1);
 
         for (int m = -l + 1; m < l; ++m) {
             for (int n = -l; n <= l; ++n) {
@@ -110,17 +110,17 @@ namespace {
         return A;
     }
 
-    arma::mat ufunc(const arma::mat& R1, const arma::mat& Rl, unsigned l)
+    Eigen::MatrixXd ufunc(const Eigen::MatrixXd& R1, const Eigen::MatrixXd& Rl, unsigned l)
     {
         return polyfunc(R1, Rl, l, 0);
     }
 
-    arma::mat vfunc(const arma::mat& R1, const arma::mat& Rl, unsigned l)
+    Eigen::MatrixXd vfunc(const Eigen::MatrixXd& R1, const Eigen::MatrixXd& Rl, unsigned l)
     {
-        arma::mat V(2 * l + 1, 2 * l + 1, arma::fill::zeros);
+        Eigen::MatrixXd V = Eigen::MatrixXd::Zero(2 * l + 1, 2 * l + 1);
 
-        const arma::mat A = polyfunc(R1, Rl, l, 1);
-        const arma::mat B = polyfunc(R1, Rl, l, -1);
+        const Eigen::MatrixXd A = polyfunc(R1, Rl, l, 1);
+        const Eigen::MatrixXd B = polyfunc(R1, Rl, l, -1);
 
         for (int n = -int(l); n <= int(l); ++n) {
             V(l, l + n) = A(l + 1, l + n) + B(l - 1, l + n);
@@ -135,12 +135,12 @@ namespace {
         return V;
     }
 
-    arma::mat wfunc(const arma::mat& R1, const arma::mat& Rl, unsigned l)
+    Eigen::MatrixXd wfunc(const Eigen::MatrixXd& R1, const Eigen::MatrixXd& Rl, unsigned l)
     {
-        arma::mat W(2 * l + 1, 2 * l + 1, arma::fill::zeros);
+        Eigen::MatrixXd W = Eigen::MatrixXd::Zero(2 * l + 1, 2 * l + 1);
 
-        const arma::mat A = polyfunc(R1, Rl, l, 1);
-        const arma::mat B = polyfunc(R1, Rl, l, -1);
+        const Eigen::MatrixXd A = polyfunc(R1, Rl, l, 1);
+        const Eigen::MatrixXd B = polyfunc(R1, Rl, l, -1);
 
         for (int m = 1; m < int(l); ++m) {
             for (int n = -int(l); n <= int(l); ++n) {
@@ -154,34 +154,34 @@ namespace {
 
 namespace niedoida {
     namespace symmetry {
-        std::vector<arma::mat> wigner_matrices(unsigned max_l,
-                                               const arma::mat& R1)
+        std::vector<Eigen::MatrixXd> wigner_matrices(unsigned max_l,
+                                               const Eigen::MatrixXd& R1)
         {
-            std::vector<arma::mat> R;
+            std::vector<Eigen::MatrixXd> R;
 
-            arma::mat R1r = {{R1(1, 1), R1(1, 2), R1(1, 0)},
+            Eigen::MatrixXd R1r{{R1(1, 1), R1(1, 2), R1(1, 0)},
                              {R1(2, 1), R1(2, 2), R1(2, 0)},
                              {R1(0, 1), R1(0, 2), R1(0, 0)}};
 
-            const bool improper = det(R1) < 0;
+            const bool improper = R1.determinant() < 0;
             if (improper)
                 R1r = -R1r;
 
-            R.push_back(arma::eye<arma::mat>(1, 1));
+            R.push_back(Eigen::MatrixXd::Identity(1, 1));
 
             if (max_l >= 1)
                 R.push_back(R1r);
 
             for (unsigned l = 2; l <= max_l; ++l) {
-                const arma::mat u = ucoef(l);
-                const arma::mat v = vcoef(l);
-                const arma::mat w = wcoef(l);
+                const Eigen::MatrixXd u = ucoef(l);
+                const Eigen::MatrixXd v = vcoef(l);
+                const Eigen::MatrixXd w = wcoef(l);
 
-                const arma::mat U = ufunc(R1r, R.back(), l);
-                const arma::mat V = vfunc(R1r, R.back(), l);
-                const arma::mat W = wfunc(R1r, R.back(), l);
+                const Eigen::MatrixXd U = ufunc(R1r, R.back(), l);
+                const Eigen::MatrixXd V = vfunc(R1r, R.back(), l);
+                const Eigen::MatrixXd W = wfunc(R1r, R.back(), l);
 
-                R.push_back((u % U + v % V + w % W));
+                R.push_back(u.cwiseProduct(U) + v.cwiseProduct(V) + w.cwiseProduct(W));
             }
 
             if (R.size() > 1)
@@ -209,14 +209,14 @@ namespace {
 
     template <class T> class d_matrix {
         int l;
-        arma::Col<T> storage;
+        Eigen::Matrix<T, Eigen::Dynamic, 1> storage;
         // storage order:
         // (0,0) (1,-1) (1,0) (1,1) (2,-2) (2,-1) (2,0) (2,1) (2,2) ...
         // all other element are taken from symmetry relations
     public:
         d_matrix(unsigned angular) :
             l(angular),
-            storage(arma::zeros<arma::vec>((l + 1) * (l + 1)))
+            storage(Eigen::VectorXd::Zero((l + 1) * (l + 1)))
         {
         }
 
@@ -252,13 +252,13 @@ namespace {
     // (see ref. -- definition (8))
 
     class phi_func {
-        arma::vec _cos, _sin;
+        Eigen::VectorXd _cos, _sin;
 
     public:
         phi_func(double cos_a, double sin_a, unsigned l)
         {
-            _cos.set_size(std::max(l, 1u));
-            _sin.set_size(std::max(l, 1u));
+            _cos.resize(std::max(l, 1u));
+            _sin.resize(std::max(l, 1u));
             _cos(0) = cos_a;
             _sin(0) = sin_a;
             for (int m = 0; m < int(l) - 1; ++m) {
@@ -293,22 +293,22 @@ namespace niedoida {
     namespace symmetry {
 #    pragma GCC diagnostic push
 #    pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
-        std::vector<arma::mat> wigner_matrices(unsigned max_l,
-                                               const arma::mat& R1)
+        std::vector<Eigen::MatrixXd> wigner_matrices(unsigned max_l,
+                                               const Eigen::MatrixXd& R1)
         {
             //----------------------------------------------------
             // Preliminaries
             //----------------------------------------------------
             static const double SIN_TRESH = 1e-3;
 
-            arma::mat R = R1;
-            assert(R.n_cols == R.n_rows && R.n_cols == 3);
+            Eigen::MatrixXd R = R1;
+            assert(R.cols() == R.rows() && R.cols() == 3);
 
             // If we've improper R invert it (to have proper rotation)
             // and find D matrices for inverted R.
             // At the end, the generated D matrices'll be inverted
             // in such case.
-            const bool inverted = det(R) < 0;
+            const bool inverted = R.determinant() < 0;
             if (inverted)
                 R = -R;
 
@@ -420,11 +420,11 @@ namespace niedoida {
             // Obtain Wigner matrices D[l](i,j) using d[l](m,n)
             // i=m+l, j=n+l
             //--------------------------------------------------
-            std::vector<arma::mat> D; /* D[l](i,j) */
+            std::vector<Eigen::MatrixXd> D; /* D[l](i,j) */
             for (int l = 0; l <= int(max_l); ++l) {
-                D.push_back(arma::mat(2 * l + 1, 2 * l + 1));
-                for (unsigned i = 0; i < D[l].n_cols; ++i) {
-                    for (unsigned j = 0; j < D[l].n_rows; ++j) {
+                D.push_back(Eigen::MatrixXd(2 * l + 1, 2 * l + 1));
+                for (unsigned i = 0; i < D[l].cols(); ++i) {
+                    for (unsigned j = 0; j < D[l].rows(); ++j) {
                         int m = i - l, n = j - l;
                         const double d1 = d[l](std::abs(n), std::abs(m));
                         const double d2 =

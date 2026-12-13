@@ -20,7 +20,7 @@ namespace niedoida {
 
             RestrictedTD(
                 std::shared_ptr<const core::System> system,
-                const arma::vec eps,
+                const Eigen::VectorXd eps,
                 unsigned no_frozen,
                 unsigned no_deleted,
                 unsigned no_roots);
@@ -28,12 +28,12 @@ namespace niedoida {
             virtual ~RestrictedTD() {}
 
 
-            arma::vec energies(bool all = false) const;
-            arma::mat coefficients(bool all = false) const;
+            Eigen::VectorXd energies(bool all = false) const;
+            Eigen::MatrixXd coefficients(bool all = false) const;
             const unsigned& no_states_converged() const;
-            arma::mat transition_dipoles(bool all = false) const;
+            Eigen::MatrixXd transition_dipoles(bool all = false) const;
 
-            virtual arma::mat gradient(const std::vector<unsigned>&, unsigned state) = 0;
+            virtual Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned state) = 0;
             
         protected:
             unsigned m_no_frozen;
@@ -43,14 +43,14 @@ namespace niedoida {
             unsigned m_n;
             unsigned m_ig_no_frozen;
             unsigned m_ig_no_deleted;
-            arma::vec m_ig_delta_eps;
-            arma::mat m_ig_v_0;
+            Eigen::VectorXd m_ig_delta_eps;
+            Eigen::MatrixXd m_ig_v_0;
             unsigned m_small_part_occ;
             unsigned m_small_part_virt;
-            arma::vec m_energies;
-            arma::mat m_coefficients;
+            Eigen::VectorXd m_energies;
+            Eigen::MatrixXd m_coefficients;
             unsigned m_no_states_converged;
-            arma::mat m_transition_dipoles;
+            Eigen::MatrixXd m_transition_dipoles;
 
 
             class Sigma {
@@ -59,26 +59,26 @@ namespace niedoida {
 
                 Sigma(
                     std::shared_ptr<const core::System> system,
-                    const arma::mat& mo_coeffs,
-                    const arma::vec& eps,
+                    const Eigen::MatrixXd& mo_coeffs,
+                    const Eigen::VectorXd& eps,
                     std::size_t no_frozen,
                     std::size_t no_deleted,
                     RestrictedTD::Multiplicity mult,
                     double hf_exchange_contribution);
 
-                arma::vec operator()(const arma::vec& cv) const;
+                Eigen::VectorXd operator()(const Eigen::VectorXd& cv) const;
             protected:
-                virtual arma::mat calc(const arma::mat&) const = 0;
+                virtual Eigen::MatrixXd calc(const Eigen::MatrixXd&) const = 0;
 
                 std::size_t m_no_frozen;
                 std::size_t m_no_deleted;
                 std::size_t m_no_occ;
                 std::size_t m_no_virt;
-                arma::mat m_delta_eps;
-                arma::mat m_full_mo_coeffs;
-                arma::mat m_mo_coeffs;
-                arma::mat m_mo_coeffs_occ;
-                arma::mat m_mo_coeffs_virt;
+                Eigen::MatrixXd m_delta_eps;
+                Eigen::MatrixXd m_full_mo_coeffs;
+                Eigen::MatrixXd m_mo_coeffs;
+                Eigen::MatrixXd m_mo_coeffs_occ;
+                Eigen::MatrixXd m_mo_coeffs_virt;
                 RestrictedTD::Multiplicity m_mult;
                 const double m_hf_x_contrib;
             };
@@ -89,26 +89,26 @@ namespace niedoida {
 
                 MultiSigma(
                     std::shared_ptr<const core::System> system,
-                    const arma::mat& mo_coeffs,
-                    const arma::vec& eps,
+                    const Eigen::MatrixXd& mo_coeffs,
+                    const Eigen::VectorXd& eps,
                     std::size_t no_frozen,
                     std::size_t no_deleted,
                     RestrictedTD::Multiplicity mult,
                     double hf_exchange_contribution);
 
-                arma::mat operator()(const arma::mat& cv) const;
+                Eigen::MatrixXd operator()(const Eigen::MatrixXd& cv) const;
             protected:
-                virtual std::vector<arma::mat > calc(const std::vector<arma::mat >&) const = 0;
+                virtual std::vector<Eigen::MatrixXd > calc(const std::vector<Eigen::MatrixXd >&) const = 0;
 
                 std::size_t m_no_frozen;
                 std::size_t m_no_deleted;
                 std::size_t m_no_occ;
                 std::size_t m_no_virt;
-                arma::mat m_delta_eps;
-                arma::mat m_full_mo_coeffs;
-                arma::mat m_mo_coeffs;
-                arma::mat m_mo_coeffs_occ;
-                arma::mat m_mo_coeffs_virt;
+                Eigen::MatrixXd m_delta_eps;
+                Eigen::MatrixXd m_full_mo_coeffs;
+                Eigen::MatrixXd m_mo_coeffs;
+                Eigen::MatrixXd m_mo_coeffs_occ;
+                Eigen::MatrixXd m_mo_coeffs_virt;
                 RestrictedTD::Multiplicity m_mult;
                 const double m_hf_x_contrib;
             };
@@ -116,7 +116,7 @@ namespace niedoida {
         };
 
         inline
-        arma::vec RestrictedTD::energies(bool all) const
+        Eigen::VectorXd RestrictedTD::energies(bool all) const
         {
             if (all == true)
                 return m_energies;
@@ -127,21 +127,21 @@ namespace niedoida {
 
 
         inline
-        arma::mat RestrictedTD::coefficients(bool all) const
+        Eigen::MatrixXd RestrictedTD::coefficients(bool all) const
         {
             if (all == true)
                 return m_coefficients;
 
-            return m_coefficients.head_cols(m_no_states_converged);
+            return m_coefficients.leftCols(m_no_states_converged);
         }
 
         inline
-        arma::mat RestrictedTD::transition_dipoles(bool all) const
+        Eigen::MatrixXd RestrictedTD::transition_dipoles(bool all) const
         {
             if (all == true)
                 return m_transition_dipoles;
 
-            return m_transition_dipoles.head_rows(m_no_states_converged);
+            return m_transition_dipoles.topRows(m_no_states_converged);
         }
     }
 }

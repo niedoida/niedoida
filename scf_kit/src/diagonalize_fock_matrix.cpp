@@ -5,43 +5,46 @@
 #include "scf_kit/diagonalize_fock_matrix.hpp"
 
 #include <cassert>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace scf {
         void LinIndDiagonalizeFockMatrix::
-        operator()(const arma::mat& F, arma::mat& C, arma::vec& epsilons) const
+        operator()(const Eigen::MatrixXd& F, Eigen::MatrixXd& C, Eigen::VectorXd& epsilons) const
         {
-            assert(F.n_cols == F.n_rows);
+            assert(F.cols() == F.rows());
 
-            arma::mat beta;
-            arma::eig_sym(epsilons, beta, _B.t() * F * _B);
+            Eigen::MatrixXd beta;
+            la::eig_sym(epsilons, beta, _B.transpose() * F * _B);
             C = _B * beta;
         }
 
-        StdDiagonalizeFockMatrix::StdDiagonalizeFockMatrix(const arma::mat& S)
+        StdDiagonalizeFockMatrix::StdDiagonalizeFockMatrix(const Eigen::MatrixXd& S)
         {
-            arma::vec lambda;
-            arma::mat beta;
+            Eigen::VectorXd lambda;
+            Eigen::MatrixXd beta;
 
-            arma::eig_sym(lambda, beta, S);
+            la::eig_sym(lambda, beta, S);
 
             for (double& l : lambda)
                 l = 1 / std::sqrt(l);
 
-            _S_12 = beta * arma::diagmat(lambda) * beta.t();
+            _S_12 = beta * lambda.asDiagonal() * beta.transpose();
         }
 
         void StdDiagonalizeFockMatrix::
-        operator()(const arma::mat& F, arma::mat& C, arma::vec& epsilons) const
+        operator()(const Eigen::MatrixXd& F, Eigen::MatrixXd& C, Eigen::VectorXd& epsilons) const
         {
-            assert(F.n_cols == F.n_rows);
-            assert(_S_12.n_rows == F.n_rows);
-            assert(_S_12.n_cols == F.n_rows);
+            assert(F.cols() == F.rows());
+            assert(_S_12.rows() == F.rows());
+            assert(_S_12.cols() == F.rows());
 
-            const arma::mat F_ = _S_12 * F * _S_12;
+            const Eigen::MatrixXd F_ = _S_12 * F * _S_12;
 
-            arma::mat beta;
-            arma::eig_sym(epsilons, beta, F_);
+            Eigen::MatrixXd beta;
+            la::eig_sym(epsilons, beta, F_);
 
             C = _S_12 * beta;
         }

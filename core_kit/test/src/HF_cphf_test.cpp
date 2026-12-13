@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <iostream>
 #include <boost/test/unit_test.hpp>
 #include "core_kit/core_kit.hpp"
 #include "core_kit/system.hpp"
@@ -23,7 +24,7 @@ void test_HF_H2O_3_21g_cphf( ) {
     std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen = create_simple_HF_Matrix_Generator( system );
     std::unique_ptr<core::FockMatrixGenerator> FMG = fm_gen->make( system );
     const std::size_t lumo_idx = system->no_electrons( core::SPIN_ALPHA );
-    arma::mat C = {{  2.55660299e-03,  1.06011924e-01,  2.22375418e-01, -1.32890076e-01,
+    Eigen::MatrixXd C{{  2.55660299e-03,  1.06011924e-01,  2.22375418e-01, -1.32890076e-01,
 			2.94248648e-16,  5.84205852e-02, -5.32830150e-02, -9.45638305e-01,
 			9.49514175e-01, -3.77568096e-16, -2.71823350e-01,  1.73965364e-01,
 			2.73688047e-01},
@@ -75,10 +76,10 @@ void test_HF_H2O_3_21g_cphf( ) {
 		   -6.30071844e-01,  2.82905779e-17,  8.34545297e-17, -5.50985210e-16,
 			3.22249446e-17,  9.66517732e-01,  3.08626350e-16, -1.94908739e-16,
 			7.79772055e-18}} ;
-    arma::mat P = scf::density_matrix( C, lumo_idx );
-    arma::vec eps = {-20.44012614, -1.30569211, -0.65692281, -0.5321424 , -0.47829096,
+    Eigen::MatrixXd P = scf::density_matrix( C, lumo_idx );
+    Eigen::VectorXd eps{{-20.44012614, -1.30569211, -0.65692281, -0.5321424 , -0.47829096,
 	   0.2467886 ,  0.34239778,  1.16594435,  1.24943115,  1.78079349,
-	   1.8829501 ,  2.01707653,  3.08180008};
+	   1.8829501 ,  2.01707653,  3.08180008}};
 
     std::vector<unsigned> atoms;
     atoms.push_back( 0 );
@@ -86,31 +87,31 @@ void test_HF_H2O_3_21g_cphf( ) {
 	atoms.push_back( 2 );
     std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory;
     two_e_ie_factory.reset( new gto::OS1TwoElectronIntegralEngineFactory( 1e-6 ) );
-    std::vector< arma::mat> dS_x_occ_occ;
-	std::vector< arma::mat> dS_y_occ_occ;
-	std::vector< arma::mat> dS_z_occ_occ;
+    std::vector< Eigen::MatrixXd> dS_x_occ_occ;
+	std::vector< Eigen::MatrixXd> dS_y_occ_occ;
+	std::vector< Eigen::MatrixXd> dS_z_occ_occ;
 
-	std::vector< arma::mat> dFock_x_occ_occ;
-	std::vector< arma::mat> dFock_y_occ_occ;
-	std::vector< arma::mat> dFock_z_occ_occ;
+	std::vector< Eigen::MatrixXd> dFock_x_occ_occ;
+	std::vector< Eigen::MatrixXd> dFock_y_occ_occ;
+	std::vector< Eigen::MatrixXd> dFock_z_occ_occ;
 
-	std::vector< arma::mat> dS_x_occ_virt;
-	std::vector< arma::mat> dS_y_occ_virt;
-	std::vector< arma::mat> dS_z_occ_virt;
+	std::vector< Eigen::MatrixXd> dS_x_occ_virt;
+	std::vector< Eigen::MatrixXd> dS_y_occ_virt;
+	std::vector< Eigen::MatrixXd> dS_z_occ_virt;
 
-	std::vector< arma::mat> dFock_x_occ_virt;
-	std::vector< arma::mat> dFock_y_occ_virt;
-	std::vector< arma::mat> dFock_z_occ_virt;
+	std::vector< Eigen::MatrixXd> dFock_x_occ_virt;
+	std::vector< Eigen::MatrixXd> dFock_y_occ_virt;
+	std::vector< Eigen::MatrixXd> dFock_z_occ_virt;
 
-	std::vector< arma::mat> u_x_occ_virt;
-	std::vector< arma::mat> u_y_occ_virt;
-	std::vector< arma::mat> u_z_occ_virt;
+	std::vector< Eigen::MatrixXd> u_x_occ_virt;
+	std::vector< Eigen::MatrixXd> u_y_occ_virt;
+	std::vector< Eigen::MatrixXd> u_z_occ_virt;
 	
 	unsigned no_occ = lumo_idx;
-	unsigned no_virt = C.n_rows - no_occ;
+	unsigned no_virt = C.rows() - no_occ;
 	
-	std::vector< arma::mat> u_x_occ_virt_true;
-	u_x_occ_virt_true.push_back( {{  3.42699098e-02, -4.41629314e-02, -1.87546329e-02, -2.71929177e-02,
+	std::vector< Eigen::MatrixXd> u_x_occ_virt_true;
+	u_x_occ_virt_true.push_back( Eigen::MatrixXd{{  3.42699098e-02, -4.41629314e-02, -1.87546329e-02, -2.71929177e-02,
    -3.30264715e-14,  1.62840601e-02, -2.50131974e-02,  2.63478185e-02},
  {  1.31348800e-01, -2.01601189e-01, -1.38544503e-01, -1.56165978e-01,
    -6.50999065e-13,  8.16998461e-02, -1.49921274e-01,  1.27305492e-01},
@@ -121,7 +122,7 @@ void test_HF_H2O_3_21g_cphf( ) {
  {  3.95484991e-13, -3.75267517e-12,  1.57690258e-12, -4.94489936e-13,
     5.28253750e-03, -2.21156841e-12,  3.57213948e-13,  5.76222370e-13}}
  );
-	u_x_occ_virt_true.push_back({{ -3.42646755e-02, -4.41711415e-02,  1.87566380e-02,  2.72134671e-02,
+	u_x_occ_virt_true.push_back( Eigen::MatrixXd{{ -3.42646755e-02, -4.41711415e-02,  1.87566380e-02,  2.72134671e-02,
     2.83290648e-15,  1.62907200e-02,  2.50134734e-02, -2.63546561e-02},
  { -1.31317225e-01, -2.01631568e-01,  1.38520945e-01,  1.56254504e-01,
    -4.58341277e-14,  8.17283319e-02,  1.49918706e-01, -1.27333446e-01},
@@ -132,7 +133,7 @@ void test_HF_H2O_3_21g_cphf( ) {
  {  5.46871309e-13,  2.50724179e-12, -1.91474911e-13,  1.02993052e-12,
     5.28154266e-03, -5.18803330e-14,  9.40391650e-13, -3.04100853e-13}}
 );
-	u_x_occ_virt_true.push_back({{ -1.07843365e-05,  8.83340725e-02,  3.75112636e-02, -2.74593936e-05,
+	u_x_occ_virt_true.push_back( Eigen::MatrixXd{{ -1.07843365e-05,  8.83340725e-02,  3.75112636e-02, -2.74593936e-05,
     1.46528655e-13,  7.69823715e-06, -5.00266708e-02,  6.62905696e-06},
  { -5.68919391e-05,  4.03232770e-01,  2.77065411e-01, -1.42200594e-04,
     4.99848781e-13,  3.50870039e-05, -2.99839989e-01,  2.72973828e-05},
@@ -143,8 +144,8 @@ void test_HF_H2O_3_21g_cphf( ) {
  { -2.66558323e-13,  1.72839745e-12,  2.91528194e-12,  1.04080689e-13,
     1.02663137e-06,  1.04429729e-12, -1.83551717e-12,  2.10014519e-13}}
 );
-	std::vector< arma::mat> u_y_occ_virt_true;
-	u_y_occ_virt_true.push_back({{ -2.69397387e-02, -3.44338446e-02, -1.45904542e-02,  2.14503640e-02,
+	std::vector< Eigen::MatrixXd> u_y_occ_virt_true;
+	u_y_occ_virt_true.push_back( Eigen::MatrixXd{{ -2.69397387e-02, -3.44338446e-02, -1.45904542e-02,  2.14503640e-02,
     9.45011865e-14,  1.26938879e-02,  2.00636506e-02, -2.07733834e-02},
  { -8.57312745e-02, -8.98051702e-02, -7.81433183e-02,  1.25603394e-01,
     1.02127767e-12,  7.82139816e-02,  7.32609868e-02, -8.22279567e-02},
@@ -155,7 +156,7 @@ void test_HF_H2O_3_21g_cphf( ) {
  {  1.15328284e-12,  5.50030490e-13,  2.16870194e-12,  5.64611342e-14,
     1.07098256e-02,  2.19095956e-14,  1.76237239e-12,  3.05264306e-13}}
 );
-	u_y_occ_virt_true.push_back({{  2.69397387e-02,  3.44338446e-02,  1.45904542e-02,  2.14503640e-02,
+	u_y_occ_virt_true.push_back( Eigen::MatrixXd{{  2.69397387e-02,  3.44338446e-02,  1.45904542e-02,  2.14503640e-02,
    -1.57522045e-13, -1.26938879e-02,  2.00636506e-02, -2.07733835e-02},
  {  8.57312746e-02,  8.98051705e-02,  7.81433183e-02,  1.25603394e-01,
    -4.61723148e-13, -7.82139816e-02,  7.32609868e-02, -8.22279568e-02},
@@ -166,7 +167,7 @@ void test_HF_H2O_3_21g_cphf( ) {
  { -1.25690053e-12,  8.39478765e-13,  3.24173788e-12,  6.45296697e-13,
    -1.07098256e-02,  1.11769897e-12,  1.80990440e-12,  2.16724318e-13}}
 );
-	u_y_occ_virt_true.push_back({{  5.38764931e-02, -7.63213056e-12, -7.55524232e-12, -4.29193332e-02,
+	u_y_occ_virt_true.push_back( Eigen::MatrixXd{{  5.38764931e-02, -7.63213056e-12, -7.55524232e-12, -4.29193332e-02,
     5.19043291e-14, -2.53893816e-02,  4.84752577e-12, -4.15504125e-02},
  {  1.71449140e-01, -6.97387970e-11, -2.53417653e-11, -2.51253528e-01,
     4.93820199e-13, -1.56422766e-01,  1.19235599e-11, -1.64457412e-01},
@@ -177,8 +178,8 @@ void test_HF_H2O_3_21g_cphf( ) {
  {  1.08258595e-12,  8.20526789e-13,  9.23503511e-13, -5.42570680e-13,
     2.14186375e-02, -2.18538010e-12,  6.14540464e-13, -8.27797161e-13}}
 );
-	std::vector< arma::mat> u_z_occ_virt_true;
-	u_z_occ_virt_true.push_back({{ -1.14756598e-06,  1.47224139e-06, -6.25187264e-07,  9.13261617e-07,
+	std::vector< Eigen::MatrixXd> u_z_occ_virt_true;
+	u_z_occ_virt_true.push_back( Eigen::MatrixXd{{ -1.14756598e-06,  1.47224139e-06, -6.25187264e-07,  9.13261617e-07,
     5.50923120e-04,  5.29815246e-07,  8.33779791e-07,  8.78709158e-07},
  { -5.22196858e-06,  6.72065633e-06, -4.61781576e-06,  6.02424482e-06,
    -2.33111014e-02,  3.85902094e-06,  4.99739668e-06,  4.54038078e-06},
@@ -189,7 +190,7 @@ void test_HF_H2O_3_21g_cphf( ) {
  { -2.64554691e-01,  3.14576314e-01, -1.44970239e-01,  1.78315527e-01,
    -3.14892623e-07,  7.09934311e-02,  1.08744919e-01,  1.18055410e-01}}
 );
-	u_z_occ_virt_true.push_back({{ -3.42646755e-02, -4.41711415e-02,  1.87566380e-02,  2.72134671e-02,
+	u_z_occ_virt_true.push_back( Eigen::MatrixXd{{ -3.42646755e-02, -4.41711415e-02,  1.87566380e-02,  2.72134671e-02,
     6.78980422e-14,  1.62907200e-02,  2.50134734e-02, -2.63546561e-02},
  { -1.31317225e-01, -2.01631568e-01,  1.38520945e-01,  1.56254504e-01,
     1.11017331e-12,  8.17283319e-02,  1.49918706e-01, -1.27333446e-01},
@@ -200,7 +201,7 @@ void test_HF_H2O_3_21g_cphf( ) {
  { -9.14021374e-13,  2.66203777e-12, -3.70205878e-12, -1.51437428e-13,
     5.28154268e-03, -7.38458120e-13,  5.80478249e-13, -4.24887382e-13}}
 );
-	u_z_occ_virt_true.push_back({{  2.30577817e-06, -4.07608493e-12, -4.51674114e-11, -1.83950536e-06,
+	u_z_occ_virt_true.push_back( Eigen::MatrixXd{{  2.30577817e-06, -4.07608493e-12, -4.51674114e-11, -1.83950536e-06,
    -1.10184459e-03, -1.03344016e-06, -3.86760600e-13, -1.75815516e-06},
  {  1.21322028e-05, -3.76835801e-11,  6.15207339e-11, -1.36829931e-05,
     4.66221982e-02, -9.98847125e-06, -6.11695071e-13, -9.67382747e-06},

@@ -8,6 +8,9 @@
 #include "posthf_kit/canonical_mp2.hpp"
 
 #include <cstring>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -61,8 +64,8 @@ namespace niedoida {
             std::shared_ptr<const niedoida::core::System> system,
             std::unique_ptr<niedoida::core::TwoElectronIntegralEngine>
                 two_e_int_eng,
-            const arma::vec& e,
-            const arma::mat& C,
+            const Eigen::VectorXd& e,
+            const Eigen::MatrixXd& C,
             unsigned long memory_pool,
             unsigned no_frozen,
             unsigned no_deleted,
@@ -71,7 +74,7 @@ namespace niedoida {
             BasisSetInfo(system->basis_set),
             m_dc(dc),
             m_e(e),
-            m_n(C.n_rows),
+            m_n(C.rows()),
             m_no_frozen(no_frozen),
             m_no_deleted(no_deleted),
             m_memory_pool(memory_pool),
@@ -83,25 +86,25 @@ namespace niedoida {
             m_no_occ =
                 system->no_electrons(niedoida::core::SPIN_ALPHA) - m_no_frozen;
             m_no_virt = m_n - m_no_occ - m_no_frozen - m_no_deleted;
-            m_C_occ.resize(m_n, m_no_occ);
+            la::resize(m_C_occ, m_n, m_no_occ);
             for (unsigned i = 0; i < m_n; ++i)
                 for (unsigned j = 0; j < m_no_occ; ++j)
                     m_C_occ(i, j) = C(i, j + m_no_frozen);
-            m_C_T_occ.resize(m_no_occ, m_n);
+            la::resize(m_C_T_occ, m_no_occ, m_n);
             for (unsigned i = 0; i < m_n; ++i)
                 for (unsigned j = 0; j < m_no_occ; ++j)
                     m_C_T_occ(j, i) = m_C_occ(i, j);
-            m_C_virt.resize(m_n, m_no_virt);
+            la::resize(m_C_virt, m_n, m_no_virt);
             for (unsigned i = 0; i < m_n; ++i)
                 for (unsigned j = 0; j < m_no_virt; ++j)
                     m_C_virt(i, j) = C(i, j + m_no_occ + m_no_frozen);
-            m_C_T_virt.resize(m_no_virt, m_n);
+            la::resize(m_C_T_virt, m_no_virt, m_n);
             for (unsigned i = 0; i < m_n; ++i)
                 for (unsigned j = 0; j < m_no_virt; ++j)
                     m_C_T_virt(j, i) = m_C_virt(i, j);
-            m_TT_1.resize(m_n, m_n);
-            m_TT_2.resize(m_no_occ, m_n);
-            m_TT_3.resize(m_no_occ, m_no_virt);
+            la::resize(m_TT_1, m_n, m_n);
+            la::resize(m_TT_2, m_no_occ, m_n);
+            la::resize(m_TT_3, m_no_occ, m_no_virt);
 
             determine_passes();
             alloc_mem();
@@ -324,8 +327,8 @@ namespace niedoida {
         void RHF_MP2::trans4(unsigned j_scope)
         {
             niedoida::io::Log::Section section("last quarter transformation");
-            m_TT_4.resize(m_n, j_scope);
-            m_TT_5.resize(m_no_virt, j_scope);
+            la::resize(m_TT_4, m_n, j_scope);
+            la::resize(m_TT_5, m_no_virt, j_scope);
             //(ai|rj) -> (ai|bj)
             unsigned ia_index = 0;
             for (unsigned i = 0; i < m_no_occ; ++i)

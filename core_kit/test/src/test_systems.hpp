@@ -5,7 +5,7 @@
 #include "core_kit/core_kit.hpp"
 
 std::shared_ptr<niedoida::core::System> create_simple_system( std::vector<std::string> symbols,
-        std::vector<arma::vec> input_coords,
+        std::vector<Eigen::VectorXd> input_coords,
         std::vector<std::string> labels,
         std::stringstream &basis );
 

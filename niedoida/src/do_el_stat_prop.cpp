@@ -20,6 +20,7 @@
 #include <cphf_kit/cphf_linear_response.hpp>
 #include <cphf_kit/sos_hessian.hpp>
 
+
 namespace {
     using namespace niedoida;
 
@@ -92,31 +93,29 @@ namespace {
     {
 
         const unsigned n_atoms = system->atoms.size();
-        arma::mat atom_coords_std_frame(3, n_atoms);
+        Eigen::MatrixXd atom_coords_std_frame = Eigen::MatrixXd::Zero(3, n_atoms);
         for (unsigned atom = 0; atom < n_atoms; ++atom)
             atom_coords_std_frame.col(atom) = system->atoms[atom]->coords;
 
-        const arma::mat& rotation_to_std_frame =
-            system->symmetry_info->rotation_to_std_frame();
-        const arma::vec& translation_to_std_frame =
-            system->symmetry_info->translation_to_std_frame();
+        const Eigen::MatrixXd rotation_to_std_frame = system->symmetry_info->rotation_to_std_frame();
+        const Eigen::VectorXd translation_to_std_frame = system->symmetry_info->translation_to_std_frame();
         const unsigned n_basis = system->basis_set.real_size();
         std::vector<unsigned> atomic_basis_sizes(n_atoms);
         for (unsigned atom = 0; atom < n_atoms; ++atom) {
             const auto abs = system->basis_set.atomic_basis_sets()[atom];
             atomic_basis_sizes[atom] = abs->real_size();
         }
-        const arma::mat& overlap_matrix = *(system->basis_set.overlap_matrix);
+        const Eigen::MatrixXd& overlap_matrix = *(system->basis_set.overlap_matrix);
         const gto::OS1MultipoleIntegralEngine mie(*system);
         const auto r = mie.dipole_matrices();
         const auto rr = mie.quadrupole_matrices();
-        arma::mat density_operator_alpha =
+        Eigen::MatrixXd density_operator_alpha =
             scf::density_matrix(scf.mo_coefficients(core::SPIN_ALPHA),
                                 scf.mo_occupations(core::SPIN_ALPHA));
-        arma::mat density_operator_beta =
+        Eigen::MatrixXd density_operator_beta =
             scf::density_matrix(scf.mo_coefficients(core::SPIN_BETA),
                                 scf.mo_occupations(core::SPIN_BETA));
-        arma::vec nuclei_charges(n_atoms);
+        Eigen::VectorXd nuclei_charges = Eigen::VectorXd::Zero(n_atoms);
         for (unsigned atom = 0; atom < n_atoms; ++atom) {
             nuclei_charges(atom) =
                 system->atoms[atom]->isotope->element->atomic_number;
@@ -148,6 +147,9 @@ namespace {
 }
 
 #include <iostream>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -168,12 +170,12 @@ namespace niedoida {
 
         const unsigned Nocc_alpha = system->no_electrons(core::SPIN_ALPHA);
         const unsigned Nocc_beta = system->no_electrons(core::SPIN_BETA);
-        const arma::mat& free_scf_C_alpha =
+        const Eigen::MatrixXd& free_scf_C_alpha =
             scf.mo_coefficients(core::SPIN_ALPHA);
-        const arma::mat& free_scf_C_beta = scf.mo_coefficients(core::SPIN_BETA);
-        const arma::vec& free_scf_mo_energies_alpha =
+        const Eigen::MatrixXd& free_scf_C_beta = scf.mo_coefficients(core::SPIN_BETA);
+        const Eigen::VectorXd& free_scf_mo_energies_alpha =
             scf.mo_energies(core::SPIN_ALPHA);
-        const arma::vec& free_scf_mo_energies_beta =
+        const Eigen::VectorXd& free_scf_mo_energies_beta =
             scf.mo_energies(core::SPIN_BETA);
 
         // *******************************************************************
@@ -214,7 +216,7 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::vec& value_electrons = values.value_electron();
+            const Eigen::VectorXd& value_electrons = values.value_electron();
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "dipoles (in std-frame) [total, electrons contribution]",
@@ -231,8 +233,8 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::vec& value_nuclei = values.value_nuclei();
-            const arma::vec& value_electrons = values.value_electron();
+            const Eigen::VectorXd& value_nuclei = values.value_nuclei();
+            const Eigen::VectorXd& value_electrons = values.value_electron();
             io::Log::instance().write(
                 io::Logger::VERBOSE,
                 "dipole (in inp-frame) [nuclei contribution]",
@@ -258,8 +260,8 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::vec& value_nuclei = values.value_nuclei();
-            const arma::vec& value_electrons = values.value_electron();
+            const Eigen::VectorXd& value_nuclei = values.value_nuclei();
+            const Eigen::VectorXd& value_electrons = values.value_electron();
             io::Log::instance().write(
                 io::Logger::VERBOSE,
                 "quadrupole (raw, in std-frame) [nuclei contribution]",
@@ -274,7 +276,7 @@ namespace niedoida {
                                       "quadrupole (raw, in std-frame) [total]",
                                       value_nuclei + value_electrons,
                                       vfi_raw_Q());
-            const arma::vec traceless =
+            const Eigen::VectorXd traceless =
                 el_stat_prop::transform_raw_quadrupole_into_traceless_quadupole(
                     value_nuclei + value_electrons);
             io::Log::instance().write(
@@ -293,8 +295,8 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::vec& value_nuclei = values.value_nuclei();
-            const arma::vec& value_electrons = values.value_electron();
+            const Eigen::VectorXd& value_nuclei = values.value_nuclei();
+            const Eigen::VectorXd& value_electrons = values.value_electron();
             io::Log::instance().write(
                 io::Logger::VERBOSE,
                 "quadrupole (raw, in inp-frame) [nuclei contribution]",
@@ -309,7 +311,7 @@ namespace niedoida {
                                       "quadrupole (raw, in inp-frame) [total]",
                                       value_nuclei + value_electrons,
                                       vfi_raw_Q());
-            const arma::vec traceless =
+            const Eigen::VectorXd traceless =
                 el_stat_prop::transform_raw_quadrupole_into_traceless_quadupole(
                     value_nuclei + value_electrons);
             io::Log::instance().write(
@@ -329,8 +331,8 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::vec& value_nuclei = values.value_nuclei();
-            const arma::vec& value_electrons = values.value_electron();
+            const Eigen::VectorXd& value_nuclei = values.value_nuclei();
+            const Eigen::VectorXd& value_electrons = values.value_electron();
             io::Log::instance().write(
                 io::Logger::VERBOSE,
                 "atomic-partial-mulliken-charges [nuclei contribution]",
@@ -342,12 +344,9 @@ namespace niedoida {
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-mulliken-charges [total]",
-                static_cast<arma::vec>(value_nuclei + value_electrons));
+                static_cast<Eigen::VectorXd>(value_nuclei + value_electrons));
             if (input_data.extra_output.pimuel)
-                (value_nuclei + value_electrons)
-                    .eval()
-                    .save(config.job_name() + ".mulliken.vec_q0",
-                          arma::raw_ascii);
+                la::save_raw_ascii(value_nuclei + value_electrons, config.job_name() + ".mulliken.vec_q0");
         }
 
         // *******************************************************************
@@ -359,8 +358,8 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::vec& value_nuclei = values.value_nuclei();
-            const arma::vec& value_electrons = values.value_electron();
+            const Eigen::VectorXd& value_nuclei = values.value_nuclei();
+            const Eigen::VectorXd& value_electrons = values.value_electron();
             io::Log::instance().write(
                 io::Logger::VERBOSE,
                 "atomic-partial-lowdin-charges [nuclei contribution]",
@@ -372,12 +371,9 @@ namespace niedoida {
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-lowdin-charges [total]",
-                static_cast<arma::vec>(value_nuclei + value_electrons));
+                static_cast<Eigen::VectorXd>(value_nuclei + value_electrons));
             if (input_data.extra_output.pimuel)
-                (value_nuclei + value_electrons)
-                    .eval()
-                    .save(config.job_name() + ".lowdin.vec_q0",
-                          arma::raw_ascii);
+                la::save_raw_ascii(value_nuclei + value_electrons, config.job_name() + ".lowdin.vec_q0");
         }
 
         // *******************************************************************
@@ -390,8 +386,8 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::mat value_electrons(
-                values.value_electron().memptr(), 3u, n_atoms);
+            const Eigen::MatrixXd value_electrons = Eigen::Map<const Eigen::MatrixXd>(
+                values.value_electron().data(), 3u, n_atoms);
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-mulliken-dipoles (in std-frame) [total, "
@@ -411,8 +407,8 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::mat value_electrons(
-                values.value_electron().memptr(), 3u, n_atoms);
+            const Eigen::MatrixXd value_electrons = Eigen::Map<const Eigen::MatrixXd>(
+                values.value_electron().data(), 3u, n_atoms);
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-mulliken-dipoles (in inp-frame) [total, "
@@ -420,8 +416,7 @@ namespace niedoida {
                 value_electrons,
                 mfi_p());
             if (input_data.extra_output.pimuel)
-                value_electrons.t().eval().save(
-                    config.job_name() + ".mulliken.mat_p0", arma::raw_ascii);
+                la::save_raw_ascii(value_electrons.transpose(), config.job_name() + ".mulliken.mat_p0");
         }
 
         // *******************************************************************
@@ -435,8 +430,8 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::mat value_electrons(
-                values.value_electron().memptr(), 3u, n_atoms);
+            const Eigen::MatrixXd value_electrons = Eigen::Map<const Eigen::MatrixXd>(
+                values.value_electron().data(), 3u, n_atoms);
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic_partial_lowdin_dipoles (in std-frame) [total, "
@@ -456,8 +451,8 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::mat value_electrons(
-                values.value_electron().memptr(), 3u, n_atoms);
+            const Eigen::MatrixXd value_electrons = Eigen::Map<const Eigen::MatrixXd>(
+                values.value_electron().data(), 3u, n_atoms);
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-lowdin-dipoles (in inp-frame) [total, "
@@ -465,8 +460,7 @@ namespace niedoida {
                 value_electrons,
                 mfi_p());
             if (input_data.extra_output.pimuel)
-                value_electrons.t().eval().save(
-                    config.job_name() + ".lowdin.mat_p0", arma::raw_ascii);
+                la::save_raw_ascii(value_electrons.transpose(), config.job_name() + ".lowdin.mat_p0");
         }
 
         // *******************************************************************
@@ -480,19 +474,19 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::mat value_electrons(
-                values.value_electron().memptr(), 6u, n_atoms);
+            const Eigen::MatrixXd value_electrons = Eigen::Map<const Eigen::MatrixXd>(
+                values.value_electron().data(), 6u, n_atoms);
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-mulliken-quadrupoles (raw, in std-frame) "
                 "[total, electrons contribution]",
                 value_electrons,
                 mfi_raw_Q());
-            arma::mat traceless = value_electrons;
-            traceless.each_col([](arma::vec& Q) {
-                Q = el_stat_prop::
-                    transform_raw_quadrupole_into_traceless_quadupole(Q);
-            });
+            Eigen::MatrixXd traceless = value_electrons;
+            for (Eigen::Index c = 0; c < traceless.cols(); ++c)
+                traceless.col(c) = el_stat_prop::
+                    transform_raw_quadrupole_into_traceless_quadupole(
+                    Eigen::Matrix<double, 6, 1>(traceless.col(c)));
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-mulliken-quadrupoles (traceless, in std-frame) "
@@ -512,19 +506,19 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::mat value_electrons(
-                values.value_electron().memptr(), 6u, n_atoms);
+            const Eigen::MatrixXd value_electrons = Eigen::Map<const Eigen::MatrixXd>(
+                values.value_electron().data(), 6u, n_atoms);
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-mulliken-quadrupoles (raw, in inp-frame) "
                 "[total, electrons contribution]",
                 value_electrons,
                 mfi_raw_Q());
-            arma::mat traceless = value_electrons;
-            traceless.each_col([](arma::vec& Q) {
-                Q = el_stat_prop::
-                    transform_raw_quadrupole_into_traceless_quadupole(Q);
-            });
+            Eigen::MatrixXd traceless = value_electrons;
+            for (Eigen::Index c = 0; c < traceless.cols(); ++c)
+                traceless.col(c) = el_stat_prop::
+                    transform_raw_quadrupole_into_traceless_quadupole(
+                    Eigen::Matrix<double, 6, 1>(traceless.col(c)));
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-mulliken-quadrupoles (traceless, in inp-frame) "
@@ -532,10 +526,8 @@ namespace niedoida {
                 traceless,
                 mfi_traceless_Q());
             if (input_data.extra_output.pimuel) {
-                value_electrons.t().eval().save(
-                    config.job_name() + ".mulliken.mat_rawQ0", arma::raw_ascii);
-                traceless.t().eval().save(
-                    config.job_name() + ".mulliken.mat_Q0", arma::raw_ascii);
+                la::save_raw_ascii(value_electrons.transpose(), config.job_name() + ".mulliken.mat_rawQ0");
+                la::save_raw_ascii(traceless.transpose(), config.job_name() + ".mulliken.mat_Q0");
             }
         }
 
@@ -550,19 +542,19 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::mat value_electrons(
-                values.value_electron().memptr(), 6u, n_atoms);
+            const Eigen::MatrixXd value_electrons = Eigen::Map<const Eigen::MatrixXd>(
+                values.value_electron().data(), 6u, n_atoms);
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-lowdin-quadrupoles (raw, in std-frame) [total, "
                 "electrons contribution]",
                 value_electrons,
                 mfi_raw_Q());
-            arma::mat traceless = value_electrons;
-            traceless.each_col([](arma::vec& Q) {
-                Q = el_stat_prop::
-                    transform_raw_quadrupole_into_traceless_quadupole(Q);
-            });
+            Eigen::MatrixXd traceless = value_electrons;
+            for (Eigen::Index c = 0; c < traceless.cols(); ++c)
+                traceless.col(c) = el_stat_prop::
+                    transform_raw_quadrupole_into_traceless_quadupole(
+                    Eigen::Matrix<double, 6, 1>(traceless.col(c)));
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-lowdin-quadrupoles (traceless, in std-frame) "
@@ -582,19 +574,19 @@ namespace niedoida {
             const auto values =
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
-            const arma::mat value_electrons(
-                values.value_electron().memptr(), 6u, n_atoms);
+            const Eigen::MatrixXd value_electrons = Eigen::Map<const Eigen::MatrixXd>(
+                values.value_electron().data(), 6u, n_atoms);
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-lowdin-quadrupoles (raw, in inp-frame) [total, "
                 "electrons contribution]",
                 value_electrons,
                 mfi_raw_Q());
-            arma::mat traceless = value_electrons;
-            traceless.each_col([](arma::vec& Q) {
-                Q = el_stat_prop::
-                    transform_raw_quadrupole_into_traceless_quadupole(Q);
-            });
+            Eigen::MatrixXd traceless = value_electrons;
+            for (Eigen::Index c = 0; c < traceless.cols(); ++c)
+                traceless.col(c) = el_stat_prop::
+                    transform_raw_quadrupole_into_traceless_quadupole(
+                    Eigen::Matrix<double, 6, 1>(traceless.col(c)));
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "atomic-partial-lowdin-quadrupoles (traceless, in inp-frame) "
@@ -602,10 +594,8 @@ namespace niedoida {
                 traceless,
                 mfi_traceless_Q());
             if (input_data.extra_output.pimuel) {
-                traceless.t().eval().save(config.job_name() + ".lowdin.mat_Q0",
-                                          arma::raw_ascii);
-                value_electrons.t().eval().save(
-                    config.job_name() + ".lowdin.mat_rawQ0", arma::raw_ascii);
+                la::save_raw_ascii(traceless.transpose(), config.job_name() + ".lowdin.mat_Q0");
+                la::save_raw_ascii(value_electrons.transpose(), config.job_name() + ".lowdin.mat_rawQ0");
             }
         }
 
@@ -620,7 +610,7 @@ namespace niedoida {
                     bits.begin(), bits.end());
             {
                 //  SOS:
-                const arma::mat hessian =
+                const Eigen::MatrixXd hessian =
                     cphf::calculate_sos_hessian_given_collectionOf_HperturbAOs(
                         system,
                         free_scf_C_alpha,
@@ -628,7 +618,7 @@ namespace niedoida {
                         free_scf_mo_energies_alpha,
                         free_scf_mo_energies_beta,
                         collection_of_electron_operator);
-                const arma::mat polarizability = -hessian;
+                const Eigen::MatrixXd polarizability = -hessian;
                 io::Log::instance().write(
                     io::Logger::TERSE,
                     "polarizability-in-sos-approximation (in inp-frame)",
@@ -647,10 +637,10 @@ namespace niedoida {
                 auto cphf_linearResponse = cphf::make_CPHF_linearResponse(
                     system, scf, two_e_ie_factory);
                 cphf::CPHF_Hessian cphf_hessian(*cphf_linearResponse);
-                const arma::mat hessian =
+                const Eigen::MatrixXd hessian =
                     cphf_hessian.calculate_CPHF_Hessian_given_DDE(
                         collection_of_DDE_over_DxDkappa);
-                const arma::mat polarizability = -hessian;
+                const Eigen::MatrixXd polarizability = -hessian;
                 io::Log::instance().write(io::Logger::TERSE,
                                           "polarizability (in inp-frame)",
                                           polarizability);
@@ -744,7 +734,7 @@ namespace niedoida {
                     bits.begin(), bits.end());
             {
                 //  SOS:
-                const arma::mat hessian =
+                const Eigen::MatrixXd hessian =
                     cphf::calculate_sos_hessian_given_collectionOf_HperturbAOs(
                         system,
                         free_scf_C_alpha,
@@ -757,8 +747,7 @@ namespace niedoida {
                                           "matrix (in inp-frame) ",
                                           hessian);
                 if (input_data.extra_output.pimuel)
-                    hessian.save(config.job_name() + ".mulliken.sos.mat_pi10N",
-                                 arma::raw_ascii);
+                    la::save_raw_ascii(hessian, config.job_name() + ".mulliken.sos.mat_pi10N");
             }
             if (!input_data.properties.electric.only_sos) {
                 //  CPHF:
@@ -773,7 +762,7 @@ namespace niedoida {
                 auto cphf_linearResponse = cphf::make_CPHF_linearResponse(
                     system, scf, two_e_ie_factory);
                 cphf::CPHF_Hessian cphf_hessian(*cphf_linearResponse);
-                const arma::mat hessian =
+                const Eigen::MatrixXd hessian =
                     cphf_hessian.calculate_CPHF_Hessian_given_DDE(
                         collection_of_DDE_over_DxDkappa);
                 io::Log::instance().write(
@@ -781,8 +770,7 @@ namespace niedoida {
                     "mulliken-pi10N matrix (in inp-frame) ",
                     hessian);
                 if (input_data.extra_output.pimuel)
-                    hessian.save(config.job_name() + ".mulliken.mat_pi10N",
-                                 arma::raw_ascii);
+                    la::save_raw_ascii(hessian, config.job_name() + ".mulliken.mat_pi10N");
             }
         }
 
@@ -797,7 +785,7 @@ namespace niedoida {
                     bits.begin(), bits.end());
             {
                 //  SOS:
-                const arma::mat hessian =
+                const Eigen::MatrixXd hessian =
                     cphf::calculate_sos_hessian_given_collectionOf_HperturbAOs(
                         system,
                         free_scf_C_alpha,
@@ -810,8 +798,7 @@ namespace niedoida {
                     "lowdin-pi10N-in-sos-approximation matrix (in inp-frame) ",
                     hessian);
                 if (input_data.extra_output.pimuel)
-                    hessian.save(config.job_name() + ".lowdin.sos.mat_pi10N",
-                                 arma::raw_ascii);
+                    la::save_raw_ascii(hessian, config.job_name() + ".lowdin.sos.mat_pi10N");
             }
             if (!input_data.properties.electric.only_sos) {
                 //  CPHF:
@@ -826,15 +813,14 @@ namespace niedoida {
                 auto cphf_linearResponse = cphf::make_CPHF_linearResponse(
                     system, scf, two_e_ie_factory);
                 cphf::CPHF_Hessian cphf_hessian(*cphf_linearResponse);
-                const arma::mat hessian =
+                const Eigen::MatrixXd hessian =
                     cphf_hessian.calculate_CPHF_Hessian_given_DDE(
                         collection_of_DDE_over_DxDkappa);
                 io::Log::instance().write(io::Logger::TERSE,
                                           "lowdin-pi10N matrix (in inp-frame) ",
                                           hessian);
                 if (input_data.extra_output.pimuel)
-                    hessian.save(config.job_name() + ".lowdin.mat_pi10N",
-                                 arma::raw_ascii);
+                    la::save_raw_ascii(hessian, config.job_name() + ".lowdin.mat_pi10N");
             }
         }
 
@@ -844,61 +830,61 @@ namespace niedoida {
         if (input_data.extra_output.mesh_london) {
             const unsigned n_occ_alpha = system->no_electrons(core::SPIN_ALPHA);
             const unsigned n_occ_beta = system->no_electrons(core::SPIN_BETA);
-            arma::mat c_alpha = scf.mo_coefficients(core::SPIN_ALPHA);
-            arma::mat c_beta = scf.mo_coefficients(core::SPIN_BETA);
-            arma::vec epsilon_alpha = scf.mo_energies(core::SPIN_ALPHA);
-            arma::vec epsilon_beta = scf.mo_energies(core::SPIN_BETA);
+            Eigen::MatrixXd c_alpha = scf.mo_coefficients(core::SPIN_ALPHA);
+            Eigen::MatrixXd c_beta = scf.mo_coefficients(core::SPIN_BETA);
+            Eigen::VectorXd epsilon_alpha = scf.mo_energies(core::SPIN_ALPHA);
+            Eigen::VectorXd epsilon_beta = scf.mo_energies(core::SPIN_BETA);
 
             if (input_data.properties.electric.mesh_london_homo_lumo_swap) {
                 std::cout << "swap alpha rows!" << std::endl;
-                c_alpha.swap_cols(n_occ_alpha - 1, n_occ_alpha);
-                epsilon_alpha.swap_rows(n_occ_alpha - 1, n_occ_alpha);
+                c_alpha.col(n_occ_alpha - 1).swap(c_alpha.col(n_occ_alpha));
+                std::swap(epsilon_alpha(n_occ_alpha - 1), epsilon_alpha(n_occ_alpha));
             }
 
-            const arma::span span_occ_alpha = arma::span(0, n_occ_alpha - 1);
-            const arma::span span_occ_beta = arma::span(0, n_occ_beta - 1);
-            const arma::span span_virt_alpha =
-                arma::span(n_occ_alpha, c_alpha.n_cols - 1);
-            const arma::span span_virt_beta =
-                arma::span(n_occ_beta, c_beta.n_cols - 1);
+            const la::Span span_occ_alpha = Eigen::seq(0, n_occ_alpha - 1);
+            const la::Span span_occ_beta = Eigen::seq(0, n_occ_beta - 1);
+            const la::Span span_virt_alpha =
+                Eigen::seq(n_occ_alpha, c_alpha.cols() - 1);
+            const la::Span span_virt_beta =
+                Eigen::seq(n_occ_beta, c_beta.cols() - 1);
 
             {
                 const auto bits_p =
                     el_stat_prop::dipole_bits_in_inp_frame(el_stat_prop_system);
-                const arma::mat electron_operator_ao_x =
+                const Eigen::MatrixXd electron_operator_ao_x =
                     bits_p[0]->electron_operator();
-                const arma::mat electron_operator_ao_y =
+                const Eigen::MatrixXd electron_operator_ao_y =
                     bits_p[1]->electron_operator();
-                const arma::mat electron_operator_ao_z =
+                const Eigen::MatrixXd electron_operator_ao_z =
                     bits_p[2]->electron_operator();
 
-                const arma::mat electron_operator_mo_alpha_x =
-                    c_alpha.t() * electron_operator_ao_x * c_alpha;
-                const arma::mat electron_operator_mo_alpha_y =
-                    c_alpha.t() * electron_operator_ao_y * c_alpha;
-                const arma::mat electron_operator_mo_alpha_z =
-                    c_alpha.t() * electron_operator_ao_z * c_alpha;
-                const arma::mat electron_operator_mo_beta_x =
-                    c_beta.t() * electron_operator_ao_x * c_beta;
-                const arma::mat electron_operator_mo_beta_y =
-                    c_beta.t() * electron_operator_ao_y * c_beta;
-                const arma::mat electron_operator_mo_beta_z =
-                    c_beta.t() * electron_operator_ao_z * c_beta;
+                const Eigen::MatrixXd electron_operator_mo_alpha_x =
+                    c_alpha.transpose() * electron_operator_ao_x * c_alpha;
+                const Eigen::MatrixXd electron_operator_mo_alpha_y =
+                    c_alpha.transpose() * electron_operator_ao_y * c_alpha;
+                const Eigen::MatrixXd electron_operator_mo_alpha_z =
+                    c_alpha.transpose() * electron_operator_ao_z * c_alpha;
+                const Eigen::MatrixXd electron_operator_mo_beta_x =
+                    c_beta.transpose() * electron_operator_ao_x * c_beta;
+                const Eigen::MatrixXd electron_operator_mo_beta_y =
+                    c_beta.transpose() * electron_operator_ao_y * c_beta;
+                const Eigen::MatrixXd electron_operator_mo_beta_z =
+                    c_beta.transpose() * electron_operator_ao_z * c_beta;
 
-                const arma::mat electron_operator_mo_alpha_restricted_x =
+                const Eigen::MatrixXd electron_operator_mo_alpha_restricted_x =
                     electron_operator_mo_alpha_x(span_occ_alpha,
                                                  span_virt_alpha);
-                const arma::mat electron_operator_mo_alpha_restricted_y =
+                const Eigen::MatrixXd electron_operator_mo_alpha_restricted_y =
                     electron_operator_mo_alpha_y(span_occ_alpha,
                                                  span_virt_alpha);
-                const arma::mat electron_operator_mo_alpha_restricted_z =
+                const Eigen::MatrixXd electron_operator_mo_alpha_restricted_z =
                     electron_operator_mo_alpha_z(span_occ_alpha,
                                                  span_virt_alpha);
-                const arma::mat electron_operator_mo_beta_restricted_x =
+                const Eigen::MatrixXd electron_operator_mo_beta_restricted_x =
                     electron_operator_mo_beta_x(span_occ_beta, span_virt_beta);
-                const arma::mat electron_operator_mo_beta_restricted_y =
+                const Eigen::MatrixXd electron_operator_mo_beta_restricted_y =
                     electron_operator_mo_beta_y(span_occ_beta, span_virt_beta);
-                const arma::mat electron_operator_mo_beta_restricted_z =
+                const Eigen::MatrixXd electron_operator_mo_beta_restricted_z =
                     electron_operator_mo_beta_z(span_occ_beta, span_virt_beta);
 
                 const std::string file_path_x_alpha =
@@ -914,18 +900,12 @@ namespace niedoida {
                 const std::string file_path_z_beta =
                     config.job_name() + ".pz" + ".beta.mo";
 
-                electron_operator_mo_alpha_restricted_x.save(file_path_z_alpha,
-                                                             arma::arma_ascii);
-                electron_operator_mo_alpha_restricted_y.save(file_path_y_alpha,
-                                                             arma::arma_ascii);
-                electron_operator_mo_alpha_restricted_z.save(file_path_x_alpha,
-                                                             arma::arma_ascii);
-                electron_operator_mo_beta_restricted_x.save(file_path_z_beta,
-                                                            arma::arma_ascii);
-                electron_operator_mo_beta_restricted_y.save(file_path_y_beta,
-                                                            arma::arma_ascii);
-                electron_operator_mo_beta_restricted_z.save(file_path_x_beta,
-                                                            arma::arma_ascii);
+                la::save_arma_ascii(electron_operator_mo_alpha_restricted_x, file_path_z_alpha);
+                la::save_arma_ascii(electron_operator_mo_alpha_restricted_y, file_path_y_alpha);
+                la::save_arma_ascii(electron_operator_mo_alpha_restricted_z, file_path_x_alpha);
+                la::save_arma_ascii(electron_operator_mo_beta_restricted_x, file_path_z_beta);
+                la::save_arma_ascii(electron_operator_mo_beta_restricted_y, file_path_y_beta);
+                la::save_arma_ascii(electron_operator_mo_beta_restricted_z, file_path_x_beta);
             }
 
             const auto bits_q =
@@ -941,16 +921,16 @@ namespace niedoida {
             for (unsigned atom = 0; atom < el_stat_prop_system.n_atoms();
                  atom++) {
                 {
-                    const arma::mat electron_operator_ao =
+                    const Eigen::MatrixXd electron_operator_ao =
                         bits_q[atom]->electron_operator();
-                    const arma::mat electron_operator_mo_alpha =
-                        c_alpha.t() * electron_operator_ao * c_alpha;
-                    const arma::mat electron_operator_mo_alpha_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_alpha =
+                        c_alpha.transpose() * electron_operator_ao * c_alpha;
+                    const Eigen::MatrixXd electron_operator_mo_alpha_restricted =
                         electron_operator_mo_alpha(span_occ_alpha,
                                                    span_virt_alpha);
-                    const arma::mat electron_operator_mo_beta =
-                        c_beta.t() * electron_operator_ao * c_beta;
-                    const arma::mat electron_operator_mo_beta_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_beta =
+                        c_beta.transpose() * electron_operator_ao * c_beta;
+                    const Eigen::MatrixXd electron_operator_mo_beta_restricted =
                         electron_operator_mo_beta(span_occ_beta,
                                                   span_virt_beta);
                     const std::string file_path_alpha =
@@ -959,23 +939,21 @@ namespace niedoida {
                     const std::string file_path_beta =
                         config.job_name() + ".q_" + std::to_string(atom) +
                         ".beta.mo";
-                    electron_operator_mo_alpha_restricted.save(
-                        file_path_alpha, arma::arma_ascii);
-                    electron_operator_mo_beta_restricted.save(file_path_beta,
-                                                              arma::arma_ascii);
+                    la::save_arma_ascii(electron_operator_mo_alpha_restricted, file_path_alpha);
+                    la::save_arma_ascii(electron_operator_mo_beta_restricted, file_path_beta);
                 }
 
                 {
-                    const arma::mat electron_operator_ao =
+                    const Eigen::MatrixXd electron_operator_ao =
                         bits_p[3 * atom + 0]->electron_operator();
-                    const arma::mat electron_operator_mo_alpha =
-                        c_alpha.t() * electron_operator_ao * c_alpha;
-                    const arma::mat electron_operator_mo_alpha_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_alpha =
+                        c_alpha.transpose() * electron_operator_ao * c_alpha;
+                    const Eigen::MatrixXd electron_operator_mo_alpha_restricted =
                         electron_operator_mo_alpha(span_occ_alpha,
                                                    span_virt_alpha);
-                    const arma::mat electron_operator_mo_beta =
-                        c_beta.t() * electron_operator_ao * c_beta;
-                    const arma::mat electron_operator_mo_beta_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_beta =
+                        c_beta.transpose() * electron_operator_ao * c_beta;
+                    const Eigen::MatrixXd electron_operator_mo_beta_restricted =
                         electron_operator_mo_beta(span_occ_beta,
                                                   span_virt_beta);
                     const std::string file_path_alpha =
@@ -984,23 +962,21 @@ namespace niedoida {
                     const std::string file_path_beta =
                         config.job_name() + ".px_" + std::to_string(atom) +
                         ".beta.mo";
-                    electron_operator_mo_alpha_restricted.save(
-                        file_path_alpha, arma::arma_ascii);
-                    electron_operator_mo_beta_restricted.save(file_path_beta,
-                                                              arma::arma_ascii);
+                    la::save_arma_ascii(electron_operator_mo_alpha_restricted, file_path_alpha);
+                    la::save_arma_ascii(electron_operator_mo_beta_restricted, file_path_beta);
                 }
 
                 {
-                    const arma::mat electron_operator_ao =
+                    const Eigen::MatrixXd electron_operator_ao =
                         bits_p[3 * atom + 1]->electron_operator();
-                    const arma::mat electron_operator_mo_alpha =
-                        c_alpha.t() * electron_operator_ao * c_alpha;
-                    const arma::mat electron_operator_mo_alpha_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_alpha =
+                        c_alpha.transpose() * electron_operator_ao * c_alpha;
+                    const Eigen::MatrixXd electron_operator_mo_alpha_restricted =
                         electron_operator_mo_alpha(span_occ_alpha,
                                                    span_virt_alpha);
-                    const arma::mat electron_operator_mo_beta =
-                        c_beta.t() * electron_operator_ao * c_beta;
-                    const arma::mat electron_operator_mo_beta_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_beta =
+                        c_beta.transpose() * electron_operator_ao * c_beta;
+                    const Eigen::MatrixXd electron_operator_mo_beta_restricted =
                         electron_operator_mo_beta(span_occ_beta,
                                                   span_virt_beta);
                     const std::string file_path_alpha =
@@ -1009,23 +985,21 @@ namespace niedoida {
                     const std::string file_path_beta =
                         config.job_name() + ".py_" + std::to_string(atom) +
                         ".beta.mo";
-                    electron_operator_mo_alpha_restricted.save(
-                        file_path_alpha, arma::arma_ascii);
-                    electron_operator_mo_beta_restricted.save(file_path_beta,
-                                                              arma::arma_ascii);
+                    la::save_arma_ascii(electron_operator_mo_alpha_restricted, file_path_alpha);
+                    la::save_arma_ascii(electron_operator_mo_beta_restricted, file_path_beta);
                 }
 
                 {
-                    const arma::mat electron_operator_ao =
+                    const Eigen::MatrixXd electron_operator_ao =
                         bits_p[3 * atom + 2]->electron_operator();
-                    const arma::mat electron_operator_mo_alpha =
-                        c_alpha.t() * electron_operator_ao * c_alpha;
-                    const arma::mat electron_operator_mo_alpha_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_alpha =
+                        c_alpha.transpose() * electron_operator_ao * c_alpha;
+                    const Eigen::MatrixXd electron_operator_mo_alpha_restricted =
                         electron_operator_mo_alpha(span_occ_alpha,
                                                    span_virt_alpha);
-                    const arma::mat electron_operator_mo_beta =
-                        c_beta.t() * electron_operator_ao * c_beta;
-                    const arma::mat electron_operator_mo_beta_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_beta =
+                        c_beta.transpose() * electron_operator_ao * c_beta;
+                    const Eigen::MatrixXd electron_operator_mo_beta_restricted =
                         electron_operator_mo_beta(span_occ_beta,
                                                   span_virt_beta);
                     const std::string file_path_alpha =
@@ -1034,23 +1008,21 @@ namespace niedoida {
                     const std::string file_path_beta =
                         config.job_name() + ".pz_" + std::to_string(atom) +
                         ".beta.mo";
-                    electron_operator_mo_alpha_restricted.save(
-                        file_path_alpha, arma::arma_ascii);
-                    electron_operator_mo_beta_restricted.save(file_path_beta,
-                                                              arma::arma_ascii);
+                    la::save_arma_ascii(electron_operator_mo_alpha_restricted, file_path_alpha);
+                    la::save_arma_ascii(electron_operator_mo_beta_restricted, file_path_beta);
                 }
 
                 {
-                    const arma::mat electron_operator_ao =
+                    const Eigen::MatrixXd electron_operator_ao =
                         bits_Q[6 * atom + 0]->electron_operator();
-                    const arma::mat electron_operator_mo_alpha =
-                        c_alpha.t() * electron_operator_ao * c_alpha;
-                    const arma::mat electron_operator_mo_alpha_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_alpha =
+                        c_alpha.transpose() * electron_operator_ao * c_alpha;
+                    const Eigen::MatrixXd electron_operator_mo_alpha_restricted =
                         electron_operator_mo_alpha(span_occ_alpha,
                                                    span_virt_alpha);
-                    const arma::mat electron_operator_mo_beta =
-                        c_beta.t() * electron_operator_ao * c_beta;
-                    const arma::mat electron_operator_mo_beta_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_beta =
+                        c_beta.transpose() * electron_operator_ao * c_beta;
+                    const Eigen::MatrixXd electron_operator_mo_beta_restricted =
                         electron_operator_mo_beta(span_occ_beta,
                                                   span_virt_beta);
                     const std::string file_path_alpha =
@@ -1059,23 +1031,21 @@ namespace niedoida {
                     const std::string file_path_beta =
                         config.job_name() + ".Qxx_" + std::to_string(atom) +
                         ".beta.mo";
-                    electron_operator_mo_alpha_restricted.save(
-                        file_path_alpha, arma::arma_ascii);
-                    electron_operator_mo_beta_restricted.save(file_path_beta,
-                                                              arma::arma_ascii);
+                    la::save_arma_ascii(electron_operator_mo_alpha_restricted, file_path_alpha);
+                    la::save_arma_ascii(electron_operator_mo_beta_restricted, file_path_beta);
                 }
 
                 {
-                    const arma::mat electron_operator_ao =
+                    const Eigen::MatrixXd electron_operator_ao =
                         bits_Q[6 * atom + 1]->electron_operator();
-                    const arma::mat electron_operator_mo_alpha =
-                        c_alpha.t() * electron_operator_ao * c_alpha;
-                    const arma::mat electron_operator_mo_alpha_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_alpha =
+                        c_alpha.transpose() * electron_operator_ao * c_alpha;
+                    const Eigen::MatrixXd electron_operator_mo_alpha_restricted =
                         electron_operator_mo_alpha(span_occ_alpha,
                                                    span_virt_alpha);
-                    const arma::mat electron_operator_mo_beta =
-                        c_beta.t() * electron_operator_ao * c_beta;
-                    const arma::mat electron_operator_mo_beta_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_beta =
+                        c_beta.transpose() * electron_operator_ao * c_beta;
+                    const Eigen::MatrixXd electron_operator_mo_beta_restricted =
                         electron_operator_mo_beta(span_occ_beta,
                                                   span_virt_beta);
                     const std::string file_path_alpha =
@@ -1084,23 +1054,21 @@ namespace niedoida {
                     const std::string file_path_beta =
                         config.job_name() + ".Qxy_" + std::to_string(atom) +
                         ".beta.mo";
-                    electron_operator_mo_alpha_restricted.save(
-                        file_path_alpha, arma::arma_ascii);
-                    electron_operator_mo_beta_restricted.save(file_path_beta,
-                                                              arma::arma_ascii);
+                    la::save_arma_ascii(electron_operator_mo_alpha_restricted, file_path_alpha);
+                    la::save_arma_ascii(electron_operator_mo_beta_restricted, file_path_beta);
                 }
 
                 {
-                    const arma::mat electron_operator_ao =
+                    const Eigen::MatrixXd electron_operator_ao =
                         bits_Q[6 * atom + 2]->electron_operator();
-                    const arma::mat electron_operator_mo_alpha =
-                        c_alpha.t() * electron_operator_ao * c_alpha;
-                    const arma::mat electron_operator_mo_alpha_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_alpha =
+                        c_alpha.transpose() * electron_operator_ao * c_alpha;
+                    const Eigen::MatrixXd electron_operator_mo_alpha_restricted =
                         electron_operator_mo_alpha(span_occ_alpha,
                                                    span_virt_alpha);
-                    const arma::mat electron_operator_mo_beta =
-                        c_beta.t() * electron_operator_ao * c_beta;
-                    const arma::mat electron_operator_mo_beta_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_beta =
+                        c_beta.transpose() * electron_operator_ao * c_beta;
+                    const Eigen::MatrixXd electron_operator_mo_beta_restricted =
                         electron_operator_mo_beta(span_occ_beta,
                                                   span_virt_beta);
                     const std::string file_path_alpha =
@@ -1109,23 +1077,21 @@ namespace niedoida {
                     const std::string file_path_beta =
                         config.job_name() + ".Qxz_" + std::to_string(atom) +
                         ".beta.mo";
-                    electron_operator_mo_alpha_restricted.save(
-                        file_path_alpha, arma::arma_ascii);
-                    electron_operator_mo_beta_restricted.save(file_path_beta,
-                                                              arma::arma_ascii);
+                    la::save_arma_ascii(electron_operator_mo_alpha_restricted, file_path_alpha);
+                    la::save_arma_ascii(electron_operator_mo_beta_restricted, file_path_beta);
                 }
 
                 {
-                    const arma::mat electron_operator_ao =
+                    const Eigen::MatrixXd electron_operator_ao =
                         bits_Q[6 * atom + 3]->electron_operator();
-                    const arma::mat electron_operator_mo_alpha =
-                        c_alpha.t() * electron_operator_ao * c_alpha;
-                    const arma::mat electron_operator_mo_alpha_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_alpha =
+                        c_alpha.transpose() * electron_operator_ao * c_alpha;
+                    const Eigen::MatrixXd electron_operator_mo_alpha_restricted =
                         electron_operator_mo_alpha(span_occ_alpha,
                                                    span_virt_alpha);
-                    const arma::mat electron_operator_mo_beta =
-                        c_beta.t() * electron_operator_ao * c_beta;
-                    const arma::mat electron_operator_mo_beta_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_beta =
+                        c_beta.transpose() * electron_operator_ao * c_beta;
+                    const Eigen::MatrixXd electron_operator_mo_beta_restricted =
                         electron_operator_mo_beta(span_occ_beta,
                                                   span_virt_beta);
                     const std::string file_path_alpha =
@@ -1134,23 +1100,21 @@ namespace niedoida {
                     const std::string file_path_beta =
                         config.job_name() + ".Qyy_" + std::to_string(atom) +
                         ".beta.mo";
-                    electron_operator_mo_alpha_restricted.save(
-                        file_path_alpha, arma::arma_ascii);
-                    electron_operator_mo_beta_restricted.save(file_path_beta,
-                                                              arma::arma_ascii);
+                    la::save_arma_ascii(electron_operator_mo_alpha_restricted, file_path_alpha);
+                    la::save_arma_ascii(electron_operator_mo_beta_restricted, file_path_beta);
                 }
 
                 {
-                    const arma::mat electron_operator_ao =
+                    const Eigen::MatrixXd electron_operator_ao =
                         bits_Q[6 * atom + 4]->electron_operator();
-                    const arma::mat electron_operator_mo_alpha =
-                        c_alpha.t() * electron_operator_ao * c_alpha;
-                    const arma::mat electron_operator_mo_alpha_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_alpha =
+                        c_alpha.transpose() * electron_operator_ao * c_alpha;
+                    const Eigen::MatrixXd electron_operator_mo_alpha_restricted =
                         electron_operator_mo_alpha(span_occ_alpha,
                                                    span_virt_alpha);
-                    const arma::mat electron_operator_mo_beta =
-                        c_beta.t() * electron_operator_ao * c_beta;
-                    const arma::mat electron_operator_mo_beta_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_beta =
+                        c_beta.transpose() * electron_operator_ao * c_beta;
+                    const Eigen::MatrixXd electron_operator_mo_beta_restricted =
                         electron_operator_mo_beta(span_occ_beta,
                                                   span_virt_beta);
                     const std::string file_path_alpha =
@@ -1159,23 +1123,21 @@ namespace niedoida {
                     const std::string file_path_beta =
                         config.job_name() + ".Qyz_" + std::to_string(atom) +
                         ".beta.mo";
-                    electron_operator_mo_alpha_restricted.save(
-                        file_path_alpha, arma::arma_ascii);
-                    electron_operator_mo_beta_restricted.save(file_path_beta,
-                                                              arma::arma_ascii);
+                    la::save_arma_ascii(electron_operator_mo_alpha_restricted, file_path_alpha);
+                    la::save_arma_ascii(electron_operator_mo_beta_restricted, file_path_beta);
                 }
 
                 {
-                    const arma::mat electron_operator_ao =
+                    const Eigen::MatrixXd electron_operator_ao =
                         bits_Q[6 * atom + 5]->electron_operator();
-                    const arma::mat electron_operator_mo_alpha =
-                        c_alpha.t() * electron_operator_ao * c_alpha;
-                    const arma::mat electron_operator_mo_alpha_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_alpha =
+                        c_alpha.transpose() * electron_operator_ao * c_alpha;
+                    const Eigen::MatrixXd electron_operator_mo_alpha_restricted =
                         electron_operator_mo_alpha(span_occ_alpha,
                                                    span_virt_alpha);
-                    const arma::mat electron_operator_mo_beta =
-                        c_beta.t() * electron_operator_ao * c_beta;
-                    const arma::mat electron_operator_mo_beta_restricted =
+                    const Eigen::MatrixXd electron_operator_mo_beta =
+                        c_beta.transpose() * electron_operator_ao * c_beta;
+                    const Eigen::MatrixXd electron_operator_mo_beta_restricted =
                         electron_operator_mo_beta(span_occ_beta,
                                                   span_virt_beta);
                     const std::string file_path_alpha =
@@ -1184,35 +1146,33 @@ namespace niedoida {
                     const std::string file_path_beta =
                         config.job_name() + ".Qzz_" + std::to_string(atom) +
                         ".beta.mo";
-                    electron_operator_mo_alpha_restricted.save(
-                        file_path_alpha, arma::arma_ascii);
-                    electron_operator_mo_beta_restricted.save(file_path_beta,
-                                                              arma::arma_ascii);
+                    la::save_arma_ascii(electron_operator_mo_alpha_restricted, file_path_alpha);
+                    la::save_arma_ascii(electron_operator_mo_beta_restricted, file_path_beta);
                 }
 
                 {
-                    const arma::vec epsilon_alpha_occ =
+                    const Eigen::VectorXd epsilon_alpha_occ =
                         epsilon_alpha(span_occ_alpha);
-                    const arma::vec epsilon_beta_occ =
+                    const Eigen::VectorXd epsilon_beta_occ =
                         epsilon_beta(span_occ_beta);
                     const std::string file_path_alpha =
                         config.job_name() + ".epsilon_occ" + ".alpha";
                     const std::string file_path_beta =
                         config.job_name() + ".epsilon_occ" + ".beta";
-                    epsilon_alpha_occ.save(file_path_alpha, arma::arma_ascii);
-                    epsilon_beta_occ.save(file_path_beta, arma::arma_ascii);
+                    la::save_arma_ascii(epsilon_alpha_occ, file_path_alpha);
+                    la::save_arma_ascii(epsilon_beta_occ, file_path_beta);
                 }
                 {
-                    const arma::vec epsilon_alpha_virt =
+                    const Eigen::VectorXd epsilon_alpha_virt =
                         epsilon_alpha(span_virt_alpha);
-                    const arma::vec epsilon_beta_virt =
+                    const Eigen::VectorXd epsilon_beta_virt =
                         epsilon_beta(span_virt_beta);
                     const std::string file_path_alpha =
                         config.job_name() + ".epsilon_virt" + ".alpha";
                     const std::string file_path_beta =
                         config.job_name() + ".epsilon_virt" + ".beta";
-                    epsilon_alpha_virt.save(file_path_alpha, arma::arma_ascii);
-                    epsilon_beta_virt.save(file_path_beta, arma::arma_ascii);
+                    la::save_arma_ascii(epsilon_alpha_virt, file_path_alpha);
+                    la::save_arma_ascii(epsilon_beta_virt, file_path_beta);
                 }
 
             } // end of: for (unsigned atom = 0; atom <

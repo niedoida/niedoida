@@ -20,6 +20,9 @@
 #include <ext/numeric>
 
 #include <stdexcept>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -29,8 +32,8 @@ namespace niedoida {
             std::shared_ptr<const niedoida::core::System> system,
             std::unique_ptr<niedoida::core::TwoElectronIntegralEngine>
                 two_e_int_eng,
-            const arma::vec& e,
-            const arma::mat& C,
+            const Eigen::VectorXd& e,
+            const Eigen::MatrixXd& C,
             unsigned long memory_pool,
             unsigned no_frozen,
             unsigned no_deleted,
@@ -77,7 +80,7 @@ namespace niedoida {
                     m_X = X_density_matrix(C, no_occ, m_no_frozen, m_ef, t);
                     m_Y = Y_density_matrix(C, no_occ, m_no_deleted, m_ef, t);
 
-                    m_max_Y_sh.resize(m_no_shells);
+                    la::resize(m_max_Y_sh, m_no_shells);
 
                     for (std::size_t i = 0; i < m_no_shells; ++i) {
                         const unsigned pf = m_first_contraction_in_shell[i];
@@ -302,12 +305,12 @@ namespace niedoida {
         {
             unsigned long long s = 0;
 
-            arma::mat AD2(ie - ib, m_n);
+            Eigen::MatrixXd AD2 = Eigen::MatrixXd::Zero(ie - ib, m_n);
             for (std::size_t i = ib; i < ie; ++i)
                 for (std::size_t j = 0; j < m_n; ++j)
                     AD2(i - ib, j) = 2 * m_A(i, j) * m_D(i, j);
 
-            arma::vec maxAD2(ie - ib);
+            Eigen::VectorXd maxAD2 = Eigen::VectorXd::Zero(ie - ib);
             for (std::size_t i = ib; i < ie; ++i)
                 maxAD2(i - ib) = 2 * m_max_A_row(i) * m_max_D_row(i);
 
@@ -422,7 +425,7 @@ namespace niedoida {
             m_requests.clear();
             double* buf_ptr = m_buf.data();
 
-            arma::mat BC2(ie - ib, m_n);
+            Eigen::MatrixXd BC2 = Eigen::MatrixXd::Zero(ie - ib, m_n);
             for (std::size_t i = ib; i < ie; ++i)
                 for (std::size_t j = 0; j < m_n; ++j)
                     BC2(i - ib, j) = 2 * m_B(i, j) * m_C(i, j);
@@ -719,12 +722,12 @@ namespace niedoida {
 
             unsigned long long counter_ints = 0;
 
-            arma::mat AD2(ie - ib, m_n);
+            Eigen::MatrixXd AD2 = Eigen::MatrixXd::Zero(ie - ib, m_n);
             for (std::size_t i = ib; i < ie; ++i)
                 for (std::size_t j = 0; j < m_n; ++j)
                     AD2(i - ib, j) = 2 * m_A(i, j) * m_D(i, j);
 
-            arma::vec maxAD2(ie - ib);
+            Eigen::VectorXd maxAD2 = Eigen::VectorXd::Zero(ie - ib);
             for (std::size_t i = ib; i < ie; ++i)
                 maxAD2(i - ib) = 2 * m_max_A_row(i) * m_max_D_row(i);
 
@@ -1530,8 +1533,8 @@ namespace niedoida {
                                                 const std::size_t ie)
         {
 
-            m_X_local.resize(m_n);
-            m_X_local_sh.resize(m_no_shells);
+            la::resize(m_X_local, m_n);
+            la::resize(m_X_local_sh, m_no_shells);
 
             for (std::size_t ii = 0; ii < m_n; ++ii) {
                 double max = 0;
@@ -1551,8 +1554,8 @@ namespace niedoida {
                 m_X_local_sh(j) = max;
             }
 
-            m_D_local.resize(m_n, m_n);
-            m_D_sh_local.resize(m_no_shells, m_no_shells);
+            la::resize(m_D_local, m_n, m_n);
+            la::resize(m_D_sh_local, m_no_shells, m_no_shells);
 
             for (std::size_t mi = 0; mi < m_n; ++mi)
                 for (std::size_t ni = 0; ni < m_n; ++ni) {
@@ -1578,7 +1581,7 @@ namespace niedoida {
             }
 
             m_max_C_local = 0;
-            m_max_C_col_local = arma::zeros<arma::vec>(m_n);
+            m_max_C_col_local = Eigen::VectorXd::Zero(m_n);
 
             for (std::size_t mi = 0; mi < m_n; ++mi) {
                 double max = 0;
@@ -1592,7 +1595,7 @@ namespace niedoida {
             }
 
             m_max_B_local = 0;
-            m_max_B_col_local = arma::zeros<arma::vec>(m_n);
+            m_max_B_col_local = Eigen::VectorXd::Zero(m_n);
 
             for (std::size_t mi = 0; mi < m_n; ++mi) {
                 double max = 0;
@@ -1606,7 +1609,7 @@ namespace niedoida {
             }
 
             m_max_A_local = 0;
-            m_max_A_row_local = arma::zeros<arma::vec>(m_n);
+            m_max_A_row_local = Eigen::VectorXd::Zero(m_n);
 
             for (std::size_t mi = 0; mi < m_n; ++mi) {
                 double max = 0;
@@ -1619,7 +1622,7 @@ namespace niedoida {
                     m_max_A_local = max;
             }
 
-            m_max_D_col_local = arma::zeros<arma::vec>(m_n);
+            m_max_D_col_local = Eigen::VectorXd::Zero(m_n);
 
             for (std::size_t mi = 0; mi < m_n; ++mi) {
                 double max = 0;

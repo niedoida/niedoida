@@ -18,7 +18,7 @@ namespace niedoida {
                 const core::Atom& aa = *atoms[a];
                 for (std::size_t b = 0; b < a; ++b) {
                     const core::Atom& ba = *atoms[b];
-                    const double d = norm(aa.coords - ba.coords, 2);
+                    const double d = (aa.coords - ba.coords).norm();
                     s += aa.isotope->element->atomic_number *
                          ba.isotope->element->atomic_number / d;
                 }

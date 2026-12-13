@@ -3,32 +3,35 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "symmetry_kit/symmetry_info.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace symmetry {
-        void SymmetryInfo::symmetrize_coords(const arma::mat& coords)
+        void SymmetryInfo::symmetrize_coords(const Eigen::MatrixXd& coords)
         {
-            const std::size_t no_atoms = coords.n_cols;
+            const std::size_t no_atoms = coords.cols();
             const std::size_t rank = _finite_symmetry_group->rank();
 
             std::vector<bool> done(no_atoms, false);
             std::vector<bool> unique(no_atoms, true);
             std::vector<unsigned> unique_atoms;
 
-            arma::mat symmetrized_coords(no_atoms, 3);
-            symmetrized_coords.zeros();
+            Eigen::MatrixXd symmetrized_coords = Eigen::MatrixXd::Zero(no_atoms, 3);
+            symmetrized_coords.setZero();
             for (std::size_t a = 0; a < no_atoms; ++a) {
                 if (unique[a]) {
-                    arma::vec vec_start = coords.col(a);
+                    Eigen::VectorXd vec_start = coords.col(a);
                     for (std::size_t e = 1; e < rank; ++e) { // because identity
                         const std::size_t a_prim = _perm_rep[e][a];
                         if (a_prim == a) {
-                            std::vector<arma::vec> indirects;
-                            arma::mat rep =
+                            std::vector<Eigen::VectorXd> indirects;
+                            Eigen::MatrixXd rep =
                                 _finite_symmetry_group->elements()[e];
-                            arma::vec vec_buf;
+                            Eigen::VectorXd vec_buf;
                             vec_buf = rep * vec_start;
-                            if (arma::norm(vec_buf - vec_start, "inf") > 1e-3)
+                            if (la::norm_inf(vec_buf - vec_start) > 1e-3)
                                 indirects.push_back(vec_start);
                             else
                                 continue;
@@ -38,8 +41,8 @@ namespace niedoida {
                                 indirects.push_back(vec_buf);
                                 vec_buf = rep * vec_buf;
                             }
-                            vec_buf.zeros();
-                            for (std::vector<arma::vec>::iterator it =
+                            vec_buf.setZero();
+                            for (std::vector<Eigen::VectorXd>::iterator it =
                                      indirects.begin();
                                  it != indirects.end();
                                  it++) {
@@ -61,7 +64,7 @@ namespace niedoida {
             }
             for (std::size_t a = 0; a < no_atoms; ++a) {
                 if (!done[a]) {
-                    arma::vec buf = coords.col(a);
+                    Eigen::VectorXd buf = coords.col(a);
                     symmetrized_coords(a, 0) = buf(0);
                     symmetrized_coords(a, 1) = buf(1);
                     symmetrized_coords(a, 2) = buf(2);
@@ -74,7 +77,7 @@ namespace niedoida {
                     if (done[b])
                         continue;
 
-                    arma::vec buf =
+                    Eigen::VectorXd buf =
                         _finite_symmetry_group->elements()[e] * coords.col(a);
 
                     symmetrized_coords(b, 0) = buf(0);

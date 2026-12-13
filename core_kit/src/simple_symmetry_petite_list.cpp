@@ -18,12 +18,12 @@ namespace niedoida {
 
         namespace {
             std::vector<unsigned>
-            _create_perm_rep(const arma::mat& cart_rep,
+            _create_perm_rep(const Eigen::MatrixXd& cart_rep,
                              std::shared_ptr<const System> system,
                              double tol_dist)
             {
                 const std::size_t n = system->atoms.size();
-                arma::mat coords(n, 3);
+                Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(n, 3);
                 for (unsigned i = 0; i < system->atoms.size(); ++i)
                     for (unsigned j = 0; j < 3; ++j)
                         coords(i, j) = system->atoms[i]->coords[j];
@@ -76,7 +76,7 @@ namespace niedoida {
                 id_perm[i] = i;
             atom_trans.push_back(id_perm);
 
-            const std::vector<arma::mat>& elements = symmetry_group.elements();
+            const std::vector<Eigen::MatrixXd>& elements = symmetry_group.elements();
             for (unsigned r = 0; r < elements.size(); ++r)
                 if (is_diagonal(elements[r])) {
                     std::vector<unsigned> p =
@@ -164,7 +164,7 @@ namespace niedoida {
         }
 
         void SimpleSymmetryPetiteList::prepare_storage(
-            std::vector<request_type>& eq_reqs, arma::vec& buf) const
+            std::vector<request_type>& eq_reqs, Eigen::VectorXd& buf) const
         {
             const unsigned max_shell_size =
                 *std::max_element(m_shell_sizes.begin(), m_shell_sizes.end());
@@ -210,7 +210,7 @@ namespace niedoida {
         void SimpleSymmetryPetiteList::get_equivalent_requests(
             const request_type& request,
             std::vector<request_type>& eq_reqs,
-            arma::vec& buf)
+            Eigen::VectorXd& buf)
         {
             const unsigned p = request.shells[0];
             const unsigned q = request.shells[1];
@@ -225,7 +225,7 @@ namespace niedoida {
             m_indices.push_back(ix);
 
             // current position in transformed integral buffer
-            double* buf_pos = buf.memptr();
+            double* buf_pos = buf.data();
 
             // generate list of shell quartets equivalent to one
             // given in the request and transform values to generate
@@ -317,10 +317,10 @@ namespace niedoida {
             return buf_pos + s0 * s1 * s2 * s3;
         }
 
-        bool SimpleSymmetryPetiteList::is_diagonal(const arma::mat& x)
+        bool SimpleSymmetryPetiteList::is_diagonal(const Eigen::MatrixXd& x)
         {
-            for (unsigned i = 0; i < x.n_rows; ++i)
-                for (unsigned j = 0; j < x.n_cols; ++j)
+            for (unsigned i = 0; i < x.rows(); ++i)
+                for (unsigned j = 0; j < x.cols(); ++j)
                     if (i != j && std::fabs(x(i, j)) > 1e-4)
                         return false;
             return true;

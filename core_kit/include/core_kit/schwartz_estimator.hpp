@@ -5,7 +5,7 @@
 #ifndef NIEDOIDA_CORE_KIT_SCHWARTZ_ESTIMATOR_HPP
 #define NIEDOIDA_CORE_KIT_SCHWARTZ_ESTIMATOR_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 #include "shell_quartet_index_generator.hpp"
 #include "system.hpp"
@@ -30,8 +30,8 @@ namespace niedoida {
         private:
             // Note: these are actually square roots of absolute values of the
             // integrals
-            arma::mat m_max_diagonal_ints;
-            arma::mat m_max_diagonal_ints_orb;
+            Eigen::MatrixXd m_max_diagonal_ints;
+            Eigen::MatrixXd m_max_diagonal_ints_orb;
 
             boost::mpi::communicator m_comm;
         };

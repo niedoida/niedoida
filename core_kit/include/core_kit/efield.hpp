@@ -16,7 +16,7 @@ namespace niedoida {
         public:
             virtual ~EFieldPotential() {}
 
-            virtual const arma::mat& potential_matrix() const = 0;
+            virtual const Eigen::MatrixXd& potential_matrix() const = 0;
         };
 
         class EFieldEnergy {
@@ -38,15 +38,15 @@ namespace niedoida {
         class TotalEFieldPotential: public EFieldPotential {
         public:
             TotalEFieldPotential(std::shared_ptr<const System> system):
-                _n(system->basis_set.real_size()), _v(arma::zeros<arma::mat>(_n, _n)) {}
+                _n(system->basis_set.real_size()), _v(Eigen::MatrixXd::Zero(_n, _n)) {}
 
             std::vector<std::shared_ptr<const EFieldPotential> > contributions;
 
-            const arma::mat& potential_matrix() const;
+            const Eigen::MatrixXd& potential_matrix() const;
 
         private:
             std::size_t _n;
-            mutable arma::mat _v;
+            mutable Eigen::MatrixXd _v;
         };
 
         class TotalEFieldEnergy: public EFieldEnergy {
@@ -77,39 +77,39 @@ namespace niedoida {
         public:
             NucPotential();
 
-            const arma::mat& potential_matrix() const
+            const Eigen::MatrixXd& potential_matrix() const
                 {
                     return _v;
                 }
 
         private:
-            arma::mat _v;
+            Eigen::MatrixXd _v;
         };
 
         class UEFPotential: public EFieldPotential {
         public:
             UEFPotential();
 
-            const arma::mat& potential_matrix() const
+            const Eigen::MatrixXd& potential_matrix() const
                 {
                     return _v;
                 }
 
         private:
-            arma::mat _v;
+            Eigen::MatrixXd _v;
         };
 
         class ExternalChargesPotential: public EFieldPotential {
         public:
             ExternalChargesPotential();
 
-            const arma::mat& potential_matrix() const
+            const Eigen::MatrixXd& potential_matrix() const
                 {
                     return _v;
                 }
 
         private:
-            arma::mat _v;
+            Eigen::MatrixXd _v;
         };
 
         class Nuc2Energy: public EFieldEnergy {

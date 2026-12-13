@@ -5,7 +5,9 @@
 #include <boost/test/unit_test.hpp>
 #include "gto_d2_kit/d2_overlap.hpp"
 
-#include <armadillo>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 using namespace boost::unit_test; 
 
@@ -21,23 +23,23 @@ const bool same_atom = true;
 
 
 #define CHECK_HESSIAN(h, rh)                                                 \
-    for (unsigned i = 0; i < h.n_rows; ++i)                                  \
-        for (unsigned j = 0; j < h.n_cols; ++j)                              \
+    for (unsigned i = 0; i < h.dimension(0); ++i)                                  \
+        for (unsigned j = 0; j < h.dimension(1); ++j)                              \
             for (int k = 0; k < 6; ++k)                                      \
                 BOOST_CHECK_CLOSE(h(i, j, k), rh(i, j, k), 1e-5)
 
 #define GENERATE_TEST_CASE(m, n, d)                                          \
-    arma::cube h(2 * m + 1, 2 * n + 1, 6, arma::fill::zeros);                \
+    la::Tensor3 h = la::zeros(2 * m + 1, 2 * n + 1, 6);         \
     overlap_second_derivative_##m##n(ae, be, cc, xAB, yAB, zAB,              \
-                                     h.slice(0).begin(),                     \
-                                     h.slice(1).begin(),                     \
-                                     h.slice(2).begin(),                     \
-                                     h.slice(3).begin(),                     \
-                                     h.slice(4).begin(),                     \
-                                     h.slice(5).begin(),                     \
+                                     la::slice(h, 0).data(),                     \
+                                     la::slice(h, 1).data(),                     \
+                                     la::slice(h, 2).data(),                     \
+                                     la::slice(h, 3).data(),                     \
+                                     la::slice(h, 4).data(),                     \
+                                     la::slice(h, 5).data(),                     \
                                      same_atom,                              \
                                      2 * n + 1, 0, 0);                       \
-    CHECK_HESSIAN(h, arma::cube(d, h.n_rows, h.n_cols, 6))
+    CHECK_HESSIAN(h, Eigen::TensorMap<const la::Tensor3>(d, h.dimension(0), h.dimension(1), 6))
 
 
 BOOST_AUTO_TEST_CASE(overlap_ss)

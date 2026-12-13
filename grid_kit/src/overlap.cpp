@@ -7,7 +7,10 @@
 #include "grid_kit/grid_integral_implementation.hpp"
 #include "misc_kit/dispatcher.hpp"
 
-#include <armadillo>
+#include <Eigen/Dense>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
     using namespace niedoida;
@@ -18,7 +21,7 @@ namespace {
                          std::unique_ptr<core::AOValueEngine>,
                          const core::Grid&);
 
-        arma::mat overlap;
+        Eigen::MatrixXd overlap;
 
     private:
         void update();
@@ -34,9 +37,7 @@ namespace {
         std::unique_ptr<core::AOValueEngine> ao_value_engine,
         const core::Grid& grid) :
         GridIntegralImplementation(system, std::move(ao_value_engine)),
-        overlap(m_bs_info.m_no_contractions,
-                m_bs_info.m_no_contractions,
-                arma::fill::zeros),
+        overlap(Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions)),
         _grid(grid)
     {
         _overlap_buf.reset(new double[m_bs_info.m_no_contractions *
@@ -81,8 +82,8 @@ namespace {
             double* NIEDOIDA_RESTRICT s = _overlap_buf.get();
 
             for (std::size_t i = 0; i < n; ++i) {
-                const arma::vec vv(v, i + 1, false, true);
-                arma::vec ss(s, i + 1, false, true);
+                Eigen::Map<const Eigen::VectorXd> vv(v, i + 1);
+                Eigen::Map<Eigen::VectorXd> ss(s, i + 1);
                 ss = w * *(v + i) * vv;
                 // ola::scal(i + 1, w * *(v + i), v, s);
                 s += i + 1;
@@ -108,18 +109,18 @@ namespace {
     {
         boost::mpi::communicator comm;
 
-        const arma::mat partial = overlap;
+        const Eigen::MatrixXd partial = overlap;
         boost::mpi::all_reduce(comm,
-                               partial.memptr(),
-                               partial.n_elem,
-                               overlap.memptr(),
+                               partial.data(),
+                               partial.size(),
+                               overlap.data(),
                                std::plus<double>());
     }
 }
 
 namespace niedoida {
     namespace grid {
-        arma::mat overlap(std::shared_ptr<const core::System> system,
+        Eigen::MatrixXd overlap(std::shared_ptr<const core::System> system,
                           std::unique_ptr<core::AOValueEngine> ao_value_engine,
                           const core::Grid& grid)
         {

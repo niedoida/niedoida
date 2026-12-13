@@ -42,12 +42,10 @@ namespace niedoida {
             m_first_iteration(true)
         {
             for (int spin = core::SPIN_ALPHA; spin <= core::SPIN_BETA; ++spin) {
-                m_P[spin] = arma::zeros<arma::mat>(s->basis_set.real_size(),
-                                                   s->basis_set.real_size());
-                m_prev_P[spin] = arma::zeros<arma::mat>(
-                    s->basis_set.real_size(), s->basis_set.real_size());
+                m_P[spin] = Eigen::MatrixXd::Zero(s->basis_set.real_size(), s->basis_set.real_size());
+                m_prev_P[spin] = Eigen::MatrixXd::Zero(s->basis_set.real_size(), s->basis_set.real_size());
                 m_epsilons[spin] =
-                    arma::zeros<arma::vec>(s->basis_set.real_size());
+                    Eigen::VectorXd::Zero(s->basis_set.real_size());
             }
 
             m_J = m_fock_matrix_generator->coulomb_matrix();
@@ -60,8 +58,8 @@ namespace niedoida {
             }
         }
 
-        void UHF::set_initial_density_matrix(const arma::mat& P_alpha,
-                                             const arma::mat& P_beta)
+        void UHF::set_initial_density_matrix(const Eigen::MatrixXd& P_alpha,
+                                             const Eigen::MatrixXd& P_beta)
         {
             assert(m_first_iteration);
 
@@ -145,10 +143,8 @@ namespace niedoida {
 
             const bool incremental =
                 allow_incremental &&
-                arma::norm(m_P[core::SPIN_ALPHA] - m_prev_P[core::SPIN_ALPHA],
-                           "fro") < 0.1 &&
-                arma::norm(m_P[core::SPIN_BETA] - m_prev_P[core::SPIN_BETA],
-                           "fro") < 0.1;
+                (m_P[core::SPIN_ALPHA] - m_prev_P[core::SPIN_ALPHA]).norm() < 0.1 &&
+                (m_P[core::SPIN_BETA] - m_prev_P[core::SPIN_BETA]).norm() < 0.1;
 
             if (incremental)
                 m_no_incremental += 1;
@@ -170,7 +166,7 @@ namespace niedoida {
             m_E = m_fock_matrix_generator->energy();
 
             if (!is_converged()) {
-                std::pair<arma::mat, arma::mat> new_F =
+                std::pair<Eigen::MatrixXd, Eigen::MatrixXd> new_F =
                     m_convergence_accelerator->apply(m_S,
                                                      m_h,
                                                      m_g[core::SPIN_ALPHA],
@@ -190,13 +186,11 @@ namespace niedoida {
             bool energy_converged =
                 std::abs(m_E - m_prev_E) < m_energy_threshold;
 
-            const std::size_t n = m_P[core::SPIN_ALPHA].n_rows;
+            const std::size_t n = m_P[core::SPIN_ALPHA].rows();
 
             const double norm_f_P = std::max(
-                arma::norm(m_P[core::SPIN_ALPHA] - m_prev_P[core::SPIN_ALPHA],
-                           "fro"),
-                arma::norm(m_P[core::SPIN_BETA] - m_prev_P[core::SPIN_BETA],
-                           "fro"));
+                (m_P[core::SPIN_ALPHA] - m_prev_P[core::SPIN_ALPHA]).norm(),
+                (m_P[core::SPIN_BETA] - m_prev_P[core::SPIN_BETA]).norm());
             const double norm_rms_P = norm_f_P / (n * n);
 
             double norm_max_P = 0;

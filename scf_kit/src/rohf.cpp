@@ -31,7 +31,7 @@ namespace niedoida {
             m_prev_E(energy_threshold + 1),
             m_energy_threshold(energy_threshold),
             m_density_threshold(density_threshold),
-            m_epsilons(s->basis_set.real_size(), arma::fill::zeros),
+            m_epsilons(Eigen::VectorXd::Zero(s->basis_set.real_size())),
             m_system(s),
             m_fock_matrix_generator(std::move(fock_matrix_generator)),
             m_diagonalize_fock_matrix(std::move(diagonalize_fock_matrix)),
@@ -41,15 +41,11 @@ namespace niedoida {
             m_shift_2(shift_2),
             m_first_iteration(true)
         {
-            m_P[core::SPIN_ALPHA] = arma::zeros<arma::mat>(
-                s->basis_set.real_size(), s->basis_set.real_size());
-            m_P[core::SPIN_BETA] = arma::zeros<arma::mat>(
-                s->basis_set.real_size(), s->basis_set.real_size());
+            m_P[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(s->basis_set.real_size(), s->basis_set.real_size());
+            m_P[core::SPIN_BETA] = Eigen::MatrixXd::Zero(s->basis_set.real_size(), s->basis_set.real_size());
 
-            m_prev_P[core::SPIN_ALPHA] = arma::zeros<arma::mat>(
-                s->basis_set.real_size(), s->basis_set.real_size());
-            m_prev_P[core::SPIN_BETA] = arma::zeros<arma::mat>(
-                s->basis_set.real_size(), s->basis_set.real_size());
+            m_prev_P[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(s->basis_set.real_size(), s->basis_set.real_size());
+            m_prev_P[core::SPIN_BETA] = Eigen::MatrixXd::Zero(s->basis_set.real_size(), s->basis_set.real_size());
 
             m_J = m_fock_matrix_generator->coulomb_matrix();
             m_K[core::SPIN_ALPHA] =
@@ -60,8 +56,8 @@ namespace niedoida {
             m_F = m_h + m_g;
         }
 
-        void ROHF::set_initial_density_matrix(const arma::mat& P_alpha,
-                                              const arma::mat& P_beta)
+        void ROHF::set_initial_density_matrix(const Eigen::MatrixXd& P_alpha,
+                                              const Eigen::MatrixXd& P_beta)
         {
             assert(m_first_iteration);
 
@@ -135,10 +131,8 @@ namespace niedoida {
 
             const bool incremental =
                 allow_incremental &&
-                arma::norm(m_P[core::SPIN_ALPHA] - m_prev_P[core::SPIN_ALPHA],
-                           "fro") < 0.1 &&
-                arma::norm(m_P[core::SPIN_BETA] - m_prev_P[core::SPIN_BETA],
-                           "fro") < 0.1;
+                (m_P[core::SPIN_ALPHA] - m_prev_P[core::SPIN_ALPHA]).norm() < 0.1 &&
+                (m_P[core::SPIN_BETA] - m_prev_P[core::SPIN_BETA]).norm() < 0.1;
 
             if (incremental)
                 m_no_incremental += 1;
@@ -176,13 +170,11 @@ namespace niedoida {
             bool energy_converged =
                 std::abs(m_E - m_prev_E) < m_energy_threshold;
 
-            const std::size_t n = m_P[core::SPIN_ALPHA].n_rows;
+            const std::size_t n = m_P[core::SPIN_ALPHA].rows();
 
             const double norm_f_P = std::max(
-                arma::norm(m_P[core::SPIN_ALPHA] - m_prev_P[core::SPIN_ALPHA],
-                           "fro"),
-                arma::norm(m_P[core::SPIN_BETA] - m_prev_P[core::SPIN_BETA],
-                           "fro"));
+                (m_P[core::SPIN_ALPHA] - m_prev_P[core::SPIN_ALPHA]).norm(),
+                (m_P[core::SPIN_BETA] - m_prev_P[core::SPIN_BETA]).norm());
             const double norm_rms_P = norm_f_P / (n * n);
 
             double norm_max_P = 0;

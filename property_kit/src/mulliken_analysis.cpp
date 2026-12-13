@@ -10,13 +10,13 @@
 namespace niedoida {
     namespace property {
         MullikenAnalysis::MullikenAnalysis(const core::BasisSet& basis_set,
-                                           const arma::mat& S,
-                                           const arma::mat& P_alpha,
-                                           const arma::mat& P_beta)
+                                           const Eigen::MatrixXd& S,
+                                           const Eigen::MatrixXd& P_alpha,
+                                           const Eigen::MatrixXd& P_beta)
         {
-            assert(P_alpha.n_rows == P_beta.n_rows);
-            assert(S.n_rows == P_alpha.n_rows);
-            assert(S.n_rows == basis_set.real_size());
+            assert(P_alpha.rows() == P_beta.rows());
+            assert(S.rows() == P_alpha.rows());
+            assert(S.rows() == basis_set.real_size());
 
             const std::vector<std::size_t> m_no_contractions_in_atom =
                 no_contractions_in_atom(basis_set);
@@ -28,13 +28,13 @@ namespace niedoida {
 
             m_atomic_populations[core::SPIN_ALPHA] =
                 m_atomic_populations[core::SPIN_BETA] =
-                    arma::zeros<arma::vec>(no_atoms);
+                    Eigen::VectorXd::Zero(no_atoms);
             m_orbital_populations[core::SPIN_ALPHA] =
                 m_orbital_populations[core::SPIN_BETA] =
-                    arma::zeros<arma::vec>(basis_set.real_size());
+                    Eigen::VectorXd::Zero(basis_set.real_size());
             m_overlap_populations[core::SPIN_ALPHA] =
                 m_overlap_populations[core::SPIN_BETA] =
-                    arma::zeros<arma::mat>(no_atoms, no_atoms);
+                    Eigen::MatrixXd::Zero(no_atoms, no_atoms);
 
             for (std::size_t a = 0; a < no_atoms; ++a) {
                 for (std::size_t b = 0; b < no_atoms; ++b) {

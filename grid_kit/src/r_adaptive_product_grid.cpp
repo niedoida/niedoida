@@ -16,6 +16,8 @@
 #include "core_kit/core_utils.hpp"
 #include "core_kit/promolecule.hpp"
 
+namespace la = niedoida::la;
+
 
 namespace {
     std::size_t
@@ -460,8 +462,8 @@ namespace niedoida {
 
                 (*_pf)(_curr_atom,
                        bs,
-                       block->coords.memptr(),
-                       block->weights.memptr());
+                       block->coords.data(),
+                       block->weights.data());
 
                 block->weights *= r2;
 

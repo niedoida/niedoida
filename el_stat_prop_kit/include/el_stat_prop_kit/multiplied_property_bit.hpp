@@ -5,7 +5,7 @@
 #ifndef MULTIPLIED_BIT_HPP
 #define MULTIPLIED_BIT_HPP
 
-#include<armadillo>
+#include <Eigen/Dense>
 
 #include<el_stat_prop_kit/properties_bits.hpp>
 #include<el_stat_prop_kit/fragment_property_bit.hpp>
@@ -18,8 +18,8 @@ namespace el_stat_prop {
     public:
         using tag_t = MultipliedPropertyTag;
         MultipliedPropertyBit(tag_t, const SystemAdapterAbstractBase&);
-        virtual arma::mat electron_operator() const override;
-        virtual arma::vec nuclei_contraction_coeffs() const override;
+        virtual Eigen::MatrixXd electron_operator() const override;
+        virtual Eigen::VectorXd nuclei_contraction_coeffs() const override;
     private:
         tag_t m_tag;
         using PossibleProprtyBits = PossibleBitsList<

@@ -5,14 +5,14 @@
 #ifndef NIEDOIDA_KIT_SYMMETRY_UTILS_HPP
 #define NIEDOIDA_KIT_SYMMETRY_UTILS_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 #include <vector>
 
 namespace niedoida {
     namespace symmetry {
         std::vector<unsigned> create_perm_rep(
-            const arma::mat& /*cart_rep*/,
-            const arma::mat& /*passed_coords*/,
+            const Eigen::MatrixXd& /*cart_rep*/,
+            const Eigen::MatrixXd& /*passed_coords*/,
             double /*tol_dist*/);
     }
 }

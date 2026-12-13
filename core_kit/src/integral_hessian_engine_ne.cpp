@@ -13,15 +13,15 @@ namespace niedoida {
     namespace core {
         void OneElectronD2IntegralEngine::d2_ne(std::size_t D,
                                                 std::size_t E,
-                                                arma::mat& d2nexx,
-                                                arma::mat& d2nexy,
-                                                arma::mat& d2nexz,
-                                                arma::mat& d2neyx,
-                                                arma::mat& d2neyy,
-                                                arma::mat& d2neyz,
-                                                arma::mat& d2nezx,
-                                                arma::mat& d2nezy,
-                                                arma::mat& d2nezz) const
+                                                Eigen::MatrixXd& d2nexx,
+                                                Eigen::MatrixXd& d2nexy,
+                                                Eigen::MatrixXd& d2nexz,
+                                                Eigen::MatrixXd& d2neyx,
+                                                Eigen::MatrixXd& d2neyy,
+                                                Eigen::MatrixXd& d2neyz,
+                                                Eigen::MatrixXd& d2nezx,
+                                                Eigen::MatrixXd& d2nezy,
+                                                Eigen::MatrixXd& d2nezz) const
         {
             // if( E > D)
             //    std::swap(D, E);
@@ -72,7 +72,7 @@ namespace niedoida {
                              ++Asi) {
                             const Shell& As = _shells[Asi];
 
-                            for (unsigned Ass = 0; Ass < As.coeffs.n_rows;
+                            for (unsigned Ass = 0; Ass < As.coeffs.rows();
                                  ++Ass) {
 
                                 const unsigned Al = As.l[Ass];
@@ -87,7 +87,7 @@ namespace niedoida {
                                     const Shell& Bs = _shells[Bsi];
 
                                     for (unsigned Bss = 0;
-                                         Bss < Bs.coeffs.n_rows;
+                                         Bss < Bs.coeffs.rows();
                                          ++Bss) {
 
                                         const unsigned Bl = Bs.l[Bss];
@@ -126,13 +126,13 @@ namespace niedoida {
                                                         (rp[1] - yC) +
                                                     (rp[2] - zC) * (rp[2] - zC);
 
-                                                arma::vec bs(N + 3);
+                                                Eigen::VectorXd bs = Eigen::VectorXd::Zero(N + 3);
                                                 misc::fast_boys
                                                     .generalized_boys(
                                                         N + 2,
                                                         cp2 * gamma,
                                                         ccc,
-                                                        bs.memptr());
+                                                        bs.data());
 
                                                 unsigned firstInd, secondInd;
                                                 std::size_t atoms[] = {A, B, C};
@@ -167,16 +167,16 @@ namespace niedoida {
                                                                 xC,
                                                                 yC,
                                                                 zC,
-                                                                bs.memptr(),
-                                                                d2nexx.memptr(),
-                                                                d2nexy.memptr(),
-                                                                d2nexz.memptr(),
-                                                                d2neyx.memptr(),
-                                                                d2neyy.memptr(),
-                                                                d2neyz.memptr(),
-                                                                d2nezx.memptr(),
-                                                                d2nezy.memptr(),
-                                                                d2nezz.memptr(),
+                                                                bs.data(),
+                                                                d2nexx.data(),
+                                                                d2nexy.data(),
+                                                                d2nexz.data(),
+                                                                d2neyx.data(),
+                                                                d2neyy.data(),
+                                                                d2neyz.data(),
+                                                                d2nezx.data(),
+                                                                d2nezy.data(),
+                                                                d2nezz.data(),
                                                                 _no_contractions,
                                                                 Ai,
                                                                 Bi);

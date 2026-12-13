@@ -3,6 +3,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 set (HDRS
+	include/misc_kit/linear_algebra.hpp
 	include/misc_kit/blackbox.hpp
 	include/misc_kit/dispatcher.hpp
 	include/misc_kit/misc_utils.hpp
@@ -13,6 +14,7 @@ set (HDRS
 	include/misc_kit/threadpool.hpp)
 
 set (SRCS
+	src/linear_algebra.cpp
 	src/davidson_diagonalize.cpp
 	src/boys.cpp
 	src/gauss_chebyshev_0_quadrature.cpp

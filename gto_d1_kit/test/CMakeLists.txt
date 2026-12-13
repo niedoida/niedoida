@@ -20,6 +20,7 @@ add_test (NAME gto_d1_kit_test COMMAND gto_d1_kit_test)
 
 target_link_libraries (gto_d1_kit_test
 			gto_d1_kit
+			misc_kit
     ${BOOST_TEST_LIBRARIES}
                        )
 

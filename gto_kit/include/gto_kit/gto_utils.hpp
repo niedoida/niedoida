@@ -5,14 +5,14 @@
 #ifndef NIEDOIDA_GTO_KIT_GTO_UTILS_HPP
 #define NIEDOIDA_GTO_KIT_GTO_UTILS_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 #include "core_kit/basis_set.hpp"
 
 namespace niedoida {
     namespace gto {
-        extern const arma::mat cartesian_to_spherical[];
-        extern const arma::mat spherical_to_cartesian[];
+        extern const Eigen::MatrixXd cartesian_to_spherical[];
+        extern const Eigen::MatrixXd spherical_to_cartesian[];
 
         double gto_shell_range(const core::Shell& s, double threshold);
     }

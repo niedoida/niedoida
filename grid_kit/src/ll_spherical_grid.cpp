@@ -75,8 +75,8 @@ namespace {
       cvw
     */
 
-    std::size_t gen_oh_1(arma::subview<double> coords,
-                         arma::subview_col<double> weights,
+    std::size_t gen_oh_1(Eigen::Ref<Eigen::MatrixXd> coords,
+                         Eigen::Ref<Eigen::VectorXd> weights,
                          double v)
     {
         coords(0, 0) = 1;
@@ -107,8 +107,8 @@ namespace {
         return 6;
     }
 
-    std::size_t gen_oh_2(arma::subview<double> coords,
-                         arma::subview_col<double> weights,
+    std::size_t gen_oh_2(Eigen::Ref<Eigen::MatrixXd> coords,
+                         Eigen::Ref<Eigen::VectorXd> weights,
                          double v)
     {
         const double a = std::sqrt(0.5);
@@ -165,8 +165,8 @@ namespace {
         return 12;
     }
 
-    std::size_t gen_oh_3(arma::subview<double> coords,
-                         arma::subview_col<double> weights,
+    std::size_t gen_oh_3(Eigen::Ref<Eigen::MatrixXd> coords,
+                         Eigen::Ref<Eigen::VectorXd> weights,
                          double v)
     {
         const double a = std::sqrt(1.0 / 3.0);
@@ -207,8 +207,8 @@ namespace {
         return 8;
     }
 
-    std::size_t gen_oh_4(arma::subview<double> coords,
-                         arma::subview_col<double> weights,
+    std::size_t gen_oh_4(Eigen::Ref<Eigen::MatrixXd> coords,
+                         Eigen::Ref<Eigen::VectorXd> weights,
                          double a,
                          double v)
     {
@@ -314,8 +314,8 @@ namespace {
         return 24;
     }
 
-    std::size_t gen_oh_5(arma::subview<double> coords,
-                         arma::subview_col<double> weights,
+    std::size_t gen_oh_5(Eigen::Ref<Eigen::MatrixXd> coords,
+                         Eigen::Ref<Eigen::VectorXd> weights,
                          double a,
                          double v)
     {
@@ -421,8 +421,8 @@ namespace {
         return 24;
     }
 
-    std::size_t gen_oh_6(arma::subview<double> coords,
-                         arma::subview_col<double> weights,
+    std::size_t gen_oh_6(Eigen::Ref<Eigen::MatrixXd> coords,
+                         Eigen::Ref<Eigen::VectorXd> weights,
                          double a,
                          double b,
                          double v)
@@ -630,8 +630,8 @@ namespace {
     std::shared_ptr<core::Grid::Block> sphere_0006()
     {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(6));
-        arma::subview<double> c = b->coords.head_cols(6);
-        arma::subview_col<double> w = b->weights.head(6);
+        Eigen::Ref<Eigen::MatrixXd> c = b->coords.leftCols(6);
+        Eigen::Ref<Eigen::VectorXd> w = b->weights.head(6);
         gen_oh_1(c, w, 0.1666666666666667);
 
         return b;
@@ -644,13 +644,13 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.6666666666666667e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.7500000000000000e-1);
         }
 
@@ -664,18 +664,18 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.4761904761904762e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_2(c, w, 0.3809523809523810e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.3214285714285714e-1);
         }
 
@@ -689,18 +689,18 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.9523809523809524e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.3214285714285714e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.4597008433809831, 0.2857142857142857e-1);
         }
 
@@ -714,23 +714,23 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.1269841269841270e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_2(c, w, 0.2257495590828924e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.2109375000000000e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.3015113445777636, 0.2017333553791887e-1);
         }
 
@@ -744,28 +744,28 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.5130671797338464e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_2(c, w, 0.1660406956574204e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, -0.2958603896103896e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4803844614152614, 0.2657620708215946e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.3207726489807764, 0.1652217099371571e-1);
         }
 
@@ -779,28 +779,28 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.1154401154401154e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.1194390908585628e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.3696028464541502, 0.1111055571060340e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6943540066026664, 0.1187650129453714e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.3742430390903412, 0.1181230374690448e-1);
         }
 
@@ -814,33 +814,33 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.3828270494937162e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.9793737512487512e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.1851156353447362, 0.8211737283191111e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6904210483822922, 0.9942814891178103e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.3956894730559419, 0.9595471336070963e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.4783690288121502, 0.9694996361663028e-2);
         }
 
@@ -854,38 +854,38 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.5996313688621381e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_2(c, w, 0.7372999718620756e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.7210515360144488e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6764410400114264, 0.7116355493117555e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4174961227965453, 0.6753829486314477e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.1574676672039082, 0.7574394159054034e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.1403553811713183,
@@ -903,43 +903,43 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.5544842902037365e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_2(c, w, 0.6071332770670752e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.6383674773515093e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.2551252621114134, 0.5183387587747790e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6743601460362766, 0.6317929009813725e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4318910696719410, 0.6201670006589077e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.2613931360335988, 0.5477143385137348e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.4990453161796037,
@@ -956,48 +956,48 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.1782340447244611e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_2(c, w, 0.5716905949977102e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.5573383178848738e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6712973442695226, 0.5608704082587997e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.2892465627575439, 0.5158237711805383e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4446933178717437, 0.5518771467273614e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.1299335447650067, 0.4106777028169394e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.3457702197611283, 0.5051846064614808e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.1590417105383530,
@@ -1015,53 +1015,53 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, -0.5522639919727325e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.4450274607445226e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4492044687397611, 0.4496841067921404e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.2520419490210201, 0.5049153450478750e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6981906658447242, 0.3976408018051883e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6587405243460960, 0.4401400650381014e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4038544050097660e-1, 0.1724544350544401e-1);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.5823842309715585, 0.4231083095357343e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.3545877390518688, 0.5198069864064399e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.2272181808998187,
@@ -1079,53 +1079,53 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, -0.1313769127326952e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_2(c, w, -0.2522728704859336e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.4186853881700583e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.7039373391585475, 0.5315167977810885e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.1012526248572414, 0.4047142377086219e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4647448726420539, 0.4112482394406990e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.3277420654971629, 0.3595584899758782e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6620338663699974, 0.4256131351428158e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.8506508083520399, 0.4229582700647240e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.3233484542692899,
@@ -1133,8 +1133,8 @@ namespace {
                           0.4080914225780505e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.2314790158712601,
@@ -1151,58 +1151,58 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.8545911725128148e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.3599119285025571e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.3515640345570105, 0.3449788424305883e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6566329410219612, 0.3604822601419882e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4729054132581005, 0.3576729661743367e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.9618308522614784e-1, 0.2352101413689164e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.2219645236294178, 0.3108953122413675e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.7011766416089545, 0.3650045807677255e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.2644152887060663, 0.2982344963171804e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.5718955891878961, 0.3600820932216460e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.2510034751770465,
@@ -1210,8 +1210,8 @@ namespace {
                           0.3571540554273387e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.1233548532583327,
@@ -1229,58 +1229,58 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.3006796749453936e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.3050627745650771e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.7068965463912316e+0, 0.1621104600288991e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4794682625712025e+0, 0.3005701484901752e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.1927533154878019e+0, 0.2990992529653774e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6930357961327123e+0, 0.2982170644107595e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.3608302115520091e+0, 0.2721564237310992e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6498486161496169e+0, 0.3033513795811141e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.1932945013230339e+0, 0.3007949555218533e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.3800494919899303e+0, 0.2881964603055307e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.2899558825499574e+0,
@@ -1288,8 +1288,8 @@ namespace {
                           0.2958357626535696e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.9684121455103957e-1,
@@ -1297,8 +1297,8 @@ namespace {
                           0.3036020026407088e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.1833434647041659e+0,
@@ -1316,68 +1316,68 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.5265897968224436e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_2(c, w, 0.2548219972002607e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.2512317418927307e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6909346307509111e+0, 0.2530403801186355e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.1774836054609158e+0, 0.2014279020918528e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4914342637784746e+0, 0.2501725168402936e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6456664707424256e+0, 0.2513267174597564e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.2861289010307638e+0, 0.2302694782227416e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.7568084367178018e-1, 0.1462495621594614e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.3927259763368002e+0, 0.2445373437312980e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.8818132877794288e+0, 0.2417442375638981e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.9776428111182649e+0, 0.1910951282179532e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.2054823696403044e+0,
@@ -1385,8 +1385,8 @@ namespace {
                           0.2416930044324775e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.5905157048925271e+0,
@@ -1394,8 +1394,8 @@ namespace {
                           0.2512236854563495e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.5550152361076807e+0,
@@ -1403,8 +1403,8 @@ namespace {
                           0.2496644054553086e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.9371809858553722e+0,
@@ -1422,78 +1422,78 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.3095121295306187e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.1852379698597489e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.7040954938227469e+0, 0.1871790639277744e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6807744066455243e+0, 0.1858812585438317e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6372546939258752e+0, 0.1852028828296213e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.5044419707800358e+0, 0.1846715956151242e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4215761784010967e+0, 0.1818471778162769e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.3317920736472123e+0, 0.1749564657281154e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.2384736701421887e+0, 0.1617210647254411e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.1459036449157763e+0, 0.1384737234851692e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6095034115507196e-1, 0.9764331165051050e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.6116843442009876e+0, 0.1857161196774078e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.3964755348199858e+0, 0.1705153996395864e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.1724782009907724e+0, 0.1300321685886048e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.5610263808622060e+0,
@@ -1501,8 +1501,8 @@ namespace {
                           0.1842866472905286e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.4742392842551980e+0,
@@ -1510,8 +1510,8 @@ namespace {
                           0.1802658934377451e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.5984126497885380e+0,
@@ -1519,8 +1519,8 @@ namespace {
                           0.1849830560443660e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.3791035407695563e+0,
@@ -1528,8 +1528,8 @@ namespace {
                           0.1713904507106709e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.2778673190586244e+0,
@@ -1537,8 +1537,8 @@ namespace {
                           0.1555213603396808e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.5033564271075117e+0,
@@ -1556,88 +1556,88 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.2192942088181184e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_2(c, w, 0.1436433617319080e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.1421940344335877e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.5087204410502360e-1, 0.6798123511050502e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.1228198790178831e+0, 0.9913184235294912e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.2026890814408786e+0, 0.1180207833238949e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.2847745156464294e+0, 0.1296599602080921e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.3656719078978026e+0, 0.1365871427428316e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4428264886713469e+0, 0.1402988604775325e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.5140619627249735e+0, 0.1418645563595609e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6306401219166803e+0, 0.1421376741851662e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6716883332022612e+0, 0.1423996475490962e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6979792685336881e+0, 0.1431554042178567e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.1446865674195309e+0, 0.9254401499865368e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.3390263475411216e+0, 0.1250239995053509e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.5335804651263506e+0, 0.1394365843329230e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.6944024393349413e-1,
@@ -1645,8 +1645,8 @@ namespace {
                           0.1127089094671749e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.2269004109529460e+0,
@@ -1654,8 +1654,8 @@ namespace {
                           0.1345753760910670e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.8025574607775339e-1,
@@ -1663,8 +1663,8 @@ namespace {
                           0.1424957283316783e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.1467999527896572e+0,
@@ -1672,8 +1672,8 @@ namespace {
                           0.1261523341237750e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.1571507769824727e+0,
@@ -1681,8 +1681,8 @@ namespace {
                           0.1392547106052696e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.2365702993157246e+0,
@@ -1690,8 +1690,8 @@ namespace {
                           0.1418761677877656e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.7714815866765732e-1,
@@ -1699,8 +1699,8 @@ namespace {
                           0.1338366684479554e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.3062936666210730e+0,
@@ -1708,8 +1708,8 @@ namespace {
                           0.1393700862676131e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.3822477379524787e+0,
@@ -1727,98 +1727,98 @@ namespace {
         std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
         std::size_t d = 0;
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_1(c, w, 0.1438294190527431e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_3(c, w, 0.1125772288287004e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4292963545341347e-1, 0.4948029341949241e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.1051426854086404e+0, 0.7357990109125470e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.1750024867623087e+0, 0.8889132771304384e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.2477653379650257e+0, 0.9888347838921435e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.3206567123955957e+0, 0.1053299681709471e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.3916520749849983e+0, 0.1092778807014578e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.4590825874187624e+0, 0.1114389394063227e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.5214563888415861e+0, 0.1123724788051555e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6253170244654199e+0, 0.1125239325243814e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6637926744523170e+0, 0.1126153271815905e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.6910410398498301e+0, 0.1130286931123841e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_4(c, w, 0.7052907007457760e+0, 0.1134986534363955e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.1236686762657990e+0, 0.6823367927109931e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.2940777114468387e+0, 0.9454158160447096e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.4697753849207649e+0, 0.1074429975385679e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_5(c, w, 0.6334563241139567e+0, 0.1129300086569132e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.5974048614181342e-1,
@@ -1826,8 +1826,8 @@ namespace {
                           0.8436884500901954e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.1375760408473636e+0,
@@ -1835,8 +1835,8 @@ namespace {
                           0.1075255720448885e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.3391016526336286e+0,
@@ -1844,8 +1844,8 @@ namespace {
                           0.1108577236864462e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.1271675191439820e+0,
@@ -1853,8 +1853,8 @@ namespace {
                           0.9566475323783357e-3);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.2693120740413512e+0,
@@ -1862,8 +1862,8 @@ namespace {
                           0.1080663250717391e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.1419786452601918e+0,
@@ -1871,8 +1871,8 @@ namespace {
                           0.1126797131196295e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.6709284600738255e-1,
@@ -1880,8 +1880,8 @@ namespace {
                           0.1022568715358061e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.7057738183256172e-1,
@@ -1889,8 +1889,8 @@ namespace {
                           0.1108960267713108e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.2783888477882155e+0,
@@ -1898,8 +1898,8 @@ namespace {
                           0.1122790653435766e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.1979578938917407e+0,
@@ -1907,8 +1907,8 @@ namespace {
                           0.1032401847117460e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.2087307061103274e+0,
@@ -1916,8 +1916,8 @@ namespace {
                           0.1107249382283854e-2);
         }
         {
-            arma::subview<double> c = b->coords.cols(d, size - 1);
-            arma::subview_col<double> w = b->weights.subvec(d, size - 1);
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.middleCols(d, (size - 1) - d + 1);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.segment(d, (size - 1) - d + 1);
             d += gen_oh_6(c,
                           w,
                           0.4055122137872836e+0,
@@ -1948,7 +1948,7 @@ namespace {
         sphere_0974
     };
 
-    inline double diff_norm(const arma::vec3& p, const arma::vec3& q)
+    inline double diff_norm(const Eigen::Vector3d& p, const Eigen::Vector3d& q)
     {
         const double dx = p(0) - q(0);
         const double dy = p(1) - q(1);
@@ -1999,7 +1999,7 @@ namespace niedoida {
             std::shared_ptr<core::Grid::Block> block =
                 (*sphere_generators[size_index])();
 
-            const arma::vec3 atom_coords = _atom_coords[a];
+            const Eigen::Vector3d atom_coords = _atom_coords[a];
 
             if ((_prev_a != a) || (_prev_r != r) ||
                 (_prev_threshold != threshold)) {

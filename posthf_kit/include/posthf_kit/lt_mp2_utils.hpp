@@ -7,29 +7,29 @@
 
 #include <cstddef>
 #include <iterator>
-#include <armadillo>
+#include <Eigen/Dense>
 #include "core_kit/shell_quartet_index_generator.hpp"
 
 namespace niedoida {
 
     namespace posthf {
 
-        arma::mat X_density_matrix(const arma::mat&,                                               
+        Eigen::MatrixXd X_density_matrix(const Eigen::MatrixXd&,
                                    unsigned,                                                                
                                    unsigned,                                                             
-                                   const arma::vec&,                                           
+                                   const Eigen::VectorXd&,
                                    const double);
 
 
-        arma::mat Y_density_matrix(const arma::mat&,                                               
+        Eigen::MatrixXd Y_density_matrix(const Eigen::MatrixXd&,
                                    unsigned,                                                                
                                    unsigned,                                                             
-                                   const arma::vec&,                                           
+                                   const Eigen::VectorXd&,
                                    const double);
 
-        arma::mat general_density_matrix(const arma::mat&,
-                                         const arma::vec&,
-                                         const arma::vec&,                                           
+        Eigen::MatrixXd general_density_matrix(const Eigen::MatrixXd&,
+                                         const Eigen::VectorXd&,
+                                         const Eigen::VectorXd&,
                                          const double);
 
 

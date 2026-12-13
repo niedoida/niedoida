@@ -27,8 +27,8 @@ namespace niedoida {
             std::size_t spherical_grid_size(std::size_t a, double r, const SphericalGrid&) const;
 
         private:
-            arma::mat overlap(const Grid::Block& block) const;
-            arma::mat overlap_derivs(const Grid::Block& block, int) const;
+            Eigen::MatrixXd overlap(const Grid::Block& block) const;
+            Eigen::MatrixXd overlap_derivs(const Grid::Block& block, int) const;
 
             std::unique_ptr<double[]> _overlap_buf;
             std::size_t _spherical_grid_size;

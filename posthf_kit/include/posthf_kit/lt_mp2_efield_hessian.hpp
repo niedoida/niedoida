@@ -22,8 +22,8 @@ namespace niedoida {
                 std::shared_ptr<const System> system,
                 std::unique_ptr<OneElectronIntegralEngine> one_e_int_eng,
                 std::shared_ptr<const TwoElectronIntegralEngineFactory> two_e_int_eng_factory,
-                const arma::vec& e,
-                const arma::mat& C,
+                const Eigen::VectorXd& e,
+                const Eigen::MatrixXd& C,
                 unsigned long memory_pool,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -33,17 +33,17 @@ namespace niedoida {
 
         private:
             std::size_t m_memory_pool;
-            arma::vec m_e;
-            arma::vec m_ef;
+            Eigen::VectorXd m_e;
+            Eigen::VectorXd m_ef;
             double m_e2;
-            arma::mat m_X;
-            arma::mat m_Y;
+            Eigen::MatrixXd m_X;
+            Eigen::MatrixXd m_Y;
             std::unique_ptr<std::size_t[]> m_indices_buf2;
             std::unique_ptr<std::size_t[]> m_indices_buf3;
             std::unique_ptr<std::size_t[]> m_indices_buf4;
-            arma::vec m_X_local;
-            arma::vec m_X_local_sh;
-            arma::vec m_max_Y_sh;
+            Eigen::VectorXd m_X_local;
+            Eigen::VectorXd m_X_local_sh;
+            Eigen::VectorXd m_max_Y_sh;
 
             void make_local_matrices(const std::size_t, const std::size_t);
 
@@ -63,14 +63,14 @@ namespace niedoida {
 
             void trans12(
                 std::size_t, std::size_t,
-                const arma::mat X, 
-                const arma::mat Y, 
+                const Eigen::MatrixXd X,
+                const Eigen::MatrixXd Y,
                 Integrals&);
             void trans34(std::size_t, std::size_t, std::size_t*, std::size_t, Integrals&, Integrals&);
             void trans_partial_3(
                 std::size_t, std::size_t, 
                 std::size_t*, std::size_t, 
-                const arma::mat& X, 
+                const Eigen::MatrixXd& X,
                 Integrals&, Integrals&);
 
             void trans_partial_3up(std::size_t, std::size_t, std::size_t*, std::size_t, Integrals&, Integrals&);
@@ -78,21 +78,21 @@ namespace niedoida {
             void trans_partial_4(
                 std::size_t, std::size_t, 
                 std::size_t*, std::size_t, 
-                const arma::mat& Y, 
+                const Eigen::MatrixXd& Y,
                 Integrals&, Integrals&);
             void trans_partial_4dn(std::size_t, std::size_t, std::size_t*, std::size_t, Integrals&, Integrals&);
             void trans3partial(
                 std::size_t, std::size_t, std::size_t, std::size_t, double, 
-                const arma::mat& X, Integrals&);
+                const Eigen::MatrixXd& X, Integrals&);
             void trans3partialup(std::size_t, std::size_t, std::size_t, std::size_t, double, Integrals&);
             void trans5partialup(std::size_t, std::size_t, std::size_t, std::size_t, double, Integrals&);
             void trans4partial(
                 std::size_t, std::size_t, std::size_t, std::size_t, double, 
-                const arma::mat& Y, Integrals&);
+                const Eigen::MatrixXd& Y, Integrals&);
             void trans4partialdn(std::size_t, std::size_t, std::size_t, std::size_t, double, Integrals&);
             double energy_partial_contribution(Integrals_sh&, const Integrals&);
-            arma::mat Rup_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
-            arma::mat Rdn_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
+            Eigen::MatrixXd Rup_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
+            Eigen::MatrixXd Rdn_partial_contribution(Integrals_sh& d_sh, const Integrals& d4);
         };
 
         inline

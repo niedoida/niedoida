@@ -16,12 +16,12 @@ namespace niedoida {
     namespace core {
         void OneElectronD2IntegralEngine::d2_overlap(std::size_t A,
                                                      std::size_t B,
-                                                     arma::mat& d2sxx,
-                                                     arma::mat& d2sxy,
-                                                     arma::mat& d2sxz,
-                                                     arma::mat& d2syy,
-                                                     arma::mat& d2syz,
-                                                     arma::mat& d2szz) const
+                                                     Eigen::MatrixXd& d2sxx,
+                                                     Eigen::MatrixXd& d2sxy,
+                                                     Eigen::MatrixXd& d2sxz,
+                                                     Eigen::MatrixXd& d2syy,
+                                                     Eigen::MatrixXd& d2syz,
+                                                     Eigen::MatrixXd& d2szz) const
         {
             clear_overlap_kinetic_matrices(
                 d2sxx, d2sxy, d2sxz, d2syy, d2syz, d2szz);
@@ -52,7 +52,7 @@ namespace niedoida {
                          ++Asi) {
                         const Shell& As = _shells[Asi];
 
-                        for (unsigned Ass = 0; Ass < As.coeffs.n_rows; ++Ass) {
+                        for (unsigned Ass = 0; Ass < As.coeffs.rows(); ++Ass) {
 
                             const unsigned Al = As.l[Ass];
 
@@ -65,7 +65,7 @@ namespace niedoida {
                                  ++Bsi) {
                                 const Shell& Bs = _shells[Bsi];
 
-                                for (unsigned Bss = 0; Bss < Bs.coeffs.n_rows;
+                                for (unsigned Bss = 0; Bss < Bs.coeffs.rows();
                                      ++Bss) {
 
                                     const unsigned Bl = Bs.l[Bss];
@@ -95,12 +95,12 @@ namespace niedoida {
                                                 xAB,
                                                 yAB,
                                                 zAB,
-                                                d2sxx.memptr(),
-                                                d2sxy.memptr(),
-                                                d2sxz.memptr(),
-                                                d2syy.memptr(),
-                                                d2syz.memptr(),
-                                                d2szz.memptr(),
+                                                d2sxx.data(),
+                                                d2sxy.data(),
+                                                d2sxz.data(),
+                                                d2syy.data(),
+                                                d2syz.data(),
+                                                d2szz.data(),
                                                 true,
                                                 _no_contractions,
                                                 Ai,
@@ -136,7 +136,7 @@ namespace niedoida {
                      ++Asi) {
                     const Shell& As = _shells[Asi];
 
-                    for (unsigned Ass = 0; Ass < As.coeffs.n_rows; ++Ass) {
+                    for (unsigned Ass = 0; Ass < As.coeffs.rows(); ++Ass) {
 
                         const unsigned Al = As.l[Ass];
 
@@ -149,7 +149,7 @@ namespace niedoida {
                              ++Bsi) {
                             const Shell& Bs = _shells[Bsi];
 
-                            for (unsigned Bss = 0; Bss < Bs.coeffs.n_rows;
+                            for (unsigned Bss = 0; Bss < Bs.coeffs.rows();
                                  ++Bss) {
 
                                 const unsigned Bl = Bs.l[Bss];
@@ -178,12 +178,12 @@ namespace niedoida {
                                             xAB,
                                             yAB,
                                             zAB,
-                                            d2sxx.memptr(),
-                                            d2sxy.memptr(),
-                                            d2sxz.memptr(),
-                                            d2syy.memptr(),
-                                            d2syz.memptr(),
-                                            d2szz.memptr(),
+                                            d2sxx.data(),
+                                            d2sxy.data(),
+                                            d2sxz.data(),
+                                            d2syy.data(),
+                                            d2syz.data(),
+                                            d2szz.data(),
                                             false,
                                             _no_contractions,
                                             Ai,

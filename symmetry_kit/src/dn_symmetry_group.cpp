@@ -5,7 +5,7 @@
 #include "symmetry_kit/symmetry_group.hpp"
 
 namespace {
-    const arma::mat c2_x = {
+    const Eigen::MatrixXd c2_x{
         {1.0,  0.0,  0.0},
         {0.0, -1.0,  0.0},
         {0.0,  0.0, -1.0}
@@ -25,7 +25,7 @@ namespace niedoida {
         }
 
         DnSymmetryGroup::DnSymmetryGroup(
-            unsigned n, const std::vector<arma::mat>& super_generators) :
+            unsigned n, const std::vector<Eigen::MatrixXd>& super_generators) :
             CnSymmetryGroup(n, _merge({c2_x}, super_generators))
         {
         }

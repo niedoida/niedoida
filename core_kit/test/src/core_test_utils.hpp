@@ -8,4 +8,4 @@ std::unique_ptr<niedoida::core::BasisSetBuilder> create_bs_builder(
     std::string format,
     std::istream& is );
 
-arma::mat orthonormalize_basis( const arma::mat& S, double threshold );
+Eigen::MatrixXd orthonormalize_basis( const Eigen::MatrixXd& S, double threshold );

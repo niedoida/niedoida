@@ -10,14 +10,15 @@
 #include "core_kit/fock_matrix_generator_factory.hpp"
 #include "core_kit/integral_cache.hpp"
 #include <deque>
+#include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
 
     namespace core {
 
-        arma::mat pseudo_density_matrix(
-            const arma::mat& mo_coeffs, 
-            const arma::mat& ci_coeffs);
+        Eigen::MatrixXd pseudo_density_matrix(
+            const Eigen::MatrixXd& mo_coeffs,
+            const Eigen::MatrixXd& ci_coeffs);
 
         class PseudoFockMatrixGenerator {
         public:
@@ -26,28 +27,28 @@ namespace niedoida {
                 std::unique_ptr<TwoElectronIntegralEngine>,
                 double treshold);
 
-            void set_density_matrix(const arma::mat&,
-                                    const arma::mat&);
+            void set_density_matrix(const Eigen::MatrixXd&,
+                                    const Eigen::MatrixXd&);
 
-            const arma::mat& coulomb_matrix() const;
-            const arma::mat& exchange_matrix(Spin) const;
+            const Eigen::MatrixXd& coulomb_matrix() const;
+            const Eigen::MatrixXd& exchange_matrix(Spin) const;
 
         private:
             void update();
 
             void update_task(
-                const arma::mat P[2], 
+                const Eigen::MatrixXd P[2],
                 unsigned long begin, 
                 unsigned long end,
                 ShellQuartetIndexGenerator& i);
 
             void partial_update(
-                const arma::mat P[2],
+                const Eigen::MatrixXd P[2],
                 const Request& request,
                 double max_P);
 
             void contract_integral(
-                const arma::mat P[2],
+                const Eigen::MatrixXd P[2],
                 unsigned i, 
                 unsigned j, 
                 unsigned k, 
@@ -59,7 +60,7 @@ namespace niedoida {
             void reduce();
 
             void set_max_P_shells(
-                const arma::mat P[2]);
+                const Eigen::MatrixXd P[2]);
 
             std::shared_ptr<const System> m_system;
             BasisSetInfo m_bs_info;
@@ -70,16 +71,16 @@ namespace niedoida {
 
             const std::size_t m_max_no_requests;
             std::vector<Request> m_requests;
-            arma::mat m_buf;
+            Eigen::MatrixXd m_buf;
             std::unique_ptr<double[]> m_max_P;
 
             unsigned long m_no_shell_quartets;
     
-            arma::mat m_P[2];
-            arma::mat m_J;
-            arma::mat m_K[2];
+            Eigen::MatrixXd m_P[2];
+            Eigen::MatrixXd m_J;
+            Eigen::MatrixXd m_K[2];
 
-            arma::mat m_max_P_shells;
+            Eigen::MatrixXd m_max_P_shells;
         };
 
         class PseudoFockMultiMatrixGenerator {
@@ -89,10 +90,10 @@ namespace niedoida {
                 std::shared_ptr<const TwoElectronIntegralEngineFactory> two_e_ie_factory,
                 double treshold);
 
-            void set_density_matrix(const std::vector<arma::cube>&);
+            void set_density_matrix(const std::vector<la::Tensor3>&);
 
-            arma::mat coulomb_matrix(std::size_t) const;
-            arma::mat exchange_matrix(std::size_t, Spin) const;
+            Eigen::MatrixXd coulomb_matrix(std::size_t) const;
+            Eigen::MatrixXd exchange_matrix(std::size_t, Spin) const;
 
         private:
             void update();
@@ -135,16 +136,16 @@ namespace niedoida {
                     IntegralCache* cache,
                     std::mutex& cache_mutex,
                     const Prescreening& prescreening,
-                    const arma::cube* const P,
-                    const arma::mat& max_P_shells,
+                    const la::Tensor3* const P,
+                    const Eigen::MatrixXd& max_P_shells,
                     Batch& batch,
                     const BasisSetInfo& bs_info);
 
                 void reset(bool polarized);
                 void run();
 
-                arma::cube m_J;
-                arma::cube m_K[2];
+                la::Tensor3 m_J;
+                la::Tensor3 m_K[2];
 
             private:
                 double max_P(const ShellQuartetIndex&) const;
@@ -173,11 +174,11 @@ namespace niedoida {
                 bool m_polarized;
                 bool m_incremental;
                 const Prescreening& m_prescreening;
-                const arma::cube* m_P;
+                const la::Tensor3* m_P;
                 std::vector<Request> m_requests;
-                arma::mat m_buf;
+                Eigen::MatrixXd m_buf;
                 std::unique_ptr<double[]> m_max_P;
-                const arma::mat& m_max_P_shells;
+                const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
                 std::size_t m_no_matrices;
             };
@@ -187,14 +188,14 @@ namespace niedoida {
             unsigned long m_no_shell_quartets;
 
             std::size_t m_no_matrices;
-            arma::cube m_P[2];
-            arma::cube m_J;
-            arma::cube m_K[2];
+            la::Tensor3 m_P[2];
+            la::Tensor3 m_J;
+            la::Tensor3 m_K[2];
     
-            mutable arma::mat m_current_J;
-            mutable arma::mat m_current_K[2];
+            mutable Eigen::MatrixXd m_current_J;
+            mutable Eigen::MatrixXd m_current_K[2];
     
-            arma::mat m_max_P_shells;
+            Eigen::MatrixXd m_max_P_shells;
 
             bool m_polarized;
 
@@ -205,14 +206,14 @@ namespace niedoida {
         };
 
         inline
-        const arma::mat& 
+        const Eigen::MatrixXd&
         PseudoFockMatrixGenerator::coulomb_matrix() const
         {
             return m_J;
         }
 
         inline
-        const arma::mat& 
+        const Eigen::MatrixXd&
         PseudoFockMatrixGenerator::exchange_matrix(Spin s) const
         {
             return m_K[s];
@@ -220,7 +221,7 @@ namespace niedoida {
 
         inline
         void PseudoFockMatrixGenerator::contract_integral(
-            const arma::mat P[2],
+            const Eigen::MatrixXd P[2],
             unsigned i, 
             unsigned j, 
             unsigned k, 
@@ -256,21 +257,21 @@ namespace niedoida {
         }
 
         inline
-        arma::mat 
+        Eigen::MatrixXd
         PseudoFockMultiMatrixGenerator::coulomb_matrix(std::size_t i) const
         {
-            m_current_J = m_J.slice(i);
+            m_current_J = la::slice(m_J, i);
             
             return m_current_J;
         }
 
         inline
-        arma::mat 
+        Eigen::MatrixXd
         PseudoFockMultiMatrixGenerator::exchange_matrix(std::size_t i, Spin s) const
         {
             Spin t = (m_polarized ? s : SPIN_ALPHA);
 
-            m_current_K[t] = m_K[t].slice(i);
+            m_current_K[t] = la::slice(m_K[t], i);
             
             return m_current_K[t];
         }
@@ -284,59 +285,59 @@ namespace niedoida {
             double g)
         {
             if(!m_polarized) {
-                m_J.tube(i, j) += 2 * g * m_P[SPIN_ALPHA].tube(k, l);
-                m_J.tube(j, i) += 2 * g * m_P[SPIN_ALPHA].tube(k, l);
-                m_J.tube(i, j) += 2 * g * m_P[SPIN_ALPHA].tube(l, k);
-                m_J.tube(j, i) += 2 * g * m_P[SPIN_ALPHA].tube(l, k);
-                m_J.tube(k, l) += 2 * g * m_P[SPIN_ALPHA].tube(i, j);
-                m_J.tube(l, k) += 2 * g * m_P[SPIN_ALPHA].tube(i, j);
-                m_J.tube(k, l) += 2 * g * m_P[SPIN_ALPHA].tube(j, i);
-                m_J.tube(l, k) += 2 * g * m_P[SPIN_ALPHA].tube(j, i);
+                la::tube(m_J, i, j) += 2 * g * la::tube(m_P[SPIN_ALPHA], k, l);
+                la::tube(m_J, j, i) += 2 * g * la::tube(m_P[SPIN_ALPHA], k, l);
+                la::tube(m_J, i, j) += 2 * g * la::tube(m_P[SPIN_ALPHA], l, k);
+                la::tube(m_J, j, i) += 2 * g * la::tube(m_P[SPIN_ALPHA], l, k);
+                la::tube(m_J, k, l) += 2 * g * la::tube(m_P[SPIN_ALPHA], i, j);
+                la::tube(m_J, l, k) += 2 * g * la::tube(m_P[SPIN_ALPHA], i, j);
+                la::tube(m_J, k, l) += 2 * g * la::tube(m_P[SPIN_ALPHA], j, i);
+                la::tube(m_J, l, k) += 2 * g * la::tube(m_P[SPIN_ALPHA], j, i);
 
-                m_K[SPIN_ALPHA].tube(i, k) -= g * m_P[SPIN_ALPHA].tube(j, l);
-                m_K[SPIN_ALPHA].tube(k, i) -= g * m_P[SPIN_ALPHA].tube(l, j);
-                m_K[SPIN_ALPHA].tube(i, l) -= g * m_P[SPIN_ALPHA].tube(j, k);
-                m_K[SPIN_ALPHA].tube(l, i) -= g * m_P[SPIN_ALPHA].tube(k, j);
-                m_K[SPIN_ALPHA].tube(j, k) -= g * m_P[SPIN_ALPHA].tube(i, l);
-                m_K[SPIN_ALPHA].tube(k, j) -= g * m_P[SPIN_ALPHA].tube(l, i);
-                m_K[SPIN_ALPHA].tube(j, l) -= g * m_P[SPIN_ALPHA].tube(i, k);
-                m_K[SPIN_ALPHA].tube(l, j) -= g * m_P[SPIN_ALPHA].tube(k, i);
+                la::tube(m_K[SPIN_ALPHA], i, k) -= g * la::tube(m_P[SPIN_ALPHA], j, l);
+                la::tube(m_K[SPIN_ALPHA], k, i) -= g * la::tube(m_P[SPIN_ALPHA], l, j);
+                la::tube(m_K[SPIN_ALPHA], i, l) -= g * la::tube(m_P[SPIN_ALPHA], j, k);
+                la::tube(m_K[SPIN_ALPHA], l, i) -= g * la::tube(m_P[SPIN_ALPHA], k, j);
+                la::tube(m_K[SPIN_ALPHA], j, k) -= g * la::tube(m_P[SPIN_ALPHA], i, l);
+                la::tube(m_K[SPIN_ALPHA], k, j) -= g * la::tube(m_P[SPIN_ALPHA], l, i);
+                la::tube(m_K[SPIN_ALPHA], j, l) -= g * la::tube(m_P[SPIN_ALPHA], i, k);
+                la::tube(m_K[SPIN_ALPHA], l, j) -= g * la::tube(m_P[SPIN_ALPHA], k, i);
             } else {
-                m_J.tube(i, j) += g * m_P[SPIN_ALPHA].tube(k, l);
-                m_J.tube(j, i) += g * m_P[SPIN_ALPHA].tube(k, l);
-                m_J.tube(i, j) += g * m_P[SPIN_ALPHA].tube(l, k);
-                m_J.tube(j, i) += g * m_P[SPIN_ALPHA].tube(l, k);
-                m_J.tube(k, l) += g * m_P[SPIN_ALPHA].tube(i, j);
-                m_J.tube(l, k) += g * m_P[SPIN_ALPHA].tube(i, j);
-                m_J.tube(k, l) += g * m_P[SPIN_ALPHA].tube(j, i);
-                m_J.tube(l, k) += g * m_P[SPIN_ALPHA].tube(j, i);
+                la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_ALPHA], k, l);
+                la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_ALPHA], k, l);
+                la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_ALPHA], l, k);
+                la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_ALPHA], l, k);
+                la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_ALPHA], i, j);
+                la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_ALPHA], i, j);
+                la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_ALPHA], j, i);
+                la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_ALPHA], j, i);
 
-                m_J.tube(i, j) += g * m_P[SPIN_BETA].tube(k, l);
-                m_J.tube(j, i) += g * m_P[SPIN_BETA].tube(k, l);
-                m_J.tube(i, j) += g * m_P[SPIN_BETA].tube(l, k);
-                m_J.tube(j, i) += g * m_P[SPIN_BETA].tube(l, k);
-                m_J.tube(k, l) += g * m_P[SPIN_BETA].tube(i, j);
-                m_J.tube(l, k) += g * m_P[SPIN_BETA].tube(i, j);
-                m_J.tube(k, l) += g * m_P[SPIN_BETA].tube(j, i);
-                m_J.tube(l, k) += g * m_P[SPIN_BETA].tube(j, i);
+                la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_BETA], k, l);
+                la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_BETA], k, l);
+                la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_BETA], l, k);
+                la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_BETA], l, k);
+                la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_BETA], i, j);
+                la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_BETA], i, j);
+                la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_BETA], j, i);
+                la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_BETA], j, i);
 
-                m_K[SPIN_ALPHA].tube(i, k) -= g * m_P[SPIN_ALPHA].tube(j, l);
-                m_K[SPIN_ALPHA].tube(k, i) -= g * m_P[SPIN_ALPHA].tube(l, j);
-                m_K[SPIN_ALPHA].tube(i, l) -= g * m_P[SPIN_ALPHA].tube(j, k);
-                m_K[SPIN_ALPHA].tube(l, i) -= g * m_P[SPIN_ALPHA].tube(k, j);
-                m_K[SPIN_ALPHA].tube(j, k) -= g * m_P[SPIN_ALPHA].tube(i, l);
-                m_K[SPIN_ALPHA].tube(k, j) -= g * m_P[SPIN_ALPHA].tube(l, i);
-                m_K[SPIN_ALPHA].tube(j, l) -= g * m_P[SPIN_ALPHA].tube(i, k);
-                m_K[SPIN_ALPHA].tube(l, j) -= g * m_P[SPIN_ALPHA].tube(k, i);
+                la::tube(m_K[SPIN_ALPHA], i, k) -= g * la::tube(m_P[SPIN_ALPHA], j, l);
+                la::tube(m_K[SPIN_ALPHA], k, i) -= g * la::tube(m_P[SPIN_ALPHA], l, j);
+                la::tube(m_K[SPIN_ALPHA], i, l) -= g * la::tube(m_P[SPIN_ALPHA], j, k);
+                la::tube(m_K[SPIN_ALPHA], l, i) -= g * la::tube(m_P[SPIN_ALPHA], k, j);
+                la::tube(m_K[SPIN_ALPHA], j, k) -= g * la::tube(m_P[SPIN_ALPHA], i, l);
+                la::tube(m_K[SPIN_ALPHA], k, j) -= g * la::tube(m_P[SPIN_ALPHA], l, i);
+                la::tube(m_K[SPIN_ALPHA], j, l) -= g * la::tube(m_P[SPIN_ALPHA], i, k);
+                la::tube(m_K[SPIN_ALPHA], l, j) -= g * la::tube(m_P[SPIN_ALPHA], k, i);
         
-                m_K[SPIN_BETA].tube(i, k) -= g * m_P[SPIN_BETA].tube(j, l);
-                m_K[SPIN_BETA].tube(k, i) -= g * m_P[SPIN_BETA].tube(l, j);
-                m_K[SPIN_BETA].tube(i, l) -= g * m_P[SPIN_BETA].tube(j, k);
-                m_K[SPIN_BETA].tube(l, i) -= g * m_P[SPIN_BETA].tube(k, j);
-                m_K[SPIN_BETA].tube(j, k) -= g * m_P[SPIN_BETA].tube(i, l);
-                m_K[SPIN_BETA].tube(k, j) -= g * m_P[SPIN_BETA].tube(l, i);
-                m_K[SPIN_BETA].tube(j, l) -= g * m_P[SPIN_BETA].tube(i, k);
-                m_K[SPIN_BETA].tube(l, j) -= g * m_P[SPIN_BETA].tube(k, i);
+                la::tube(m_K[SPIN_BETA], i, k) -= g * la::tube(m_P[SPIN_BETA], j, l);
+                la::tube(m_K[SPIN_BETA], k, i) -= g * la::tube(m_P[SPIN_BETA], l, j);
+                la::tube(m_K[SPIN_BETA], i, l) -= g * la::tube(m_P[SPIN_BETA], j, k);
+                la::tube(m_K[SPIN_BETA], l, i) -= g * la::tube(m_P[SPIN_BETA], k, j);
+                la::tube(m_K[SPIN_BETA], j, k) -= g * la::tube(m_P[SPIN_BETA], i, l);
+                la::tube(m_K[SPIN_BETA], k, j) -= g * la::tube(m_P[SPIN_BETA], l, i);
+                la::tube(m_K[SPIN_BETA], j, l) -= g * la::tube(m_P[SPIN_BETA], i, k);
+                la::tube(m_K[SPIN_BETA], l, j) -= g * la::tube(m_P[SPIN_BETA], k, i);
             }
         }
 

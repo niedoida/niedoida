@@ -7,7 +7,7 @@
 
 #include<array>
 #include<vector>
-#include<armadillo>
+#include <Eigen/Dense>
 
 #include<el_stat_prop_kit/properties_bits.hpp>
 #include<el_stat_prop_kit/fragment_property_bit.hpp>
@@ -96,11 +96,11 @@ namespace el_stat_prop {
     class BitsValues {
     public:
         BitsValues(unsigned n_values);
-        const arma::vec& value_electron() const;
-        const arma::vec& value_nuclei() const;
+        const Eigen::VectorXd& value_electron() const;
+        const Eigen::VectorXd& value_nuclei() const;
     private:
-        arma::vec m_value_nuclei;
-        arma::vec m_value_electron;
+        Eigen::VectorXd m_value_nuclei;
+        Eigen::VectorXd m_value_electron;
         template<class RandomAccessBitIt>
         friend BitsValues transform_bit_collection_to_values(RandomAccessBitIt first, RandomAccessBitIt last);
     };
@@ -124,9 +124,9 @@ namespace el_stat_prop {
     }
 
     template<class RandomAccessBitIt>
-    std::vector<arma::mat> transform_bit_collection_to_electron_operators(RandomAccessBitIt first, RandomAccessBitIt last) {
-        std::vector<arma::mat> retult(last - first);
-        using fn_t = arma::mat(PropertyBit::*)() const;
+    std::vector<Eigen::MatrixXd> transform_bit_collection_to_electron_operators(RandomAccessBitIt first, RandomAccessBitIt last) {
+        std::vector<Eigen::MatrixXd> retult(last - first);
+        using fn_t = Eigen::MatrixXd(PropertyBit::*)() const;
         fn_t electron_operator = &PropertyBit::electron_operator;
         std::transform(first, last, retult.begin(), std::bind(electron_operator, std::placeholders::_1));
         return retult;

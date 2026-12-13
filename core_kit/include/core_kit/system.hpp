@@ -45,18 +45,18 @@ namespace niedoida {
             std::vector<Charge*> ext_chrgs;
             int charge;
             unsigned multiplicity;
-            arma::vec uniform_electric_field;
+            Eigen::VectorXd uniform_electric_field;
             BasisSet basis_set;
             unsigned no_core_electrons;
     
             std::unique_ptr<BasisSet> aux_basis_set;
             std::unique_ptr<BasisSet> posthf_aux_basis_set;
             std::unique_ptr<BasisSet> poisson_basis_set;
-            std::unique_ptr<arma::mat> external_potential_matrix;
+            std::unique_ptr<Eigen::MatrixXd> external_potential_matrix;
             std::unique_ptr<double> efield_energy;
 
-            arma::vec translation_to_input_frame;
-            arma::mat rotation_to_input_frame;
+            Eigen::VectorXd translation_to_input_frame;
+            Eigen::MatrixXd rotation_to_input_frame;
 
 	    std::unique_ptr<const symmetry::AbstractSymmetryInfo> symmetry_info;
 
@@ -78,7 +78,7 @@ namespace niedoida {
              * @brief Returns vector of occupation numbers for given spin
              *
              */
-            arma::vec occupations(Spin) const;
+            Eigen::VectorXd occupations(Spin) const;
 
             std::shared_ptr<const Promolecule> promolecule;
 

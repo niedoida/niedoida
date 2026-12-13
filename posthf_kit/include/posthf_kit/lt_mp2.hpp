@@ -18,6 +18,7 @@
 #include <boost/mpi.hpp>
 
 #include <cstring>
+#include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
 
@@ -28,8 +29,8 @@ namespace niedoida {
             RHF_LT_MP2(
                 std::shared_ptr<const niedoida::core::System> system,
                 std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> two_e_int_eng,
-                const arma::vec& e,
-                const arma::mat& C,
+                const Eigen::VectorXd& e,
+                const Eigen::MatrixXd& C,
                 unsigned long memory_pool,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -38,7 +39,7 @@ namespace niedoida {
             double energy_correction() const;
 
         private:
-            arma::vec m_e;
+            Eigen::VectorXd m_e;
             unsigned m_n;
             unsigned m_no_frozen;
             unsigned m_no_deleted;
@@ -54,8 +55,8 @@ namespace niedoida {
             unsigned m_max_no_requests;
             std::vector<niedoida::core::Request> m_requests;
   
-            arma::mat m_C_occ, m_C_virt, m_C_T_virt, m_C_T_occ;
-            arma::mat m_TT_1, m_TT_2, m_TT_3, m_TT_4, m_TT_5;
+            Eigen::MatrixXd m_C_occ, m_C_virt, m_C_T_virt, m_C_T_occ;
+            Eigen::MatrixXd m_TT_1, m_TT_2, m_TT_3, m_TT_4, m_TT_5;
   
             boost::multi_array<double, 1> m_buf;
             boost::multi_array<double, 3> m_T1;
@@ -314,30 +315,30 @@ namespace niedoida {
             void matrices_max_elements();
 
             void generate_A();
-            void generate_BCD(const arma::mat& X, const arma::mat& Y);
+            void generate_BCD(const Eigen::MatrixXd& X, const Eigen::MatrixXd& Y);
 
             void handle_request(
                 const niedoida::core::Request&,
-                const arma::mat& X, 
-                const arma::mat& Y);
+                const Eigen::MatrixXd& X,
+                const Eigen::MatrixXd& Y);
 
             double m_eps;
 
             niedoida::core::SchwartzEstimator m_schwartz;
 
-            arma::mat m_A, m_B, m_C, m_D, m_D1, m_D2;
-            arma::mat m_D_sh, m_A_sh, m_B_sh, m_C_sh, m_D_local, m_D_sh_local;
-            arma::vec m_max_A_row;
-            arma::vec m_max_A_row_local;
-            arma::vec m_max_B_col;
-            arma::vec m_max_B_col_local;
-            arma::vec m_max_B_row;
-            arma::vec m_max_C_col;
-            arma::vec m_max_C_col_local;
-            arma::vec m_max_C_row;
-            arma::vec m_max_D_col;
-            arma::vec m_max_D_col_local;
-            arma::vec m_max_D_row;
+            Eigen::MatrixXd m_A, m_B, m_C, m_D, m_D1, m_D2;
+            Eigen::MatrixXd m_D_sh, m_A_sh, m_B_sh, m_C_sh, m_D_local, m_D_sh_local;
+            Eigen::VectorXd m_max_A_row;
+            Eigen::VectorXd m_max_A_row_local;
+            Eigen::VectorXd m_max_B_col;
+            Eigen::VectorXd m_max_B_col_local;
+            Eigen::VectorXd m_max_B_row;
+            Eigen::VectorXd m_max_C_col;
+            Eigen::VectorXd m_max_C_col_local;
+            Eigen::VectorXd m_max_C_row;
+            Eigen::VectorXd m_max_D_col;
+            Eigen::VectorXd m_max_D_col_local;
+            Eigen::VectorXd m_max_D_row;
 
             double m_max_A;
             double m_max_A_local;
@@ -356,8 +357,8 @@ namespace niedoida {
             RHF_LT_AO_MP2(
                 std::shared_ptr<const niedoida::core::System> system,
                 std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> two_e_int_eng,
-                const arma::vec& e,
-                const arma::mat& C,
+                const Eigen::VectorXd& e,
+                const Eigen::MatrixXd& C,
                 unsigned long memory_pool,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -367,17 +368,17 @@ namespace niedoida {
 
         private:
             std::size_t m_memory_pool;
-            arma::vec m_e;
-            arma::vec m_ef;
+            Eigen::VectorXd m_e;
+            Eigen::VectorXd m_ef;
             double m_e2;
-            arma::mat m_X;
-            arma::mat m_Y;
+            Eigen::MatrixXd m_X;
+            Eigen::MatrixXd m_Y;
             std::unique_ptr<std::size_t[]> m_indices_buf2;
             std::unique_ptr<std::size_t[]> m_indices_buf3;
             std::unique_ptr<std::size_t[]> m_indices_buf4;
-            arma::vec m_X_local;
-            arma::vec m_X_local_sh;
-            arma::vec m_max_Y_sh;
+            Eigen::VectorXd m_X_local;
+            Eigen::VectorXd m_X_local_sh;
+            Eigen::VectorXd m_max_Y_sh;
 
             void make_local_matrices(const std::size_t, const std::size_t);
 
@@ -411,8 +412,8 @@ namespace niedoida {
             RHF_LS_LT_AO_MP2(
                 std::shared_ptr<const niedoida::core::System> system,
                 std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> two_e_int_eng,
-                const arma::vec& e,
-                const arma::mat& C,
+                const Eigen::VectorXd& e,
+                const Eigen::MatrixXd& C,
                 unsigned long memory_pool,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -422,38 +423,38 @@ namespace niedoida {
 
         private:
             std::size_t m_memory_pool;
-            arma::vec m_e;
-            arma::vec m_ef;
+            Eigen::VectorXd m_e;
+            Eigen::VectorXd m_ef;
             double m_e2;
             double m_range_cutoff;
-            arma::mat m_X;
-            arma::mat m_Y;
+            Eigen::MatrixXd m_X;
+            Eigen::MatrixXd m_Y;
             std::unique_ptr<std::size_t[]> m_indices_buf2;
             std::unique_ptr<std::size_t[]> m_indices_buf3;
             std::unique_ptr<std::size_t[]> m_indices_buf4;
             niedoida::gto::OS1Implementation::FlatBasisSet m_fbs;
-            arma::vec m_X_local;
-            arma::vec m_X_local_sh;
-            arma::vec m_max_Y_sh;
+            Eigen::VectorXd m_X_local;
+            Eigen::VectorXd m_X_local_sh;
+            Eigen::VectorXd m_max_Y_sh;
 
-            arma::vec m_ranges;
+            Eigen::VectorXd m_ranges;
             boost::multi_array<double, 3> m_pair_centers;
-            arma::mat m_pair_ranges;
+            Eigen::MatrixXd m_pair_ranges;
             boost::multi_array<bool, 2> m_pair_significant;
-            arma::mat m_pair_max_values;
+            Eigen::MatrixXd m_pair_max_values;
             boost::multi_array<bool, 2> m_sh_pair_significant;
-            arma::mat m_sh_pair_ranges;
+            Eigen::MatrixXd m_sh_pair_ranges;
             boost::multi_array<double, 3> m_sh_pair_centers;
             boost::multi_array<double, 3> m_M_sh;
             boost::multi_array<double, 3> m_M;
-            arma::mat m_t_pair_ranges;
-            arma::field<bool> m_t_pair_significant;
+            Eigen::MatrixXd m_t_pair_ranges;
+            la::Field<bool> m_t_pair_significant;
             boost::multi_array<double, 3> m_M_t;
-            arma::mat m_d_pair_ranges;
-            arma::field<bool> m_d_pair_significant;
+            Eigen::MatrixXd m_d_pair_ranges;
+            la::Field<bool> m_d_pair_significant;
             boost::multi_array<double, 3> m_M_d;
-            arma::mat m_u_pair_ranges;
-            arma::field<bool> m_u_pair_significant;
+            Eigen::MatrixXd m_u_pair_ranges;
+            la::Field<bool> m_u_pair_significant;
             boost::multi_array<double, 3> m_M_u;
 
 

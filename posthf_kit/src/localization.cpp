@@ -17,21 +17,21 @@ namespace niedoida {
         {
         }
 
-        arma::mat
-        CholeskyLocalization::localize_orbitals(const arma::mat& C) const
+        Eigen::MatrixXd
+        CholeskyLocalization::localize_orbitals(const Eigen::MatrixXd& C) const
         {
-            arma::mat P = niedoida::scf::density_matrix(C, C.n_cols);
+            Eigen::MatrixXd P = niedoida::scf::density_matrix(C, C.cols());
             return localize_density_matrix(P);
         }
 
-        arma::mat CholeskyLocalization::localize_density_matrix(
-            const arma::mat& P, const bool skip_complement) const
+        Eigen::MatrixXd CholeskyLocalization::localize_density_matrix(
+            const Eigen::MatrixXd& P, const bool skip_complement) const
         {
-            arma::mat r;
+            Eigen::MatrixXd r;
             return r;
             // 
             //    dzemm::dzemm<double> gemm(PUI::no_cores());
-            //    arma::mat loc_alpha = P;
+            //    Eigen::MatrixXd loc_alpha = P;
             //    const int lapack_n = loc_alpha.size1();
             //    ublas::vector<int> piv(lapack_n);
             //    ublas::vector<double> work(2 * lapack_n);
@@ -46,9 +46,9 @@ namespace niedoida {
             //
             //    m_no_base = rank;
             //
-            //    arma::mat loc = ublas::zero_matrix<double>(lapack_n, rank);
+            //    Eigen::MatrixXd loc = ublas::zero_matrix<double>(lapack_n, rank);
             //
-            //    loc_alpha = trans(loc_alpha);
+            //    loc_alpha = loc_alpha.transpose();
             //
             //    for(std::size_t i = 0; i < lapack_n; ++i)
             //        for(std::size_t j = 0; j <= std::min(int(i), rank - 1);
@@ -64,19 +64,19 @@ namespace niedoida {
             //    if(skip_complement) {
             //        return loc;
             //    } else {
-            //        arma::mat SS =
+            //        Eigen::MatrixXd SS =
             //            *(m_system->basis_set.overlap_matrix);
             //
             //
-            //        arma::mat Q(P.size1(), SS.size2());
+            //        Eigen::MatrixXd Q = Eigen::MatrixXd::Zero(P.size1(), SS.size2());
             //
             //        gemm(P, SS, Q);
             //        Q = ublas::identity_matrix<double>(lapack_n, lapack_n) -
             //        Q;
             //
-            //        arma::mat QT = trans(Q);
+            //        Eigen::MatrixXd QT = Q.transpose();
             //
-            //        arma::mat DT_alpha(Q.size1(), Q.size2());
+            //        Eigen::MatrixXd DT_alpha = Eigen::MatrixXd::Zero(Q.size1(), Q.size2());
             //        gemm(Q, QT, DT_alpha);
             //
             //        LAPACK_DPSTRF(&lapack_uplo, &lapack_n, &DT_alpha(0, 0),
@@ -85,9 +85,9 @@ namespace niedoida {
             //
             //        m_no_complement = rank;
             //
-            //        DT_alpha = trans(DT_alpha);
+            //        DT_alpha = DT_alpha.transpose();
             //
-            //        arma::mat DT = ublas::zero_matrix<double>(lapack_n, rank);
+            //        Eigen::MatrixXd DT = ublas::zero_matrix<double>(lapack_n, rank);
             //
             //        for(std::size_t i = 0; i < lapack_n; ++i)
             //            for(std::size_t j = 0; j <= std::min(int(i), rank -
@@ -100,18 +100,18 @@ namespace niedoida {
             //            for(std::size_t j = 0; j < DT_alpha.size2(); ++j)
             //                DT(piv(i) - 1, j) = DT_alpha(i, j);
             //
-            //        arma::mat DTT = trans(DT);
-            //        arma::mat DTTS(DTT.size1(), SS.size2());
-            //        arma::mat ST(DTTS.size1(), DT.size2());
-            //        arma::mat loc_virt(DT.size1(), ST.size2());
-            //        arma::mat ST_inv_root(ST.size1(), ST.size2());
+            //        Eigen::MatrixXd DTT = DT.transpose();
+            //        Eigen::MatrixXd DTTS = Eigen::MatrixXd::Zero(DTT.size1(), SS.size2());
+            //        Eigen::MatrixXd ST = Eigen::MatrixXd::Zero(DTTS.size1(), DT.size2());
+            //        Eigen::MatrixXd loc_virt = Eigen::MatrixXd::Zero(DT.size1(), ST.size2());
+            //        Eigen::MatrixXd ST_inv_root = Eigen::MatrixXd::Zero(ST.size1(), ST.size2());
             //
             //        gemm(DTT, SS, DTTS);
             //        gemm(DTTS, DT, ST);
             //        ST_inv_root = pow(ST, -0.5);
             //        gemm(DT, ST_inv_root, loc_virt);
             //
-            //        arma::mat full_loc(lapack_n, loc.size2() +
+            //        Eigen::MatrixXd full_loc = Eigen::MatrixXd::Zero(lapack_n, loc.size2() +
             //        loc_virt.size2());
             //
             //        for(std::size_t i = 0; i < lapack_n; ++i)

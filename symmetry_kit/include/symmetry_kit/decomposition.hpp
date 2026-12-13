@@ -5,7 +5,8 @@
 #ifndef NIEDOIDA_SYMMETRY_KIT_DECOMPOSITION_HPP
 #define NIEDOIDA_SYMMETRY_KIT_DECOMPOSITION_HPP
 
-#include <armadillo>
+#include <Eigen/Dense>
+#include "misc_kit/linear_algebra.hpp"
 #include <exception>
 #include <vector>
 
@@ -17,17 +18,17 @@ namespace niedoida {
             Decomposition(const Decomposition&, const Decomposition&);
             explicit Decomposition(
                 const std::vector<Decomposition>& decompositions);
-            Decomposition(const arma::cx_mat& M, double threshold = 1e-5);
-            Decomposition(const arma::vec& eig_vals,
-                          const arma::cx_mat& eig_vecs,
+            Decomposition(const Eigen::MatrixXcd& M, double threshold = 1e-5);
+            Decomposition(const Eigen::VectorXd& eig_vals,
+                          const Eigen::MatrixXcd& eig_vecs,
                           double threshold = 1e-5);
 
-            arma::cx_mat get_basis() const;
+            Eigen::MatrixXcd get_basis() const;
 
             unsigned get_dim() const { return _m_dim; };
 
         private:
-            arma::cx_cube _m_projections;
+            la::CxTensor3 _m_projections;
             unsigned _m_dim;
         };
 
@@ -35,7 +36,7 @@ namespace niedoida {
             const char* what() const noexcept;
         };
 
-        Decomposition common_eig_gen(const arma::cx_cube& Ms);
+        Decomposition common_eig_gen(const la::CxTensor3& Ms);
     }
 }
 

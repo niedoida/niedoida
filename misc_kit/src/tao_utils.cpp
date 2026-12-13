@@ -40,12 +40,12 @@ namespace niedoida {
             }
         }
 
-        arma::vec petsc2arma(Vec v)
+        Eigen::VectorXd petsc2arma(Vec v)
         {
             PetscInt n;
             VecGetSize(v, &n);
 
-            arma::vec u(n);
+            Eigen::VectorXd u = Eigen::VectorXd::Zero(n);
 
             for (PetscInt a = 0; a < n; ++a) {
                 int it = a;
@@ -55,7 +55,7 @@ namespace niedoida {
             return u;
         }
 
-        void arma2petsc(const arma::vec& u, Vec v)
+        void arma2petsc(const Eigen::VectorXd& u, Vec v)
         {
             PetscInt n;
             VecGetSize(v, &n);

@@ -21,8 +21,8 @@ namespace niedoida {
             RCIS(
                 Multiplicity multiplicity,
                 std::shared_ptr<const core::System> system,
-                const arma::mat C,
-                const arma::vec eps,
+                const Eigen::MatrixXd C,
+                const Eigen::VectorXd eps,
                 std::shared_ptr<const core::TwoElectronIntegralEngineFactory>,
                 unsigned no_frozen,
                 unsigned no_deleted,
@@ -32,12 +32,12 @@ namespace niedoida {
                 double diagonalization_threshold,
                 double integral_threshold);
 
-            arma::mat gradient(const std::vector<unsigned>&, unsigned state) override;
+            Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned state) override;
             
         private:
             std::shared_ptr<const core::System> m_system;
-            const arma::mat m_C;
-            const arma::vec m_eps;
+            const Eigen::MatrixXd m_C;
+            const Eigen::VectorXd m_eps;
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory> m_2eie_factory;
         
             core::PseudoFockMultiMatrixGenerator m_fm_gen;
@@ -46,15 +46,15 @@ namespace niedoida {
             public:
                 MultiSigma(
                     std::shared_ptr<const core::System> system,
-                    const arma::mat& mo_coeffs,
-                    const arma::vec& eps,
+                    const Eigen::MatrixXd& mo_coeffs,
+                    const Eigen::VectorXd& eps,
                     std::size_t no_frozen,
                     std::size_t no_deleted,
                     Multiplicity mult,
                     core::PseudoFockMultiMatrixGenerator& fm);
 
             protected:
-                std::vector<arma::mat> calc(const std::vector<arma::mat>&) const;
+                std::vector<Eigen::MatrixXd> calc(const std::vector<Eigen::MatrixXd>&) const;
                 core::PseudoFockMultiMatrixGenerator* m_fock_matrix_generator;
             };
         };

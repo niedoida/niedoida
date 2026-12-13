@@ -7,13 +7,16 @@
 #include <list>
 #include <cassert>
 #include <cmath>
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace niedoida {
     namespace td {
         void Dress::makePseudoDensityMatrix(
             const std::vector<std::pair<std::pair<std::size_t, std::size_t>,
                                         double>>& H_dd_vector,
-            std::vector<arma::cube>& fakeP)
+            std::vector<la::Tensor3>& fakeP)
         {
 
             m_ia2fakePind.clear();
@@ -30,22 +33,22 @@ namespace niedoida {
             unique_p.unique();
             unique_p.sort();
 
-            fakeP[core::SPIN_ALPHA].set_size(
-                m_mo_coeffs.n_rows, m_mo_coeffs.n_rows, unique_p.size());
-            fakeP[core::SPIN_BETA].set_size(
-                m_mo_coeffs.n_rows, m_mo_coeffs.n_rows, unique_p.size());
+            fakeP[core::SPIN_ALPHA].resize(
+                m_mo_coeffs.rows(), m_mo_coeffs.rows(), unique_p.size());
+            fakeP[core::SPIN_BETA].resize(
+                m_mo_coeffs.rows(), m_mo_coeffs.rows(), unique_p.size());
 
             int fakePind = 0;
             for (std::list<std::size_t>::iterator pIt = unique_p.begin();
                  pIt != unique_p.end();
                  pIt++, fakePind++) {
                 std::size_t p = *pIt;
-                arma::vec Ccut = m_mo_coeffs.col(p);
+                Eigen::VectorXd Ccut = m_mo_coeffs.col(p);
 
-                arma::mat fP = Ccut * Ccut.t();
+                Eigen::MatrixXd fP = Ccut * Ccut.transpose();
 
-                fakeP[core::SPIN_ALPHA].slice(fakePind) = fP;
-                fakeP[core::SPIN_BETA].slice(fakePind) = fP;
+                la::slice(fakeP[core::SPIN_ALPHA], fakePind) = fP;
+                la::slice(fakeP[core::SPIN_BETA], fakePind) = fP;
                 m_ia2fakePind[p] = fakePind;
             }
         }

@@ -5,7 +5,7 @@
 #ifndef NIEDOIDA_SCF_KIT_CONVERGENCE_ACCELERATORS
 #define NIEDOIDA_SCF_KIT_CONVERGENCE_ACCELERATORS
 
-#include <armadillo>
+#include <Eigen/Dense>
 
 
 #include <vector>
@@ -17,28 +17,28 @@ namespace niedoida {
         public:
             virtual ~ConvergenceAccelerator() = default;
 
-            virtual std::pair<arma::mat,
-                              arma::mat>
+            virtual std::pair<Eigen::MatrixXd,
+                              Eigen::MatrixXd>
                 apply(
-                    const arma::mat& S,
-                    const arma::mat& h,
-                    const arma::mat& g_alpha,
-                    const arma::mat& P_alpha,
-                    const arma::mat& g_beta,
-                    const arma::mat& P_beta,
+                    const Eigen::MatrixXd& S,
+                    const Eigen::MatrixXd& h,
+                    const Eigen::MatrixXd& g_alpha,
+                    const Eigen::MatrixXd& P_alpha,
+                    const Eigen::MatrixXd& g_beta,
+                    const Eigen::MatrixXd& P_beta,
                     double E) = 0;
         };
 
         class NullConvergenceAccelerator: public ConvergenceAccelerator {
-            std::pair<arma::mat,
-                      arma::mat >
+            std::pair<Eigen::MatrixXd,
+                      Eigen::MatrixXd >
             apply(
-                const arma::mat& S,
-                const arma::mat& h,
-                const arma::mat& g_alpha,
-                const arma::mat& P_alpha,
-                const arma::mat& g_beta,
-                const arma::mat& P_beta,
+                const Eigen::MatrixXd& S,
+                const Eigen::MatrixXd& h,
+                const Eigen::MatrixXd& g_alpha,
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& g_beta,
+                const Eigen::MatrixXd& P_beta,
                 double E);
         };
 
@@ -46,24 +46,24 @@ namespace niedoida {
         public:
             DIIS(double threshold);
 
-            std::pair<arma::mat,
-                      arma::mat >
+            std::pair<Eigen::MatrixXd,
+                      Eigen::MatrixXd >
                 apply(
-                    const arma::mat& S,
-                    const arma::mat& h,
-                    const arma::mat& g_alpha,
-                    const arma::mat& P_alpha,
-                    const arma::mat& g_beta,
-                    const arma::mat& P_beta,
+                    const Eigen::MatrixXd& S,
+                    const Eigen::MatrixXd& h,
+                    const Eigen::MatrixXd& g_alpha,
+                    const Eigen::MatrixXd& P_alpha,
+                    const Eigen::MatrixXd& g_beta,
+                    const Eigen::MatrixXd& P_beta,
                     double E);
 
         private:
             double threshold_;
             bool real_diis_enabled_;
-            std::vector<arma::vec> err_vecs_alpha;
-            std::vector<arma::vec> err_vecs_beta;
-            std::vector<arma::mat> fock_matrices_alpha;
-            std::vector<arma::mat> fock_matrices_beta;
+            std::vector<Eigen::VectorXd> err_vecs_alpha;
+            std::vector<Eigen::VectorXd> err_vecs_beta;
+            std::vector<Eigen::MatrixXd> fock_matrices_alpha;
+            std::vector<Eigen::MatrixXd> fock_matrices_beta;
         };
     }
 }

@@ -4,14 +4,17 @@
 
 #include "grid_kit/grid_utils.hpp"
 #include "io_kit/log.hpp"
+#include "misc_kit/linear_algebra.hpp"
+
+namespace la = niedoida::la;
 
 namespace {
 
     using namespace niedoida;
 
-    arma::vec T(const core::System& s)
+    Eigen::VectorXd T(const core::System& s)
     {
-        arma::vec t(3, arma::fill::zeros);
+        Eigen::VectorXd t = Eigen::VectorXd::Zero(3);
         double zz = 0;
         const std::size_t no_atoms = s.atoms.size();
 
@@ -25,11 +28,11 @@ namespace {
         return t / zz;
     }
 
-    arma::mat M(const core::System& s)
+    Eigen::MatrixXd M(const core::System& s)
     {
-        const arma::vec t = T(s);
+        const Eigen::VectorXd t = T(s);
 
-        arma::mat m(3, 3, arma::fill::zeros);
+        Eigen::MatrixXd m = Eigen::MatrixXd::Zero(3, 3);
 
         const std::size_t no_atoms = s.atoms.size();
 
@@ -37,10 +40,10 @@ namespace {
             const core::Atom& atom = *s.atoms[a];
             const double z = atom.isotope->element->atomic_number;
 
-            const arma::vec p = atom.coords - t;
+            const Eigen::VectorXd p = atom.coords - t;
 
             m += z *
-                 (dot(p, p) * arma::eye<arma::mat>(3, 3) - p * arma::trans(p));
+                 (p.dot(p) * Eigen::MatrixXd::Identity(3, 3) - p * p.transpose());
         }
 
         return m;
@@ -49,14 +52,14 @@ namespace {
 
 namespace niedoida {
     namespace grid {
-        arma::mat grid_orientation(const core::System& s)
+        Eigen::MatrixXd grid_orientation(const core::System& s)
         {
-            const arma::mat m = M(s);
+            const Eigen::MatrixXd m = M(s);
 
-            arma::vec eval;
-            arma::mat evec;
+            Eigen::VectorXd eval;
+            Eigen::MatrixXd evec;
 
-            eig_sym(eval, evec, M(s));
+            la::eig_sym(eval, evec, M(s));
 
             return evec;
         }

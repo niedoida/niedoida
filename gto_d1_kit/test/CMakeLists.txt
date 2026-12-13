@@ -8,7 +8,6 @@ set (CTEST_PROJECT_NAME "gto_d1_kit_test")
 
 include_directories (
                      ${TEST_SOURCE_DIR}/src
-                     ${Boost_INCLUDE_DIRS}
                      ${CMAKE_SOURCE_DIR}/include/gto_d1_kit
                      )
 add_executable (gto_d1_kit_test src/gto_d1_kit_test.cpp
@@ -21,9 +20,7 @@ add_test (NAME gto_d1_kit_test COMMAND gto_d1_kit_test)
 
 target_link_libraries (gto_d1_kit_test
 			gto_d1_kit
-                       ${Boost_FILESYSTEM_LIBRARY}
-                       ${Boost_SYSTEM_LIBRARY}
-                       ${Boost_UNIT_TEST_FRAMEWORK_LIBRARY}
+    ${BOOST_TEST_LIBRARIES}
                        )
 
 

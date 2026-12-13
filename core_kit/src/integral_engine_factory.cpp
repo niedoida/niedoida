@@ -39,10 +39,10 @@ namespace niedoida {
             const std::string id =
                 boost::lexical_cast<std::string>(this) +
                 boost::lexical_cast<std::string>(system.get());
-            const std::string extension = boost::filesystem::extension(_path);
-            const std::string basename = boost::filesystem::basename(_path);
+            const std::string extension = _path.extension().string();
+            const std::string basename = _path.stem().string();
             const std::string fname = basename + id + extension;
-            const boost::filesystem::path path = _path.branch_path() / fname;
+            const boost::filesystem::path path = _path.parent_path() / fname;
 
             TwoElectronDiskIntegralEngine ie(_storage_type,
                                              path,

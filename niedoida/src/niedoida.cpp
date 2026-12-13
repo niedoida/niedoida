@@ -17,6 +17,7 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/exception/all.hpp>
 #include <boost/filesystem.hpp>
+#include <boost/filesystem/fstream.hpp>
 #include <boost/format.hpp>
 #include <boost/mpi.hpp>
 #include <boost/program_options.hpp>
@@ -130,10 +131,10 @@ int main(int argc, char* argv[])
 
         fs::path work_dir =
             (vm.count("input-file"))
-                ? fs::system_complete(
+                ? fs::absolute(
                       fs::path(vm["input-file"].as<std::string>())
-                          .branch_path())
-                : fs::initial_path();
+                          .parent_path())
+                : fs::current_path();
 
         Config config(work_dir, job_name);
 

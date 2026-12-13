@@ -12,8 +12,8 @@
 
 namespace niedoida {
 
-    int
-    evaluate_gradient(Tao, Vec coords, double* energy, Vec gradient, void* vctx)
+    PetscErrorCode
+    evaluate_gradient(Tao, Vec coords, PetscReal* energy, Vec gradient, void* vctx)
     {
         io::Log::Section section("energy gradient");
 
@@ -363,6 +363,6 @@ namespace niedoida {
         VecAssemblyBegin(gradient);
         VecAssemblyEnd(gradient);
 
-        return 0;
+        return static_cast<PetscErrorCode>(0);
     }
 }

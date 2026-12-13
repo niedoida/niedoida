@@ -4,9 +4,10 @@
 
 #include "io_kit/log.hpp"
 #include "niedoida/niedoida.hpp"
+#include "misc_kit/tao_utils.hpp"
 
 namespace niedoida {
-    int monitor(Tao tao, void* vctx)
+    PetscErrorCode monitor(Tao tao, void* vctx)
     {
         GeometryOptimizationMonitorContext* ctx =
             static_cast<GeometryOptimizationMonitorContext*>(vctx);
@@ -27,7 +28,7 @@ namespace niedoida {
         // Log::instance().write("status", tao_solver_status_string(reason));
 
         Vec xx;
-        TaoGetSolutionVector(tao, &xx);
+        misc::tao_get_solution(tao, &xx);
 
         std::shared_ptr<core::System> system = deep_copy(*(ctx->system));
         update_coords(*system, xx);
@@ -52,7 +53,7 @@ namespace niedoida {
             niedoida::io::Logger::NORMAL, "coordinates", coords, fi);
 
         Vec gg;
-        TaoGetGradientVector(tao, &gg);
+        misc::tao_get_gradient(tao, &gg);
 
         arma::mat gradient(system->atoms.size(), 3);
 
@@ -77,6 +78,6 @@ namespace niedoida {
         io::Log::instance().write(
             niedoida::io::Logger::NORMAL, "gradient", gradient, fi);
 
-        return 0;
+        return static_cast<PetscErrorCode>(0);
     }
 }

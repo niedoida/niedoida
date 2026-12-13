@@ -164,12 +164,12 @@ namespace niedoida {
         std::shared_ptr<const core::System> system;
     };
 
-    int monitor( Tao tao, void* vctx );
+    PetscErrorCode monitor( Tao tao, void* vctx );
 
-    int evaluate_gradient(
+    PetscErrorCode evaluate_gradient(
         Tao,
         Vec coords,
-        double* energy,
+        PetscReal* energy,
         Vec gradient,
         void* vctx );
 

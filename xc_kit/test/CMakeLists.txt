@@ -6,7 +6,7 @@ cmake_minimum_required (VERSION 3.21)
 
 set (CTEST_PROJECT_NAME "xc_kit_test")
 
-include_directories (${Boost_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/include/xc_kit)
+include_directories (${CMAKE_SOURCE_DIR}/include/xc_kit)
 
 add_executable (
     xc_kit_test
@@ -32,9 +32,7 @@ add_test (NAME xc_kit_test COMMAND xc_kit_test)
 target_link_libraries (
     xc_kit_test
 	xc_kit
-    ${Boost_FILESYSTEM_LIBRARY}
-    ${Boost_SYSTEM_LIBRARY}
-    ${Boost_UNIT_TEST_FRAMEWORK_LIBRARY}
+    ${BOOST_TEST_LIBRARIES}
 )
 
 

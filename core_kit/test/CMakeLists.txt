@@ -9,7 +9,6 @@ set (CTEST_PROJECT_NAME "core_kit_test")
 
 include_directories (
     ${TEST_SOURCE_DIR}/src
-    ${Boost_INCLUDE_DIRS}
     ${CMAKE_SOURCE_DIR}/include/core_kit
     ${CMAKE_SOURCE_DIR}/include/compat_kit
     ${CMAKE_SOURCE_DIR}/include/gto_kit)
@@ -26,7 +25,7 @@ add_executable (core_kit_test src/core_kit_test.cpp
 add_test (NAME core_kit_test COMMAND core_kit_test)
 
 if (${CMAKE_SYSTEM_NAME} STREQUAL "Linux")
-    set (NIEDOIDA_EXTRA_LIBS backtrace dl rt)
+    set (NIEDOIDA_EXTRA_LIBS ${CMAKE_DL_LIBS} rt)
 endif ()
 
 target_link_libraries (core_kit_test
@@ -47,10 +46,9 @@ target_link_libraries (core_kit_test
     xc_kit
     posthf_kit
     ${Boost_LIBRARIES}
+    ${BOOST_TEST_LIBRARIES}
     ${PETSC_LIBRARY}
     ${MPI_LIBRARIES}
     ${LA_LIBRARIES}
     ${YAML_CPP_LIBRARY}
-    ${OPENSSL_LIBRARIES}
-    ${}
     ${NIEDOIDA_EXTRA_LIBS})

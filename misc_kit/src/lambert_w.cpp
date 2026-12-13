@@ -4,6 +4,9 @@
 
 #include "misc_kit/special_functions.hpp"
 
+#include <boost/math/constants/constants.hpp>
+#include <boost/math/special_functions/factorials.hpp>
+
 #include <cassert>
 #include <cmath>
 
@@ -52,7 +55,7 @@ namespace niedoida {
 
                 for (int n = 1; n < 10; ++n)
                     w += pow(static_cast<double>(-n), n - 1) /
-                         factorial<int>(n) * pow(x, n);
+                         factorial<double>(n) * pow(x, n);
             } else {
                 // http://mathworld.wolfram.com/LambertW-Function.html, Eq. (13)
                 const double L1 = log(x);

@@ -10,7 +10,7 @@ option (NIEDOIDA_ENABLE_USER_DOCS "generate user documentation" OFF)
 option (NIEDOIDA_ENABLE_DEV_DOCS "generate developer documentation" OFF)
 option (NIEDOIDA_GENERATE_XC_FUNCTIONALS "re-generate xc functionals" OFF)
 
-set (CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
+list (APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,58 +24,70 @@ if (${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL
     endif ()
 elseif (${MSVC})
     set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /bigobj /fp:fast /wd4068 /wd4244 /wd4267 /EHs")
-    add_definitions (-DNIEDOIDA_RESTRICT=__restrict -D_USE_MATH_DEFINES -DARMA_DONT_PRINT_CXX11_WARNING -D_SCL_SECURE_NO_WARNINGS -DBOOST_ALL_NO_LIB)
+    add_definitions (-DNIEDOIDA_RESTRICT=__restrict -D_USE_MATH_DEFINES -D_SCL_SECURE_NO_WARNINGS -DBOOST_ALL_NO_LIB)
 endif ()
 
-if (NOT WIN32)
-    set (EXTERNAL_PACKAGES_ROOT "${CMAKE_SOURCE_DIR}/external_packages")
+# Third-party dependencies.
+#
+# Boost, Armadillo (with OpenBLAS), HDF5, yaml-cpp and yacas are provided by
+# Conan (see conanfile.py); MPI and PETSc come from the system.  Everything
+# is located with find_package, so any other way of providing the packages
+# (system packages, spack, a hand-made prefix on CMAKE_PREFIX_PATH) works
+# too, as long as the same imported targets are defined.
 
-    include_directories (BEFORE SYSTEM "${EXTERNAL_PACKAGES_ROOT}/include")
+find_package (MPI REQUIRED COMPONENTS CXX)
+find_package (PETSc REQUIRED)
+find_package (Armadillo REQUIRED)
+find_package (HDF5 REQUIRED COMPONENTS C)
+find_package (yaml-cpp REQUIRED)
+find_package (Boost 1.74 REQUIRED CONFIG COMPONENTS
+    filesystem mpi program_options regex serialization thread timer unit_test_framework)
 
-    find_package (OpenSSL REQUIRED)
-    find_package (LibXml2 REQUIRED)
+if (NOT TARGET armadillo)
+    # Armadillo's own config (and Conan's) defines the 'armadillo' target;
+    # older installs only set ARMADILLO_INCLUDE_DIRS/ARMADILLO_LIBRARIES.
+    add_library (armadillo INTERFACE IMPORTED)
+    target_include_directories (armadillo INTERFACE ${ARMADILLO_INCLUDE_DIRS})
+    target_link_libraries (armadillo INTERFACE ${ARMADILLO_LIBRARIES})
+endif ()
 
-    include (${EXTERNAL_PACKAGES_ROOT}/share/Armadillo/CMake/ArmadilloConfig.cmake)
-    get_target_property(ARMADILLO_DEPENDENCIES armadillo INTERFACE_LINK_LIBRARIES)
-    if (NOT APPLE)
-        list (APPEND ARMADILLO_DEPENDENCIES gfortran)
-    endif ()
-    set (LA_LIBRARIES ${ARMADILLO_LIBRARIES} ${ARMADILLO_DEPENDENCIES})
-    find_library (MPI_LIBRARIES mpi PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
-    list (APPEND MPI_LIBRARIES ${LIBXML2_LIBRARIES})
-    if (APPLE)
-        find_library (PMPI_LIB pmpi PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
-        list (APPEND MPI_LIBRARIES ${PMPI_LIB})
-    endif ()
-    find_library (PETSC_LIBRARY petsc PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
-    find_library (YAML_CPP_LIBRARY yaml-cpp PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
+if (NOT TARGET yaml-cpp::yaml-cpp)
+    # yaml-cpp < 0.8 exports a non-namespaced target.
+    add_library (yaml-cpp::yaml-cpp ALIAS yaml-cpp)
+endif ()
 
-    set (BOOST_ROOT "${EXTERNAL_PACKAGES_ROOT}")
-    set (Boost_NO_SYSTEM_PATHS   ON)
-    set (Boost_USE_STATIC_LIBS   ON)
-    add_definitions (-DBOOST_TEST_STATIC_LINK)
+if (TARGET HDF5::HDF5)
+    set (NIEDOIDA_HDF5_TARGET HDF5::HDF5)
 else ()
-    set (EXTERNAL_PACKAGES_ROOT "${CMAKE_SOURCE_DIR}/external_packages")
-    include_directories ("${EXTERNAL_PACKAGES_ROOT}/include")
-    find_package(Armadillo CONFIG REQUIRED)
-    set (LA_LIBRARIES "${ARMADILLO_LIBRARIES}")
-    find_package (MPI)
-    include_directories (${MPI_INCLUDE_PATH})
-    find_library (PETSC_LIBRARY libpetsc PATHS "${EXTERNAL_PACKAGES_ROOT}/lib" NO_DEFAULT_PATH)
-    find_package(yaml-cpp CONFIG REQUIRED)
-    set (YAML_CPP_LIBRARY yaml-cpp)
+    set (NIEDOIDA_HDF5_TARGET hdf5::hdf5)
 endif ()
 
-set (Boost_USE_MULTITHREADED ON)
-set (Boost_NO_BOOST_CMAKE ON)
-find_package(Boost REQUIRED filesystem mpi program_options thread timer system unit_test_framework regex)
+# Library groups used by the subdirectories.
+set (LA_LIBRARIES armadillo ${NIEDOIDA_HDF5_TARGET})
+set (MPI_LIBRARIES MPI::MPI_CXX)
+set (PETSC_LIBRARY PETSc::PETSc)
+set (YAML_CPP_LIBRARY yaml-cpp::yaml-cpp)
+set (Boost_LIBRARIES
+    Boost::headers Boost::filesystem Boost::mpi Boost::program_options
+    Boost::regex Boost::serialization Boost::thread Boost::timer)
+set (BOOST_TEST_LIBRARIES Boost::unit_test_framework Boost::filesystem)
 
-find_program (YACAS yacas REQUIRED PATHS "${EXTERNAL_PACKAGES_ROOT}/bin" NO_DEFAULT_PATH)
+# The code base uses the third-party headers everywhere without per-target
+# declarations (the old build put a single include directory on the global
+# path), so every target gets the usage requirements of all dependencies.
+add_library (niedoida_dependencies INTERFACE)
+target_link_libraries (niedoida_dependencies INTERFACE
+    ${Boost_LIBRARIES} ${PETSC_LIBRARY} ${MPI_LIBRARIES} ${LA_LIBRARIES} ${YAML_CPP_LIBRARY})
+link_libraries (niedoida_dependencies)
+
+# yacas generates C++ sources at build time.  With Conan it comes from the
+# yacas tool_requires, whose bin directory the Conan toolchain puts on
+# CMAKE_PROGRAM_PATH.
+find_program (YACAS yacas REQUIRED)
 
 enable_testing()
 
 add_subdirectory (docs)
-add_subdirectory (external_packages)
 add_subdirectory (io_kit)
 add_subdirectory (misc_kit)
 add_subdirectory (compat_kit)

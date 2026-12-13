@@ -134,7 +134,7 @@ $RECYCLE.BIN/
 
 # local modifications
 
-external_packages/
+CMakeUserPresets.json
 tests/niedoida/__pycache__/
 tests/niedoida/*.log
 docs/*/_build/**

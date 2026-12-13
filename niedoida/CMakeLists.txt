@@ -52,7 +52,7 @@ add_executable (niedoida ${SRCS} ${HDRS})
 target_include_directories (niedoida PRIVATE include ../yaml_inputter/include)
 
 if (${CMAKE_SYSTEM_NAME} STREQUAL "Linux")
-    set (NIEDOIDA_EXTRA_LIBS backtrace dl rt)
+    set (NIEDOIDA_EXTRA_LIBS ${CMAKE_DL_LIBS} rt)
 endif ()
 
 if (WIN32)
@@ -79,7 +79,6 @@ target_link_libraries (niedoida
     ${MPI_LIBRARIES}
     ${LA_LIBRARIES}
     ${YAML_CPP_LIBRARY}
-    ${OPENSSL_LIBRARIES}
     ${NIEDOIDA_EXTRA_LIBS})
 
 target_compile_definitions(niedoida PRIVATE -DNIEDOIDA_VERSION="${PROJECT_VERSION}")

@@ -71,7 +71,7 @@ namespace niedoida {
 
         TaoSetType(tao, TAOLMVM);
 
-        TaoSetInitialVector(tao, coords);
+        misc::tao_set_solution(tao, coords);
 
         GeometryOptimizationContext ctx;
 
@@ -131,7 +131,7 @@ namespace niedoida {
                    input_data.scf_params.max_no_iterations};
         }
 
-        TaoSetObjectiveAndGradientRoutine(tao, &evaluate_gradient, &ctx);
+        misc::tao_set_objective_and_gradient(tao, &evaluate_gradient, &ctx);
         TaoSetMonitor(tao, monitor, &mctx, 0);
         TaoSetTolerances(tao, 0.001 / COORDS_SCALE, 0, 0);
         TaoSetMaximumIterations(tao, 50);
@@ -146,7 +146,7 @@ namespace niedoida {
 
         Vec ccc;
 
-        TaoGetSolutionVector(tao, &ccc);
+        misc::tao_get_solution(tao, &ccc);
         arma::mat final_coords(system->atoms.size(), 3);
 
         int ix = 0;

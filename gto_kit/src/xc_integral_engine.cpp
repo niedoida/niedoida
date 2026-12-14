@@ -1383,65 +1383,65 @@ namespace niedoida {
                             if (gk >= fc && gk < lc) {
                                 gamma_deriv(0, a) -= 2 * dx(p) *
                                                      (Pkl * DXX(p, k) * Cpl +
-                                                      DX(p, k) * DX(p, l));
+                                                      Pkl * DX(p, k) * DX(p, l));
                                 gamma_deriv(0, a) -= 2 * dy(p) *
                                                      (Pkl * DXY(p, k) * Cpl +
-                                                      DX(p, k) * DY(p, l));
+                                                      Pkl * DX(p, k) * DY(p, l));
                                 gamma_deriv(0, a) -= 2 * dz(p) *
                                                      (Pkl * DXZ(p, k) * Cpl +
-                                                      DX(p, k) * DZ(p, l));
+                                                      Pkl * DX(p, k) * DZ(p, l));
 
                                 gamma_deriv(1, a) -= 2 * dx(p) *
                                                      (Pkl * DXY(p, k) * Cpl +
-                                                      DY(p, k) * DX(p, l));
+                                                      Pkl * DY(p, k) * DX(p, l));
                                 gamma_deriv(1, a) -= 2 * dy(p) *
                                                      (Pkl * DYY(p, k) * Cpl +
-                                                      DY(p, k) * DY(p, l));
+                                                      Pkl * DY(p, k) * DY(p, l));
                                 gamma_deriv(1, a) -= 2 * dz(p) *
                                                      (Pkl * DYZ(p, k) * Cpl +
-                                                      DY(p, k) * DZ(p, l));
+                                                      Pkl * DY(p, k) * DZ(p, l));
 
                                 gamma_deriv(2, a) -= 2 * dx(p) *
                                                      (Pkl * DXZ(p, k) * Cpl +
-                                                      DZ(p, k) * DX(p, l));
+                                                      Pkl * DZ(p, k) * DX(p, l));
                                 gamma_deriv(2, a) -= 2 * dy(p) *
                                                      (Pkl * DYZ(p, k) * Cpl +
-                                                      DZ(p, k) * DY(p, l));
+                                                      Pkl * DZ(p, k) * DY(p, l));
                                 gamma_deriv(2, a) -= 2 * dz(p) *
                                                      (Pkl * DZZ(p, k) * Cpl +
-                                                      DZ(p, k) * DZ(p, l));
+                                                      Pkl * DZ(p, k) * DZ(p, l));
                             }
 
                             if (gl >= fc && gl < lc) {
                                 gamma_deriv(0, a) -= 2 * dx(p) *
                                                      (Pkl * DXX(p, l) * Cpk +
-                                                      DX(p, l) * DX(p, k));
+                                                      Pkl * DX(p, l) * DX(p, k));
                                 gamma_deriv(0, a) -= 2 * dy(p) *
                                                      (Pkl * DXY(p, l) * Cpk +
-                                                      DX(p, l) * DY(p, k));
+                                                      Pkl * DX(p, l) * DY(p, k));
                                 gamma_deriv(0, a) -= 2 * dz(p) *
                                                      (Pkl * DXZ(p, l) * Cpk +
-                                                      DX(p, l) * DZ(p, k));
+                                                      Pkl * DX(p, l) * DZ(p, k));
 
                                 gamma_deriv(1, a) -= 2 * dx(p) *
                                                      (Pkl * DXY(p, l) * Cpk +
-                                                      DY(p, l) * DX(p, k));
+                                                      Pkl * DY(p, l) * DX(p, k));
                                 gamma_deriv(1, a) -= 2 * dy(p) *
                                                      (Pkl * DYY(p, l) * Cpk +
-                                                      DY(p, l) * DY(p, k));
+                                                      Pkl * DY(p, l) * DY(p, k));
                                 gamma_deriv(1, a) -= 2 * dz(p) *
                                                      (Pkl * DYZ(p, l) * Cpk +
-                                                      DY(p, l) * DZ(p, k));
+                                                      Pkl * DY(p, l) * DZ(p, k));
 
                                 gamma_deriv(2, a) -= 2 * dx(p) *
                                                      (Pkl * DXZ(p, l) * Cpk +
-                                                      DZ(p, l) * DX(p, k));
+                                                      Pkl * DZ(p, l) * DX(p, k));
                                 gamma_deriv(2, a) -= 2 * dy(p) *
                                                      (Pkl * DYZ(p, l) * Cpk +
-                                                      DZ(p, l) * DY(p, k));
+                                                      Pkl * DZ(p, l) * DY(p, k));
                                 gamma_deriv(2, a) -= 2 * dz(p) *
                                                      (Pkl * DZZ(p, l) * Cpk +
-                                                      DZ(p, l) * DZ(p, k));
+                                                      Pkl * DZ(p, l) * DZ(p, k));
                             }
                         }
                     }

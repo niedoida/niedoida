@@ -13,6 +13,40 @@
 #include <boost/math/special_functions/legendre.hpp>
 
 namespace {
+    // Second derivatives (xx, xy, xz, yy, yz, zz) of an s function R(r) and
+    // of the p functions x_k R(r), with R = sum_i c_i exp(-a_i r^2),
+    // r1 = sum_i c_i a_i exp(-a_i r^2), r2 = sum_i c_i a_i^2 exp(-a_i r^2):
+    //   d_i d_j R = 4 x_i x_j r2 - 2 delta_ij r1
+    //   d_i d_j (x_k R) = -2 (delta_ik x_j + delta_jk x_i) r1 + x_k d_i d_j R
+    constexpr int second_deriv_pairs[6][2] = {
+        {0, 0}, {0, 1}, {0, 2}, {1, 1}, {1, 2}, {2, 2}};
+
+    inline void s_derivs2(double x, double y, double z,
+                          double r1, double r2, double* d)
+    {
+        const double c[3] = {x, y, z};
+        for (int n = 0; n < 6; ++n) {
+            const int i = second_deriv_pairs[n][0];
+            const int j = second_deriv_pairs[n][1];
+            d[n] = 4 * c[i] * c[j] * r2 - (i == j ? 2 * r1 : 0.0);
+        }
+    }
+
+    // 18 values: px, py, pz, each xx, xy, xz, yy, yz, zz
+    inline void p_derivs2(double x, double y, double z,
+                          double r1, double r2, double* d)
+    {
+        const double c[3] = {x, y, z};
+        for (int k = 0; k < 3; ++k)
+            for (int n = 0; n < 6; ++n) {
+                const int i = second_deriv_pairs[n][0];
+                const int j = second_deriv_pairs[n][1];
+                const double dR = 4 * c[i] * c[j] * r2 - (i == j ? 2 * r1 : 0.0);
+                d[6 * k + n] = -2 * ((i == k ? c[j] : 0.0) + (j == k ? c[i] : 0.0)) * r1 +
+                               c[k] * dR;
+            }
+    }
+
     Eigen::MatrixXd _prenormed_contraction_coeffs(const niedoida::core::Shell* shell)
     {
         Eigen::MatrixXd prenormed_contraction_coeffs =
@@ -214,17 +248,11 @@ namespace niedoida {
                 radial_derivs2 += 1;
             } 
 
-            radial_derivs2 = m_radial_derivs2.get(); 
+            radial_derivs = m_radial_derivs.get();
+            radial_derivs2 = m_radial_derivs2.get();
 
-            for (std::size_t i = 0; i < naive_size; ++i, derivs += 3) {
-                const double t = 4 * *radial_derivs2++;
-                *derivs2 = m_x * m_x * t;
-                *(derivs2 + 1) = m_x * m_y * t;
-                *(derivs2 + 2) = m_x * m_z * t;
-                *(derivs2 + 3) = m_y * m_y * t;
-                *(derivs2 + 4) = m_y * m_z * t;
-                *(derivs2 + 5) = m_z * m_z * t;
-            }
+            for (std::size_t i = 0; i < naive_size; ++i, derivs2 += 6)
+                s_derivs2(m_x, m_y, m_z, *radial_derivs++, *radial_derivs2++, derivs2);
 
         }
 
@@ -313,38 +341,11 @@ namespace niedoida {
                 radial_derivs2 += 1;
             } 
 
-            radial_values = m_radial_values.get();  
             radial_derivs = m_radial_derivs.get();
             radial_derivs2 = m_radial_derivs2.get();
 
-            for (std::size_t i = 0; i < naive_size; ++i) {
-                //const double radial_value = *radial_values++;
-                const double radial_value_2 = -2 * *radial_derivs++;
-                const double radial_value4 = 4 * *radial_derivs2++;
-
-                *derivs2++ = 3 * radial_value_2 + m_x * m_x * m_x * radial_value4;
-                *derivs2++ = m_y * radial_value_2 + m_x * m_x * m_y * radial_value4;
-                *derivs2++ = m_z * radial_value_2 + m_x * m_x * m_z * radial_value4;
-                *derivs2++ = m_x * radial_value_2 + m_x * m_y * m_y * radial_value4;
-                *derivs2++ = m_x * m_y * m_z * radial_value4;
-                *derivs2++ = m_x * radial_value_2 + m_x * m_z * m_z * radial_value4;
-
-                *derivs2++ = m_y * radial_value_2 + m_y * m_x * m_x * radial_value4;
-                *derivs2++ = m_x * radial_value_2 + m_y * m_y * m_x * radial_value4;
-                *derivs2++ = m_x * m_y * m_z * radial_value4;       
-                *derivs2++ = 3 * radial_value_2 + m_y * m_y * m_y * radial_value4;
-                *derivs2++ = m_z * radial_value_2 + m_y * m_y * m_z * radial_value4;
-                *derivs2++ = m_y * radial_value_2 + m_y * m_z * m_z * radial_value4;
-
-                *derivs2++ = m_z * radial_value_2 + m_z * m_x * m_x * radial_value4;
-                *derivs2++ = m_x * m_y * m_z * radial_value4;
-                *derivs2++ = m_z * radial_value_2 + m_x * m_x * m_z * radial_value4;
-                *derivs2++ = m_z * radial_value_2 + m_z * m_y * m_y * radial_value4;
-                *derivs2++ = m_z * radial_value_2 + m_y * m_y * m_z * radial_value4;               
-                *derivs2++ = 3 * radial_value_2 + m_z * m_z * m_z * radial_value4;
-
-            }
-
+            for (std::size_t i = 0; i < naive_size; ++i, derivs2 += 18)
+                p_derivs2(m_x, m_y, m_z, *radial_derivs++, *radial_derivs2++, derivs2);
         }
 
         inline void GTOValueEngine::do_calc_segmented_sp( 
@@ -424,38 +425,9 @@ namespace niedoida {
                 radial_deriv2_p += exp_value * *(coeffs + 1 + 2 * j);
             }
 
-            radial_deriv2_s *= 4;
-            radial_deriv2_p *= 4;
-
-            // s
-            *derivs2 = m_x * m_x * radial_deriv2_s;
-            *(derivs2 + 1) = m_x * m_y * radial_deriv2_s;
-            *(derivs2 + 2) = m_x * m_z * radial_deriv2_s;
-            *(derivs2 + 3) = m_y * m_y * radial_deriv2_s;
-            *(derivs2 + 4) = m_y * m_z * radial_deriv2_s;
-            *(derivs2 + 5) = m_z * m_z * radial_deriv2_s;
-            // px
-            *derivs2++ = 3 * radial_deriv_p + m_x * m_x * m_x * radial_deriv2_p;
-            *derivs2++ = m_y * radial_deriv_p + m_x * m_x * m_y * radial_deriv2_p;
-            *derivs2++ = m_z * radial_deriv_p + m_x * m_x * m_z * radial_deriv2_p;
-            *derivs2++ = m_x * radial_deriv_p + m_x * m_y * m_y * radial_deriv2_p;
-            *derivs2++ = m_x * m_y * m_z * radial_deriv2_p;
-            *derivs2++ = m_x * radial_deriv_p + m_x * m_z * m_z * radial_deriv2_p;
-            // py
-            *derivs2++ = m_y * radial_deriv_p + m_y * m_x * m_x * radial_deriv2_p;
-            *derivs2++ = m_x * radial_deriv_p + m_y * m_y * m_x * radial_deriv2_p;
-            *derivs2++ = m_x * m_y * m_z * radial_deriv2_p;       
-            *derivs2++ = 3 * radial_deriv_p + m_y * m_y * m_y * radial_deriv2_p;
-            *derivs2++ = m_z * radial_deriv_p + m_y * m_y * m_z * radial_deriv2_p;
-            *derivs2++ = m_y * radial_deriv_p + m_y * m_z * m_z * radial_deriv2_p;
-            // pz
-            *derivs2++ = m_z * radial_deriv_p + m_z * m_x * m_x * radial_deriv2_p;
-            *derivs2++ = m_x * m_y * m_z * radial_deriv2_p;
-            *derivs2++ = m_z * radial_deriv_p + m_x * m_x * m_z * radial_deriv2_p;
-            *derivs2++ = m_z * radial_deriv_p + m_z * m_y * m_y * radial_deriv2_p;
-            *derivs2++ = m_z * radial_deriv_p + m_y * m_y * m_z * radial_deriv2_p;               
-            *derivs2++ = 3 * radial_deriv_p + m_z * m_z * m_z * radial_deriv2_p;
-
+            // radial_deriv_s/p hold -2 r1
+            s_derivs2(m_x, m_y, m_z, -0.5 * radial_deriv_s, radial_deriv2_s, derivs2);
+            p_derivs2(m_x, m_y, m_z, -0.5 * radial_deriv_p, radial_deriv2_p, derivs2 + 6);
         }
 
         /*<?
@@ -590,12 +562,12 @@ namespace niedoida {
                     deyz := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))deyz;
                     dez2 := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dez2;
 
-                    r := r : "            *derivs++ = " : CForm(dex2) : ";" : Nl();
-                    r := r : "            *derivs++ = " : CForm(dexy) : ";" : Nl();
-                    r := r : "            *derivs++ = " : CForm(dexz) : ";" : Nl();
-                    r := r : "            *derivs++ = " : CForm(dey2) : ";" : Nl();
-                    r := r : "            *derivs++ = " : CForm(deyz) : ";" : Nl();
-                    r := r : "            *derivs++ = " : CForm(dez2) : ";" : Nl();
+                    r := r : "            *derivs2++ = " : CForm(dex2) : ";" : Nl();
+                    r := r : "            *derivs2++ = " : CForm(dexy) : ";" : Nl();
+                    r := r : "            *derivs2++ = " : CForm(dexz) : ";" : Nl();
+                    r := r : "            *derivs2++ = " : CForm(dey2) : ";" : Nl();
+                    r := r : "            *derivs2++ = " : CForm(deyz) : ";" : Nl();
+                    r := r : "            *derivs2++ = " : CForm(dez2) : ";" : Nl();
                 ];
                 r;
             ];
@@ -761,47 +733,24 @@ namespace niedoida {
                 radial_derivs2 += 1;
             } 
 
+            radial_values = m_radial_values.get();
+            radial_derivs = m_radial_derivs.get();
             radial_derivs2 = m_radial_derivs2.get();
 
             for (std::size_t i = 0; i < naive_size; ++i) {
                 const unsigned l = shell.l()[i];
                 const double radial_value = *radial_values++;
                 const double radial_deriv = *radial_derivs++;
-                const double radial_value_2 = - 2 * radial_deriv;
                 const double radial_deriv2 = *radial_derivs2++;
-                const double radial_value4 = 4 * radial_deriv2;
                 switch (l) {
                 case 0:
-                    *derivs2++ = m_x * m_x * radial_value4;
-                    *derivs2++ = m_x * m_y * radial_value4;
-                    *derivs2++ = m_x * m_z * radial_value4;
-                    *derivs2++ = m_y * m_y * radial_value4;
-                    *derivs2++ = m_y * m_z * radial_value4;
-                    *derivs2++ = m_z * m_z * radial_value4;
+                    s_derivs2(m_x, m_y, m_z, radial_deriv, radial_deriv2, derivs2);
+                    derivs2 += 6;
                     break;
 
                 case 1:
-                    // x
-                    *derivs2++ = 3 * radial_value_2 + m_x * m_x * m_x * radial_value4;
-                    *derivs2++ = m_y * radial_value_2 + m_x * m_x * m_y * radial_value4;
-                    *derivs2++ = m_z * radial_value_2 + m_x * m_x * m_z * radial_value4;
-                    *derivs2++ = m_x * radial_value_2 + m_x * m_y * m_y * radial_value4;
-                    *derivs2++ = m_x * m_y * m_z * radial_value4;
-                    *derivs2++ = m_x * radial_value_2 + m_x * m_z * m_z * radial_value4;
-                    // y
-                    *derivs2++ = m_y * radial_value_2 + m_y * m_x * m_x * radial_value4;
-                    *derivs2++ = m_x * radial_value_2 + m_y * m_y * m_x * radial_value4;
-                    *derivs2++ = m_x * m_y * m_z * radial_value4;       
-                    *derivs2++ = 3 * radial_value_2 + m_y * m_y * m_y * radial_value4;
-                    *derivs2++ = m_z * radial_value_2 + m_y * m_y * m_z * radial_value4;
-                    *derivs2++ = m_y * radial_value_2 + m_y * m_z * m_z * radial_value4;
-                    // z
-                    *derivs2++ = m_z * radial_value_2 + m_z * m_x * m_x * radial_value4;
-                    *derivs2++ = m_x * m_y * m_z * radial_value4;
-                    *derivs2++ = m_z * radial_value_2 + m_x * m_x * m_z * radial_value4;
-                    *derivs2++ = m_z * radial_value_2 + m_z * m_y * m_y * radial_value4;
-                    *derivs2++ = m_z * radial_value_2 + m_y * m_y * m_z * radial_value4;               
-                    *derivs2++ = 3 * radial_value_2 + m_z * m_z * m_z * radial_value4;
+                    p_derivs2(m_x, m_y, m_z, radial_deriv, radial_deriv2, derivs2);
+                    derivs2 += 18;
                     break;
 
                 case 2: {

@@ -240,6 +240,6 @@ if (NIEDOIDA_USE_LIBINT)
             src/libint_integral_engine_factory.cpp
             PROPERTIES COMPILE_OPTIONS "-fno-fast-math")
     endif ()
-
-    add_subdirectory (test)
 endif ()
+
+add_subdirectory (test)

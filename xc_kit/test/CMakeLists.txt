@@ -13,6 +13,7 @@ add_executable (
     src/check_b3lyp_xc_functional.cpp
     src/check_b3_x_functional.cpp
     src/check_becke88_x_functional.cpp
+    src/check_gamma_ab_derivatives.cpp
     src/check_lyp_c_functional.cpp
     src/check_pbe_c_functional.cpp
     src/check_pbe_x_functional.cpp

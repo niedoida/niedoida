@@ -6,7 +6,8 @@ set (HDRS
     include/xc_kit/xc_functional_data.hpp
     include/xc_kit/xc_functional.hpp
     include/xc_kit/xc_functionals.hpp
-    include/xc_kit/xc_kit.hpp)
+    include/xc_kit/xc_kit.hpp
+    include/xc_kit/xc_library.hpp)
 
 set (fnames
     slater_x_functional
@@ -22,7 +23,10 @@ set (fnames
     pbe_c_functional
     pw91_c_functional)
 
-if (NIEDOIDA_GENERATE_XC_FUNCTIONALS)
+if (NIEDOIDA_USE_LIBXC)
+    # libxc evaluates the functionals; the generated code is not built.
+    set (SRCS src/libxc_functionals.cpp)
+elseif (NIEDOIDA_GENERATE_XC_FUNCTIONALS)
     list (TRANSFORM fnames PREPEND ${CMAKE_CURRENT_BINARY_DIR}/ OUTPUT_VARIABLE SRCS)
     list (TRANSFORM SRCS APPEND .cpp OUTPUT_VARIABLE SRCS)
 
@@ -44,9 +48,18 @@ else ()
     list (TRANSFORM SRCS APPEND .cpp OUTPUT_VARIABLE SRCS)
 endif ()
 
+if (NOT NIEDOIDA_USE_LIBXC)
+    list (APPEND SRCS src/xc_library.cpp)
+endif ()
+
 add_library(xc_kit ${SRCS} ${HDRS})
 
 target_include_directories (xc_kit PUBLIC include)
+
+if (NIEDOIDA_USE_LIBXC)
+    # libxc stays private: only libxc_functionals.cpp includes its headers.
+    target_link_libraries (xc_kit PRIVATE ${NIEDOIDA_LIBXC_TARGET})
+endif ()
 
 if (${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL "Clang" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL "AppleClang")
     target_compile_options(xc_kit PRIVATE -Wno-unused-variable)

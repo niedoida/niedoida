@@ -8,5 +8,6 @@
 #include "xc_kit/xc_functional_data.hpp"
 #include "xc_kit/xc_functional.hpp"
 #include "xc_kit/xc_functionals.hpp"
+#include "xc_kit/xc_library.hpp"
 
 #endif

@@ -8,7 +8,8 @@ Provided by Conan:  Boost (including Boost.MPI), Eigen, OpenBLAS (BLAS,
 LAPACK and LAPACKE for Eigen), HDF5, yaml-cpp, and yacas (a build tool, from
 the local recipe in conan/recipes/yacas).  With ``-o with_libint=True`` also
 libint (from the local recipe in conan/recipes/libint), and the build is
-configured with NIEDOIDA_USE_LIBINT=ON.
+configured with NIEDOIDA_USE_LIBINT=ON; likewise ``-o with_libxc=True`` adds
+libxc (conan/recipes/libxc) and NIEDOIDA_USE_LIBXC=ON.
 
 Taken from the system:  MPI and PETSc.  ConanCenter has no PETSc package,
 and its Boost recipe builds Boost.MPI against whatever MPI it finds on the
@@ -19,7 +20,8 @@ Typical use:
 
     conan create conan/recipes/yacas --version 1.8.0 -s compiler.cppstd=23
     conan create conan/recipes/libint --version 2.12.0 -s compiler.cppstd=23  # only for with_libint
-    conan install . --build=missing -s build_type=Release -s compiler.cppstd=23 [-o with_libint=True]
+    conan create conan/recipes/libxc --version 7.2.1                          # only for with_libxc
+    conan install . --build=missing -s build_type=Release -s compiler.cppstd=23 [-o with_libint=True] [-o with_libxc=True]
     cmake --preset conan-release
     cmake --build --preset conan-release
 """
@@ -42,10 +44,13 @@ class NiedoidaConan(ConanFile):
     options = {
         # compute integrals with libint instead of the built-in OS1 engine
         "with_libint": [True, False],
+        # evaluate xc functionals with libxc instead of the built-in code
+        "with_libxc": [True, False],
     }
 
     default_options = {
         "with_libint": False,
+        "with_libxc": False,
         # Boost.MPI is used throughout; it is built against the system MPI.
         "boost/*:without_mpi": False,
         "boost/*:without_python": True,
@@ -73,6 +78,8 @@ class NiedoidaConan(ConanFile):
         self.requires("yaml-cpp/0.8.0")
         if self.options.with_libint:
             self.requires("libint/2.12.0")
+        if self.options.with_libxc:
+            self.requires("libxc/7.2.1")
 
     def build_requirements(self):
         self.tool_requires("yacas/1.8.0")
@@ -82,6 +89,7 @@ class NiedoidaConan(ConanFile):
         deps.generate()
         tc = CMakeToolchain(self)
         tc.cache_variables["NIEDOIDA_USE_LIBINT"] = bool(self.options.with_libint)
+        tc.cache_variables["NIEDOIDA_USE_LIBXC"] = bool(self.options.with_libxc)
         tc.generate()
 
     def build(self):

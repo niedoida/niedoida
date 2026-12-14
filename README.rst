@@ -122,6 +122,48 @@ and its broader feature set.
 The test ``gto_kit_libint_test`` (built with ``NIEDOIDA_USE_LIBINT=ON``)
 compares the two engines.
 
+XC functionals
+~~~~~~~~~~~~~~
+
+By default niedoida evaluates exchange-correlation functionals with its own
+code, generated with yacas. Configured with ``NIEDOIDA_USE_LIBXC=ON`` it uses
+`libxc <https://libxc.gitlab.io>`_ (5.0 or newer) instead; the functionals
+offered in the input are the same, each built from the libxc functional that
+matches the built-in one (VWN5 for ``vwn``, VWN5_RPA for the VWN of B3LYP,
+PW for PW92, and so on). The log file records which implementation a run
+used.
+
+With Conan, libxc is built by the recipe in this repository:
+
+.. code-block:: bash
+
+   conan create conan/recipes/libxc --version 7.2.1 --build=missing
+   conan install . --build=missing -s build_type=Release -s compiler.cppstd=23 -o with_libxc=True
+
+A libxc installed otherwise (``libxc-dev`` on Debian/Ubuntu, conda, a custom
+build on ``CMAKE_PREFIX_PATH``) works too: pass ``-DNIEDOIDA_USE_LIBXC=ON``
+to CMake. TDDFT gradients need third derivatives of the functionals, which
+libxc only has when built with them (``-DMAXORDER=3`` or more for libxc 7,
+``-DDISABLE_KXC=OFF`` for older versions; the recipe in this repository builds
+them), and the Debian and Ubuntu packages do not have them. Everything else needs at most second
+derivatives.
+
+libxc is licensed under the MPL-2.0, like niedoida.
+
+The two implementations give the same energy densities, except for the PW91
+correlation functional (PW91, mPW91 and B3PW91), whose libxc version differs
+from the built-in one by about 1e-5 relative where the density gradient is
+moderate, and the mPW91 exchange functional (about 1e-8). Their derivatives
+differ more: the built-in derivatives of the Becke 88, PW91 and mPW91
+exchange functionals are inaccurate (by up to 1e-2 relative for the first
+derivatives with respect to the density gradient), while libxc's agree with
+finite differences. SCF energies with Becke 88 (BLYP, B3LYP, ...) therefore
+differ between the two by a few tens of microhartree; with libxc they agree
+with Gaussian's to about 2 microhartree.
+
+The test ``xc_kit_libxc_test`` (built with ``NIEDOIDA_USE_LIBXC=ON``) checks
+the libxc-backed functionals.
+
 To install the newly built binaries execute
 
 .. code-block:: bash

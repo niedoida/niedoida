@@ -10,6 +10,7 @@ option (NIEDOIDA_ENABLE_USER_DOCS "generate user documentation" OFF)
 option (NIEDOIDA_ENABLE_DEV_DOCS "generate developer documentation" OFF)
 option (NIEDOIDA_GENERATE_XC_FUNCTIONALS "re-generate xc functionals" OFF)
 option (NIEDOIDA_USE_LIBINT "compute one- and two-electron integrals with libint instead of the built-in OS1 engine" OFF)
+option (NIEDOIDA_USE_LIBXC "evaluate xc functionals with libxc instead of the built-in generated code" OFF)
 
 list (APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 
@@ -79,6 +80,31 @@ if (NIEDOIDA_USE_LIBINT)
         find_package (PkgConfig REQUIRED)
         pkg_check_modules (LIBINT2 REQUIRED IMPORTED_TARGET libint2>=2.7)
         set (NIEDOIDA_LIBINT_TARGET PkgConfig::LIBINT2)
+    endif ()
+endif ()
+
+# libxc (optional, NIEDOIDA_USE_LIBXC).  CMake-built libxc installs a CMake
+# package (Libxc::xc; the Conan recipe in conan/recipes/libxc provides the
+# same); distribution packages and autotools builds only ship a pkg-config
+# file.  TDDFT gradients use third derivatives, which libxc only provides
+# when built with them (MAXORDER >= 3 for libxc 7, DISABLE_KXC=OFF for
+# older versions, whose default is off; distribution packages usually lack
+# them).  A missing order is reported when it is first needed.
+if (NIEDOIDA_USE_LIBXC)
+    # No version in the request: libxc's package only accepts requests
+    # for its own major version.  C selects the C library in packages that
+    # also contain the Fortran interfaces.
+    find_package (Libxc CONFIG QUIET COMPONENTS C)
+    if (TARGET Libxc::xc)
+        if (Libxc_VERSION VERSION_LESS 5)
+            message (FATAL_ERROR "libxc ${Libxc_VERSION} found in ${Libxc_DIR}; niedoida needs libxc 5 or newer")
+        endif ()
+        set (NIEDOIDA_LIBXC_TARGET Libxc::xc)
+        message (STATUS "Found Libxc: ${Libxc_DIR} (found version \"${Libxc_VERSION}\")")
+    else ()
+        find_package (PkgConfig REQUIRED)
+        pkg_check_modules (LIBXC REQUIRED IMPORTED_TARGET libxc>=5)
+        set (NIEDOIDA_LIBXC_TARGET PkgConfig::LIBXC)
     endif ()
 endif ()
 

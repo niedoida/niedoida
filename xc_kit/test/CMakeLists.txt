@@ -37,3 +37,11 @@ target_link_libraries (
 
 
 
+
+if (NIEDOIDA_USE_LIBXC)
+    # Checks the libxc-backed functionals: derivatives against finite
+    # differences, energies against the built-in implementation.
+    add_executable (xc_kit_libxc_test src/libxc_test.cpp)
+    target_link_libraries (xc_kit_libxc_test xc_kit ${BOOST_TEST_LIBRARIES})
+    add_test (NAME xc_kit_libxc_test COMMAND xc_kit_libxc_test --log_level=message)
+endif ()

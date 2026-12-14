@@ -31,6 +31,7 @@
 #include "misc_kit/threadpool.hpp"
 #include "scf_kit/scf_kit.hpp"
 #include "semi_empirical_kit/eht.hpp"
+#include "xc_kit/xc_library.hpp"
 
 #include "niedoida/config.hpp"
 #include "niedoida/input_data.hpp"
@@ -118,6 +119,8 @@ int main(int argc, char* argv[])
         io::Log::instance().write(io::Logger::TERSE,
                                   "integral engine",
                                   gto::default_integral_engine_name);
+        io::Log::instance().write(
+            io::Logger::TERSE, "xc functionals", xc::xc_library_name());
 
         std::string job_name;
 

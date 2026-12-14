@@ -17,7 +17,42 @@ namespace niedoida {
                 d2e_drbgaa(0), d2e_drbgab(0), d2e_drbgbb(0),
                 d2e_dgaagaa(0),  d2e_dgaagab(0), d2e_dgaagbb(0),
                 d2e_dgbbgab(0),  d2e_dgbbgbb(0),
-                d2e_dgabgab(0) {}
+                d2e_dgabgab(0),
+                d3e_drarara(0),
+                d3e_drararb(0),
+                d3e_drarbrb(0),
+                d3e_drbrbrb(0),
+                d3e_draragaa(0),
+                d3e_draragab(0),
+                d3e_draragbb(0),
+                d3e_drarbgaa(0),
+                d3e_drarbgab(0),
+                d3e_drarbgbb(0),
+                d3e_drbrbgaa(0),
+                d3e_drbrbgab(0),
+                d3e_drbrbgbb(0),
+                d3e_dragaagaa(0),
+                d3e_dragaagab(0),
+                d3e_dragaagbb(0),
+                d3e_dragabgab(0),
+                d3e_dragabgbb(0),
+                d3e_dragbbgbb(0),
+                d3e_drbgaagaa(0),
+                d3e_drbgaagab(0),
+                d3e_drbgaagbb(0),
+                d3e_drbgabgab(0),
+                d3e_drbgabgbb(0),
+                d3e_drbgbbgbb(0),
+                d3e_dgaagaagaa(0),
+                d3e_dgaagaagab(0),
+                d3e_dgaagaagbb(0),
+                d3e_dgaagabgab(0),
+                d3e_dgaagabgbb(0),
+                d3e_dgaagbbgbb(0),
+                d3e_dgabgabgab(0),
+                d3e_dgabgabgbb(0),
+                d3e_dgabgbbgbb(0),
+                d3e_dgbbgbbgbb(0) {}
 
             double e;
             double de_dra;
@@ -103,6 +138,41 @@ namespace niedoida {
             r.d2e_dgbbgab *= a;
             r.d2e_dgbbgbb *= a;
             r.d2e_dgabgab *= a;
+            r.d3e_drarara *= a;
+            r.d3e_drararb *= a;
+            r.d3e_drarbrb *= a;
+            r.d3e_drbrbrb *= a;
+            r.d3e_draragaa *= a;
+            r.d3e_draragab *= a;
+            r.d3e_draragbb *= a;
+            r.d3e_drarbgaa *= a;
+            r.d3e_drarbgab *= a;
+            r.d3e_drarbgbb *= a;
+            r.d3e_drbrbgaa *= a;
+            r.d3e_drbrbgab *= a;
+            r.d3e_drbrbgbb *= a;
+            r.d3e_dragaagaa *= a;
+            r.d3e_dragaagab *= a;
+            r.d3e_dragaagbb *= a;
+            r.d3e_dragabgab *= a;
+            r.d3e_dragabgbb *= a;
+            r.d3e_dragbbgbb *= a;
+            r.d3e_drbgaagaa *= a;
+            r.d3e_drbgaagab *= a;
+            r.d3e_drbgaagbb *= a;
+            r.d3e_drbgabgab *= a;
+            r.d3e_drbgabgbb *= a;
+            r.d3e_drbgbbgbb *= a;
+            r.d3e_dgaagaagaa *= a;
+            r.d3e_dgaagaagab *= a;
+            r.d3e_dgaagaagbb *= a;
+            r.d3e_dgaagabgab *= a;
+            r.d3e_dgaagabgbb *= a;
+            r.d3e_dgaagbbgbb *= a;
+            r.d3e_dgabgabgab *= a;
+            r.d3e_dgabgabgbb *= a;
+            r.d3e_dgabgbbgbb *= a;
+            r.d3e_dgbbgbbgbb *= a;
 
             return r;
         }
@@ -133,6 +203,41 @@ namespace niedoida {
             r.d2e_dgbbgab += b.d2e_dgbbgab;
             r.d2e_dgbbgbb += b.d2e_dgbbgbb;
             r.d2e_dgabgab += b.d2e_dgabgab;
+            r.d3e_drarara += b.d3e_drarara;
+            r.d3e_drararb += b.d3e_drararb;
+            r.d3e_drarbrb += b.d3e_drarbrb;
+            r.d3e_drbrbrb += b.d3e_drbrbrb;
+            r.d3e_draragaa += b.d3e_draragaa;
+            r.d3e_draragab += b.d3e_draragab;
+            r.d3e_draragbb += b.d3e_draragbb;
+            r.d3e_drarbgaa += b.d3e_drarbgaa;
+            r.d3e_drarbgab += b.d3e_drarbgab;
+            r.d3e_drarbgbb += b.d3e_drarbgbb;
+            r.d3e_drbrbgaa += b.d3e_drbrbgaa;
+            r.d3e_drbrbgab += b.d3e_drbrbgab;
+            r.d3e_drbrbgbb += b.d3e_drbrbgbb;
+            r.d3e_dragaagaa += b.d3e_dragaagaa;
+            r.d3e_dragaagab += b.d3e_dragaagab;
+            r.d3e_dragaagbb += b.d3e_dragaagbb;
+            r.d3e_dragabgab += b.d3e_dragabgab;
+            r.d3e_dragabgbb += b.d3e_dragabgbb;
+            r.d3e_dragbbgbb += b.d3e_dragbbgbb;
+            r.d3e_drbgaagaa += b.d3e_drbgaagaa;
+            r.d3e_drbgaagab += b.d3e_drbgaagab;
+            r.d3e_drbgaagbb += b.d3e_drbgaagbb;
+            r.d3e_drbgabgab += b.d3e_drbgabgab;
+            r.d3e_drbgabgbb += b.d3e_drbgabgbb;
+            r.d3e_drbgbbgbb += b.d3e_drbgbbgbb;
+            r.d3e_dgaagaagaa += b.d3e_dgaagaagaa;
+            r.d3e_dgaagaagab += b.d3e_dgaagaagab;
+            r.d3e_dgaagaagbb += b.d3e_dgaagaagbb;
+            r.d3e_dgaagabgab += b.d3e_dgaagabgab;
+            r.d3e_dgaagabgbb += b.d3e_dgaagabgbb;
+            r.d3e_dgaagbbgbb += b.d3e_dgaagbbgbb;
+            r.d3e_dgabgabgab += b.d3e_dgabgabgab;
+            r.d3e_dgabgabgbb += b.d3e_dgabgabgbb;
+            r.d3e_dgabgbbgbb += b.d3e_dgabgbbgbb;
+            r.d3e_dgbbgbbgbb += b.d3e_dgbbgbbgbb;
 
             return r;
         }

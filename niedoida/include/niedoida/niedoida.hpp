@@ -232,6 +232,8 @@ namespace niedoida {
     std::shared_ptr<core::System> create_system( const Config& config,
             const InputData& input_data );
     void update_symmetry_info( core::System& system, double eps );
+    void update_symmetry_info( core::System& system,
+                               const symmetry::SymmetryTolerances& tol );
     void update_coords( core::System& system, Vec coords );
     void update_center_of_mass( core::System& system );
     std::shared_ptr<core::System> deep_copy( const core::System& old_system );

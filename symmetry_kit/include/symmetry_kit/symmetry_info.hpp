@@ -70,6 +70,48 @@ namespace niedoida {
         };
 
 
+        /**
+         * Tolerances of symmetry detection, one for each kind of quantity
+         * compared, so that they can be scaled to the units of the
+         * coordinates (see scaled()).
+         */
+        struct SymmetryTolerances {
+            // distances between atoms and lengths of position vectors
+            double dist;
+            // |(b - a) x (c - a)| below which atoms a, b, c are taken as
+            // collinear (length^2)
+            double area;
+            // components of unit vectors along symmetry axes (dimensionless)
+            double direction;
+            // differences of principal moments of the nuclear-charge
+            // weighted inertia tensor taken as degenerate (length^2)
+            double inertia;
+            // smallest principal moment of a linear molecule (length^2)
+            double linear;
+
+            /**
+             * The tolerances that SymmetryInfo has always used with a
+             * single tol_dist: it bounds distances, areas and axis
+             * directions alike.
+             */
+            static SymmetryTolerances uniform(double tol_dist,
+                                              double tol_eigenvectors = 1e-1,
+                                              double tol_linear = 1e-2)
+            {
+                return {tol_dist, tol_dist, tol_dist, tol_eigenvectors, tol_linear};
+            }
+
+            /**
+             * The same tolerances for coordinates multiplied by
+             * length_factor (e.g. angstrom_to_bohr).
+             */
+            SymmetryTolerances scaled(double length_factor) const
+            {
+                const double f2 = length_factor * length_factor;
+                return {dist * length_factor, area * f2, direction, inertia * f2, linear * f2};
+            }
+        };
+
         class SymmetryInfo : public AbstractSymmetryInfo {
         public:
             enum SymmetryType {
@@ -84,6 +126,11 @@ namespace niedoida {
                 SPHERIC_TOP
             };
 
+            SymmetryInfo(
+                const Eigen::MatrixXd& coords,
+                const std::vector<unsigned>& q,
+                const SymmetryTolerances& tol,
+                unsigned max_axis_rep = 4);
             SymmetryInfo(
                 const Eigen::MatrixXd& coords,
                 const std::vector<unsigned>& q, 

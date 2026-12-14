@@ -10,6 +10,13 @@
 namespace niedoida {
     void update_symmetry_info(core::System& system, double eps)
     {
+        update_symmetry_info(system,
+                             symmetry::SymmetryTolerances::uniform(eps));
+    }
+
+    void update_symmetry_info(core::System& system,
+                              const symmetry::SymmetryTolerances& tol)
+    {
         io::Log::Section s("symmetry");
 
         const std::size_t n = system.atoms.size();
@@ -23,7 +30,7 @@ namespace niedoida {
             q[i] = system.atoms[i]->isotope->element->atomic_number;
         }
 
-        system.symmetry_info.reset(new symmetry::SymmetryInfo(coords, q, eps));
+        system.symmetry_info.reset(new symmetry::SymmetryInfo(coords, q, tol));
 
         const symmetry::SymmetryGroup& sg =
             system.symmetry_info->symmetry_group();

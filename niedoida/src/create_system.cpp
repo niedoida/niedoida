@@ -39,19 +39,31 @@ namespace niedoida {
     {
         std::shared_ptr<core::System> system(new core::System);
 
+        // Everything is converted to bohr on input, so that symmetry is
+        // detected, and the transformation to the standard frame stored, in
+        // atomic units.
+        const double to_bohr = (input_data.units.length_unit ==
+                                InputData::Units::LENGTH_UNIT_ANGSTROM)
+                                   ? misc::angstrom_to_bohr
+                                   : 1.0;
+
         // deal with atoms
         for (unsigned i = 0; i < input_data.atoms.size(); ++i)
-            system->atoms.push_back(new core::Atom(*input_data.atoms[i].isotope,
-                                                   input_data.atoms[i].coords,
-                                                   input_data.atoms[i].label));
+            system->atoms.push_back(
+                new core::Atom(*input_data.atoms[i].isotope,
+                               to_bohr * input_data.atoms[i].coords,
+                               input_data.atoms[i].label));
 
         if (!input_data.use_input_coords) {
-            update_symmetry_info(*system,
-                                 input_data.tol_dist); // <- use it normally
+            // tol_dist is given in the input's length unit
+            update_symmetry_info(
+                *system,
+                symmetry::SymmetryTolerances::uniform(input_data.tol_dist)
+                    .scaled(to_bohr));
         } else {
             Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(3, input_data.atoms.size());
             for (unsigned i = 0; i < input_data.atoms.size(); ++i)
-                coords.col(i) = input_data.atoms[i].coords;
+                coords.col(i) = system->atoms[i]->coords;
             system->symmetry_info.reset(new symmetry::NoneSymmetryInfo(coords));
         }
 
@@ -60,7 +72,8 @@ namespace niedoida {
             const Eigen::MatrixXd R = system->symmetry_info->rotation_to_std_frame();
             const Eigen::VectorXd t = system->symmetry_info->translation_to_std_frame();
             for (unsigned i = 0; i < input_data.ext_chrgs.size(); ++i) {
-                const Eigen::Vector3d inp_coords = input_data.ext_chrgs[i].coords;
+                const Eigen::Vector3d inp_coords =
+                    to_bohr * input_data.ext_chrgs[i].coords;
                 const double charge_value =
                     input_data.ext_chrgs[i].charge_value;
                 system->ext_chrgs.push_back(
@@ -73,18 +86,8 @@ namespace niedoida {
             for (unsigned j = 0; j < input_data.fragments[i].atoms.size(); ++j)
                 system->atoms.push_back(
                     new core::Atom(*input_data.fragments[i].atoms[j].isotope,
-                                   input_data.fragments[i].atoms[j].coords,
+                                   to_bohr * input_data.fragments[i].atoms[j].coords,
                                    input_data.fragments[i].atoms[j].label));
-
-        // adjust atomic coords
-        if (input_data.units.length_unit ==
-            InputData::Units::LENGTH_UNIT_ANGSTROM) {
-            for (unsigned i = 0; i < system->atoms.size(); ++i)
-                system->atoms[i]->coords *= misc::angstrom_to_bohr;
-            for (unsigned i = 0; i < system->ext_chrgs.size(); ++i) {
-                system->ext_chrgs[i]->coords *= misc::angstrom_to_bohr;
-            }
-        }
 
         const std::size_t n = system->atoms.size();
 

@@ -204,9 +204,10 @@ namespace {
 
     AxisSet find_proper_elements(const Eigen::MatrixXd& coords,
                                  const std::vector<unsigned>& q,
-                                 double tol_dist)
+                                 const SymmetryTolerances& tol)
     {
-        const compare_axes compare_axes(tol_dist);
+        const double tol_dist = tol.dist;
+        const compare_axes compare_axes(tol.direction);
         AxisSet axes(compare_axes);
         for (int n = 8; n > 1; --n) {
             for (unsigned i = 0; i < coords.cols(); ++i) {
@@ -240,7 +241,7 @@ namespace {
                         const Eigen::VectorXd& third = coords.col(k);
 
                         if (la::norm2(la::cross(second - first,
-                                                   third - first)) < tol_dist)
+                                                   third - first)) < tol.area)
                             continue;
 
                         const SymmetryElement axis = {
@@ -275,9 +276,10 @@ namespace {
 
     AxisSet find_improper_elements(const Eigen::MatrixXd& coords,
                                    const std::vector<unsigned>& q,
-                                   double tol_dist)
+                                   const SymmetryTolerances& tol)
     {
-        const compare_axes compare_axes(tol_dist);
+        const double tol_dist = tol.dist;
+        const compare_axes compare_axes(tol.direction);
         AxisSet axes(compare_axes);
         for (int n = 12; n > 1; --n) {
             for (unsigned i = 0; i < coords.cols(); ++i) {
@@ -314,7 +316,7 @@ namespace {
                         const Eigen::VectorXd& third = coords.col(k);
 
                         if (la::norm2(la::cross(second - first,
-                                                   third - first)) < tol_dist)
+                                                   third - first)) < tol.area)
                             continue;
 
                         const SymmetryElement axis = {
@@ -496,6 +498,17 @@ namespace niedoida {
                                    double tol_dist,
                                    unsigned max_axis_rep,
                                    double tol_eigenvectors) :
+            SymmetryInfo(coords_start,
+                         q,
+                         SymmetryTolerances::uniform(tol_dist, tol_eigenvectors),
+                         max_axis_rep)
+        {
+        }
+
+        SymmetryInfo::SymmetryInfo(const Eigen::MatrixXd& coords_start,
+                                   const std::vector<unsigned>& q,
+                                   const SymmetryTolerances& tol,
+                                   unsigned max_axis_rep) :
             _symmetry_group(&SymmetryGroups::instance().get("C1")),
             _translation_to_std_frame(
                 (coords_start *
@@ -503,6 +516,8 @@ namespace niedoida {
                      .cast<double>()) /
                 static_cast<double>(std::accumulate(q.begin(), q.end(), std::size_t(0))))
         {
+            const double tol_dist = tol.dist;
+
             Eigen::MatrixXd coords =
                 coords_start.colwise() - _translation_to_std_frame;
 
@@ -521,7 +536,7 @@ namespace niedoida {
             Eigen::MatrixXd beta;
             la::eig_sym(lambda, beta, inertia(coords, q));
 
-            if (lambda(0) < 1e-2) {
+            if (lambda(0) < tol.linear) {
                 _symmetry_type = LINEAR_SYMMETRY;
                 _top_type = SYMMETRIC_TOP;
 
@@ -561,8 +576,8 @@ namespace niedoida {
                                     std::abs(lambda(0) - lambda(2)),
                                     std::abs(lambda(1) - lambda(2))}};
 
-            if (diff.minCoeff() < tol_eigenvectors)
-                if (diff.sum() < 3 * tol_eigenvectors)
+            if (diff.minCoeff() < tol.inertia)
+                if (diff.sum() < 3 * tol.inertia)
                     _top_type = SPHERIC_TOP;
                 else
                     _top_type = SYMMETRIC_TOP;
@@ -610,9 +625,9 @@ namespace niedoida {
             coords = beta.transpose() * coords;
 
             const AxisSet proper_elems =
-                find_proper_elements(coords, q, tol_dist);
+                find_proper_elements(coords, q, tol);
             const AxisSet improper_elems =
-                find_improper_elements(coords, q, tol_dist);
+                find_improper_elements(coords, q, tol);
 
             AxisSet elems(proper_elems);
             elems.insert(improper_elems.begin(), improper_elems.end());
@@ -622,7 +637,7 @@ namespace niedoida {
             coords = R * coords;
             _rotation_to_std_frame = R * beta.transpose();
 
-            const compare_axes compare_axes(tol_dist);
+            const compare_axes compare_axes(tol.direction);
             AxisSet sf_elems(compare_axes);
 
             for (const auto& e : elems)

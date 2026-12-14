@@ -20,6 +20,9 @@
 #include "xc_kit/xc_library.hpp"
 
 #include <xc.h>
+// the functional ids (XC_LDA_X, ...): not every libxc version's xc.h
+// includes this header
+#include <xc_funcs.h>
 
 #include <algorithm>
 #include <limits>

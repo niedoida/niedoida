@@ -174,8 +174,10 @@ namespace niedoida {
                 const unsigned n =
                         static_cast<unsigned>(std::round(occ.segment(i, d).sum()));
 
+                // an excited configuration can leave a level empty below
+                // an occupied one, so empty levels are skipped, not ends
                 if (n == 0)
-                    break;
+                    continue;
 
                 for (unsigned k = 0; k < d; ++k)
                     if (mo_symmetry(i + k) == std::size_t(-1))

@@ -5,6 +5,7 @@
 #include "niedoida/niedoida.hpp"
 
 #include "io_kit/log.hpp"
+#include <algorithm>
 #include <optional>
 
 namespace niedoida {
@@ -42,10 +43,9 @@ namespace niedoida {
             double norm_max_P = 0;
             for (std::size_t ia = 0; ia < n; ++ia)
                 for (std::size_t ib = 0; ib < n; ++ib) {
-                    if (std::abs(dP_alpha(ia, ib)) > norm_max_P)
-                        norm_max_P = dP_alpha(ia, ib);
-                    if (std::abs(dP_beta(ia, ib)) > norm_max_P)
-                        norm_max_P = dP_beta(ia, ib);
+                    norm_max_P = std::max({norm_max_P,
+                                           std::abs(dP_alpha(ia, ib)),
+                                           std::abs(dP_beta(ia, ib))});
                 }
 
             io::Log::instance().write(io::Logger::TERSE, "E", Ee);

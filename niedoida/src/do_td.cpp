@@ -47,10 +47,12 @@ namespace {
                 "energies (eV)",
                 Eigen::VectorXd(misc::hartree_to_ev * rtd.energies()));
 
-            std::size_t a_max = 0;
-            std::size_t i_max = 0;
-            double max_v = 0;
             for (std::size_t n = 0; n < rtd.coefficients().cols(); ++n) {
+                // dominant configuration of this state, used to assign its
+                // symmetry
+                std::size_t a_max = no_frozen;
+                std::size_t i_max = no_occ;
+                double max_v = 0;
                 io::Log::instance().write(io::Logger::NORMAL,
                                           "state", n + 1);
                 io::Log::instance().write(io::Logger::NORMAL,
@@ -65,7 +67,7 @@ namespace {
                         const double v =
                             rtd.coefficients()(a * eff_no_virt + i, n);
                         if (std::abs(v) > max_v) {
-                            max_v = v;
+                            max_v = std::abs(v);
                             a_max = a + no_frozen;
                             i_max = i + no_occ;
                         }
@@ -81,9 +83,11 @@ namespace {
                         }
                     }
 
-                Eigen::VectorXd occ = Eigen::VectorXd::Zero(eff_no_occ + eff_no_virt);
+                // occupations of all MOs (as mo_symmetry), a_max and
+                // i_max are absolute MO indices
+                Eigen::VectorXd occ = Eigen::VectorXd::Zero(no_occ + no_virt);
 
-                for (unsigned i = 0; i < eff_no_occ; ++i)
+                for (unsigned i = 0; i < no_occ; ++i)
                     occ(i) = 2;
                 occ(a_max) -= 1;
                 occ(i_max) += 1;

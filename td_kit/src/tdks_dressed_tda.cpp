@@ -218,7 +218,7 @@ namespace niedoida {
                     Eigen::MatrixXd half_T_matrix = Eigen::MatrixXd::Zero(mo_coeffs.rows(), k_coeffs.cols());
                     Eigen::MatrixXd T_matrix = Eigen::MatrixXd::Zero(mo_coeffs.rows(), mo_coeffs.cols());
 
-                    k_coeffs = m_coefficients.col(k).reshaped(m_no_occ - no_frozen, m_no_virt - no_deleted);
+                    k_coeffs = m_coefficients.col(k).reshaped(m_no_virt - no_deleted, m_no_occ - no_frozen).transpose();
 
                     half_T_matrix = C_occ * k_coeffs;
                     T_matrix = std::sqrt(2.0) * half_T_matrix * C_virt.transpose();

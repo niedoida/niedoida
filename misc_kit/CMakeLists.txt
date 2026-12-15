@@ -11,7 +11,6 @@ set (HDRS
 	include/misc_kit/phys_consts.hpp
 	include/misc_kit/quadratures.hpp
 	include/misc_kit/special_functions.hpp
-	include/misc_kit/tao_utils.hpp
 	include/misc_kit/threadpool.hpp)
 
 set (SRCS
@@ -25,8 +24,7 @@ set (SRCS
 	src/simple_quadrature.cpp
 	src/static_dispatcher.cpp
 	src/threadpool.cpp
-	src/trivial_dispatcher.cpp
-	src/tao_utils.cpp)
+	src/trivial_dispatcher.cpp)
 
 if (WIN32)
 	set (SRCS ${SRCS} src/dispatcher.cpp)

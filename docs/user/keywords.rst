@@ -242,29 +242,34 @@ Geometry optimization
 
 .. yml:section:: geometry_optimization:
 
-   This section specifies parameters controlling the geometry optimization process.
+   This section specifies parameters controlling the geometry optimization
+   process.  The energy is minimized with the L-BFGS method of
+   `DL-FIND <https://chemshell.org/dl-find/>`_ :cite:`kastner2009:dl-find`,
+   with an energy-based trust radius.  The optimization has converged when
+   the largest component of the gradient is below 4.5e-4 hartree/bohr and
+   the gradient, the step and the energy change meet the criteria DL-FIND
+   derives from it.
 
    .. yml:item:: method:name
 
-      Method to be used during geometry optimization. Valid *name* values are:
+      Accepted for compatibility and ignored: the method is always L-BFGS.
+      Valid *name* values are *nm* and *lmvm*.
 
-      * *nm* (default) - Nelder-Mead method (also known as downhill simplex method) :cite:`Nelder1965`
-      * *lmvm* - limited memory variable metric method (as introduced in `TAO <http://www.mcs.anl.gov/project/tao-toolkit-advanced-optimization>`_ toolkit)
- 
    .. yml:item:: coords:name
 
       Coordinates used during the geometry optimization. Valid *name* values are:
 
       * *cartesian* (default) - optimization process performed in cartesian coordinates
-      * *delocalised_internal* - optimization process performed in delocalised internal coordinates :cite:`baker1996:delocalized_internal_coordinates`
+      * *delocalized_internal* - optimization process performed in delocalized internal coordinates :cite:`baker1996:delocalized_internal_coordinates`
 
    .. yml:item:: threshold:value
 
-      Convergence criterium for geometry optimization. Default *value* is *1e-5*.
+      Accepted and not used yet. Default *value* is *1e-5*.
 
    .. yml:item:: max_no_steps:value
 
-      Maximal number of steps during the optimization. Default *value* is *100*.
+      Maximal number of energy and gradient evaluations during the
+      optimization. Default *value* is *100*.
 
 
 Integration params

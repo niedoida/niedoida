@@ -31,18 +31,20 @@ endif ()
 
 # Third-party dependencies.
 #
-# Boost, Eigen, OpenBLAS, HDF5, yaml-cpp and yacas are provided by
-# Conan (see conanfile.py); MPI and PETSc come from the system.  Everything
+# Boost, Eigen, OpenBLAS, HDF5, yaml-cpp, libdlfind and yacas are provided
+# by Conan (see conanfile.py); MPI comes from the system.  Everything
 # is located with find_package, so any other way of providing the packages
 # (system packages, spack, a hand-made prefix on CMAKE_PREFIX_PATH) works
 # too, as long as the same imported targets are defined.
 
 find_package (MPI REQUIRED COMPONENTS CXX)
-find_package (PETSc REQUIRED)
 find_package (Eigen3 3.4 REQUIRED NO_MODULE)
 find_package (OpenBLAS REQUIRED)
 find_package (HDF5 REQUIRED COMPONENTS C)
 find_package (yaml-cpp REQUIRED)
+# DL-FIND (through libdlfind), the minimizer of the geometry optimization;
+# only niedoida/src/geometry_minimizer_dlfind.cpp uses it
+find_package (libdlfind REQUIRED)
 find_package (Boost 1.74 REQUIRED CONFIG COMPONENTS
     filesystem mpi program_options regex serialization thread timer unit_test_framework)
 
@@ -122,7 +124,6 @@ endif ()
 # Library groups used by the subdirectories.
 set (LA_LIBRARIES niedoida_linear_algebra ${NIEDOIDA_HDF5_TARGET})
 set (MPI_LIBRARIES MPI::MPI_CXX)
-set (PETSC_LIBRARY PETSc::PETSc)
 set (YAML_CPP_LIBRARY yaml-cpp::yaml-cpp)
 set (Boost_LIBRARIES
     Boost::headers Boost::filesystem Boost::mpi Boost::program_options
@@ -134,7 +135,7 @@ set (BOOST_TEST_LIBRARIES Boost::unit_test_framework Boost::filesystem)
 # path), so every target gets the usage requirements of all dependencies.
 add_library (niedoida_dependencies INTERFACE)
 target_link_libraries (niedoida_dependencies INTERFACE
-    ${Boost_LIBRARIES} ${PETSC_LIBRARY} ${MPI_LIBRARIES} ${LA_LIBRARIES} ${YAML_CPP_LIBRARY})
+    ${Boost_LIBRARIES} ${MPI_LIBRARIES} ${LA_LIBRARIES} ${YAML_CPP_LIBRARY})
 link_libraries (niedoida_dependencies)
 
 # yacas generates C++ sources at build time.  With Conan it comes from the

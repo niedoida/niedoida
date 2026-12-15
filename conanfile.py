@@ -5,20 +5,22 @@
 """Conan recipe that provides niedoida's third-party dependencies.
 
 Provided by Conan:  Boost (including Boost.MPI), Eigen, OpenBLAS (BLAS,
-LAPACK and LAPACKE for Eigen), HDF5, yaml-cpp, and yacas (a build tool, from
-the local recipe in conan/recipes/yacas).  With ``-o with_libint=True`` also
+LAPACK and LAPACKE for Eigen), HDF5, yaml-cpp, libdlfind (DL-FIND, the
+geometry optimizer, from the local recipe in conan/recipes/libdlfind; building
+it needs a Fortran compiler), and yacas (a build tool, from the local recipe
+in conan/recipes/yacas).  With ``-o with_libint=True`` also
 libint (from the local recipe in conan/recipes/libint), and the build is
 configured with NIEDOIDA_USE_LIBINT=ON; likewise ``-o with_libxc=True`` adds
 libxc (conan/recipes/libxc) and NIEDOIDA_USE_LIBXC=ON.
 
-Taken from the system:  MPI and PETSc.  ConanCenter has no PETSc package,
-and its Boost recipe builds Boost.MPI against whatever MPI it finds on the
-machine, so both must come from the same system MPI installation.  See
-README.rst for the packages to install.
+Taken from the system:  MPI.  ConanCenter's Boost recipe builds Boost.MPI
+against whatever MPI it finds on the machine.  See README.rst for the
+packages to install.
 
 Typical use:
 
     conan create conan/recipes/yacas --version 1.8.0 -s compiler.cppstd=23
+    conan create conan/recipes/libdlfind --version 0.0.3 -s compiler.cppstd=23
     conan create conan/recipes/libint --version 2.12.0 -s compiler.cppstd=23  # only for with_libint
     conan create conan/recipes/libxc --version 7.2.1                          # only for with_libxc
     conan install . --build=missing -s build_type=Release -s compiler.cppstd=23 [-o with_libint=True] [-o with_libxc=True]
@@ -76,6 +78,7 @@ class NiedoidaConan(ConanFile):
         self.requires("openblas/0.3.30")
         self.requires("hdf5/1.14.6")
         self.requires("yaml-cpp/0.8.0")
+        self.requires("libdlfind/0.0.3")
         if self.options.with_libint:
             self.requires("libint/2.12.0")
         if self.options.with_libxc:

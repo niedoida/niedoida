@@ -18,11 +18,12 @@ namespace la = niedoida::la;
 
 namespace niedoida {
 
-    static void evaluate_energy_and_gradient(Vec coords,
-                                             PetscReal* energy,
-                                             Vec gradient,
-                                             GeometryOptimizationContext* ctx)
+    double evaluate_gradient(const Eigen::VectorXd& coords,
+                             Eigen::VectorXd& gradient,
+                             GeometryOptimizationContext& context)
     {
+        GeometryOptimizationContext* ctx = &context;
+
         io::Log::Section section("energy gradient");
 
         // copy system
@@ -136,7 +137,7 @@ namespace niedoida {
         ctx->P[core::SPIN_ALPHA] = scf0->density_matrix(core::SPIN_ALPHA);
         ctx->P[core::SPIN_BETA] = scf0->density_matrix(core::SPIN_BETA);
 
-        *energy = scf0->electronic_energy() + Enn;
+        double energy = scf0->electronic_energy() + Enn;
 
         Eigen::MatrixXd full_coeffs;
         if (ctx->gType == TimeDependent) {
@@ -218,7 +219,7 @@ namespace niedoida {
             }
 
             // end of CIS energy
-            *energy += full_energies[ctx->gData->state_of_interest];
+            energy += full_energies[ctx->gData->state_of_interest];
         }
 
         std::vector<bool> done(no_atoms, false);
@@ -332,31 +333,11 @@ namespace niedoida {
 
         all_atoms_gradient = (A * all_atoms_gradient.transpose()).transpose();
 
+        gradient.resize(3 * no_atoms);
         for (std::size_t a = 0; a < no_atoms; ++a)
             for (int k = 0; k < 3; ++k)
-                VecSetValue(gradient,
-                            3 * a + k,
-                            all_atoms_gradient(a, k) / COORDS_SCALE,
-                            INSERT_VALUES);
+                gradient(3 * a + k) = all_atoms_gradient(a, k);
 
-        VecAssemblyBegin(gradient);
-        VecAssemblyEnd(gradient);
-    }
-
-    PetscErrorCode
-    evaluate_gradient(Tao, Vec coords, PetscReal* energy, Vec gradient, void* vctx)
-    {
-        GeometryOptimizationContext* ctx =
-            static_cast<GeometryOptimizationContext*>(vctx);
-
-        // PETSc is C: an exception must not unwind through it
-        try {
-            evaluate_energy_and_gradient(coords, energy, gradient, ctx);
-        } catch (...) {
-            ctx->error = std::current_exception();
-            return PETSC_ERR_USER;
-        }
-
-        return static_cast<PetscErrorCode>(0);
+        return energy;
     }
 }

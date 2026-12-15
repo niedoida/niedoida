@@ -4,6 +4,7 @@
 
 set (HDRS
     include/niedoida/config.hpp
+    include/niedoida/geometry_minimizer.hpp
     include/niedoida/input_data_fill_functions.hpp
     include/niedoida/input_data.hpp
     include/niedoida/input_data_specification.yaml
@@ -45,6 +46,7 @@ set (SRCS
     src/evaluate_gradient.cpp
     src/deep_copy.cpp
     src/geometry_optimization.cpp
+    src/geometry_minimizer_dlfind.cpp
     src/monitor.cpp)
 
 add_executable (niedoida ${SRCS} ${HDRS})
@@ -75,7 +77,7 @@ target_link_libraries (niedoida
     xc_kit
     posthf_kit
     ${Boost_LIBRARIES}
-    ${PETSC_LIBRARY}
+    libdlfind::libdlfind
     ${MPI_LIBRARIES}
     ${LA_LIBRARIES}
     ${YAML_CPP_LIBRARY}

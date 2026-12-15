@@ -4,34 +4,21 @@
 
 #include "io_kit/log.hpp"
 #include "niedoida/niedoida.hpp"
-#include "misc_kit/tao_utils.hpp"
 
 namespace niedoida {
-    PetscErrorCode monitor(Tao tao, void* vctx)
+    void monitor(std::size_t step,
+                 const Eigen::VectorXd& x,
+                 double energy,
+                 const Eigen::VectorXd& g,
+                 const GeometryOptimizationMonitorContext& ctx)
     {
-        GeometryOptimizationMonitorContext* ctx =
-            static_cast<GeometryOptimizationMonitorContext*>(vctx);
-
-        int iterate;
-        double f;
-        double gnorm;
-        double xdiff;
-        TaoConvergedReason reason;
-
-        TaoGetSolutionStatus(tao, &iterate, &f, &gnorm, 0, &xdiff, &reason);
-
-        io::Log::instance().write(io::Logger::NORMAL, "geometry step", iterate);
-        io::Log::instance().write(io::Logger::NORMAL, "energy", f);
         io::Log::instance().write(
-            io::Logger::NORMAL, "gradient norm", gnorm * COORDS_SCALE);
-        io::Log::instance().write(io::Logger::NORMAL, "trust radius", xdiff);
-        // Log::instance().write("status", tao_solver_status_string(reason));
+            io::Logger::NORMAL, "geometry step", static_cast<int>(step));
+        io::Log::instance().write(io::Logger::NORMAL, "energy", energy);
+        io::Log::instance().write(io::Logger::NORMAL, "gradient norm", g.norm());
 
-        Vec xx;
-        misc::tao_get_solution(tao, &xx);
-
-        std::shared_ptr<core::System> system = deep_copy(*(ctx->system));
-        update_coords(*system, xx);
+        std::shared_ptr<core::System> system = deep_copy(*(ctx.system));
+        update_coords(*system, x);
 
         Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(system->atoms.size(), 3);
 
@@ -52,19 +39,11 @@ namespace niedoida {
         io::Log::instance().write(
             niedoida::io::Logger::NORMAL, "coordinates", coords, fi);
 
-        Vec gg;
-        misc::tao_get_gradient(tao, &gg);
-
         Eigen::MatrixXd gradient = Eigen::MatrixXd::Zero(system->atoms.size(), 3);
 
-        for (std::size_t a = 0; a < ctx->system->atoms.size(); ++a) {
-            for (int k = 0; k < 3; ++k) {
-                int ix = 3 * a + k;
-                VecGetValues(gg, 1, &ix, &(gradient(a, k)));
-            }
-        }
-
-        gradient *= COORDS_SCALE;
+        for (std::size_t a = 0; a < system->atoms.size(); ++a)
+            for (int k = 0; k < 3; ++k)
+                gradient(a, k) = g(3 * a + k);
 
         Eigen::MatrixXd rtsf = Eigen::MatrixXd::Zero(3, 3);
 
@@ -77,7 +56,5 @@ namespace niedoida {
 
         io::Log::instance().write(
             niedoida::io::Logger::NORMAL, "gradient", gradient, fi);
-
-        return static_cast<PetscErrorCode>(0);
     }
 }

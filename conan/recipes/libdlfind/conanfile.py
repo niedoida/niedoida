@@ -1,0 +1,91 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+"""Conan recipe for libdlfind, DL-FIND with a C interface, the minimiser of
+niedoida's geometry optimisation.
+
+libdlfind is not on ConanCenter, so it is packaged here, from the release tag
+on GitHub.  It is written in Fortran: building it needs a Fortran compiler
+(gfortran), and using it needs that compiler's runtime library.  It takes BLAS
+and LAPACK from OpenBLAS, like Eigen.
+
+DL-FIND and libdlfind are LGPL-3.0-or-later; libdlfind builds a shared
+library only.
+"""
+
+import os
+
+from conan import ConanFile
+from conan.errors import ConanException
+from conan.tools.cmake import CMake, CMakeToolchain, cmake_layout
+from conan.tools.files import copy
+from conan.tools.scm import Git
+
+required_conan_version = ">=2.0"
+
+
+class LibdlfindConan(ConanFile):
+    name = "libdlfind"
+    description = "DL-FIND geometry optimisation library with a C interface"
+    license = "LGPL-3.0-or-later"
+    url = "https://github.com/grzegorzmazur/niedoida"
+    homepage = "https://github.com/digital-chemistry-laboratory/libdlfind"
+    topics = ("geometry-optimization", "computational-chemistry")
+    package_type = "shared-library"
+    settings = "os", "arch", "compiler", "build_type"
+    default_options = {
+        "openblas/*:build_lapack": True,
+    }
+
+    # commit of each release tag, checked after the clone
+    _commits = {
+        "0.0.3": "f1005b40e936ba3624cbba0304fc35d772cd5a81",
+    }
+
+    def layout(self):
+        cmake_layout(self, src_folder="src")
+
+    def requirements(self):
+        self.requires("openblas/[>=0.3.20 <1]")
+
+    def package_id(self):
+        # Fortran: the C++ standard and library do not matter
+        self.info.settings.rm_safe("compiler.cppstd")
+        self.info.settings.rm_safe("compiler.libcxx")
+
+    def source(self):
+        git = Git(self)
+        git.clone(
+            url="https://github.com/digital-chemistry-laboratory/libdlfind.git",
+            target=".",
+            args=["--branch", f"v{self.version}", "--depth", "1"],
+        )
+        commit = git.get_commit()
+        expected = self._commits.get(str(self.version))
+        if expected and commit != expected:
+            raise ConanException(
+                f"libdlfind v{self.version} is commit {commit}, expected {expected}")
+
+    def generate(self):
+        tc = CMakeToolchain(self)
+        # FindBLAS and FindLAPACK search the dependencies' library folders,
+        # which the toolchain adds to CMAKE_LIBRARY_PATH
+        tc.cache_variables["BLA_VENDOR"] = "OpenBLAS"
+        tc.generate()
+
+    def build(self):
+        cmake = CMake(self)
+        cmake.configure()
+        cmake.build()
+
+    def package(self):
+        copy(self, "COPYING*", self.source_folder,
+             os.path.join(self.package_folder, "licenses"))
+        cmake = CMake(self)
+        cmake.install()
+
+    def package_info(self):
+        self.cpp_info.set_property("cmake_file_name", "libdlfind")
+        self.cpp_info.set_property("cmake_target_name", "libdlfind::libdlfind")
+        self.cpp_info.libs = ["dlfind"]

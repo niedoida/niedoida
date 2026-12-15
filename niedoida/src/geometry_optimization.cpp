@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "niedoida/niedoida.hpp"
+#include "niedoida/geometry_minimizer.hpp"
 
 #include <exception>
 #include <stdexcept>
@@ -13,7 +14,6 @@
 #include "gto_kit/default_integral_engines.hpp"
 #include "io_kit/log.hpp"
 #include "misc_kit/phys_consts.hpp"
-#include "misc_kit/tao_utils.hpp"
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
@@ -50,38 +50,25 @@ namespace niedoida {
                 "geometry optimization for systems with orbitals f or higher "
                 "not yet implemented");
 
-        Vec coords;
-
-        VecCreateSeq(PETSC_COMM_SELF, 3 * system->atoms.size(), &coords);
+        // Cartesian coordinates (bohr) of all atoms, x1 y1 z1 x2 ...
+        Eigen::VectorXd coords(3 * system->atoms.size());
+        std::vector<unsigned> atomic_numbers;
 
         for (std::size_t a = 0; a < system->atoms.size(); ++a) {
-            for (int k = 0; k < 3; ++k) {
-                int i = 3 * a + k;
-                double t = COORDS_SCALE * system->atoms[a]->coords[k];
-                VecSetValues(coords, 1, &i, &t, INSERT_VALUES);
-            }
+            coords.segment<3>(3 * a) = system->atoms[a]->coords;
+            atomic_numbers.push_back(
+                system->atoms[a]->isotope->element->atomic_number);
         }
-
-        VecAssemblyBegin(coords);
-        VecAssemblyEnd(coords);
-
-        Tao tao;
 
         std::unique_ptr<core::InitialGuess> ig =
             initial_guess_factory->make(system);
 
         GeometryOptimizationMonitorContext mctx = {system};
 
-        TaoCreate(PETSC_COMM_SELF, &tao);
-
-        TaoSetType(tao, TAOLMVM);
-
-        misc::tao_set_solution(tao, coords);
-
         GeometryOptimizationContext ctx;
 
         // evaluate_gradient reads and updates it through ctx.gData during
-        // TaoSolve, so it must outlive the branches that set up ctx
+        // the minimization, so it must outlive the branches that set up ctx
         GeometryOptimizationData gOptData;
 
         const double energy_unit = output_energy_unit(input_data);
@@ -142,59 +129,55 @@ namespace niedoida {
                    energy_unit};
         }
 
-        // converged when the norm of the gradient, in hartree/bohr, is below
-        // the target; TAO sees coordinates scaled by COORDS_SCALE
-        const double target_gradient_norm = 0.001;
-        const PetscInt max_no_steps = 50;
+        const InputData::GeometryOptimizationParams& params =
+            input_data.geometry_optimization_params;
 
-        io::Log::instance().write(io::Logger::TERSE,
-                                  "target_gradient_norm",
-                                  target_gradient_norm,
-                                  "%e");
+        geometry_minimizer::Options options;
+        options.coordinates =
+            params.coords ==
+                    InputData::GeometryOptimizationParams::DELOCALIZED_INTERNAL_COORDS
+                ? geometry_minimizer::Coordinates::DELOCALIZED_INTERNAL
+                : geometry_minimizer::Coordinates::CARTESIAN;
+        options.max_evaluations = params.max_no_steps;
+
         io::Log::instance().write(
-            io::Logger::TERSE, "max_no_steps", static_cast<int>(max_no_steps));
+            io::Logger::TERSE,
+            "coordinate_system",
+            std::string(options.coordinates ==
+                                geometry_minimizer::Coordinates::CARTESIAN
+                            ? "cartesian"
+                            : "delocalized internal"));
+        io::Log::instance().write(io::Logger::TERSE,
+                                  "gradient_tolerance",
+                                  options.gradient_tolerance,
+                                  "%e");
+        io::Log::instance().write(io::Logger::TERSE,
+                                  "max_no_steps",
+                                  static_cast<int>(options.max_evaluations));
 
-        misc::tao_set_objective_and_gradient(tao, &evaluate_gradient, &ctx);
-        TaoSetMonitor(tao, monitor, &mctx, 0);
-        TaoSetTolerances(tao, target_gradient_norm / COORDS_SCALE, 0, 0);
-        TaoSetMaximumIterations(tao, max_no_steps);
+        // each energy and gradient evaluation is logged as a step
+        std::size_t step = 0;
+        const geometry_minimizer::Result result = geometry_minimizer::minimize(
+            atomic_numbers,
+            coords,
+            [&](const Eigen::VectorXd& x, Eigen::VectorXd& g) {
+                const double energy = evaluate_gradient(x, g, ctx);
+                monitor(step++, x, energy, g, mctx);
+                return energy;
+            },
+            options);
 
-        // evaluate_gradient reports a failure by returning an error code
-        // and keeping the exception in ctx.error; rethrow it here instead of
-        // letting PETSc print a traceback
-        PetscPushErrorHandler(PetscReturnErrorHandler, nullptr);
-        const PetscErrorCode tao_error = TaoSolve(tao);
-        PetscPopErrorHandler();
+        io::Log::instance().write(
+            niedoida::io::Logger::NORMAL,
+            "status",
+            std::string(result.converged
+                            ? "converged"
+                            : "not converged: maximum number of steps reached"));
 
-        if (ctx.error || tao_error) {
-            TaoDestroy(&tao);
-            VecDestroy(&coords);
-            if (ctx.error)
-                std::rethrow_exception(ctx.error);
-            throw std::runtime_error("geometry optimization failed (PETSc error " +
-                                     std::to_string(tao_error) + ")");
-        }
-
-        TaoConvergedReason reason;
-        TaoGetConvergedReason(tao, &reason);
-        io::Log::instance().write(niedoida::io::Logger::NORMAL,
-                                  "status",
-                                  misc::tao_solver_status_string(reason));
-
-        Vec ccc;
-
-        misc::tao_get_solution(tao, &ccc);
         Eigen::MatrixXd final_coords = Eigen::MatrixXd::Zero(system->atoms.size(), 3);
 
-        int ix = 0;
-        for (std::size_t a = 0; a < system->atoms.size(); ++a) {
-            for (int k = 0; k < 3; ++k) {
-                VecGetValues(ccc, 1, &ix, &final_coords(a, k));
-                ix++;
-            }
-        }
-
-        final_coords /= COORDS_SCALE;
+        for (std::size_t a = 0; a < system->atoms.size(); ++a)
+            final_coords.row(a) = coords.segment<3>(3 * a).transpose();
 
         if (input_data.units.length_unit ==
             InputData::Units::LENGTH_UNIT_ANGSTROM)
@@ -202,7 +185,7 @@ namespace niedoida {
 
         std::shared_ptr<core::System> new_system = deep_copy(*system);
         // zmien wspolrzedne
-        update_coords(*new_system, ccc);
+        update_coords(*new_system, coords);
 
         {
             Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(new_system->atoms.size(), 3);
@@ -302,8 +285,5 @@ namespace niedoida {
                      fmg_factory,
                      initial_guess_factory,
                      scf_factory);
-
-        TaoDestroy(&tao);
-        VecDestroy(&coords);
     }
 }

@@ -37,9 +37,11 @@ Installation from sources
 
 Third-party libraries are managed with `Conan 2 <https://conan.io>`_. Conan
 provides Boost (including Boost.MPI), Eigen (whose dense kernels call OpenBLAS
-through BLAS and LAPACKE), HDF5, yaml-cpp and yacas. MPI and PETSc are taken from the system: ConanCenter has no PETSc
-package, and Conan's Boost builds Boost.MPI against the MPI it finds on the
-machine.
+through BLAS and LAPACKE), HDF5, yaml-cpp,
+`DL-FIND <https://chemshell.org/dl-find/>`_ (through
+`libdlfind <https://github.com/digital-chemistry-laboratory/libdlfind>`_, the
+geometry optimizer) and yacas. MPI is taken from the system: Conan's Boost
+builds Boost.MPI against the MPI it finds on the machine.
 
 Prerequisites
 ~~~~~~~~~~~~~
@@ -49,8 +51,8 @@ Prerequisites
 * Conan 2 (``pip install conan``), then ``conan profile detect``
 * an MPI implementation whose compiler wrapper (``mpicxx``) is on ``PATH``
   while the dependencies are built
-* PETSc built against that MPI, found through pkg-config or through
-  ``PETSC_DIR``/``PETSC_ARCH``
+* a Fortran compiler (gfortran) for building DL-FIND, and its runtime library
+  for running niedoida
 * Sphinx (optional, for the user documentation)
 
 Examples:
@@ -58,12 +60,12 @@ Examples:
 .. code-block:: bash
 
    # Debian/Ubuntu
-   sudo apt install build-essential cmake libopenmpi-dev openmpi-bin petsc-dev pkg-config
+   sudo apt install build-essential cmake gfortran libopenmpi-dev openmpi-bin pkg-config
    # macOS (Homebrew)
-   brew install cmake open-mpi petsc pkg-config
+   brew install cmake gcc open-mpi pkg-config
 
-On Windows install MS-MPI (runtime and SDK) and point ``PETSC_DIR`` (and
-``PETSC_ARCH``) at a PETSc build.
+On Windows install MS-MPI (runtime and SDK) and a Fortran compiler (Intel
+Fortran, or gfortran from MinGW-w64), which Visual Studio lacks.
 
 Building
 ~~~~~~~~
@@ -72,8 +74,10 @@ From the niedoida source directory:
 
 .. code-block:: bash
 
-   # once: yacas is not on ConanCenter, so its recipe lives in this repository
+   # once: yacas and libdlfind are not on ConanCenter, so their recipes live in
+   # this repository
    conan create conan/recipes/yacas --version 1.8.0 --build=missing -s compiler.cppstd=23
+   conan create conan/recipes/libdlfind --version 0.0.3 --build=missing -s compiler.cppstd=23
 
    # fetch or build the dependencies and generate the CMake toolchain
    conan install . --build=missing -s build_type=Release -s compiler.cppstd=23
@@ -85,7 +89,7 @@ On Windows (Visual Studio generator) the preset names are ``conan-default``
 for configuring and ``conan-release`` for building.
 
 Alternatively, ``conan build . --build=missing -s compiler.cppstd=23`` runs all of the steps above
-except the yacas one.
+except the ``conan create`` ones.
 
 Integral engine
 ~~~~~~~~~~~~~~~

@@ -29,7 +29,6 @@
 #include "config.hpp"
 #include "input_data.hpp"
 
-#include <petsctao.h>
 
 namespace niedoida {
     bool check_input( const InputData& id, const Config& cfg );
@@ -104,8 +103,6 @@ namespace niedoida {
         std::shared_ptr<const core::FockMatrixGeneratorFactory>,
         std::shared_ptr<const scf::ConvergenceAcceleratorFactory> );
 
-    constexpr double COORDS_SCALE = 100;
-    
     enum GeometryOptimizationType {
         NonTimeDependent, TimeDependent
     };
@@ -160,10 +157,6 @@ namespace niedoida {
         Eigen::MatrixXd P[2];
         InputData::SCFParams scf_params;
         double energy_unit;
-        // an exception thrown while evaluating the energy and gradient; it
-        // must not propagate through PETSc, so evaluate_gradient stores it
-        // here and returns an error code instead
-        std::exception_ptr error = nullptr;
     };
 
 
@@ -171,14 +164,21 @@ namespace niedoida {
         std::shared_ptr<const core::System> system;
     };
 
-    PetscErrorCode monitor( Tao tao, void* vctx );
+    // Logs a point of the geometry optimization: its number, energy,
+    // gradient norm, coordinates and gradient (in the standard frame).
+    // coords and gradient are as in evaluate_gradient.
+    void monitor( std::size_t step,
+                  const Eigen::VectorXd& coords,
+                  double energy,
+                  const Eigen::VectorXd& gradient,
+                  const GeometryOptimizationMonitorContext& ctx );
 
-    PetscErrorCode evaluate_gradient(
-        Tao,
-        Vec coords,
-        PetscReal* energy,
-        Vec gradient,
-        void* vctx );
+    // Returns the energy (hartree) at coords, the Cartesian coordinates of
+    // all atoms (bohr, input frame, x1 y1 z1 x2 ...), and stores its gradient
+    // (hartree/bohr, same layout) in gradient.
+    double evaluate_gradient( const Eigen::VectorXd& coords,
+                              Eigen::VectorXd& gradient,
+                              GeometryOptimizationContext& ctx );
 
 
     // the factor converting energies in hartree to the energy unit of the
@@ -250,7 +250,7 @@ namespace niedoida {
     void update_symmetry_info( core::System& system, double eps );
     void update_symmetry_info( core::System& system,
                                const symmetry::SymmetryTolerances& tol );
-    void update_coords( core::System& system, Vec coords );
+    void update_coords( core::System& system, const Eigen::VectorXd& coords );
     void update_center_of_mass( core::System& system );
     std::shared_ptr<core::System> deep_copy( const core::System& old_system );
 }

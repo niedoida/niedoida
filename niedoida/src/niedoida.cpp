@@ -45,12 +45,6 @@ namespace la = niedoida::la;
 #    include <sys/time.h>
 #endif
 
-struct MPIGuard {
-    MPIGuard(int argc, char* argv[]) { PetscInitialize(&argc, &argv, 0, 0); }
-
-    ~MPIGuard() { PetscFinalize(); }
-};
-
 void signal_handler(int signum)
 {
     ::signal(signum, SIG_DFL);
@@ -62,8 +56,6 @@ void signal_handler(int signum)
 
 int main(int argc, char* argv[])
 {
-    MPIGuard mpi_guard(argc, argv);
-
     ::signal(SIGSEGV, &signal_handler);
     ::signal(SIGABRT, &signal_handler);
 
@@ -75,7 +67,7 @@ int main(int argc, char* argv[])
 
     std::unique_ptr<std::ostream> log_file;
 
-    mpi::environment env;
+    mpi::environment env(argc, argv);
     mpi::communicator world;
 
     try {

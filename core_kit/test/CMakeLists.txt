@@ -20,7 +20,8 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/test_systems.cpp
     src/test_Fock_Matrices.cpp
     src/HF_cphf_test.cpp
-    src/DFT_LDA_cpks_test.cpp)
+    src/DFT_LDA_cpks_test.cpp
+    src/integral_gradient_test.cpp)
 
 add_test (NAME core_kit_test COMMAND core_kit_test)
 

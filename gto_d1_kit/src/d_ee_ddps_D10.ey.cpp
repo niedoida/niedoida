@@ -35,26 +35,28 @@ void two_electrons_gradient_ddps_D(const unsigned Al,
                                    double* const gz)
 {
     if (Bl == 1 && Dl == 0) {
-        eri_gradient_2120_4(ae,
-                            xA,
-                            yA,
-                            zA,
-                            be,
-                            xB,
-                            yB,
-                            zB,
-                            ce,
-                            xC,
-                            yC,
-                            zC,
-                            de,
-                            xD,
-                            yD,
-                            zD,
-                            bs,
-                            gx,
-                            gy,
-                            gz);
+        // (dp|ds): the generated kernel for the derivative with respect to
+        // D, eri_gradient_2120_4, is wrong (vee_test's dpds_D and the other
+        // cases that reduce to it were disabled for that reason).  The
+        // integrals depend only on the differences of the centres, so the
+        // derivative with respect to D is minus the sum of the derivatives
+        // with respect to A, B and C, whose kernels are right.
+        double tx[5 * 3 * 5 * 1] = {0};
+        double ty[5 * 3 * 5 * 1] = {0};
+        double tz[5 * 3 * 5 * 1] = {0};
+
+        eri_gradient_2120_1(ae, xA, yA, zA, be, xB, yB, zB,
+                            ce, xC, yC, zC, de, xD, yD, zD, bs, tx, ty, tz);
+        eri_gradient_2120_2(ae, xA, yA, zA, be, xB, yB, zB,
+                            ce, xC, yC, zC, de, xD, yD, zD, bs, tx, ty, tz);
+        eri_gradient_2120_3(ae, xA, yA, zA, be, xB, yB, zB,
+                            ce, xC, yC, zC, de, xD, yD, zD, bs, tx, ty, tz);
+
+        for (int i = 0; i < 5 * 3 * 5 * 1; ++i) {
+            gx[i] -= tx[i];
+            gy[i] -= ty[i];
+            gz[i] -= tz[i];
+        }
         return;
     }
 

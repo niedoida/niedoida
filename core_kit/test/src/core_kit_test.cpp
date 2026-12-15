@@ -12,6 +12,7 @@ test_suite * test_HF_dFock_core();
 test_suite * test_DFT_LDA_dFock_core();
 test_suite * test_HF_CPHF();
 test_suite * test_DFT_LDA_CPKS();
+test_suite * test_integral_gradient_suite();
 test_suite *
 
 init_unit_test_suite( int argc, char * argv[] ) {
@@ -29,5 +30,7 @@ init_unit_test_suite( int argc, char * argv[] ) {
     
     test_suite* ts_test_DFT_LDA_CPKS = test_DFT_LDA_CPKS();
     framework::master_test_suite().add( ts_test_DFT_LDA_CPKS );
+
+    framework::master_test_suite().add( test_integral_gradient_suite() );
     return 0;
 }

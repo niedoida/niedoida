@@ -78,9 +78,11 @@ namespace niedoida {
 
         GeometryOptimizationContext ctx;
 
-        if (input_data.td_params.type == InputData::TDParams::TD_NONE) {
+        // evaluate_gradient reads and updates it through ctx.gData during
+        // TaoSolve, so it must outlive the branches that set up ctx
+        GeometryOptimizationData gOptData;
 
-            GeometryOptimizationData gOptData;
+        if (input_data.td_params.type == InputData::TDParams::TD_NONE) {
 
             ctx = {
                 NonTimeDependent,
@@ -99,7 +101,7 @@ namespace niedoida {
 
         } else {
 
-            GeometryOptimizationData gOptData = {
+            gOptData = {
                 Eigen::MatrixXd(0, 0),
                 input_data.td_params.multiplicity,
                 input_data.td_params.no_frozen,

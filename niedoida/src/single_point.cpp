@@ -56,25 +56,10 @@ namespace niedoida {
                 ig->density_matrix(core::SPIN_ALPHA),
                 ig->density_matrix(core::SPIN_BETA));
 
-            const double energy_unit = (input_data.units.energy_unit ==
-                                        InputData::Units::ENERGY_UNIT_HARTREE)
-                                           ? 1
-                                           : 1 / misc::ev_to_hartree;
+            const double energy_unit = output_energy_unit(input_data);
 
-            io::Log::instance().write(io::Logger::TERSE,
-                                      "target_dE",
-                                      input_data.scf_params.energy_threshold *
-                                          energy_unit,
-                                      "%e");
-            io::Log::instance().write(io::Logger::TERSE,
-                                      "target_dPRMS",
-                                      input_data.scf_params.density_threshold /
-                                          100,
-                                      "%e");
-            io::Log::instance().write(io::Logger::TERSE,
-                                      "target_dPMax",
-                                      input_data.scf_params.density_threshold,
-                                      "%e");
+            write_scf_targets(
+                input_data.scf_params, energy_unit, io::Logger::TERSE);
 
             compat::MoldenFileBuilder molden_file_builder(system);
 

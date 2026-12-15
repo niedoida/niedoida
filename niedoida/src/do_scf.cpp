@@ -5,14 +5,40 @@
 #include "niedoida/niedoida.hpp"
 
 #include "io_kit/log.hpp"
+#include "misc_kit/phys_consts.hpp"
 #include <algorithm>
 #include <optional>
 
 namespace niedoida {
+    double output_energy_unit(const InputData& input_data)
+    {
+        return (input_data.units.energy_unit ==
+                InputData::Units::ENERGY_UNIT_HARTREE)
+                   ? 1
+                   : 1 / misc::ev_to_hartree;
+    }
+
+    void write_scf_targets(const InputData::SCFParams& scf_params,
+                           double energy_unit,
+                           io::Logger::VerbosityLevel verbosity)
+    {
+        io::Log::instance().write(verbosity,
+                                  "target_dE",
+                                  scf_params.energy_threshold * energy_unit,
+                                  "%e");
+        io::Log::instance().write(verbosity,
+                                  "target_dPRMS",
+                                  scf_params.density_threshold / 100,
+                                  "%e");
+        io::Log::instance().write(
+            verbosity, "target_dPMax", scf_params.density_threshold, "%e");
+    }
+
     void do_scf(scf::SCF& scf,
                 double energy_unit,
                 unsigned max_no_iterations,
-                std::optional<compat::MoldenFileBuilder> molden_file_builder)
+                std::optional<compat::MoldenFileBuilder> molden_file_builder,
+                io::Logger::VerbosityLevel verbosity)
     {
         double Ee = 0;
         Eigen::MatrixXd P_alpha = scf.density_matrix(core::SPIN_ALPHA);
@@ -20,7 +46,7 @@ namespace niedoida {
 
         for (unsigned i = 0; !scf.is_converged() && i < max_no_iterations;
              ++i) {
-            io::Log::instance().write(io::Logger::TERSE, "i", (int)i);
+            io::Log::instance().write(verbosity, "i", (int)i);
 
             scf.next_iteration();
             const double dE = scf.electronic_energy() * energy_unit - Ee;
@@ -48,10 +74,10 @@ namespace niedoida {
                                            std::abs(dP_beta(ia, ib))});
                 }
 
-            io::Log::instance().write(io::Logger::TERSE, "E", Ee);
-            io::Log::instance().write(io::Logger::TERSE, "dE", dE);
-            io::Log::instance().write(io::Logger::TERSE, "dPRMS", norm_rms_P);
-            io::Log::instance().write(io::Logger::TERSE, "dPMax", norm_max_P);
+            io::Log::instance().write(verbosity, "E", Ee);
+            io::Log::instance().write(verbosity, "dE", dE);
+            io::Log::instance().write(verbosity, "dPRMS", norm_rms_P);
+            io::Log::instance().write(verbosity, "dPMax", norm_max_P);
 
             if (molden_file_builder) {
                 if (scf.is_restricted())

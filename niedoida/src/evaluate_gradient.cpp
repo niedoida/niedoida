@@ -11,17 +11,19 @@
 #include "td_kit/tdks_tda.hpp"
 #include "misc_kit/linear_algebra.hpp"
 
+#include <stdexcept>
+#include <string>
+
 namespace la = niedoida::la;
 
 namespace niedoida {
 
-    PetscErrorCode
-    evaluate_gradient(Tao, Vec coords, PetscReal* energy, Vec gradient, void* vctx)
+    static void evaluate_energy_and_gradient(Vec coords,
+                                             PetscReal* energy,
+                                             Vec gradient,
+                                             GeometryOptimizationContext* ctx)
     {
         io::Log::Section section("energy gradient");
-
-        GeometryOptimizationContext* ctx =
-            static_cast<GeometryOptimizationContext*>(vctx);
 
         // copy system
         std::shared_ptr<const core::System> old_system = ctx->system;
@@ -101,67 +103,40 @@ namespace niedoida {
             new core::SchwartzEstimator(
                 *new_system, *ctx->two_e_ie_factory->make(new_system)));
 
-        // eval energy
-
-        double new_Ee = 0;
-        double new_Enn = 0;
+        // eval energy, logging the SCF as a single point does
 
         std::unique_ptr<scf::SCF> scf0 = ctx->scf_factory->make(new_system);
         scf0->set_initial_density_matrix(ctx->P[core::SPIN_ALPHA],
                                          ctx->P[core::SPIN_BETA]);
 
-        // print_coords(*new_system);
+        {
+            io::Log::Section scf_section("scf");
 
-        double Ee = 0;
-        Eigen::MatrixXd P_alpha = scf0->density_matrix(core::SPIN_ALPHA);
-        Eigen::MatrixXd P_beta = scf0->density_matrix(core::SPIN_BETA);
+            write_scf_targets(
+                ctx->scf_params, ctx->energy_unit, io::Logger::NORMAL);
 
-        for (unsigned i = 0;
-             !scf0->is_converged() && i < ctx->max_no_scf_iterations;
-             ++i) {
+            do_scf(*scf0,
+                   ctx->energy_unit,
+                   ctx->scf_params.max_no_iterations,
+                   std::nullopt,
+                   io::Logger::NORMAL);
 
-            scf0->next_iteration();
-            const double dE = scf0->electronic_energy() - Ee;
-            Ee = scf0->electronic_energy();
-
-            const Eigen::MatrixXd dP_alpha =
-                P_alpha - scf0->density_matrix(core::SPIN_ALPHA);
-            const Eigen::MatrixXd dP_beta =
-                P_beta - scf0->density_matrix(core::SPIN_BETA);
-
-            P_alpha = scf0->density_matrix(core::SPIN_ALPHA);
-            P_beta = scf0->density_matrix(core::SPIN_BETA);
-
-            const double norm_1_P =
-                std::max(la::norm1(dP_alpha), la::norm1(dP_beta));
-            const double norm_f_P = std::max(dP_alpha.norm(),
-                                             dP_beta.norm());
-
-            io::Log::instance().write(niedoida::io::Logger::NORMAL, "E", Ee);
-            io::Log::instance().write(niedoida::io::Logger::NORMAL, "dE", dE);
             io::Log::instance().write(
-                niedoida::io::Logger::NORMAL, "dP1", norm_1_P);
-            io::Log::instance().write(
-                niedoida::io::Logger::NORMAL, "dP2", norm_f_P);
+                io::Logger::NORMAL, "scf converged", scf0->is_converged());
         }
+
+        if (!scf0->is_converged())
+            throw std::runtime_error(
+                "SCF did not converge in " +
+                std::to_string(ctx->scf_params.max_no_iterations) +
+                " iterations during the geometry optimization");
 
         const double Enn = scf::nuclear_repulsion(new_system->atoms);
-
-        if (scf0->is_converged()) {
-            new_Ee = Ee;
-            new_Enn = Enn;
-
-        } else {
-            io::Log::instance().write(niedoida::io::Logger::NORMAL,
-                                      "scf_convergence",
-                                      std::string("scf not converged"));
-            abort();
-        }
 
         ctx->P[core::SPIN_ALPHA] = scf0->density_matrix(core::SPIN_ALPHA);
         ctx->P[core::SPIN_BETA] = scf0->density_matrix(core::SPIN_BETA);
 
-        *energy = new_Ee + new_Enn;
+        *energy = scf0->electronic_energy() + Enn;
 
         Eigen::MatrixXd full_coeffs;
         if (ctx->gType == TimeDependent) {
@@ -366,6 +341,21 @@ namespace niedoida {
 
         VecAssemblyBegin(gradient);
         VecAssemblyEnd(gradient);
+    }
+
+    PetscErrorCode
+    evaluate_gradient(Tao, Vec coords, PetscReal* energy, Vec gradient, void* vctx)
+    {
+        GeometryOptimizationContext* ctx =
+            static_cast<GeometryOptimizationContext*>(vctx);
+
+        // PETSc is C: an exception must not unwind through it
+        try {
+            evaluate_energy_and_gradient(coords, energy, gradient, ctx);
+        } catch (...) {
+            ctx->error = std::current_exception();
+            return PETSC_ERR_USER;
+        }
 
         return static_cast<PetscErrorCode>(0);
     }

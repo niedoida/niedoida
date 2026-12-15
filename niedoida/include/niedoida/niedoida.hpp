@@ -5,6 +5,7 @@
 #ifndef NIEDOIDA_NIEDOIDA_HPP
 #define NIEDOIDA_NIEDOIDA_HPP
 
+#include <exception>
 #include <optional>
 #include <memory>
 
@@ -20,6 +21,7 @@
 #include "grid_kit/grid_factory.hpp"
 #include "gto_kit/gto_utils.hpp"
 #include "gto_kit/xc_integral_engine_factory.hpp"
+#include "io_kit/logger.hpp"
 #include "scf_kit/convergence_accelerator_factory.hpp"
 #include "scf_kit/scf_factory.hpp"
 #include "td_kit/xc_kernel_generator.hpp"
@@ -156,7 +158,12 @@ namespace niedoida {
         double fock_exchange_contrib;
         std::shared_ptr<const core::System> system;
         Eigen::MatrixXd P[2];
-        unsigned max_no_scf_iterations;
+        InputData::SCFParams scf_params;
+        double energy_unit;
+        // an exception thrown while evaluating the energy and gradient; it
+        // must not propagate through PETSc, so evaluate_gradient stores it
+        // here and returns an error code instead
+        std::exception_ptr error = nullptr;
     };
 
 
@@ -174,10 +181,19 @@ namespace niedoida {
         void* vctx );
 
 
+    // the factor converting energies in hartree to the energy unit of the
+    // output
+    double output_energy_unit( const InputData& input_data );
+
+    void write_scf_targets( const InputData::SCFParams& scf_params,
+                            double energy_unit,
+                            io::Logger::VerbosityLevel verbosity );
+
     void do_scf( scf::SCF& scf,
                  double energy_unit,
                  unsigned max_no_iterations,
-                 std::optional<compat::MoldenFileBuilder> molden_file_builder );
+                 std::optional<compat::MoldenFileBuilder> molden_file_builder,
+                 io::Logger::VerbosityLevel verbosity = io::Logger::TERSE );
 
 
 

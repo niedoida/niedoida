@@ -4,7 +4,9 @@
 
 #include "niedoida/niedoida.hpp"
 
+#include <exception>
 #include <stdexcept>
+#include <string>
 
 #include "core_kit/dispersion.hpp"
 #include "core_kit/schwartz_estimator.hpp"
@@ -82,6 +84,8 @@ namespace niedoida {
         // TaoSolve, so it must outlive the branches that set up ctx
         GeometryOptimizationData gOptData;
 
+        const double energy_unit = output_energy_unit(input_data);
+
         if (input_data.td_params.type == InputData::TDParams::TD_NONE) {
 
             ctx = {
@@ -96,7 +100,8 @@ namespace niedoida {
                 system,
                 {ig->density_matrix(core::SPIN_ALPHA),
                  ig->density_matrix(core::SPIN_BETA)},
-                input_data.scf_params.max_no_iterations,
+                input_data.scf_params,
+                energy_unit,
             };
 
         } else {
@@ -133,15 +138,42 @@ namespace niedoida {
                    system,
                    {ig->density_matrix(core::SPIN_ALPHA),
                     ig->density_matrix(core::SPIN_BETA)},
-                   input_data.scf_params.max_no_iterations};
+                   input_data.scf_params,
+                   energy_unit};
         }
+
+        // converged when the norm of the gradient, in hartree/bohr, is below
+        // the target; TAO sees coordinates scaled by COORDS_SCALE
+        const double target_gradient_norm = 0.001;
+        const PetscInt max_no_steps = 50;
+
+        io::Log::instance().write(io::Logger::TERSE,
+                                  "target_gradient_norm",
+                                  target_gradient_norm,
+                                  "%e");
+        io::Log::instance().write(
+            io::Logger::TERSE, "max_no_steps", static_cast<int>(max_no_steps));
 
         misc::tao_set_objective_and_gradient(tao, &evaluate_gradient, &ctx);
         TaoSetMonitor(tao, monitor, &mctx, 0);
-        TaoSetTolerances(tao, 0.001 / COORDS_SCALE, 0, 0);
-        TaoSetMaximumIterations(tao, 50);
+        TaoSetTolerances(tao, target_gradient_norm / COORDS_SCALE, 0, 0);
+        TaoSetMaximumIterations(tao, max_no_steps);
 
-        TaoSolve(tao);
+        // evaluate_gradient reports a failure by returning an error code
+        // and keeping the exception in ctx.error; rethrow it here instead of
+        // letting PETSc print a traceback
+        PetscPushErrorHandler(PetscReturnErrorHandler, nullptr);
+        const PetscErrorCode tao_error = TaoSolve(tao);
+        PetscPopErrorHandler();
+
+        if (ctx.error || tao_error) {
+            TaoDestroy(&tao);
+            VecDestroy(&coords);
+            if (ctx.error)
+                std::rethrow_exception(ctx.error);
+            throw std::runtime_error("geometry optimization failed (PETSc error " +
+                                     std::to_string(tao_error) + ")");
+        }
 
         TaoConvergedReason reason;
         TaoGetConvergedReason(tao, &reason);

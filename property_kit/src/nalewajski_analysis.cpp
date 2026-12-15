@@ -4,7 +4,6 @@
 
 #include "property_kit/nalewajski_analysis.hpp"
 
-
 #include <algorithm>
 #include <cassert>
 #include "misc_kit/linear_algebra.hpp"
@@ -13,158 +12,50 @@ namespace la = niedoida::la;
 
 namespace niedoida {
     namespace property {
-        NalewajskiAnalysis::FragmentConfig::OccGenerator::OccGenerator(
-            unsigned n, unsigned k, Eigen::VectorXd& v) :
-            ptr(0)
-        {
-            make_reset(n, k, v);
-        }
+        namespace {
+            /*
+             * Mean square deviation E[(A - Y)_ij^2] of A from the density
+             * Y = D Q D^T of k electrons of one spin in an n-fold degenerate
+             * shell, whose orbitals are the (orthonormal) columns of D.
+             *
+             * The average runs over the occupations of the degenerate
+             * orbitals and over all orientations of these orbitals within
+             * the degenerate subspace, which turns Q into a random rank-k
+             * projector with
+             *
+             *   E[Q_ab] = k/n delta_ab,
+             *   E[Q_ab Q_cd] = alpha delta_ab delta_cd
+             *                  + beta (delta_ac delta_bd + delta_ad delta_bc),
+             *   beta = k (n - k) / (n (n - 1) (n + 2)),
+             *   alpha = (k/n)^2 - 2 beta / n,
+             *
+             * which follow from tr Q = k and Q^2 = Q.  With G = D D^T this
+             * gives E[Y_ij] = k/n G_ij and
+             * E[Y_ij^2] = (alpha + beta) G_ij^2 + beta G_ii G_jj.
+             */
+            Eigen::MatrixXd mean_square_deviation(const Eigen::MatrixXd& A,
+                                                  const Eigen::MatrixXd& G,
+                                                  unsigned n,
+                                                  unsigned k)
+            {
+                assert(n > 0 && k <= n);
 
-        void NalewajskiAnalysis::FragmentConfig::OccGenerator::reset(
-            unsigned n, unsigned k, Eigen::VectorXd& v)
-        {
-            if (ptr)
-                delete ptr;
-            make_reset(n, k, v);
-        }
+                const double f = static_cast<double>(k) / n;
+                const double beta =
+                    (k == 0 || k == n) ? 0.0
+                                       : static_cast<double>(k) * (n - k) /
+                                             (static_cast<double>(n) * (n - 1) *
+                                              (n + 2));
+                const double alpha = f * f - 2 * beta / n;
+                const Eigen::VectorXd g = G.diagonal();
 
-        void NalewajskiAnalysis::FragmentConfig::OccGenerator::make_reset(
-            unsigned n, unsigned k, Eigen::VectorXd& v)
-        {
-            is_next = (k <= n);
-            v = Eigen::VectorXd::Zero(n);
-            r0 = v.begin();
-            r1 = v.end();
-            c = 0;
-            ptr = new knot(r0, k, 0);
-        }
-
-        bool NalewajskiAnalysis::FragmentConfig::OccGenerator::next()
-        {
-            find_next();
-            return is_next;
-        }
-
-        void NalewajskiAnalysis::FragmentConfig::OccGenerator::find_next()
-        {
-            if (!is_next)
-                return; // for sure no more combinations
-
-            if (!ptr) { // all possibilities's been considered
-                is_next = false;
-                return; // will break the whall call stack of find_next()
-            }
-
-            if (ptr->k == 0) {
-                // no more '1's to put
-                c++;
-                // go one level up
-                knot* const tmp = ptr;
-                ptr = ptr->previous;
-                delete tmp;
-                is_next = true;
-                return; // will break the whall call stack of find_next()
-            }
-
-            if (ptr->r - ptr->r0 > 0)
-                *(ptr->r - 1) = 0.0;
-
-            if (r1 - ptr->r == (signed)ptr->k) {
-                // no more place to put any '0's -- fill with '1's up to the end
-                std::fill(ptr->r, r1, 1.0);
-                c++;
-                // go one level up
-                knot* const tmp = ptr;
-                ptr = ptr->previous;
-                delete tmp;
-                is_next = true;
-                return; // will break the whall call stack of find_next()
-            }
-
-            *(ptr->r) = 1.0;
-            // go to next level
-            ptr = new knot(++(ptr->r), ptr->k - 1, ptr);
-            find_next();
-        }
-
-        // FragmentConfig for NalewajskiAnalysis implementation
-
-        NalewajskiAnalysis::FragmentConfig::FragmentConfig(
-            const Eigen::MatrixXd& C1,
-            unsigned _no_core_states,
-            unsigned _no_deg_states,
-            unsigned _no_deg_electrons) :
-            no_core_states(_no_core_states),
-            no_deg_electrons(_no_deg_electrons),
-            no_deg_states(_no_deg_states),
-            C(C1),
-            P_core(Eigen::MatrixXd::Zero(C1.rows(), C1.rows())),
-            no_more_conf(false)
-        {
-            // generate core part of density matrices which are
-            // common for all configurations and the same for alpha and beta
-            // spins
-            const unsigned n = C.rows();
-
-            for (std::size_t i = 0; i < no_core_states; ++i)
-                for (std::size_t k = 0; k < n; ++k)
-                    for (std::size_t l = 0; l <= k; ++l)
-                        P_core(k, l) += C(k, i) * C(l, i); // in AOs
-
-            // FIXME: the above may be paralelized
-
-            // intialize occupations generator
-            if (no_deg_electrons <= no_deg_states) { // only alpha electrons
-                occ_generator = std::unique_ptr<OccGenerator>(new OccGenerator(
-                    no_deg_states, no_deg_electrons, occ_deg_alpha));
-                occ_deg_beta = Eigen::VectorXd::Zero(no_deg_states);
-            } else { // alpha (whole shell) and beta electrons
-                occ_deg_alpha.resize(no_deg_states);
-                std::fill(occ_deg_alpha.begin(), occ_deg_alpha.end(), 1.0);
-                occ_generator = std::unique_ptr<OccGenerator>(
-                    new OccGenerator(no_deg_states,
-                                     no_deg_electrons - no_deg_states,
-                                     occ_deg_beta));
+                return (A.array().square() - 2 * f * A.array() * G.array() +
+                        (alpha + beta) * G.array().square() +
+                        beta * (g * g.transpose()).array())
+                    .matrix();
             }
         }
 
-        bool NalewajskiAnalysis::FragmentConfig::next_config()
-        {
-            const std::size_t n = C.rows();
-            if (occ_generator->next()) {
-                // (occ_deg_alpha or occ_deg_beta was implicitly changed by
-                // ->next()!)
-
-                // ... generate density matrices ...
-                P[core::SPIN_ALPHA] = P_core;
-                P[core::SPIN_BETA] = P_core;
-
-                for (std::size_t i = 0; i < no_deg_states; ++i) { // AOs !!
-                    for (std::size_t k = 0; k < n; ++k) {
-                        for (std::size_t l = 0; l <= k; l++) {
-                            P[core::SPIN_ALPHA](k, l) +=
-                                C(k, no_core_states + i) *
-                                C(l, no_core_states + i) * occ_deg_alpha(i);
-                            P[core::SPIN_BETA](k, l) +=
-                                C(k, no_core_states + i) *
-                                C(l, no_core_states + i) * occ_deg_beta(i);
-                        }
-                    }
-                }
-                return true; // density matrices for new configuration created
-            } else {
-                // no more configurations available
-                no_more_conf = true;
-                return false;
-            }
-        }
-
-        unsigned long NalewajskiAnalysis::FragmentConfig::no_config() const
-        {
-            return occ_generator->count();
-        }
-
-        // NalewajskiAnalysis implementation
         NalewajskiAnalysis::NalewajskiAnalysis(
             const Eigen::MatrixXd& P_alpha,
             const Eigen::MatrixXd& P_beta,
@@ -178,7 +69,7 @@ namespace niedoida {
         {
             assert(P_alpha.rows() == P_beta.rows());
             assert(P_alpha.rows() == S.rows());
-            assert(fo_coefficients.rows() == fo_coefficients.rows());
+            assert(fo_coefficients.rows() == fo_coefficients.cols());
             assert(fo_coefficients.rows() == P_alpha.rows());
             assert(first_orbital_in_fragment.size() ==
                    no_orbitals_in_fragment.size());
@@ -202,47 +93,38 @@ namespace niedoida {
             v_i_a = Eigen::VectorXd::Zero(no_fragments);
 
             for (std::size_t a = 0; a < no_fragments; ++a) {
+                const auto r = Eigen::seqN(first_orbital_in_fragment[a],
+                                           no_orbitals_in_fragment[a]);
 
-                auto r = Eigen::seq(first_orbital_in_fragment[a],
-                             first_orbital_in_fragment[a] +
-                                 no_orbitals_in_fragment[a] - 1);
+                const std::size_t no_core = no_core_states_in_fragment[a];
+                const unsigned no_deg =
+                    static_cast<unsigned>(no_deg_states_in_fragment[a]);
+                const unsigned no_deg_electrons =
+                    static_cast<unsigned>(no_deg_electrons_in_fragment[a]);
 
-                const Eigen::MatrixXd P1f_alpha = P1_alpha(r, r);
-                const Eigen::MatrixXd P1f_beta = P1_beta(r, r);
+                // fragment orbitals in the Lowdin basis of the fragment
+                const Eigen::MatrixXd C =
+                    la::sqrtmat_sympd(S(r, r)) * fo_coefficients(r, r);
+                const auto C_core = C.leftCols(no_core);
+                const auto C_deg = C.middleCols(no_core, no_deg);
+                const Eigen::MatrixXd P0_core = C_core * C_core.transpose();
+                const Eigen::MatrixXd G = C_deg * C_deg.transpose();
 
-                // start fragment configurations generator
-                FragmentConfig fragment_config(fo_coefficients(r, r),
-                                               no_core_states_in_fragment[a],
-                                               no_deg_states_in_fragment[a],
-                                               no_deg_electrons_in_fragment[a]);
+                // high-spin free atom: the degenerate shell takes alpha
+                // electrons first
+                const unsigned k_alpha = std::min(no_deg_electrons, no_deg);
+                const unsigned k_beta = no_deg_electrons - k_alpha;
 
-                // go throught all configurations ...
-                while (fragment_config.next_config()) {
-                    const Eigen::MatrixXd S12 = la::sqrtmat_sympd(S(r, r));
-                    const Eigen::MatrixXd // transf. AO --> Lowd-AO at fragment
-                        P0f_alpha =
-                            S12 *
-                            fragment_config.density_matrix(core::SPIN_ALPHA) *
-                            S12,
-                        P0f_beta =
-                            S12 *
-                            fragment_config.density_matrix(core::SPIN_BETA) *
-                            S12;
-                    for (std::size_t i = 0; i < no_orbitals_in_fragment[a];
-                         ++i) {
-                        for (std::size_t j = 0; j < i; ++j) {
-                            v_c_a(a) +=
-                                std::pow(P1f_alpha(i, j) - P0f_alpha(i, j), 2) +
-                                std::pow(P1f_beta(i, j) - P0f_beta(i, j), 2);
-                        }
-                        v_i_a(a) +=
-                            0.5 *
-                            (std::pow(P1f_alpha(i, i) - P0f_alpha(i, i), 2) +
-                             std::pow(P1f_beta(i, i) - P0f_beta(i, i), 2));
-                    }
-                }
-                v_c_a(a) /= fragment_config.no_config();
-                v_i_a(a) /= fragment_config.no_config();
+                const Eigen::MatrixXd msd =
+                    mean_square_deviation(
+                        P1_alpha(r, r) - P0_core, G, no_deg, k_alpha) +
+                    mean_square_deviation(
+                        P1_beta(r, r) - P0_core, G, no_deg, k_beta);
+
+                // ionic: diagonal elements; covalent: pairs of different
+                // orbitals (msd is symmetric)
+                v_i_a(a) = 0.5 * msd.trace();
+                v_c_a(a) = 0.5 * (msd.sum() - msd.trace());
             }
 
             // *** compute inter-fragment contributions ***

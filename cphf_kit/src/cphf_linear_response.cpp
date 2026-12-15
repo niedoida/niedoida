@@ -9,6 +9,7 @@
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
 #include "cphf_kit/cphf_linear_response.hpp"
 #include "io_kit/log.hpp"
+#include "misc_kit/gmres.hpp"
 #include "scf_kit/scf_kit.hpp"
 
 namespace {
@@ -18,94 +19,44 @@ namespace {
     // ########################################
     // ######################################################################################################
 
-    //   ..................................................................................................
-    //   ................................  pomocnicza funkcja robiaca konwersje:
-    //   ..........................
-    //   ...... Eigen::MatrixXd [macierz, dwa indeksy] <-> petsc Vec [wektor o jedym
-    //   multiindeksie] .............
-    //   ..................................................................................................
+    // The CPHF unknowns are Nocc x Nvirt matrices (one per spin in the
+    // unrestricted case); the linear solver sees them as one vector, packed
+    // column by column, alpha before beta.
 
-    void arma_mat_to_petsc_vec(const Eigen::MatrixXd& A, Vec a)
+    Eigen::VectorXd mat_to_vec(const Eigen::MatrixXd& A)
     {
-        // Ta funkcja porzebna jest w CPHF_RHF'ie
-        for (unsigned i = 0; i < A.rows(); ++i)
-            for (unsigned j = 0; j < A.cols(); ++j) {
-                const PetscInt ij = j * A.rows() + i;
-                const double v = A(i, j);
-                VecSetValues(a, 1, &ij, &v, INSERT_VALUES);
-            }
-        VecAssemblyBegin(a);
-        VecAssemblyEnd(a);
+        return Eigen::Map<const Eigen::VectorXd>(A.data(), A.size());
     }
 
-    void arma_two_mat_to_petsc_vec(const Eigen::MatrixXd& A_alpha,
-                                   const Eigen::MatrixXd& A_beta,
-                                   Vec a)
+    Eigen::VectorXd two_mat_to_vec(const Eigen::MatrixXd& A_alpha,
+                                   const Eigen::MatrixXd& A_beta)
     {
-        // Ta funkcja porzebna jest w CPHF_UHF'ie
-        for (unsigned i = 0; i < A_alpha.rows(); ++i)
-            for (unsigned j = 0; j < A_alpha.cols(); ++j) {
-                const PetscInt ij = j * A_alpha.rows() + i;
-                const double v = A_alpha(i, j);
-                VecSetValues(a, 1, &ij, &v, INSERT_VALUES);
-            }
-        for (unsigned i = 0; i < A_beta.rows(); ++i)
-            for (unsigned j = 0; j < A_beta.cols(); ++j) {
-                const PetscInt ij =
-                    A_alpha.rows() * A_alpha.cols() + j * A_beta.rows() + i;
-                const double v = A_beta(i, j);
-                VecSetValues(a, 1, &ij, &v, INSERT_VALUES);
-            }
-        VecAssemblyBegin(a);
-        VecAssemblyEnd(a);
+        Eigen::VectorXd a(A_alpha.size() + A_beta.size());
+        a << mat_to_vec(A_alpha), mat_to_vec(A_beta);
+        return a;
     }
 
-    void petsc_vec_to_arma_mat(Vec a, Eigen::MatrixXd& A)
+    void vec_to_mat(const Eigen::VectorXd& a, Eigen::MatrixXd& A)
     {
-        // Ta funkcja porzebna jest w CPHF_RHF'ie
-        for (unsigned i = 0; i < A.rows(); ++i)
-            for (unsigned j = 0; j < A.cols(); ++j) {
-                const PetscInt ij = j * A.rows() + i;
-                double v;
-                VecGetValues(a, 1, &ij, &v);
-                A(i, j) = v;
-            }
+        A = Eigen::Map<const Eigen::MatrixXd>(a.data(), A.rows(), A.cols());
     }
 
-    void petsc_vec_to_arma_two_mat(Vec a, Eigen::MatrixXd& A_alpha, Eigen::MatrixXd& A_beta)
+    void vec_to_two_mat(const Eigen::VectorXd& a,
+                        Eigen::MatrixXd& A_alpha,
+                        Eigen::MatrixXd& A_beta)
     {
-        // Ta funkcja porzebna jest w CPHF_UHF'ie
-        for (unsigned i = 0; i < A_alpha.rows(); ++i)
-            for (unsigned j = 0; j < A_alpha.cols(); ++j) {
-                const PetscInt ij = j * A_alpha.rows() + i;
-                double v;
-                VecGetValues(a, 1, &ij, &v);
-                A_alpha(i, j) = v;
-            }
-        for (unsigned i = 0; i < A_beta.rows(); ++i)
-            for (unsigned j = 0; j < A_beta.cols(); ++j) {
-                const PetscInt ij =
-                    A_alpha.rows() * A_alpha.cols() + j * A_beta.rows() + i;
-                double v;
-                VecGetValues(a, 1, &ij, &v);
-                A_beta(i, j) = v;
-            }
+        A_alpha = Eigen::Map<const Eigen::MatrixXd>(
+            a.data(), A_alpha.rows(), A_alpha.cols());
+        A_beta = Eigen::Map<const Eigen::MatrixXd>(
+            a.data() + A_alpha.size(), A_beta.rows(), A_beta.cols());
     }
 
     // ..............................................................................
     // .............................. DEFINICJA KONTEKSTOW
     // ..........................
     // ..............................................................................
-    // .....  konteksty to obiekty wymyslone w PETSC by mogly dzialac:
-    // ..............
-    // ...... (i) MatShell
-    // ..........................................................
-    // ...... (ii) PCShell
-    // ..........................................................
-    // ...... Np. funkcja wykonujaca dzialanie x -> Ax moze poprosic o kontekst,
-    // ....
-    // ...... z ktorego czyta wszystkie potrzebne jej dane
-    // ..........................
+    // .....  konteksty przechowuja dane potrzebne operatorowi x -> Ax
+    // ...... oraz preconditionerowi x -> PCx
     // ..............................................................................
 
     struct cphf_context_UHF {
@@ -176,11 +127,11 @@ namespace {
     // .............................................
     // ...................................................................................
 
-    PetscErrorCode pcApply_UHF(PC pc, Vec x, Vec PCx)
+    void pcApply_UHF(const cphf_context_UHF* ctx,
+                     const Eigen::VectorXd& x,
+                     Eigen::VectorXd& PCx)
     {
         // Logger::Section section(Log::instance(), "pcApply_UHF");
-        cphf_context_UHF* ctx;
-        PCShellGetContext(pc, (void**)&ctx);
         const Eigen::VectorXd& eps_alpha = ctx->eps_alpha;
         const Eigen::VectorXd& eps_beta = ctx->eps_beta;
         const std::size_t n = ctx->C_alpha.cols();
@@ -190,7 +141,7 @@ namespace {
         const std::size_t n_virt_beta = n - n_occ_beta;
         Eigen::MatrixXd X_alpha = Eigen::MatrixXd::Zero(n_occ_alpha, n_virt_alpha);
         Eigen::MatrixXd X_beta = Eigen::MatrixXd::Zero(n_occ_beta, n_virt_beta);
-        petsc_vec_to_arma_two_mat(x, X_alpha, X_beta);
+        vec_to_two_mat(x, X_alpha, X_beta);
         Eigen::MatrixXd PCX_alpha = Eigen::MatrixXd::Zero(n_occ_alpha, n_virt_alpha);
         Eigen::MatrixXd PCX_beta = Eigen::MatrixXd::Zero(n_occ_beta, n_virt_beta);
         for (std::size_t a = 0; a < n_occ_alpha; ++a)
@@ -203,29 +154,27 @@ namespace {
                 PCX_beta(a, r - n_occ_beta) = 0.7 * 1.0 / 2.0 /
                                               (eps_beta(r) - eps_beta(a)) *
                                               X_beta(a, r - n_occ_beta);
-        arma_two_mat_to_petsc_vec(PCX_alpha, PCX_beta, PCx);
-        return 0;
+        PCx = two_mat_to_vec(PCX_alpha, PCX_beta);
     }
 
-    PetscErrorCode pcApply_RHF(PC pc, Vec x, Vec PCx)
+    void pcApply_RHF(const cphf_context_RHF* ctx,
+                     const Eigen::VectorXd& x,
+                     Eigen::VectorXd& PCx)
     {
         // Logger::Section section(Log::instance(), "pcApply_RHF (cphf)");
-        cphf_context_RHF* ctx;
-        PCShellGetContext(pc, (void**)&ctx);
         const Eigen::VectorXd& eps = ctx->eps;
         const Eigen::MatrixXd& C = ctx->C;
         const std::size_t n = C.cols();
         const std::size_t n_occ = ctx->n_occ;
         const std::size_t n_virt = n - n_occ;
         Eigen::MatrixXd X = Eigen::MatrixXd::Zero(n_occ, n_virt);
-        petsc_vec_to_arma_mat(x, X);
+        vec_to_mat(x, X);
         Eigen::MatrixXd PCX = Eigen::MatrixXd::Zero(n_occ, n_virt);
         for (std::size_t a = 0; a < n_occ; ++a)
             for (std::size_t r = n_occ; r < n; r++)
                 PCX(a, r - n_occ) =
                     0.7 * 1.0 / 2.0 / (eps(r) - eps(a)) * X(a, r - n_occ);
-        arma_mat_to_petsc_vec(PCX, PCx);
-        return 0;
+        PCx = mat_to_vec(PCX);
     }
 
     // ..................................................................................
@@ -235,20 +184,20 @@ namespace {
     // .........
     // .............................. razy
     // ..............................................
-    // .............................. WEKTOR PROBNY (Vec x)
+    // .............................. WEKTOR PROBNY (x)
     // .............................
     // ..................................................................................
-    // ... Vec x ma Nocc * Nvirt elementow [RHF], lub
+    // ... x ma Nocc * Nvirt elementow [RHF], lub
     // ...................................
-    // ... Vec x ma Nocc_alpha * Nvirt_alpha + Nocc_beta * Nvirt_beta elementow
+    // ... x ma Nocc_alpha * Nvirt_alpha + Nocc_beta * Nvirt_beta elementow
     // [UHF] ...
     // ..................................................................................
 
-    PetscErrorCode mult_UHF(Mat A, Vec x, Vec Ax)
+    void mult_UHF(const cphf_context_UHF* ctx,
+                  const Eigen::VectorXd& x,
+                  Eigen::VectorXd& Ax)
     {
         // Logger::Section section(Log::instance(), "mult_UHF (cphf)");
-        cphf_context_UHF* ctx;
-        MatShellGetContext(A, (void**)&ctx);
         const Eigen::VectorXd& eps_alpha = ctx->eps_alpha;
         const Eigen::VectorXd& eps_beta = ctx->eps_beta;
         const Eigen::MatrixXd& C_alpha = ctx->C_alpha;
@@ -261,7 +210,7 @@ namespace {
         niedoida::core::HFFockMatrixGenerator& fmg = *ctx->fmg;
         Eigen::MatrixXd X_alpha = Eigen::MatrixXd::Zero(n_occ_alpha, n_virt_alpha);
         Eigen::MatrixXd X_beta = Eigen::MatrixXd::Zero(n_occ_beta, n_virt_beta);
-        petsc_vec_to_arma_two_mat(x, X_alpha, X_beta);
+        vec_to_two_mat(x, X_alpha, X_beta);
         Eigen::MatrixXd AX_alpha = Eigen::MatrixXd::Zero(n_occ_alpha, n_virt_alpha);
         Eigen::MatrixXd AX_beta = Eigen::MatrixXd::Zero(n_occ_beta, n_virt_beta);
         for (std::size_t a = 0; a < n_occ_alpha; ++a)
@@ -290,18 +239,17 @@ namespace {
                     C_alpha.middleCols(n_occ_alpha, (n - 1) - n_occ_alpha + 1);
         AX_beta += C_beta.middleCols(0, (n_occ_beta - 1) + 1).transpose() *
                    (2 * matJ + 2 * matK_beta) * C_beta.middleCols(n_occ_beta, (n - 1) - n_occ_beta + 1);
-        arma_two_mat_to_petsc_vec(AX_alpha, AX_beta, Ax);
-        return 0;
+        Ax = two_mat_to_vec(AX_alpha, AX_beta);
     }
 
     // ................................................. mult_RHF
     // ..............................................
 
-    PetscErrorCode mult_RHF(Mat A, Vec x, Vec Ax)
+    void mult_RHF(const cphf_context_RHF* ctx,
+                  const Eigen::VectorXd& x,
+                  Eigen::VectorXd& Ax)
     {
         // Logger::Section section(Log::instance(), "mult_RHF (cphf)");
-        cphf_context_RHF* ctx;
-        MatShellGetContext(A, (void**)&ctx);
         const Eigen::VectorXd& eps = ctx->eps;
         const Eigen::MatrixXd& C = ctx->C;
         const std::size_t n = C.cols();
@@ -309,7 +257,7 @@ namespace {
         const std::size_t n_virt = n - n_occ;
         niedoida::core::FockMatrixGenerator& fmg = *ctx->fmg;
         Eigen::MatrixXd X = Eigen::MatrixXd::Zero(n_occ, n_virt);
-        petsc_vec_to_arma_mat(x, X);
+        vec_to_mat(x, X);
         Eigen::MatrixXd AX = Eigen::MatrixXd::Zero(n_occ, n_virt);
         for (std::size_t a = 0; a < n_occ; ++a)
             for (std::size_t r = n_occ; r < n; r++)
@@ -323,8 +271,25 @@ namespace {
             fmg.exchange_matrix_deriv_C(niedoida::core::SPIN_ALPHA);
         AX += C.middleCols(0, (n_occ - 1) + 1).transpose() * (2 * matJ + 2 * matK) *
               C.middleCols(n_occ, (n - 1) - n_occ + 1);
-        arma_mat_to_petsc_vec(AX, Ax);
-        return 0;
+        Ax = mat_to_vec(AX);
+    }
+
+    void log_solver_result(const niedoida::misc::GMRESResult& result)
+    {
+        namespace io = niedoida::io;
+        io::Log::instance().write(io::Logger::TERSE,
+                                  "solver - convergence",
+                                  niedoida::misc::to_string(result.status));
+        io::Log::instance().write(io::Logger::TERSE,
+                                  "solver - iterations number",
+                                  int(result.iterations));
+        io::Log::instance().write(io::Logger::TERSE,
+                                  "solver - relative residual",
+                                  result.error);
+        if (!result.converged())
+            throw niedoida::cphf::CPHF_linearResponse_solver_exception(
+                niedoida::misc::to_string(result.status),
+                result.iterations);
     }
 
 } // Koniec anonimowej przestrzeni nazw
@@ -376,25 +341,6 @@ namespace niedoida {
                                     new core::NoSymmetryPetiteList())))))))
 
         {
-            // Tworzymy macierz glowna ukladu rownan CPHF:
-            MatCreateShell(PETSC_COMM_SELF,
-                           Nocc_alpha * Nvirt_alpha + Nocc_beta * Nvirt_beta,
-                           Nocc_alpha * Nvirt_alpha + Nocc_beta * Nvirt_beta,
-                           Nocc_alpha * Nvirt_alpha + Nocc_beta * Nvirt_beta,
-                           Nocc_alpha * Nvirt_alpha + Nocc_beta * Nvirt_beta,
-                           ctx_ptr,
-                           &A);
-            MatShellSetOperation(A, MATOP_MULT, (void (*)(void))mult_UHF);
-            // Tworzymy rozwiazywacz ukladu rownan CPHF:
-            KSPCreate(PETSC_COMM_SELF, &ksp);
-            KSPSetOperators(ksp, A, A);
-            KSPSetType(ksp, KSPGMRES);
-            // Ustawiamy lewostronny preconditioning (PC):
-            PC pc;
-            KSPGetPC(ksp, &pc);
-            PCSetType(pc, PCSHELL);
-            PCShellSetContext(pc, ctx_ptr);
-            PCShellSetApply(pc, pcApply_UHF);
         }
 
         CPHF_linearResponse_UHF::~CPHF_linearResponse_UHF()
@@ -408,18 +354,8 @@ namespace niedoida {
         {
             io::Log::Section log_section(
                 "cphf linearResponse(unrestricted) solver");
-            Vec b;
-            VecCreateSeq(PETSC_COMM_SELF,
-                         Nocc_alpha * Nvirt_alpha + Nocc_beta * Nvirt_beta,
-                         &b);
-            arma_two_mat_to_petsc_vec(
-                -DDE_over_DxDkappa_alpha, -DDE_over_DxDkappa_beta, b);
-            VecAssemblyBegin(b);
-            VecAssemblyEnd(b);
-            Vec x;
-            VecCreateSeq(PETSC_COMM_SELF,
-                         Nocc_alpha * Nvirt_alpha + Nocc_beta * Nvirt_beta,
-                         &x);
+            const Eigen::VectorXd b = two_mat_to_vec(-DDE_over_DxDkappa_alpha,
+                                                     -DDE_over_DxDkappa_beta);
             // Initial guess:
             Eigen::MatrixXd X_alpha = Eigen::MatrixXd::Zero(Nocc_alpha, Nvirt_alpha);
             Eigen::MatrixXd X_beta = Eigen::MatrixXd::Zero(Nocc_beta, Nvirt_beta);
@@ -435,28 +371,23 @@ namespace niedoida {
                         -1.0 / 2.0 /
                         (vecFreeEorb_beta(r) - vecFreeEorb_beta(a)) *
                         DDE_over_DxDkappa_beta(a, r - Nocc_beta);
-            arma_two_mat_to_petsc_vec(X_alpha, X_beta, x);
-            KSPSetInitialGuessNonzero(ksp, PETSC_TRUE);
+            Eigen::VectorXd x = two_mat_to_vec(X_alpha, X_beta);
             // Rozwiazanie rownan CPHF
-            // io::Log::instance().write("solver - started");
-            KSPSolve(ksp, b, x);
-            // Zczytanie wynikow ukladu rownan:
-            KSPConvergedReason reason;
-            KSPGetConvergedReason(ksp, &reason);
-            io::Log::instance().write(
-                io::Logger::TERSE, "solver - convergence", int(reason));
-            PetscInt its;
-            KSPGetIterationNumber(ksp, &its);
-            io::Log::instance().write(
-                io::Logger::TERSE, "solver - iterations number", int(its));
-            if (int(reason) < 0)
-                throw CPHF_linearResponse_solver_exception(int(reason),
-                                                           int(its));
-            Vec u;
-            KSPGetSolution(ksp, &u);
+            const cphf_context_UHF* ctx =
+                static_cast<const cphf_context_UHF*>(ctx_ptr);
+            const misc::GMRESResult result = misc::gmres(
+                [ctx](const Eigen::VectorXd& v, Eigen::VectorXd& Av) {
+                    mult_UHF(ctx, v, Av);
+                },
+                [ctx](const Eigen::VectorXd& v, Eigen::VectorXd& PCv) {
+                    pcApply_UHF(ctx, v, PCv);
+                },
+                b,
+                x);
+            log_solver_result(result);
             Dkappa_over_Dx[0].resize(Nocc_alpha, Nvirt_alpha);
             Dkappa_over_Dx[1].resize(Nocc_beta, Nvirt_beta);
-            petsc_vec_to_arma_two_mat(u, Dkappa_over_Dx[0], Dkappa_over_Dx[1]);
+            vec_to_two_mat(x, Dkappa_over_Dx[0], Dkappa_over_Dx[1]);
         }
 
         Eigen::MatrixXd CPHF_linearResponse_UHF::get_solution(core::Spin spin) const
@@ -501,25 +432,6 @@ namespace niedoida {
                                 std::unique_ptr<core::ShellQuartetPetiteList>(
                                     new core::NoSymmetryPetiteList())))))))
         {
-            // Tworzymy macierz glowna ukladu rownan CPHF:
-            MatCreateShell(PETSC_COMM_SELF,
-                           Nocc * Nvirt,
-                           Nocc * Nvirt,
-                           Nocc * Nvirt,
-                           Nocc * Nvirt,
-                           ctx_ptr,
-                           &A);
-            MatShellSetOperation(A, MATOP_MULT, (void (*)(void))mult_RHF);
-            // Tworzymy rozwiazywacz ukladu rownan CPHF:
-            KSPCreate(PETSC_COMM_SELF, &ksp);
-            KSPSetOperators(ksp, A, A);
-            KSPSetType(ksp, KSPGMRES); // lub: KSPSetType(ksp, KSPCG);
-            // Ustawiamy lewostronny preconditioning (PC):
-            PC pc;
-            KSPGetPC(ksp, &pc);
-            PCSetType(pc, PCSHELL);
-            PCShellSetContext(pc, ctx_ptr);
-            PCShellSetApply(pc, pcApply_RHF);
         }
 
         CPHF_linearResponse_RHF::CPHF_linearResponse_RHF(
@@ -544,25 +456,6 @@ namespace niedoida {
                                      Nocc,
                                      fm_gen_factory->make(system)))
         {
-            // Tworzymy macierz glowna ukladu rownan CPHF:
-            MatCreateShell(PETSC_COMM_SELF,
-                           Nocc * Nvirt,
-                           Nocc * Nvirt,
-                           Nocc * Nvirt,
-                           Nocc * Nvirt,
-                           ctx_ptr,
-                           &A);
-            MatShellSetOperation(A, MATOP_MULT, (void (*)(void))mult_RHF);
-            // Tworzymy rozwiazywacz ukladu rownan CPHF:
-            KSPCreate(PETSC_COMM_SELF, &ksp);
-            KSPSetOperators(ksp, A, A);
-            KSPSetType(ksp, KSPGMRES); // lub: KSPSetType(ksp, KSPCG);
-            // Ustawiamy lewostronny preconditioning (PC):
-            PC pc;
-            KSPGetPC(ksp, &pc);
-            PCSetType(pc, PCSHELL);
-            PCShellSetContext(pc, ctx_ptr);
-            PCShellSetApply(pc, pcApply_RHF);
         }
 
         CPHF_linearResponse_RHF::~CPHF_linearResponse_RHF()
@@ -576,13 +469,7 @@ namespace niedoida {
         {
             io::Log::Section log_section(
                 "cphf linearResponse(restricted) solver");
-            Vec b;
-            VecCreateSeq(PETSC_COMM_SELF, Nocc * Nvirt, &b);
-            arma_mat_to_petsc_vec(-DDE_over_DxDkappa_alpha, b);
-            VecAssemblyBegin(b);
-            VecAssemblyEnd(b);
-            Vec x;
-            VecCreateSeq(PETSC_COMM_SELF, Nocc * Nvirt, &x);
+            const Eigen::VectorXd b = mat_to_vec(-DDE_over_DxDkappa_alpha);
             // Initial guess:
             Eigen::MatrixXd X = Eigen::MatrixXd::Zero(Nocc, Nvirt);
             for (std::size_t a = 0; a < Nocc; ++a)
@@ -590,27 +477,22 @@ namespace niedoida {
                     X(a, r - Nocc) = -1.0 / 2.0 /
                                      (vecFreeEorb(r) - vecFreeEorb(a)) *
                                      DDE_over_DxDkappa_alpha(a, r - Nocc);
-            arma_mat_to_petsc_vec(X, x);
-            KSPSetInitialGuessNonzero(ksp, PETSC_TRUE);
+            Eigen::VectorXd x = mat_to_vec(X);
             // Rozwiazanie rownan CPHF
-            // io::Log::instance().write("solver - started");
-            KSPSolve(ksp, b, x);
-            // Zczytanie wynikow ukladu rownan:
-            KSPConvergedReason reason;
-            KSPGetConvergedReason(ksp, &reason);
-            io::Log::instance().write(
-                io::Logger::TERSE, "solver - convergence", int(reason));
-            PetscInt its;
-            KSPGetIterationNumber(ksp, &its);
-            io::Log::instance().write(
-                io::Logger::TERSE, "solver - iterations number", int(its));
-            if (int(reason) < 0)
-                throw CPHF_linearResponse_solver_exception(int(reason),
-                                                           int(its));
-            Vec u;
-            KSPGetSolution(ksp, &u);
+            const cphf_context_RHF* ctx =
+                static_cast<const cphf_context_RHF*>(ctx_ptr);
+            const misc::GMRESResult result = misc::gmres(
+                [ctx](const Eigen::VectorXd& v, Eigen::VectorXd& Av) {
+                    mult_RHF(ctx, v, Av);
+                },
+                [ctx](const Eigen::VectorXd& v, Eigen::VectorXd& PCv) {
+                    pcApply_RHF(ctx, v, PCv);
+                },
+                b,
+                x);
+            log_solver_result(result);
             Dkappa_over_Dx.resize(Nocc, Nvirt);
-            petsc_vec_to_arma_mat(u, Dkappa_over_Dx);
+            vec_to_mat(x, Dkappa_over_Dx);
         }
 
         Eigen::MatrixXd CPHF_linearResponse_RHF::get_solution(core::Spin spin) const

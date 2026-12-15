@@ -6,6 +6,7 @@ set (HDRS
 	include/misc_kit/linear_algebra.hpp
 	include/misc_kit/blackbox.hpp
 	include/misc_kit/dispatcher.hpp
+	include/misc_kit/gmres.hpp
 	include/misc_kit/misc_utils.hpp
 	include/misc_kit/phys_consts.hpp
 	include/misc_kit/quadratures.hpp
@@ -19,6 +20,7 @@ set (SRCS
 	src/boys.cpp
 	src/gauss_chebyshev_0_quadrature.cpp
 	src/gauss_legendre_quadrature.cpp
+	src/gmres.cpp
 	src/lambert_w.cpp
 	src/simple_quadrature.cpp
 	src/static_dispatcher.cpp

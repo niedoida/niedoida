@@ -13,7 +13,6 @@
 #include "gto_kit/os1_integral_engine_factory.hpp"
 #include <string>
 #include <sstream>
-#include <petsctao.h>
 
  using namespace boost::unit_test; 
  using namespace niedoida;

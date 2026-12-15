@@ -2,8 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <boost/mpi/environment.hpp>
 #include <boost/test/included/unit_test.hpp>
-#include <petsctao.h>
 #define BOOST_TEST_IGNORE_NON_ZERO_CHILD_CODE
 
 using namespace boost::unit_test;
@@ -16,7 +16,8 @@ test_suite *
 
 init_unit_test_suite( int argc, char * argv[] ) {
 
-    PetscInitialize( &argc, &argv, 0, 0 );
+    // the integral and Fock-matrix code uses Boost.MPI
+    static boost::mpi::environment env( argc, argv );
     test_suite* ts_HF_dFock_core = test_HF_dFock_core();
     framework::master_test_suite().add( ts_HF_dFock_core );
 

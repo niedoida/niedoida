@@ -47,7 +47,6 @@ target_link_libraries (core_kit_test
     posthf_kit
     ${Boost_LIBRARIES}
     ${BOOST_TEST_LIBRARIES}
-    ${PETSC_LIBRARY}
     ${MPI_LIBRARIES}
     ${LA_LIBRARIES}
     ${YAML_CPP_LIBRARY}

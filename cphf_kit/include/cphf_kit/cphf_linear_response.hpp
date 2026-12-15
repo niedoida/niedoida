@@ -8,8 +8,11 @@
 #include<memory>
 #include<vector>
 
+#include <cstddef>
+#include <stdexcept>
+#include <string>
+
 #include <Eigen/Core>
-#include<petsc.h>
 
 #include<core_kit/system.hpp>
 #include<core_kit/integral_engine.hpp>
@@ -78,8 +81,6 @@ namespace niedoida {
       const std::shared_ptr<const core::System> system;
       Eigen::MatrixXd Dkappa_over_Dx[2];
       void * ctx_ptr;
-      Mat A;
-      KSP ksp;
     public:
       CPHF_linearResponse_UHF(std::shared_ptr<const core::System> system,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory, 
@@ -111,8 +112,6 @@ namespace niedoida {
       const std::shared_ptr<const core::System> system;
       Eigen::MatrixXd Dkappa_over_Dx;
       void * ctx_ptr;
-      Mat A;
-      KSP ksp;
     public:
       CPHF_linearResponse_RHF(std::shared_ptr<const core::System> system,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory, 
@@ -136,22 +135,13 @@ namespace niedoida {
 
     /* Wyjatek jaki moze byc rzucony gdy nie uda sie rozwiazac rownan CPHFu:
      */
-    class CPHF_linearResponse_solver_exception : public std::exception {
-    private:
-      int petsc_converged_reason;
-      int petsc_iterations_number;
-    public:  
-      CPHF_linearResponse_solver_exception(int petsc_converged_reason, int petsc_iterations_number) noexcept:
-      petsc_converged_reason(petsc_converged_reason),
-        petsc_iterations_number(petsc_iterations_number){
-      }
-      virtual const char* what() const noexcept {
-        std::ostringstream message_stream;
-        message_stream << "CPHF equations solver NOT converged! ";
-        message_stream << "PETSC KSPConvergedReason = " << petsc_converged_reason << ". ";
-        message_stream << "PETSC iterations_number = " << petsc_iterations_number << ".";
-        message_stream << std::endl;
-        return message_stream.str().c_str();
+    class CPHF_linearResponse_solver_exception : public std::runtime_error {
+    public:
+      CPHF_linearResponse_solver_exception(const std::string& status,
+                                           std::size_t iterations) :
+        std::runtime_error("CPHF equations solver NOT converged! Status: " +
+                           status + ". Iterations: " +
+                           std::to_string(iterations) + ".") {
       }
     };
 

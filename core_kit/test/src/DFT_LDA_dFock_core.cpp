@@ -11,7 +11,6 @@
 #include "gto_kit/os1_integral_engine_factory.hpp"
 #include <string>
 #include <sstream>
-#include <petsctao.h>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;

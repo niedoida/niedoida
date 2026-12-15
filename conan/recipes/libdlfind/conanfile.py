@@ -34,8 +34,14 @@ class LibdlfindConan(ConanFile):
     topics = ("geometry-optimization", "computational-chemistry")
     package_type = "shared-library"
     settings = "os", "arch", "compiler", "build_type"
+    # The same OpenBLAS version and options as niedoida's conanfile.py, so
+    # that `conan create` builds against the OpenBLAS binary niedoida uses
+    # (and niedoida can use the libdlfind binary it makes) instead of
+    # building a second, differently configured OpenBLAS
     default_options = {
         "openblas/*:build_lapack": True,
+        "openblas/*:use_thread": False,
+        "openblas/*:dynamic_arch": True,
     }
 
     # commit of each release tag, checked after the clone
@@ -47,7 +53,7 @@ class LibdlfindConan(ConanFile):
         cmake_layout(self, src_folder="src")
 
     def requirements(self):
-        self.requires("openblas/[>=0.3.20 <1]")
+        self.requires("openblas/0.3.30")
 
     def package_id(self):
         # Fortran: the C++ standard and library do not matter

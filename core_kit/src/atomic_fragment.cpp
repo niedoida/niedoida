@@ -8,6 +8,9 @@
 #include "symmetry_kit/symmetry_kit.hpp"
 #include "misc_kit/linear_algebra.hpp"
 
+#include <stdexcept>
+#include <string>
+
 namespace la = niedoida::la;
 
 namespace niedoida {
@@ -166,10 +169,19 @@ namespace niedoida {
                                     1e-8,
                                     1e-6);
 
-            // run it
-            do
+            // run it; bounded, as a calculation that cannot converge (or
+            // has produced NaN, which -ffast-math cannot detect) would
+            // otherwise loop forever
+            const unsigned max_no_iterations = 500;
+            unsigned no_iterations = 0;
+            do {
+                if (no_iterations++ == max_no_iterations)
+                    throw std::runtime_error(
+                        "SCF of the atomic fragment " + isotope.element->symbol +
+                        " for the promolecule did not converge in " +
+                        std::to_string(max_no_iterations) + " iterations");
                 scf.next_iteration();
-            while (!scf.is_converged());
+            } while (!scf.is_converged());
 
             // remember fragment orbitals and average density matrix
             C = scf.mo_coefficients(SPIN_ALPHA);

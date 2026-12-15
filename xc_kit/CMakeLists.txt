@@ -62,7 +62,15 @@ if (NIEDOIDA_USE_LIBXC)
 endif ()
 
 if (${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL "Clang" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL "AppleClang")
-    target_compile_options(xc_kit PRIVATE -Wno-unused-variable)
+    # The whole code base is built with -ffast-math, but the functionals
+    # need IEEE semantics: their spin interpolation keeps terms like
+    # (1 - zeta)^(-1/3) finite at full polarization only with a tiny offset
+    # (XC'Tiny in xc.ys), and with -ffast-math zeta, computed through a
+    # reciprocal, can round to slightly above 1, so the base goes negative.
+    # That gave NaN wherever rho_a or rho_b is 0, e.g. in the hydrogen atoms
+    # of the promolecule guess: in the first derivatives of PBE and PW91
+    # correlation and the second derivatives of VWN and PW92.
+    target_compile_options(xc_kit PRIVATE -Wno-unused-variable -fno-fast-math)
 endif ()
 
 enable_testing ()

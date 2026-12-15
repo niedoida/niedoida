@@ -1,0 +1,30 @@
+// Derivatives of the inverse trigonometric and hyperbolic functions that
+// yacas (up to 1.9) lacks: Deriv returns them unevaluated, and code generated
+// from such derivatives silently loses those terms.  The same rules are
+// proposed for yacas itself; drop this file once the yacas used here has
+// them.
+//
+// The rules follow the definitions yacas uses: ArcSinh(x) =
+// Ln(x + Sqrt(x^2 + 1)), ArcCosh(x) = Ln(x + Sqrt(x^2 - 1)), ArcTanh(x) =
+// Ln((1 + x)/(1 - x))/2, and ArcSec(x) = ArcCos(1/x), ArcCsc(x) =
+// ArcSin(1/x), ArcCot(x) = ArcTan(1/x), ArcSech(x) = ArcCosh(1/x),
+// ArcCsch(x) = ArcSinh(1/x), ArcCoth(x) = ArcTanh(1/x).
+
+// load yacas's own rules first: Deriv is defined lazily, and rules added
+// before that would hide them
+Use("deriv.rep/code.ys");
+
+UnProtect(Deriv);
+
+2 # (Deriv(_var)ArcSec(_x)) <-- (Deriv(var) x)/(x^2*Sqrt(1 - 1/x^2));
+2 # (Deriv(_var)ArcCsc(_x)) <-- -(Deriv(var) x)/(x^2*Sqrt(1 - 1/x^2));
+2 # (Deriv(_var)ArcCot(_x)) <-- -(Deriv(var) x)/(1 + x^2);
+
+2 # (Deriv(_var)ArcSinh(_x)) <-- (Deriv(var) x)/Sqrt(x^2 + 1);
+2 # (Deriv(_var)ArcCosh(_x)) <-- (Deriv(var) x)/Sqrt(x^2 - 1);
+2 # (Deriv(_var)ArcTanh(_x)) <-- (Deriv(var) x)/(1 - x^2);
+2 # (Deriv(_var)ArcSech(_x)) <-- -(Deriv(var) x)/(x^2*Sqrt(1/x^2 - 1));
+2 # (Deriv(_var)ArcCsch(_x)) <-- -(Deriv(var) x)/(x^2*Sqrt(1/x^2 + 1));
+2 # (Deriv(_var)ArcCoth(_x)) <-- (Deriv(var) x)/(1 - x^2);
+
+Protect(Deriv);

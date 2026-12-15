@@ -14,11 +14,11 @@ class NiedoidaSmokeCaseMethodsTdab3lyp(NiedoidaTestCase):
     def test_excitation_energies(self):
         [self.assertAlmostEqual(x[0], x[1], 0)
          for x in zip(self.data.etenergies,
-                      [43326.0,
-                       47090.6,
-                       50298.3,
-                       57844.7,
-                       59863.4])]
+                      [43311.1,
+                       47092.9,
+                       50276.1,
+                       57831.8,
+                       59841.0])]
 
 
 if __name__ == '__main__':

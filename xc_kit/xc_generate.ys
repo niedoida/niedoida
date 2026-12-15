@@ -1,4 +1,5 @@
 Use("cpp_form.ys");
+Use("deriv.ys");
 
 Function("SubstituteTaggedSubexpressions", {sl, e})
 [

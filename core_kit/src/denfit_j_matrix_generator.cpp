@@ -594,7 +594,7 @@ namespace niedoida {
             const Eigen::MatrixXd& P_beta = P[SPIN_BETA];
 
             double* c_alpha = m_c[SPIN_ALPHA].data();
-            double* c_beta = m_c[SPIN_ALPHA].data();
+            double* c_beta = m_c[SPIN_BETA].data();
 
             const unsigned s1 = request.shells[0];
             const unsigned s2 = request.shells[1];
@@ -741,6 +741,15 @@ namespace niedoida {
                         m_d_batch.end = task_info->second;
                         m_d_batch.sa = saic.get(task_info->first);
                     }
+
+                    for (d_WorkHorse& w : d_workhorses) {
+                        niedoida::misc::ThreadPool::Task t(
+                            std::bind(&d_WorkHorse::run, &w));
+                        niedoida::misc::GlobalThreadPool::instance().schedule(
+                            t);
+                    }
+
+                    niedoida::misc::GlobalThreadPool::instance().wait();
 
                     {
                         std::unique_lock<std::mutex> queue_lock(

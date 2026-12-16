@@ -1,0 +1,24 @@
+# Density-fitted UHF: the Coulomb matrix is fitted in the auxiliary basis
+# (aux_basis_set), exchange is exact.
+# PySCF 2.15 with the same basis set files, density_fit(only_dfj=True):
+# Energy = -38.9076446385 hartrees
+
+title: methylene triplet DF-UHF
+
+run_type: single_point
+basis_set: cc-pvdz
+aux_basis_set: cc-pvdz-ri
+multiplicity: 3
+theory: hf
+
+scf:
+  method: uhf
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+- C     0.000000     0.000000    -0.020583
+- H    -0.828840     0.707900     0.010292
+- H     0.828840     0.707900     0.010292

@@ -75,7 +75,7 @@ namespace niedoida {
         void StandardKMatrixGenerator::set_density_matrix(
             const Eigen::MatrixXd& P_alpha, const Eigen::MatrixXd& P_beta, bool incremental)
         {
-            niedoida::io::Log::Section section("forming J");
+            niedoida::io::Log::Section section("forming K");
 
             assert(m_P[SPIN_ALPHA].rows() == m_system->basis_set.real_size());
             assert(m_P[SPIN_ALPHA].cols() == m_system->basis_set.real_size());
@@ -173,6 +173,8 @@ namespace niedoida {
                         niedoida::misc::GlobalThreadPool::instance().schedule(
                             t);
                     }
+
+                    niedoida::misc::GlobalThreadPool::instance().wait();
 
                     {
                         std::unique_lock<std::mutex> queue_lock(m_batch.mutex);

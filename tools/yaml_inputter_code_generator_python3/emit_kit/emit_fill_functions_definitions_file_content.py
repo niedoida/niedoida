@@ -35,10 +35,10 @@ def emit_fill_functions_definitions_file_content(s : 'file',
     emit_overriding_warning.emit_overriding_warning(s);
     heager_guard_macro = "INPUT_DATA_FILL_FUNCTIONS_HPP";
     with emitting_preprocessor_if_guard.PreprocessorIfGuard(s, heager_guard_macro):
-        print("#include<set> // set used in check-stray-fields block", file=s)
-        print("#include<yaml_inputter/templated_filler.hpp>", file=s)
+        print("#include <set> // set used in check-stray-fields block", file=s)
+        print("#include <yaml_inputter/templated_filler.hpp>", file=s)
         for header in headers_to_include:
-            print("#include" + header + " // user request header", file=s)
+            print("#include " + header + " // user request header", file=s)
         print("", file=s)
         writer = writer_kit.writer.StreamWriter(s)
         _emit_fill_functions_definitions_file_content(writer, classes_namespace, classes)

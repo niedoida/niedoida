@@ -80,7 +80,7 @@ if __name__ == "__main__":
     try:
         stream = open(class_specification_file_path, 'r')
         try:
-            input_data_specification_node = yaml.load(stream)
+            input_data_specification_node = yaml.safe_load(stream)
         except yaml.YAMLError as e:
             print("[GLOBAL ERROR] when loading the class-specification-file.", file=sys.stderr)
             print(str(e), file=sys.stderr)

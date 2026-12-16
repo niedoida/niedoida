@@ -37,7 +37,7 @@ def emit_classes_definitions_file_content(s : 'file',
     heager_guard_macro = "INPUT_DATA_HPP"
     with emitting_preprocessor_if_guard.PreprocessorIfGuard(s, heager_guard_macro):
         for header in headers_to_include:
-            print("#include" + header + " // user request header", file=s)
+            print("#include " + header + " // user request header", file=s)
         print("", file=s)
         writer = writer_kit.writer.StreamWriter(s)
         _emit_classes_definitions_file_content(writer, classes_namespace, classes)

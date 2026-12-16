@@ -54,11 +54,11 @@
         - { cpp-type: double, cpp-name: energy_threshold, cpp-init: =1e-6, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: density_threshold, cpp-init: =1e-6, fill-strategy: optional-scalar}
         - { cpp-type: ConvergenceAccelerator, cpp-name: convergence_accelerator, cpp-init: =DIIS_CONVERGENCE_ACCELERATOR, fill-strategy: optional-scalar}
-        - { cpp-type: 'boost::optional<double>', cpp-name: shift_1, fill-strategy: optional-scalar}
-        - { cpp-type: 'boost::optional<double>', cpp-name: shift_2, fill-strategy: optional-scalar}
+        - { cpp-type: 'std::optional<double>', cpp-name: shift_1, fill-strategy: optional-scalar}
+        - { cpp-type: 'std::optional<double>', cpp-name: shift_2, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: threshold_linear_independence, cpp-init: =0, fill-strategy: optional-scalar}
         - { cpp-type: Occupations, cpp-name: occupations, cpp-init: =OCCUPATIONS_AUFBAU, fill-strategy: optional-scalar}
-        - { cpp-type: 'boost::optional<double>', cpp-name: degeneracy_threshold, fill-strategy: optional-scalar}
+        - { cpp-type: 'std::optional<double>', cpp-name: degeneracy_threshold, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: smear, cpp-init: = 0.001, fill-strategy: optional-scalar}
         - { cpp-type: SymmetryLevel, cpp-name: symmetry_level, cpp-init: =SYMMETRY_LEVEL_NONE, fill-strategy: optional-scalar, input-key: symmetry}
     - name: CDFTParams

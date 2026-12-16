@@ -7,7 +7,6 @@
 #include "core_kit/os1_integral_gradient_engine.hpp"
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
 #include "cphf_kit/cphf_linear_response.hpp"
-#include <boost/numeric/ublas/matrix_proxy.hpp>
 
 namespace niedoida {
     namespace td {

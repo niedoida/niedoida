@@ -15,8 +15,6 @@
 #include <string>
 #include <vector>
 
-#include <boost/numeric/ublas/matrix_proxy.hpp>
-
 #include "core_kit/basis_set_info.hpp"
 #include "core_kit/shell_quartet.hpp"
 #include "core_kit/significant_shell_pairs_generator.hpp"

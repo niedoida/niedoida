@@ -8,8 +8,6 @@
 #include <cmath>
 #include <cstring>
 
-#include <boost/numeric/ublas/matrix_proxy.hpp>
-
 #include "misc_kit/special_functions.hpp"
 #include <iostream>
 

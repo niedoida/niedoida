@@ -9,8 +9,6 @@
 
 #include "core_kit/basis_set.hpp"
 
-#include <boost/numeric/ublas/vector.hpp>
-
 namespace niedoida {
     namespace property {
         /**

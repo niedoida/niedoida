@@ -18,8 +18,6 @@
 #include <utility>
 #include <vector>
 
-#include <boost/numeric/ublas/io.hpp>
-
 #include "misc_kit/special_functions.hpp"
 
 #include "core_kit/basis_set_info.hpp"

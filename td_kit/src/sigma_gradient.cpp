@@ -7,7 +7,6 @@
 #include "cphf_kit/cphf_hessian.hpp"
 #include "cphf_kit/cphf_linear_response.hpp"
 #include "td_kit/cis_gradient.hpp"
-#include <boost/numeric/ublas/matrix_proxy.hpp>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;

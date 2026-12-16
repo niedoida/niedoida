@@ -358,12 +358,12 @@ namespace niedoida {
 	      *b_cur = (*(b_cur + 21) - *(b_cur + 26)) / sqrt12 * sqrt105;
 	      *(b_cur + 1) = (3 * *(b_cur + 24) - *(b_cur + 31)) / sqrt24 * sqrt105;
 	      *(b_cur + 2) = (6 * *(b_cur + 28) - *(b_cur + 26) - *(b_cur + 21)) / sqrt84 * sqrt105;
-	      *(b_cur + 3) = (4 * *(b_cur + 33) - 3 * *(b_cur + 24) - *(b_cur + 31)) / sqrt168 * sqrt105;
+	      *(b_cur + 3) = (4 * *(b_cur + 33) - 3 * *(b_cur + 24) - 3 * *(b_cur + 31)) / sqrt168 * sqrt105;
 	      *(b_cur + 4) = (8 * *(b_cur + 34) + 6 * *(b_cur + 23) - 24 * (*(b_cur + 25) + *(b_cur + 32)) + 
 			      3 * (*(b_cur + 20) + *(b_cur + 30))) / sqrt6720 * sqrt105;
 	      *(b_cur + 5) = (4 * *(b_cur + 29) - 3 * *(b_cur + 27) - 3 * *(b_cur + 22)) / sqrt168 * sqrt105;
 	      *(b_cur + 6) = (6 * (*(b_cur + 25) - *(b_cur + 32)) - *(b_cur + 20) + *(b_cur + 30)) / sqrt336 * sqrt105;
-	      *(b_cur + 7) = (*(b_cur + 22) - *(b_cur + 27)) / sqrt24 * sqrt105;
+	      *(b_cur + 7) = (*(b_cur + 22) - 3 * *(b_cur + 27)) / sqrt24 * sqrt105;
 	      *(b_cur + 8) = (*(b_cur + 20) + *(b_cur + 30) - 6 * *(b_cur + 23)) / sqrt192 * sqrt105;
 	    }
 	  }
@@ -376,9 +376,9 @@ namespace niedoida {
 	      *(b_cur + 2) = (24 * *(b_cur + 43) - 3 * *(b_cur + 36) - 2 * *(b_cur + 41) +
 				  *(b_cur + 50) - 8 * *(b_cur + 52)) / sqrt3456 * sqrt945;
 	      *(b_cur + 3) = (2 * *(b_cur + 48) - *(b_cur + 39) - *(b_cur + 46)) / 6 * sqrt945;
-	      *(b_cur + 4) = (12 * *(b_cur + 43) + 8 * *(b_cur + 54) - *(b_cur + 36) + 12 * *(b_cur + 52) - 
+	      *(b_cur + 4) = (12 * *(b_cur + 43) - 8 * *(b_cur + 54) - *(b_cur + 36) + 12 * *(b_cur + 52) - 
 				  2 * *(b_cur + 41) - *(b_cur + 50)) / sqrt4032 * sqrt945;
-	      *(b_cur + 5) = (8 * *(b_cur + 55) + 15 * (*(b_cur + 37) + *(b_cur + 51)) -
+	      *(b_cur + 5) = (8 * *(b_cur + 55) + 15 * (*(b_cur + 37) + *(b_cur + 51)) + 30 * *(b_cur + 42) -
 				  40 * (*(b_cur + 44) + *(b_cur + 53))) / sqrt60480 * sqrt945;
 	      *(b_cur + 6) =  (*(b_cur + 35) + 2 * *(b_cur + 38) - 12 * *(b_cur + 40) + *(b_cur + 45) + 
 				  8 * *(b_cur + 49) - 12 * *(b_cur + 47))/ sqrt4032 * sqrt945;
@@ -513,12 +513,12 @@ namespace niedoida {
 	      *b_cur = (*(b_cur + 21 * s) - *(b_cur + 26 * s)) / sqrt12 * sqrt105;
 	      *(b_cur + 1 * s) = (3 * *(b_cur + 24 * s) - *(b_cur + 31 * s)) / sqrt24 * sqrt105;
 	      *(b_cur + 2 * s) = (6 * *(b_cur + 28 * s) - *(b_cur + 26 * s) - *(b_cur + 21 * s)) / sqrt84 * sqrt105;
-	      *(b_cur + 3 * s) = (4 * *(b_cur + 33 * s) - 3 * *(b_cur + 24 * s) - *(b_cur + 31 * s)) / sqrt168 * sqrt105;
+	      *(b_cur + 3 * s) = (4 * *(b_cur + 33 * s) - 3 * *(b_cur + 24 * s) - 3 * *(b_cur + 31 * s)) / sqrt168 * sqrt105;
 	      *(b_cur + 4 * s) = (8 * *(b_cur + 34 * s) + 6 * *(b_cur + 23 * s) - 24 * (*(b_cur + 25 * s) + *(b_cur + 32 * s)) + 
 				  3 * (*(b_cur + 20 * s) + *(b_cur + 30 * s))) / sqrt6720 * sqrt105;
 	      *(b_cur + 5 * s) = (4 * *(b_cur + 29 * s) - 3 * *(b_cur + 27 * s) - 3 * *(b_cur + 22 * s)) / sqrt168 * sqrt105;
 	      *(b_cur + 6 * s) = (6 * (*(b_cur + 25 * s) - *(b_cur + 32 * s)) - *(b_cur + 20 * s) + *(b_cur + 30 * s)) / sqrt336 * sqrt105;
-	      *(b_cur + 7 * s) = (*(b_cur + 22 * s) - *(b_cur + 27 * s)) / sqrt24 * sqrt105;
+	      *(b_cur + 7 * s) = (*(b_cur + 22 * s) - 3 * *(b_cur + 27 * s)) / sqrt24 * sqrt105;
 	      *(b_cur + 8 * s) = (*(b_cur + 20 * s) + *(b_cur + 30 * s) - 6 * *(b_cur + 23 * s)) / sqrt192 * sqrt105;            
 	    }
 	  } 
@@ -531,9 +531,9 @@ namespace niedoida {
 	      *(b_cur + 2 * s) = (24 * *(b_cur + 43 * s) - 3 * *(b_cur + 36 * s) - 2 * *(b_cur + 41 * s) +
 				  *(b_cur + 50 * s) - 8 * *(b_cur + 52 * s)) / sqrt3456 * sqrt945;
 	      *(b_cur + 3 * s) = (2 * *(b_cur + 48 * s) - *(b_cur + 39 * s) - *(b_cur + 46 * s)) / 6 * sqrt945;
-	      *(b_cur + 4 * s) = (12 * *(b_cur + 43 * s) + 8 * *(b_cur + 54 * s) - *(b_cur + 36 * s) + 12 * *(b_cur + 52 * s) - 
+	      *(b_cur + 4 * s) = (12 * *(b_cur + 43 * s) - 8 * *(b_cur + 54 * s) - *(b_cur + 36 * s) + 12 * *(b_cur + 52 * s) - 
 				  2 * *(b_cur + 41 * s) - *(b_cur + 50 * s)) / sqrt4032 * sqrt945;
-	      *(b_cur + 5 * s) = (8 * *(b_cur + 55 * s) + 15 * (*(b_cur + 37 * s) + *(b_cur + 51 * s)) -
+	      *(b_cur + 5 * s) = (8 * *(b_cur + 55 * s) + 15 * (*(b_cur + 37 * s) + *(b_cur + 51 * s)) + 30 * *(b_cur + 42 * s) -
 				  40 * (*(b_cur + 44 * s) + *(b_cur + 53 * s))) / sqrt60480 * sqrt945;
 	      *(b_cur + 6 * s) =  (*(b_cur + 35 * s) + 2 * *(b_cur + 38 * s) - 12 * *(b_cur + 40 * s) + *(b_cur + 45 * s) + 
 				  8 * *(b_cur + 49 * s) - 12 * *(b_cur + 47 * s))/ sqrt4032 * sqrt945;

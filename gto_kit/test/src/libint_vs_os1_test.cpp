@@ -4,13 +4,11 @@
 
 // Checks that the libint engines reproduce the built-in OS1 engines:
 // same values, same function ordering, same normalization.  Covers SP
-// shells (Pople), d and f functions (def2-TZVP), general contractions
-// (MOLCAS cc-pVDZ), external point charges and density fitting integrals.
-//
-// g functions are checked against the exact overlap of solid harmonics
-// only: the OS1 engine's cartesian-to-spherical transformation for l = 4
-// is wrong for m = -1 and m = 3 (see gto_kit/src/cartesian_to_spherical.cpp),
-// so OS1 and libint differ there.
+// shells (Pople), d and f functions (def2-TZVP), g functions (def2-QZVP),
+// general contractions (MOLCAS cc-pVDZ), external point charges and
+// density fitting integrals.  The g cases guard the hand-written
+// cartesian-to-spherical transformations of the OS1 engine, whose l = 4
+// rows for m = -1 and m = 3 used to be wrong.
 
 #define BOOST_TEST_MODULE libint_vs_os1
 #include <boost/test/included/unit_test.hpp>
@@ -20,6 +18,7 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "compat_kit/g94_basis_set_builder.hpp"
@@ -269,20 +268,46 @@ BOOST_AUTO_TEST_CASE(g_functions_orthonormal)
     BOOST_REQUIRE_EQUAL(g->l_max(), 4u);
     BOOST_REQUIRE_EQUAL(g->primitive_exps().size(), 1);
 
-    const Eigen::MatrixXd S =
-        gto::LibintOneElectronIntegralEngine(*s).overlap_matrix();
-    const Eigen::Index n = S.rows();
-    const Eigen::Index first_g = n - 9;
+    const std::pair<const char*, Eigen::MatrixXd> overlaps[] = {
+        {"OS1", gto::OS1OneElectronIntegralEngine(*s).overlap_matrix()},
+        {"libint", gto::LibintOneElectronIntegralEngine(*s).overlap_matrix()}};
+    for (const auto& [engine, S] : overlaps) {
+        const Eigen::Index n = S.rows();
+        const Eigen::Index first_g = n - 9;
 
-    const double d_unit =
-        (S.bottomRightCorner(9, 9) - Eigen::MatrixXd::Identity(9, 9))
-            .cwiseAbs()
-            .maxCoeff();
-    const double d_orth = S.block(first_g, 0, 9, first_g).cwiseAbs().maxCoeff();
-    BOOST_TEST_MESSAGE("g block: max |S - 1| = "
-                       << d_unit << ", max |S(g, l < 4)| = " << d_orth);
-    BOOST_CHECK_SMALL(d_unit, tolerance);
-    BOOST_CHECK_SMALL(d_orth, tolerance);
+        const double d_unit =
+            (S.bottomRightCorner(9, 9) - Eigen::MatrixXd::Identity(9, 9))
+                .cwiseAbs()
+                .maxCoeff();
+        const double d_orth =
+            S.block(first_g, 0, 9, first_g).cwiseAbs().maxCoeff();
+        BOOST_TEST_MESSAGE(engine << " g block: max |S - 1| = " << d_unit
+                                  << ", max |S(g, l < 4)| = " << d_orth);
+        BOOST_CHECK_MESSAGE(d_unit < tolerance,
+                            engine << ": max |S - 1| = " << d_unit);
+        BOOST_CHECK_MESSAGE(d_orth < tolerance,
+                            engine << ": max |S(g, l < 4)| = " << d_orth);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(hydrogen_fluoride_def2_qzvp_g_functions)
+{
+    // one-electron integrals only.  Two-centre OS1 electron repulsion
+    // integrals lose precision as l grows, worst when a high-l shell meets
+    // a tight contracted shell on the other centre: for F2 in def2-QZVP
+    // the largest |OS1 - libint| is 7e-10 (d), 1.6e-8 (f) and 2.8e-6 (g),
+    // and libint agrees with PySCF to 1e-15.  That is an OS1 accuracy
+    // problem unrelated to the transformation, so the g function electron
+    // repulsion integrals are checked on one centre below.
+    auto s = make_system(hydrogen_fluoride, "g94-def2-qzvp.base");
+    compare_one_electron(*s);
+}
+
+BOOST_AUTO_TEST_CASE(fluorine_atom_def2_qzvp_g_functions)
+{
+    auto s = make_system({{"F", 0.1, -0.2, 0.3}}, "g94-def2-qzvp.base");
+    compare_one_electron(*s);
+    compare_two_electron(*s);
 }
 
 BOOST_AUTO_TEST_CASE(water_molcas_cc_pvdz_general_contractions)

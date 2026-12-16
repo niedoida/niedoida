@@ -154,16 +154,15 @@ derivatives.
 
 libxc is licensed under the MPL-2.0, like niedoida.
 
-The two implementations give the same energy densities, except for the PW91
-correlation functional (PW91, mPW91 and B3PW91), whose libxc version differs
-from the built-in one by about 1e-5 relative where the density gradient is
-moderate, and the mPW91 exchange functional (about 1e-8). Their derivatives
-differ more: the built-in derivatives of the Becke 88, PW91 and mPW91
-exchange functionals are inaccurate (by up to 1e-2 relative for the first
-derivatives with respect to the density gradient), while libxc's agree with
-finite differences. SCF energies with Becke 88 (BLYP, B3LYP, ...) therefore
-differ between the two by a few tens of microhartree; with libxc they agree
-with Gaussian's to about 2 microhartree.
+With libxc 7.2.1 the two implementations of the functionals offered in the
+input agree to about 1e-10 relative or better, in the energy densities and in
+their first and second derivatives. The exception is mPW91 exchange (mPW91,
+mPW91LYP, mPW2PLYP): its libxc version differs from the built-in one by about
+1e-9 in the energy density, and by up to 1e-5 in the derivatives at low,
+strongly spin-polarized densities. SCF energies of every functional in the
+test suite agree between the two to the 1e-8 hartree the log prints, and
+B3LYP TDA excitation energies agree to 0.01 cm-1. BLYP and B3LYP energies are
+within about 2.5 microhartree of Gaussian 09's.
 
 The test ``xc_kit_libxc_test`` (built with ``NIEDOIDA_USE_LIBXC=ON``) checks
 the libxc-backed functionals.

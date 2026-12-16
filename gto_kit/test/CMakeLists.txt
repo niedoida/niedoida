@@ -13,6 +13,13 @@ target_link_libraries (gto_kit_value_engine_test gto_kit compat_kit core_kit mis
 
 add_test (NAME gto_kit_value_engine_test COMMAND gto_kit_value_engine_test --log_level=message)
 
+# Checks the Boys function used by the OS1 integral engines.
+add_executable (gto_kit_boys_test src/boys_test.cpp)
+
+target_link_libraries (gto_kit_boys_test misc_kit)
+
+add_test (NAME gto_kit_boys_test COMMAND gto_kit_boys_test --log_level=message)
+
 if (NIEDOIDA_USE_LIBINT)
     # Compares the libint engines with the built-in OS1 ones.
     add_executable (gto_kit_libint_test src/libint_vs_os1_test.cpp)

@@ -31,7 +31,13 @@ namespace niedoida {
 
         /**
          * @brief Boys function, optimized implementation
-         * 
+         *
+         * For x up to the limit, F_n(x) comes from the Taylor series about
+         * the nearest grid point z, F_n(x) = sum_k F_{n+k}(z) (z - x)^k / k!
+         * with |z - x| <= step / 2, and lower orders from the downward
+         * recursion; beyond the limit, from the asymptotic F_0 and the
+         * upward recursion.  For n <= 20 the relative error stays below
+         * 3e-15 (gto_kit_boys_test).
          */
         class FastBoys {
         public:
@@ -42,39 +48,67 @@ namespace niedoida {
                                   const double prefactor, double* A) const; 
 
         private:
+            // number of Taylor terms; with step 0.01 the truncation error
+            // is (0.005)^6 / 6! = 2e-17 relative
+            static constexpr unsigned _no_terms = 6;
+
+            unsigned _maxn;
+            double _step;
             double _limit;
             double _inverse_step;
-            std::unique_ptr<boost::multi_array<double, 3> > _b;
-            std::unique_ptr<boost::multi_array<double, 2> > _c;
-            double* _b_data;
-            unsigned _b_size_23;
-            unsigned _b_size_3;
-            double* _c_data;
-            unsigned _c_size_2;
+            unsigned _stride;
+            // F_n(z_j), n < maxn + _no_terms, at _f[j * _stride + n]
+            std::unique_ptr<double[]> _f;
+            // exp(-z_j)
+            std::unique_ptr<double[]> _exp;
+            // 1 / (2k + 1), k = 0, ..., maxn
+            std::unique_ptr<double[]> _inverse_odd;
+
+            // F_n(x) and exp(-x), x <= _limit
+            double tabulated(unsigned n, double x, double& exp_x) const;
         };
 
-        inline
-        double FastBoys::operator ()(const unsigned n, const double x) const 
+        inline double FastBoys::tabulated(const unsigned n,
+                                          const double x,
+                                          double& exp_x) const
         {
-            assert(_b.get());
-            
+            assert(n <= _maxn);
+            assert(x <= _limit);
+            const unsigned j = static_cast<unsigned>(x * _inverse_step + 0.5);
+            const double dx = j * _step - x;
+            const double* NIEDOIDA_RESTRICT f = _f.get() + j * _stride + n;
+            // sum_k f[k] dx^k / k! and exp(dx), Horner style
+            static_assert(_no_terms == 6);
+            double fn = f[5];
+            fn = f[4] + dx * (1.0 / 5) * fn;
+            fn = f[3] + dx * (1.0 / 4) * fn;
+            fn = f[2] + dx * (1.0 / 3) * fn;
+            fn = f[1] + dx * (1.0 / 2) * fn;
+            fn = f[0] + dx * fn;
+            double e = 1 + dx * (1.0 / 6);
+            e = 1 + dx * (1.0 / 5) * e;
+            e = 1 + dx * (1.0 / 4) * e;
+            e = 1 + dx * (1.0 / 3) * e;
+            e = 1 + dx * (1.0 / 2) * e;
+            e = 1 + dx * e;
+            exp_x = _exp[j] * e;
+            return fn;
+        }
+
+        inline
+        double FastBoys::operator ()(const unsigned n, const double x) const
+        {
             using std::numbers::pi;
 
-            double f;
             if (x <= _limit) {
-                assert(n < _b->shape()[0]);	
-                const double* current = _b_data + n * _b_size_23 + static_cast<unsigned>(x * _inverse_step) * _b_size_3;
-                f = *current + x * (*(current + 1) + x * 
-                                    (*(current + 2) + x * 
-                                     (*(current + 3) + x *
-                                      *(current + 4)))); 
-            } else {
-                f = 0.5 * std::sqrt(pi / x);
-                const double one_over_two_x = 1 / (2 * x);
-                const double exp_x = std::exp(-x);
-                for (unsigned m = 0; m < n; ++m)
-                    f = ((2 * m + 1) * f - exp_x) * one_over_two_x;
+                double exp_x;
+                return tabulated(n, x, exp_x);
             }
+            double f = 0.5 * std::sqrt(pi / x);
+            const double one_over_two_x = 1 / (2 * x);
+            const double exp_x = std::exp(-x);
+            for (unsigned m = 0; m < n; ++m)
+                f = ((2 * m + 1) * f - exp_x) * one_over_two_x;
             return f;
         }
 
@@ -83,87 +117,27 @@ namespace niedoida {
         */
         inline
         void FastBoys::generalized_boys(const unsigned n, const double x, 
-                                        const double prefactor, double* NIEDOIDA_RESTRICT A) const 
+                                        const double prefactor, double* NIEDOIDA_RESTRICT A) const
         {
-            assert(_b.get());
-
             using std::numbers::pi;
-            
+
             if (x <= _limit) {
-                assert(n < _b->shape()[0]);
-                const unsigned number = static_cast<unsigned>(x * _inverse_step);
-                const double* NIEDOIDA_RESTRICT current = _b_data + n * _b_size_23 + number * _b_size_3;
-                const double c0 = *current;
-                const double c1 = *(current + 1);
-                const double c2 = *(current + 2);
-                const double c3 = *(current + 3);
-                const double c4 = *(current + 4);
-                const double x2 = x * x;
-                const double x3 = x2 * x;
-                const double x4 = x2 * x2;
-                *(A + n) = prefactor * (c0 + x * c1 + x2 * c2 + x3 * c3 + x4 * c4);
-                if(n != 0) {
-                    const double* NIEDOIDA_RESTRICT current_exp = _c_data + number * _c_size_2;
-                    const double d0 = *current_exp;
-                    const double d1 = *(current_exp + 1);
-                    const double d2 = *(current_exp + 2);
-                    const double d3 = *(current_exp + 3);
-                    const double d4 = *(current_exp + 4);
-                    const double d5 = *(current_exp + 5);
-                    const double x5 = x4 * x;
-                    const double prf_exp_x = prefactor * (d0 - x * d1 + x2 * d2 - x3 * d3 + x4 * d4 - x5 * d5);
-                    const double _2x = x + x;
-                    switch(n) {
-                    case 20:
-                        *(A + 19) = (_2x * *(A + 20) + prf_exp_x) * (1.0 / 39.0);
-                    case 19:
-                        *(A + 18) = (_2x * *(A + 19) + prf_exp_x) * (1.0 / 37.0);
-                    case 18:
-                        *(A + 17) = (_2x * *(A + 18) + prf_exp_x) * (1.0 / 35.0);
-                    case 17:
-                        *(A + 16) = (_2x * *(A + 17) + prf_exp_x) * (1.0 / 33.0);
-                    case 16:
-                        *(A + 15) = (_2x * *(A + 16) + prf_exp_x) * (1.0 / 31.0);
-                    case 15:
-                        *(A + 14) = (_2x * *(A + 15) + prf_exp_x) * (1.0 / 29.0);
-                    case 14:
-                        *(A + 13) = (_2x * *(A + 14) + prf_exp_x) * (1.0 / 27.0);
-                    case 13:
-                        *(A + 12) = (_2x * *(A + 13) + prf_exp_x) * (1.0 / 25.0);
-                    case 12:
-                        *(A + 11) = (_2x * *(A + 12) + prf_exp_x) * (1.0 / 23.0);
-                    case 11:
-                        *(A + 10) = (_2x * *(A + 11) + prf_exp_x) * (1.0 / 21.0);
-                    case 10:
-                        *(A + 9) = (_2x * *(A + 10) + prf_exp_x) * (1.0 / 19.0);
-                    case 9:
-                        *(A + 8) = (_2x * *(A + 9) + prf_exp_x) * (1.0 / 17.0);
-                    case 8:
-                        *(A + 7) = (_2x * *(A + 8) + prf_exp_x) * (1.0 / 15.0);
-                    case 7:
-                        *(A + 6) = (_2x * *(A + 7) + prf_exp_x) * (1.0 / 13.0);
-                    case 6:
-                        *(A + 5) = (_2x * *(A + 6) + prf_exp_x) * (1.0 / 11.0);
-                    case 5:
-                        *(A + 4) = (_2x * *(A + 5) + prf_exp_x) * (1.0 / 9.0);
-                    case 4:
-                        *(A + 3) = (_2x * *(A + 4) + prf_exp_x) * (1.0 / 7.0);
-                    case 3:
-                        *(A + 2) = (_2x * *(A + 3) + prf_exp_x) * (1.0 / 5.0);
-                    case 2:
-                        *(A + 1) = (_2x * *(A + 2) + prf_exp_x) * (1.0 / 3.0);
-                    case 1:
-                        *A = _2x * *(A + 1) + prf_exp_x;
-                    }
-                }
+                double exp_x;
+                A[n] = prefactor * tabulated(n, x, exp_x);
+                const double prf_exp_x = prefactor * exp_x;
+                const double two_x = x + x;
+                for (unsigned k = n; k-- > 0;)
+                    A[k] = (two_x * A[k + 1] + prf_exp_x) * _inverse_odd[k];
             } else {
-                *A = 0.5 * prefactor * std::sqrt(pi / x);
-                const double _inv_2x = 1 / (2 * x);
+                // upward recursion is stable for x > n; the exp(-x) terms
+                // matter for n >~ 10 at x = 50
+                A[0] = 0.5 * prefactor * std::sqrt(pi / x);
+                const double prf_exp_x = prefactor * std::exp(-x);
+                const double inv_2x = 1 / (2 * x);
                 for (unsigned m = 0; m < n; ++m)
-                    *(A + m + 1) = *(A + m) * (2 * m + 1) * _inv_2x; 
+                    A[m + 1] = ((2 * m + 1) * A[m] - prf_exp_x) * inv_2x;
             }
-            return;
-        } 
+        }
 
         extern FastBoys fast_boys;
 

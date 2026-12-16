@@ -5,6 +5,8 @@
 #include "misc_kit/special_functions.hpp"
 
 #include <cmath>
+#include <vector>
+
 #include <boost/math/special_functions/gamma.hpp>
 
 namespace niedoida {
@@ -21,62 +23,42 @@ namespace niedoida {
                    boost::math::gamma_p(n5, x);
         }
 
-        FastBoys::FastBoys(unsigned maxn, double step, double limit)
+        FastBoys::FastBoys(unsigned maxn, double step, double limit) :
+            _maxn(maxn),
+            _step(step),
+            _limit(limit),
+            _inverse_step(1 / step),
+            _stride(maxn + _no_terms)
         {
-            _limit = limit;
-            _inverse_step = 1 / step;
-            const unsigned nx =
-                static_cast<unsigned>(limit * _inverse_step) + 1;
-            _b.reset(new boost::multi_array<double, 3>(
-                boost::extents[maxn + 1][nx + 1][5]));
-            _c.reset(
-                new boost::multi_array<double, 2>(boost::extents[nx + 1][6]));
-            _b_size_3 = 5;
-            _b_size_23 = _b_size_3 * (nx + 1);
-            _b_data = (*_b).origin();
-            _c_size_2 = 6;
-            _c_data = (*_c).origin();
+            // grid points z_j = j * step, j = 0, ..., nx; x <= limit rounds
+            // to j <= limit / step + 1/2
+            const unsigned nx = static_cast<unsigned>(limit / step + 0.5) + 1;
+            _f.reset(new double[(nx + 1) * _stride]);
+            _exp.reset(new double[nx + 1]);
+            _inverse_odd.reset(new double[maxn + 1]);
+            for (unsigned k = 0; k <= maxn; ++k)
+                _inverse_odd[k] = 1.0 / (2 * k + 1);
 
-            for (unsigned i = 0; i < maxn + 1; ++i) {
-                (*_b)[i][0][0] = 1.0 / (2 * i + 1);
-                (*_b)[i][0][1] = -1.0 / (2 * i + 3);
-                (*_b)[i][0][2] = 1.0 / (4 * i + 10);
-                (*_b)[i][0][3] = -1.0 / (12 * i + 42);
-                (*_b)[i][0][4] = 1.0 / (48 * i + 216);
-            }
-
-            for (unsigned i = 0; i < maxn + 1; ++i)
-                for (unsigned j = 1; j < nx + 1; ++j) {
-                    const double z = j * step;
-                    const double z_2 = z * z / 2;
-                    const double z_3 = z_2 * z / 3;
-                    const double z_4 = z_3 * z / 4;
-                    const double b0 = boys(i, z);
-                    const double b1 = boys(i + 1, z);
-                    const double b2 = boys(i + 2, z);
-                    const double b3 = boys(i + 3, z);
-                    const double b4 = boys(i + 4, z);
-                    (*_b)[i][j][0] =
-                        b0 + z * b1 + z_2 * b2 + z_3 * b3 + z_4 * b4;
-                    (*_b)[i][j][1] = -b1 - z * b2 - z_2 * b3 - z_3 * b4;
-                    (*_b)[i][j][2] = (b2 + z * b3 + z_2 * b4) / 2;
-                    (*_b)[i][j][3] = (-b3 - z * b4) / 6;
-                    (*_b)[i][j][4] = b4 / 24;
+            // F_N(z) = exp(-z) sum_i (2z)^i / ((2N + 1) (2N + 3) ... (2N + 2i +
+            // 1)) for the highest order N, the rest by downward recursion; both
+            // add only positive terms (in long double where it is wider)
+            const unsigned top = _stride - 1;
+            std::vector<long double> f(_stride);
+            for (unsigned j = 0; j <= nx; ++j) {
+                const long double z = j * step;
+                const long double exp_z = std::exp(-z);
+                long double term = 1.0L / (2 * top + 1);
+                long double sum = term;
+                for (unsigned i = 1; term > 1e-22L * sum; ++i) {
+                    term *= 2 * z / (2 * top + 2 * i + 1);
+                    sum += term;
                 }
-
-            for (unsigned i = 0; i < nx + 1; ++i) {
-                const double z = -(i * step);
-                const double z_2 = z * z / 2;
-                const double z_3 = z_2 * z / 3;
-                const double z_4 = z_3 * z / 4;
-                const double z_5 = z_4 * z / 5;
-                const double exp_z = std::exp(z);
-                (*_c)[i][0] = exp_z * (1 - z + z_2 - z_3 + z_4 - z_5);
-                (*_c)[i][1] = exp_z * (1 - z + z_2 - z_3 + z_4);
-                (*_c)[i][2] = exp_z * (1 - z + z_2 - z_3) / 2;
-                (*_c)[i][3] = exp_z * (1 - z + z_2) / 6;
-                (*_c)[i][4] = exp_z * (1 - z) / 24;
-                (*_c)[i][5] = exp_z / 120;
+                f[top] = exp_z * sum;
+                for (unsigned n = top; n-- > 0;)
+                    f[n] = (2 * z * f[n + 1] + exp_z) / (2 * n + 1);
+                for (unsigned n = 0; n <= top; ++n)
+                    _f[j * _stride + n] = static_cast<double>(f[n]);
+                _exp[j] = static_cast<double>(exp_z);
             }
         }
 

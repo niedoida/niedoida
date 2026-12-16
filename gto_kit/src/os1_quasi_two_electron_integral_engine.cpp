@@ -135,6 +135,7 @@ namespace niedoida {
             const unsigned l_1 = ref_es1.l_max;
             const unsigned l_34 = ref_es3.l_max + ref_es4.l_max;
             const unsigned m = l_1 + l_34;
+            const unsigned second_pair_min = (same_CD ? l_34_min : l_3_min);
             const unsigned prim_size_1 = ref_es1.primitive_exps.size();
             const unsigned prim_size_3 = ref_es3.primitive_exps.size();
             const unsigned prim_size_4 = ref_es4.primitive_exps.size();
@@ -290,265 +291,62 @@ namespace niedoida {
                         misc::fast_boys.generalized_boys(
                             m, arg, prefactor, AA_b);
 
-                        // vertical recursion
-                        if (m > 0) {
-                            const double alpha_X = -alpha_over_a * X_AQ;
-                            const double alpha_Y = -alpha_over_a * Y_AQ;
-                            const double alpha_Z = -alpha_over_a * Z_AQ;
-                            svr1_4(alpha_over_a,
-                                   one_over_two_a,
-                                   m,
-                                   alpha_X,
-                                   alpha_Y,
-                                   alpha_Z,
-                                   AA_b);
-                            if (m > 4) {
-                                svr5_8(alpha_over_a,
-                                       one_over_two_a,
-                                       m,
-                                       alpha_X,
-                                       alpha_Y,
-                                       alpha_Z,
-                                       AA_b);
-                                if (m > 8) {
-                                    svr9_12(alpha_over_a,
-                                            one_over_two_a,
-                                            m,
-                                            alpha_X,
-                                            alpha_Y,
-                                            alpha_Z,
-                                            AA_b);
-                                    if (m > 12) {
-                                        svr13_14(alpha_over_a,
-                                                 one_over_two_a,
-                                                 m,
-                                                 alpha_X,
-                                                 alpha_Y,
-                                                 alpha_Z,
-                                                 AA_b);
-                                        if (m > 14) {
-                                            svr15_16(alpha_over_a,
-                                                     one_over_two_a,
-                                                     m,
-                                                     alpha_X,
-                                                     alpha_Y,
-                                                     alpha_Z,
-                                                     AA_b);
-                                            if (m > 16) {
-                                                svr17(alpha_over_a,
-                                                      one_over_two_a,
-                                                      m,
-                                                      alpha_X,
-                                                      alpha_Y,
-                                                      alpha_Z,
-                                                      AA_b);
-                                                if (m > 17) {
-                                                    svr18(alpha_over_a,
-                                                          one_over_two_a,
-                                                          m,
-                                                          alpha_X,
-                                                          alpha_Y,
-                                                          alpha_Z,
-                                                          AA_b);
-                                                    if (m > 18) {
-                                                        svr19(alpha_over_a,
-                                                              one_over_two_a,
-                                                              m,
-                                                              alpha_X,
-                                                              alpha_Y,
-                                                              alpha_Z,
-                                                              AA_b);
-                                                        if (m > 19) {
-                                                            svr20(alpha_over_a,
-                                                                  one_over_two_a,
-                                                                  m,
-                                                                  alpha_X,
-                                                                  alpha_Y,
-                                                                  alpha_Z,
-                                                                  AA_b);
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        // electron transfer
-                        if (l_34 > 0) { // anything to transfer? if so, first
-                                        // ...
-                            //... preparation
-                            const double one_over_two_q = one_over_q / 2;
-                            const double prefactor_x =
-                                *(A_prefactor_b + 3 * kl_index);
-                            const double prefactor_y =
-                                *(A_prefactor_b + 3 * kl_index + 1);
-                            const double prefactor_z =
-                                *(A_prefactor_b + 3 * kl_index + 2);
-                            const double a_over_q = a * one_over_q;
-                            // and now going on transfering one by one
-                            unsigned underflow = l_34 - 1;
-                            unsigned first_min =
-                                (l_1_min > underflow ? l_1_min - underflow : 0);
-                            unsigned first_max = l_1 + underflow;
-                            transfer_1(first_min,
-                                       first_max,
-                                       prefactor_x,
-                                       prefactor_y,
-                                       prefactor_z,
-                                       a_over_q,
-                                       one_over_two_q,
-                                       AA_b);
-                            if (l_34 > 1) {
-                                underflow--;
-                                first_min =
-                                    (l_1_min > underflow ? l_1_min - underflow
-                                                         : 0);
-                                first_max--;
-                                transfer_2(first_min,
-                                           first_max,
-                                           prefactor_x,
-                                           prefactor_y,
-                                           prefactor_z,
-                                           a_over_q,
-                                           one_over_two_q,
-                                           AA_b);
-                                if (l_34 > 2) {
-                                    underflow--;
-                                    first_min = (l_1_min > underflow
-                                                     ? l_1_min - underflow
-                                                     : 0);
-                                    first_max--;
-                                    transfer_3(first_min,
-                                               first_max,
-                                               prefactor_x,
-                                               prefactor_y,
-                                               prefactor_z,
-                                               a_over_q,
-                                               one_over_two_q,
+                        // [e0|f0], e on A and f on C, built from the side
+                        // where the electron transfer relation loses fewer
+                        // digits, see OS1Implementation::transfer_from_ket;
+                        // the auxiliary shell is a pair with an exponent 0
+                        // partner on A, so its scale is a / 2
+                        const double d = ref_es4.primitive_exps[l];
+                        const bool from_ket = transfer_from_ket(
+                            l_1, l_34, a / 2, d * d * R_CD_2 + q / 2);
+                        if (!from_ket) {
+                            vertical_recursion(true,
+                                               alpha_over_a,
+                                               one_over_two_a,
+                                               m,
+                                               0,
+                                               0,
+                                               0,
+                                               -alpha_over_a * X_AQ,
+                                               -alpha_over_a * Y_AQ,
+                                               -alpha_over_a * Z_AQ,
                                                AA_b);
-                                    if (l_34 > 3) {
-                                        underflow--;
-                                        first_min = (l_1_min > underflow
-                                                         ? l_1_min - underflow
-                                                         : 0);
-                                        first_max--;
-                                        transfer_4(first_min,
-                                                   first_max,
-                                                   prefactor_x,
-                                                   prefactor_y,
-                                                   prefactor_z,
-                                                   a_over_q,
-                                                   one_over_two_q,
-                                                   AA_b);
-                                        if (l_34 > 4) {
-                                            underflow--;
-                                            first_min =
-                                                (l_1_min > underflow
-                                                     ? l_1_min - underflow
-                                                     : 0);
-                                            first_max--;
-                                            transfer_5(first_min,
-                                                       first_max,
-                                                       prefactor_x,
-                                                       prefactor_y,
-                                                       prefactor_z,
-                                                       a_over_q,
-                                                       one_over_two_q,
-                                                       AA_b);
-                                            if (l_34 > 5) {
-                                                underflow--;
-                                                first_min =
-                                                    (l_1_min > underflow
-                                                         ? l_1_min - underflow
-                                                         : 0);
-                                                first_max--;
-                                                transfer_6(first_min,
-                                                           first_max,
-                                                           prefactor_x,
-                                                           prefactor_y,
-                                                           prefactor_z,
-                                                           a_over_q,
-                                                           one_over_two_q,
-                                                           AA_b);
-                                                if (l_34 > 6) {
-                                                    underflow--;
-                                                    first_min =
-                                                        (l_1_min > underflow
-                                                             ? l_1_min -
-                                                                   underflow
-                                                             : 0);
-                                                    first_max--;
-                                                    transfer_7(first_min,
-                                                               first_max,
-                                                               prefactor_x,
-                                                               prefactor_y,
-                                                               prefactor_z,
-                                                               a_over_q,
-                                                               one_over_two_q,
-                                                               AA_b);  
-                                                    if (l_34 > 7) {
-                                                        underflow--;
-                                                        first_min =
-                                                            (l_1_min > underflow
-                                                                 ? l_1_min -
-                                                                       underflow
-                                                                 : 0);
-                                                        first_max--;
-                                                        transfer_8(
-                                                            first_min,
-                                                            first_max,
-                                                            prefactor_x,
-                                                            prefactor_y,
-                                                            prefactor_z,
-                                                            a_over_q,
-                                                            one_over_two_q,
-                                                            AA_b);  
-                                                        if (l_34 > 8) {
-                                                            underflow--;
-                                                            first_min =
-                                                                (l_1_min > underflow
-                                                                 ? l_1_min -
-                                                                 underflow
-                                                                 : 0);
-                                                            first_max--;
-                                                            transfer_9(
-                                                                first_min,
-                                                                first_max,
-                                                                prefactor_x,
-                                                                prefactor_y,
-                                                                prefactor_z,
-                                                                a_over_q,
-                                                                one_over_two_q,
-                                                                AA_b);  
-                                                            if (l_34 > 9) {
-                                                                underflow--;
-                                                                first_min =
-                                                                    (l_1_min > underflow
-                                                                     ? l_1_min -
-                                                                     underflow
-                                                                     : 0);
-                                                                first_max--;
-                                                                transfer_10(
-                                                                    first_min,
-                                                                    first_max,
-                                                                    prefactor_x,
-                                                                    prefactor_y,
-                                                                    prefactor_z,
-                                                                    a_over_q,
-                                                                    one_over_two_q,
-                                                                    AA_b);
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            electron_transfer(
+                                l_34,
+                                l_1_min,
+                                l_1,
+                                *(A_prefactor_b + 3 * kl_index),
+                                *(A_prefactor_b + 3 * kl_index + 1),
+                                *(A_prefactor_b + 3 * kl_index + 2),
+                                a * one_over_q,
+                                one_over_q / 2,
+                                AA_b);
+                        } else {
+                            build_from_ket(same_CD,
+                                           l_1,
+                                           l_34,
+                                           second_pair_min,
+                                           a,
+                                           q,
+                                           alpha,
+                                           *(A_R_Q_b + 3 * kl_index) -
+                                               ref_es3.atom->coords[0],
+                                           *(A_R_Q_b + 3 * kl_index + 1) -
+                                               ref_es3.atom->coords[1],
+                                           *(A_R_Q_b + 3 * kl_index + 2) -
+                                               ref_es3.atom->coords[2],
+                                           X_AQ,
+                                           Y_AQ,
+                                           Z_AQ,
+                                           -d * X_CD,
+                                           -d * Y_CD,
+                                           -d * Z_CD,
+                                           AA_b);
                         }
+                        // [e0|f0] is at e * AA_s + f of AA_b, or at
+                        // f * AA_s + e if built from the ket
+                        const unsigned ii_stride = (from_ket ? 1 : AA_s);
+                        const unsigned kk_stride = (from_ket ? AA_s : 1);
 
                         if (segmented_ket) {
                             double* AAAA_cur = AAAA_b;
@@ -557,7 +355,8 @@ namespace niedoida {
                                 for (unsigned kk = k_index_begin;
                                      kk < k_index_end;
                                      ++kk, ++AAAA_cur)
-                                    *AAAA_cur += *(AA_b + ii * AA_s + kk);
+                                    *AAAA_cur += *(AA_b + ii * ii_stride +
+                                                   kk * kk_stride);
                         } else {
                             double* B_cur = B_b;
                             for (unsigned ii = i_index_begin; ii < i_index_end;
@@ -565,7 +364,8 @@ namespace niedoida {
                                 for (unsigned kk = k_index_begin;
                                      kk < k_index_end;
                                      ++kk, ++B_cur)
-                                    *B_cur = *(AA_b + ii * AA_s + kk);
+                                    *B_cur = *(AA_b + ii * ii_stride +
+                                               kk * kk_stride);
 
                             // contracting ket pair
                             general_contraction(CT_34_cur,
@@ -1268,254 +1068,57 @@ namespace niedoida {
                     const double arg = alpha * R_AC_2;
                     misc::fast_boys.generalized_boys(m, arg, prefactor, AA_b);
 
-                    // vertical recursion
-                    if (m > 0) {
-                        const double alpha_X = -alpha_over_a * X_AC;
-                        const double alpha_Y = -alpha_over_a * Y_AC;
-                        const double alpha_Z = -alpha_over_a * Z_AC;
-                        svr1_4(alpha_over_a,
-                               one_over_two_a,
-                               m,
-                               alpha_X,
-                               alpha_Y,
-                               alpha_Z,
-                               AA_b);
-                        if (m > 4) {
-                            svr5_8(alpha_over_a,
-                                   one_over_two_a,
-                                   m,
-                                   alpha_X,
-                                   alpha_Y,
-                                   alpha_Z,
-                                   AA_b);
-                            if (m > 8) {
-                                svr9_12(alpha_over_a,
-                                        one_over_two_a,
-                                        m,
-                                        alpha_X,
-                                        alpha_Y,
-                                        alpha_Z,
-                                        AA_b);
-                                if (m > 12) {
-                                    svr13_14(alpha_over_a,
-                                             one_over_two_a,
-                                             m,
-                                             alpha_X,
-                                             alpha_Y,
-                                             alpha_Z,
-                                             AA_b);
-                                    if (m > 14) {
-                                        svr15_16(alpha_over_a,
-                                                 one_over_two_a,
-                                                 m,
-                                                 alpha_X,
-                                                 alpha_Y,
-                                                 alpha_Z,
-                                                 AA_b);
-                                        if (m > 16) {
-                                            svr17(alpha_over_a,
-                                                  one_over_two_a,
-                                                  m,
-                                                  alpha_X,
-                                                  alpha_Y,
-                                                  alpha_Z,
-                                                  AA_b);
-                                            if (m > 17) {
-                                                svr18(alpha_over_a,
-                                                      one_over_two_a,
-                                                      m,
-                                                      alpha_X,
-                                                      alpha_Y,
-                                                      alpha_Z,
-                                                      AA_b);
-                                                if (m > 18) {
-                                                    svr19(alpha_over_a,
-                                                          one_over_two_a,
-                                                          m,
-                                                          alpha_X,
-                                                          alpha_Y,
-                                                          alpha_Z,
-                                                          AA_b);
-                                                    if (m > 19) {
-                                                        svr20(alpha_over_a,
-                                                              one_over_two_a,
-                                                              m,
-                                                              alpha_X,
-                                                              alpha_Y,
-                                                              alpha_Z,
-                                                              AA_b);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    // electron transfer
-                    if (l_3 > 0) { // anything to transfer? if so, first ...
-                        //... preparation
-                        const double one_over_two_c = one_over_c / 2;
-                        const double a_over_c = a * one_over_c;
-                        // and now going on transfering one by one
-                        unsigned underflow = l_3 - 1;
-                        unsigned first_min =
-                            (l_1_min > underflow ? l_1_min - underflow : 0);
-                        unsigned first_max = l_1 + underflow;
-                        transfer_1(first_min,
-                                   first_max,
-                                   0,
-                                   0,
-                                   0,
-                                   a_over_c,
-                                   one_over_two_c,
-                                   AA_b);
-                        if (l_3 > 1) {
-                            underflow--;
-                            first_min =
-                                (l_1_min > underflow ? l_1_min - underflow : 0);
-                            first_max--;
-                            transfer_2(first_min,
-                                       first_max,
-                                       0,
-                                       0,
-                                       0,
-                                       a_over_c,
-                                       one_over_two_c,
-                                       AA_b);
-                            if (l_3 > 2) {
-                                underflow--;
-                                first_min =
-                                    (l_1_min > underflow ? l_1_min - underflow
-                                                         : 0);
-                                first_max--;
-                                transfer_3(first_min,
-                                           first_max,
+                    // [e0|f0], e on A and f on C, built from the side
+                    // where the electron transfer relation loses fewer
+                    // digits, see OS1Implementation::transfer_from_ket;
+                    // each shell is a pair with an exponent 0 partner on
+                    // its own centre
+                    const bool from_ket =
+                        transfer_from_ket(l_1, l_3, a / 2, c / 2);
+                    if (!from_ket) {
+                        vertical_recursion(true,
+                                           alpha_over_a,
+                                           one_over_two_a,
+                                           m,
                                            0,
                                            0,
                                            0,
-                                           a_over_c,
-                                           one_over_two_c,
+                                           -alpha_over_a * X_AC,
+                                           -alpha_over_a * Y_AC,
+                                           -alpha_over_a * Z_AC,
                                            AA_b);
-                                if (l_3 > 3) {
-                                    underflow--;
-                                    first_min = (l_1_min > underflow
-                                                     ? l_1_min - underflow
-                                                     : 0);
-                                    first_max--;
-                                    transfer_4(first_min,
-                                               first_max,
-                                               0,
-                                               0,
-                                               0,
-                                               a_over_c,
-                                               one_over_two_c,
-                                               AA_b);
-                                    if (l_3 > 4) {
-                                        underflow--;
-                                        first_min = (l_1_min > underflow
-                                                         ? l_1_min - underflow
-                                                         : 0);
-                                        first_max--;
-                                        transfer_5(first_min,
-                                                   first_max,
-                                                   0,
-                                                   0,
-                                                   0,
-                                                   a_over_c,
-                                                   one_over_two_c,
-                                                   AA_b);
-                                        if (l_3 > 5) {
-                                            underflow--;
-                                            first_min =
-                                                (l_1_min > underflow
-                                                     ? l_1_min - underflow
-                                                     : 0);
-                                            first_max--;
-                                            transfer_6(first_min,
-                                                       first_max,
-                                                       0,
-                                                       0,
-                                                       0,
-                                                       a_over_c,
-                                                       one_over_two_c,
-                                                       AA_b);
-                                            if (l_3 > 6) {
-                                                underflow--;
-                                                first_min =
-                                                    (l_1_min > underflow
-                                                         ? l_1_min - underflow
-                                                         : 0);
-                                                first_max--;
-                                                transfer_7(first_min,
-                                                           first_max,
-                                                           0,
-                                                           0,
-                                                           0,
-                                                           a_over_c,
-                                                           one_over_two_c,
-                                                           AA_b);
-                                                if (l_3 > 7) {
-                                                    underflow--;
-                                                    first_min =
-                                                        (l_1_min > underflow
-                                                             ? l_1_min -
-                                                                   underflow
-                                                             : 0);
-                                                    first_max--;
-                                                    transfer_8(first_min,
-                                                               first_max,
-                                                               0,
-                                                               0,
-                                                               0,
-                                                               a_over_c,
-                                                               one_over_two_c,
-                                                               AA_b);  
-                                                    if (l_3 > 8) {
-                                                        underflow--;
-                                                        first_min =
-                                                            (l_1_min > underflow
-                                                             ? l_1_min -
-                                                             underflow
-                                                             : 0);
-                                                        first_max--;
-                                                        transfer_9(
-                                                            first_min,
-                                                            first_max,
-                                                            0,
-                                                            0,
-                                                            0,
-                                                            a_over_c,
-                                                            one_over_two_c,
-                                                            AA_b);  
-                                                        if (l_34 > 9) {
-                                                            underflow--;
-                                                            first_min =
-                                                                (l_1_min > underflow
-                                                                 ? l_1_min -
-                                                                 underflow
-                                                                 : 0);
-                                                            first_max--;
-                                                            transfer_10(
-                                                                first_min,
-                                                                first_max,
-                                                                0,
-                                                                0,
-                                                                0,
-                                                                a_over_c,
-                                                                one_over_two_c,
-                                                                AA_b);
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        electron_transfer(l_3,
+                                          l_1_min,
+                                          l_1,
+                                          0,
+                                          0,
+                                          0,
+                                          a * one_over_c,
+                                          one_over_c / 2,
+                                          AA_b);
+                    } else {
+                        build_from_ket(true,
+                                       l_1,
+                                       l_3,
+                                       l_3_min,
+                                       a,
+                                       c,
+                                       alpha,
+                                       0,
+                                       0,
+                                       0,
+                                       X_AC,
+                                       Y_AC,
+                                       Z_AC,
+                                       0,
+                                       0,
+                                       0,
+                                       AA_b);
                     }
+                    // [e0|f0] is at e * AA_s + f of AA_b, or at
+                    // f * AA_s + e if built from the ket
+                    const unsigned ii_stride = (from_ket ? 1 : AA_s);
+                    const unsigned kk_stride = (from_ket ? AA_s : 1);
 
                     if (segmented_ket) {
                         double* AAAA_cur = AAAA_b;
@@ -1523,14 +1126,16 @@ namespace niedoida {
                              ++ii)
                             for (unsigned kk = k_index_begin; kk < k_index_end;
                                  ++kk, ++AAAA_cur)
-                                *AAAA_cur += *(AA_b + ii * AA_s + kk);
+                                *AAAA_cur +=
+                                    *(AA_b + ii * ii_stride + kk * kk_stride);
                     } else {
                         double* B_cur = B_b;
                         for (unsigned ii = i_index_begin; ii < i_index_end;
                              ++ii)
                             for (unsigned kk = k_index_begin; kk < k_index_end;
                                  ++kk, ++B_cur)
-                                *B_cur = *(AA_b + ii * AA_s + kk);
+                                *B_cur =
+                                    *(AA_b + ii * ii_stride + kk * kk_stride);
 
                         // contracting ket pair
                         general_contraction(

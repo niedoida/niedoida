@@ -4,8 +4,12 @@
 
 #include "gto_kit/os1_integral_engine.hpp"
 
-#include <numbers>
+#include "gto_kit/transfer.hpp"
+#include "gto_kit/vr.hpp"
+
 #include <cmath>
+#include <iterator>
+#include <numbers>
 
 namespace niedoida {
     namespace gto {
@@ -114,6 +118,149 @@ namespace niedoida {
             primitive_exps_max = exps_max;
             primitive_exps_min = exps_min;
             size = (spherical ? bs.real_size() : bs.cartesian_size());
+        }
+
+        // the recursions building [e0|f0], see os1_integral_engine.hpp
+        void OS1Implementation::vertical_recursion(const bool same_centre,
+                                                   const double alpha_over_p,
+                                                   const double one_over_two_p,
+                                                   const unsigned m,
+                                                   const double X_PA,
+                                                   const double Y_PA,
+                                                   const double Z_PA,
+                                                   const double X_WP,
+                                                   const double Y_WP,
+                                                   const double Z_WP,
+                                                   double* NIEDOIDA_RESTRICT b)
+        {
+            using SameCentreVR = void (*)(const double,
+                                          const double,
+                                          const unsigned,
+                                          const double,
+                                          const double,
+                                          const double,
+                                          double* NIEDOIDA_RESTRICT);
+            using VR = void (*)(const double,
+                                const double,
+                                const unsigned,
+                                const double,
+                                const double,
+                                const double,
+                                const double,
+                                const double,
+                                const double,
+                                double* NIEDOIDA_RESTRICT);
+            // kernel i is needed if m > after[i]
+            static constexpr unsigned after[] = {
+                0, 4, 8, 12, 14, 16, 17, 18, 19};
+            static constexpr SameCentreVR svrs[] = {svr1_4,
+                                                    svr5_8,
+                                                    svr9_12,
+                                                    svr13_14,
+                                                    svr15_16,
+                                                    svr17,
+                                                    svr18,
+                                                    svr19,
+                                                    svr20};
+            static constexpr VR vrs[] = {
+                vr1_4, vr5_8, vr9_12, vr13_14, vr15_16, vr17, vr18, vr19, vr20};
+            for (unsigned i = 0; i < std::size(after) && m > after[i]; ++i)
+                if (same_centre)
+                    svrs[i](
+                        alpha_over_p, one_over_two_p, m, X_WP, Y_WP, Z_WP, b);
+                else
+                    vrs[i](alpha_over_p,
+                           one_over_two_p,
+                           m,
+                           X_PA,
+                           Y_PA,
+                           Z_PA,
+                           X_WP,
+                           Y_WP,
+                           Z_WP,
+                           b);
+        }
+
+        void OS1Implementation::electron_transfer(const unsigned n,
+                                                  const unsigned pair_min,
+                                                  const unsigned pair_max,
+                                                  const double prefactor_x,
+                                                  const double prefactor_y,
+                                                  const double prefactor_z,
+                                                  const double p_over_q,
+                                                  const double one_over_two_q,
+                                                  double* NIEDOIDA_RESTRICT b)
+        {
+            using Transfer = void (*)(const unsigned,
+                                      const unsigned,
+                                      const double,
+                                      const double,
+                                      const double,
+                                      const double,
+                                      const double,
+                                      double* NIEDOIDA_RESTRICT);
+            static constexpr Transfer transfers[] = {transfer_1,
+                                                     transfer_2,
+                                                     transfer_3,
+                                                     transfer_4,
+                                                     transfer_5,
+                                                     transfer_6,
+                                                     transfer_7,
+                                                     transfer_8,
+                                                     transfer_9,
+                                                     transfer_10};
+            for (unsigned t = 0; t < n; ++t) {
+                const unsigned underflow = n - 1 - t;
+                transfers[t]((pair_min > underflow ? pair_min - underflow : 0),
+                             pair_max + underflow,
+                             prefactor_x,
+                             prefactor_y,
+                             prefactor_z,
+                             p_over_q,
+                             one_over_two_q,
+                             b);
+            }
+        }
+
+        void OS1Implementation::build_from_ket(const bool same_CD,
+                                               const unsigned l_12,
+                                               const unsigned l_34,
+                                               const unsigned second_pair_min,
+                                               const double p,
+                                               const double q,
+                                               const double alpha,
+                                               const double X_QC,
+                                               const double Y_QC,
+                                               const double Z_QC,
+                                               const double X_PQ,
+                                               const double Y_PQ,
+                                               const double Z_PQ,
+                                               const double prefactor_num_x,
+                                               const double prefactor_num_y,
+                                               const double prefactor_num_z,
+                                               double* NIEDOIDA_RESTRICT AF)
+        {
+            const double alpha_over_q = alpha / q;
+            vertical_recursion(same_CD,
+                               alpha_over_q,
+                               0.5 / q,
+                               l_12 + l_34,
+                               X_QC,
+                               Y_QC,
+                               Z_QC,
+                               alpha_over_q * X_PQ,
+                               alpha_over_q * Y_PQ,
+                               alpha_over_q * Z_PQ,
+                               AF);
+            electron_transfer(l_12,
+                              second_pair_min,
+                              l_34,
+                              prefactor_num_x / p,
+                              prefactor_num_y / p,
+                              prefactor_num_z / p,
+                              q / p,
+                              0.5 / p,
+                              AF);
         }
     }
 }

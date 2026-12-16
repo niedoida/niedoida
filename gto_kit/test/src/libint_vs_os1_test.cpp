@@ -8,7 +8,8 @@
 // general contractions (MOLCAS cc-pVDZ), external point charges and
 // density fitting integrals.  The g cases guard the hand-written
 // cartesian-to-spherical transformations of the OS1 engine, whose l = 4
-// rows for m = -1 and m = 3 used to be wrong.
+// rows for m = -1 and m = 3 used to be wrong, and the numerical stability
+// of its two-centre electron repulsion integrals.
 
 #define BOOST_TEST_MODULE libint_vs_os1
 #include <boost/test/included/unit_test.hpp>
@@ -292,15 +293,26 @@ BOOST_AUTO_TEST_CASE(g_functions_orthonormal)
 
 BOOST_AUTO_TEST_CASE(hydrogen_fluoride_def2_qzvp_g_functions)
 {
-    // one-electron integrals only.  Two-centre OS1 electron repulsion
-    // integrals lose precision as l grows, worst when a high-l shell meets
-    // a tight contracted shell on the other centre: for F2 in def2-QZVP
-    // the largest |OS1 - libint| is 7e-10 (d), 1.6e-8 (f) and 2.8e-6 (g),
-    // and libint agrees with PySCF to 1e-15.  That is an OS1 accuracy
-    // problem unrelated to the transformation, so the g function electron
-    // repulsion integrals are checked on one centre below.
+    // The OS1 electron transfer relation used to move the angular momentum
+    // from the bra pair to the ket pair whatever their exponents.  It
+    // cancels digits when the bra pair is the tighter one, worst for a
+    // high-l shell next to a tight contracted shell on the other centre:
+    // H f with the F 5-primitive p shell gave |OS1 - libint| = 1.4e-7 on an
+    // integral of 0.1 here.
     auto s = make_system(hydrogen_fluoride, "g94-def2-qzvp.base");
     compare_one_electron(*s);
+    compare_two_electron(*s);
+}
+
+BOOST_AUTO_TEST_CASE(fluorine_molecule_def2_qzvp_g_functions)
+{
+    // F g with the F 8-primitive s shell (exponents up to 1.3e5) on the
+    // other centre: the electron transfer relation used to be off by up to
+    // 9e-6, and a Boys function accurate to only 1e-8 relative beyond x = 50
+    // added to that for g quartets
+    auto s = make_system({{"F", 0.0, 0.1, -0.2}, {"F", 0.4, -0.3, 2.4}},
+                         "g94-def2-qzvp.base");
+    compare_two_electron(*s);
 }
 
 BOOST_AUTO_TEST_CASE(fluorine_atom_def2_qzvp_g_functions)
@@ -320,6 +332,27 @@ BOOST_AUTO_TEST_CASE(water_molcas_cc_pvdz_general_contractions)
 BOOST_AUTO_TEST_CASE(water_density_fitting_cc_pvdz_ri)
 {
     auto s = make_system(water, "g94-cc-pvdz.base", "g94-cc-pvdz-ri.base");
+    compare_density_fitting(*s);
+}
+
+BOOST_AUTO_TEST_CASE(fluorine_molecule_density_fitting_tight_auxiliary)
+{
+    // tight DGauss A2 auxiliary s functions (exponents up to 690) with
+    // def2-QZVP g pairs: the electron transfer relation of (A|CD) loses
+    // digits moving angular momentum from a tighter auxiliary shell, as
+    // in hydrogen_fluoride_def2_qzvp_g_functions
+    auto s = make_system({{"F", 0.0, 0.1, -0.2}, {"F", 0.4, -0.3, 2.4}},
+                         "g94-def2-qzvp.base",
+                         "g94-df-dgauss-a2.base");
+    compare_density_fitting(*s);
+}
+
+BOOST_AUTO_TEST_CASE(fluorine_molecule_density_fitting_g_auxiliary)
+{
+    // auxiliary functions up to g (Weigend) with def2-QZVP g pairs
+    auto s = make_system({{"F", 0.0, 0.1, -0.2}, {"F", 0.4, -0.3, 2.4}},
+                         "g94-def2-qzvp.base",
+                         "g94-df-weigend.base");
     compare_density_fitting(*s);
 }
 

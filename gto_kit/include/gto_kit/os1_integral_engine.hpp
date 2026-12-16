@@ -8,6 +8,7 @@
 #include "core_kit/system.hpp"
 #include "core_kit/integral_engine.hpp"
 #include <boost/multi_array.hpp>
+#include <cassert>
 #include <vector>
 #include "gto_kit/os1_constants.hpp"
 #include "misc_kit/linear_algebra.hpp"
@@ -631,6 +632,79 @@ namespace niedoida {
 	  }
 	}
       }
+
+      /* Building [e0|f0], e on the centre A of the first pair and f on the
+         centre C of the second, for one primitive quartet.  The vertical
+         recursion builds [e0|00] up to |e| = m on one pair, the electron
+         transfer relation moves the angular momentum over to the other.
+         Moving n units from a pair to the other loses a factor of about
+         (from_scale_2 / to_scale_2)^(n / 2), where the scale of a pair of
+         exponents a, b (p = a + b) on centres A, B is b^2 |AB|^2 + p / 2:
+         the term b X_AB / q [e0|f0] cancels against the PA part of
+         p / q [e+1,0|f0], e / 2q [e-1,0|f0] against the rest.  A tight pair
+         facing a diffuse one loses digits fast unless the angular momentum
+         is moved from the diffuse pair.
+      */
+
+      /* whether to build from the ket pair (VRR on C, ETR to A) rather
+         than from the bra pair (VRR on A, ETR to C); the scales are the
+         squared ones above.  Moving more units costs more, so move the
+         fewer units unless that loses more than a factor of 100, and when
+         both directions move as many, take the one that loses less.
+      */
+      inline
+      static bool transfer_from_ket(const unsigned l_12, const unsigned l_34,
+				    const double bra_scale_2,
+				    const double ket_scale_2)
+      {
+	// 1e4^(1 / n), n <= 10 as l_12 + l_34 <= 20
+	static constexpr double accepted[] = {
+	  0, 1e4, 1e2, 21.54, 10, 6.310, 4.642, 3.728, 3.162, 2.783, 2.512};
+	assert(l_12 + l_34 <= 20);
+	if (l_34 == 0)
+	  return false;
+	if (l_12 == 0)
+	  return true;
+	if (l_12 > l_34)
+	  return bra_scale_2 > accepted[l_34] * ket_scale_2;
+	if (l_12 < l_34)
+	  return !(ket_scale_2 > accepted[l_12] * bra_scale_2);
+	return bra_scale_2 > ket_scale_2;
+      }
+
+      // vertical recursion: [e0|00]^(0) for |e| = 0, ..., m about the
+      // centre A of a pair, from the Boys values in b; same_centre means
+      // A = B (and so PA = 0)
+      static void vertical_recursion(bool same_centre,
+				     double alpha_over_p, double one_over_two_p,
+				     unsigned m,
+				     double X_PA, double Y_PA, double Z_PA,
+				     double X_WP, double Y_WP, double Z_WP,
+				     double* NIEDOIDA_RESTRICT b);
+
+      // electron transfer relation, applied n times: [e0|f0] with
+      // |f| = 1, ..., n for the |e| range [pair_min, pair_max]
+      static void electron_transfer(unsigned n,
+				    unsigned pair_min, unsigned pair_max,
+				    double prefactor_x, double prefactor_y,
+				    double prefactor_z,
+				    double p_over_q, double one_over_two_q,
+				    double* NIEDOIDA_RESTRICT b);
+
+      // [e0|f0] for one primitive quartet built from the ket pair: VRR on
+      // C, ETR to A, for |e| = 0, ..., l_12 and |f| in
+      // [second_pair_min, l_34].  The prefactor numerators are
+      // -(b X_AB + d X_CD) and so on.  The result is at f * OS1_S1 + e of
+      // AF; AF must start with the Boys values.
+      static void build_from_ket(bool same_CD,
+				 unsigned l_12, unsigned l_34,
+				 unsigned second_pair_min,
+				 double p, double q, double alpha,
+				 double X_QC, double Y_QC, double Z_QC,
+				 double X_PQ, double Y_PQ, double Z_PQ,
+				 double prefactor_num_x, double prefactor_num_y,
+				 double prefactor_num_z,
+				 double* NIEDOIDA_RESTRICT AF);
     };
 
     class OS1OneElectronIntegralEngine:

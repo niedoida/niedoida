@@ -13,6 +13,41 @@
 
 namespace niedoida {
     namespace gto {
+        namespace {
+            // adds [e0|f0] at f * OS1_S1 + e of AF to the ket contraction
+            void contract_ket_from_ket(const double* NIEDOIDA_RESTRICT AF,
+                                       const unsigned i_index_begin,
+                                       const unsigned i_index_end,
+                                       const unsigned k_index_begin,
+                                       const unsigned k_index_end,
+                                       const bool segmented_ket,
+                                       const double* CT_34,
+                                       const unsigned ket_naive_size,
+                                       double* NIEDOIDA_RESTRICT AAAA,
+                                       double* NIEDOIDA_RESTRICT B)
+            {
+                if (segmented_ket) {
+                    for (unsigned ii = i_index_begin; ii < i_index_end; ++ii)
+                        for (unsigned kk = k_index_begin; kk < k_index_end;
+                             ++kk, ++AAAA)
+                            *AAAA += AF[kk * OS1_S1 + ii];
+                } else {
+                    double* NIEDOIDA_RESTRICT B_cur = B;
+                    for (unsigned ii = i_index_begin; ii < i_index_end; ++ii)
+                        for (unsigned kk = k_index_begin; kk < k_index_end;
+                             ++kk, ++B_cur)
+                            *B_cur = AF[kk * OS1_S1 + ii];
+                    OS1Implementation::general_contraction(
+                        CT_34,
+                        AAAA,
+                        B,
+                        (i_index_end - i_index_begin) *
+                            (k_index_end - k_index_begin),
+                        ket_naive_size);
+                }
+            }
+        }
+
         OS1TwoElectronIntegralEngine::OS1TwoElectronIntegralEngine(
             const core::BasisSet& bs, const double treshold) :
             m_fbs(bs),
@@ -177,6 +212,7 @@ namespace niedoida {
 
             const unsigned first_pair_min = (same_AB ? l_12_min : l_1_min);
             const unsigned first_pair_max = l_12;
+            const unsigned second_pair_min = (same_CD ? l_34_min : l_3_min);
 
             const unsigned i_index_begin =
                 (same_AB ? l_12_min * (l_12_min + 1) * (l_12_min + 2) / 6
@@ -477,401 +513,71 @@ namespace niedoida {
                             misc::fast_boys.generalized_boys(
                                 m, arg, prefactor, AA_b);
 
-                            // vertical recursion
-                            if (m > 0) {
-                                const double alpha_X = -alpha_over_p * X_PQ;
-                                const double alpha_Y = -alpha_over_p * Y_PQ;
-                                const double alpha_Z = -alpha_over_p * Z_PQ;
-                                if (same_AB) {
-                                    svr1_4(alpha_over_p,
-                                           one_over_two_p,
-                                           m,
-                                           alpha_X,
-                                           alpha_Y,
-                                           alpha_Z,
-                                           AA_b);
-                                    if (m > 4) {
-                                        svr5_8(alpha_over_p,
-                                               one_over_two_p,
-                                               m,
-                                               alpha_X,
-                                               alpha_Y,
-                                               alpha_Z,
+                            // [e0|f0], e on centre A of the first pair and f
+                            // on centre C of the second, built from the pair
+                            // where the electron transfer relation loses fewer
+                            // digits, see OS1Implementation::transfer_from_ket
+                            const double b = ref_es2.primitive_exps[j];
+                            const double d = ref_es4.primitive_exps[l];
+                            const bool from_ket =
+                                transfer_from_ket(l_12,
+                                                  l_34,
+                                                  b * b * R_AB_2 + p / 2,
+                                                  d * d * R_CD_2 + q / 2);
+                            const double prefactor_num_x =
+                                -(b * X_AB + d * X_CD);
+                            const double prefactor_num_y =
+                                -(b * Y_AB + d * Y_CD);
+                            const double prefactor_num_z =
+                                -(b * Z_AB + d * Z_CD);
+                            if (!from_ket) {
+                                vertical_recursion(
+                                    same_AB,
+                                    alpha_over_p,
+                                    one_over_two_p,
+                                    m,
+                                    *(A_R_PA_b + 3 * ij_index),
+                                    *(A_R_PA_b + 3 * ij_index + 1),
+                                    *(A_R_PA_b + 3 * ij_index + 2),
+                                    -alpha_over_p * X_PQ,
+                                    -alpha_over_p * Y_PQ,
+                                    -alpha_over_p * Z_PQ,
+                                    AA_b);
+                                electron_transfer(l_34,
+                                                  first_pair_min,
+                                                  first_pair_max,
+                                                  prefactor_num_x * one_over_q,
+                                                  prefactor_num_y * one_over_q,
+                                                  prefactor_num_z * one_over_q,
+                                                  p * one_over_q,
+                                                  one_over_q / 2,
+                                                  AA_b);
+                            } else {
+                                build_from_ket(same_CD,
+                                               l_12,
+                                               l_34,
+                                               second_pair_min,
+                                               p,
+                                               q,
+                                               alpha,
+                                               *(A_R_Q_b + 3 * kl_index) -
+                                                   ref_es3.atom->coords[0],
+                                               *(A_R_Q_b + 3 * kl_index + 1) -
+                                                   ref_es3.atom->coords[1],
+                                               *(A_R_Q_b + 3 * kl_index + 2) -
+                                                   ref_es3.atom->coords[2],
+                                               X_PQ,
+                                               Y_PQ,
+                                               Z_PQ,
+                                               prefactor_num_x,
+                                               prefactor_num_y,
+                                               prefactor_num_z,
                                                AA_b);
-                                        if (m > 8) {
-                                            svr9_12(alpha_over_p,
-                                                    one_over_two_p,
-                                                    m,
-                                                    alpha_X,
-                                                    alpha_Y,
-                                                    alpha_Z,
-                                                    AA_b);
-                                            if (m > 12) {
-                                                svr13_14(alpha_over_p,
-                                                         one_over_two_p,
-                                                         m,
-                                                         alpha_X,
-                                                         alpha_Y,
-                                                         alpha_Z,
-                                                         AA_b);
-                                                if (m > 14) {
-                                                    svr15_16(alpha_over_p,
-                                                             one_over_two_p,
-                                                             m,
-                                                             alpha_X,
-                                                             alpha_Y,
-                                                             alpha_Z,
-                                                             AA_b);
-                                                    if (m > 16) {
-                                                        svr17(alpha_over_p,
-                                                              one_over_two_p,
-                                                              m,
-                                                              alpha_X,
-                                                              alpha_Y,
-                                                              alpha_Z,
-                                                              AA_b);
-                                                        if (m > 17) {
-                                                            svr18(alpha_over_p,
-                                                                  one_over_two_p,
-                                                                  m,
-                                                                  alpha_X,
-                                                                  alpha_Y,
-                                                                  alpha_Z,
-                                                                  AA_b);
-                                                            if (m > 18) {
-                                                                svr19(alpha_over_p,
-                                                                      one_over_two_p,
-                                                                      m,
-                                                                      alpha_X,
-                                                                      alpha_Y,
-                                                                      alpha_Z,
-                                                                      AA_b);
-                                                                if (m > 19) {
-                                                                    svr20(alpha_over_p,
-                                                                          one_over_two_p,
-                                                                          m,
-                                                                          alpha_X,
-                                                                          alpha_Y,
-                                                                          alpha_Z,
-                                                                          AA_b);
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    const double X_PA =
-                                        *(A_R_PA_b + 3 * ij_index);
-                                    const double Y_PA =
-                                        *(A_R_PA_b + 3 * ij_index + 1);
-                                    const double Z_PA =
-                                        *(A_R_PA_b + 3 * ij_index + 2);
-                                    vr1_4(alpha_over_p,
-                                          one_over_two_p,
-                                          m,
-                                          X_PA,
-                                          Y_PA,
-                                          Z_PA,
-                                          alpha_X,
-                                          alpha_Y,
-                                          alpha_Z,
-                                          AA_b);
-                                    if (m > 4) {
-                                        vr5_8(alpha_over_p,
-                                              one_over_two_p,
-                                              m,
-                                              X_PA,
-                                              Y_PA,
-                                              Z_PA,
-                                              alpha_X,
-                                              alpha_Y,
-                                              alpha_Z,
-                                              AA_b);
-                                        if (m > 8) {
-                                            vr9_12(alpha_over_p,
-                                                   one_over_two_p,
-                                                   m,
-                                                   X_PA,
-                                                   Y_PA,
-                                                   Z_PA,
-                                                   alpha_X,
-                                                   alpha_Y,
-                                                   alpha_Z,
-                                                   AA_b);
-                                            if (m > 12) {
-                                                vr13_14(alpha_over_p,
-                                                        one_over_two_p,
-                                                        m,
-                                                        X_PA,
-                                                        Y_PA,
-                                                        Z_PA,
-                                                        alpha_X,
-                                                        alpha_Y,
-                                                        alpha_Z,
-                                                        AA_b);
-                                                if (m > 14) {
-                                                    vr15_16(alpha_over_p,
-                                                            one_over_two_p,
-                                                            m,
-                                                            X_PA,
-                                                            Y_PA,
-                                                            Z_PA,
-                                                            alpha_X,
-                                                            alpha_Y,
-                                                            alpha_Z,
-                                                            AA_b);
-                                                    if (m > 16) {
-                                                        vr17(alpha_over_p,
-                                                             one_over_two_p,
-                                                             m,
-                                                             X_PA,
-                                                             Y_PA,
-                                                             Z_PA,
-                                                             alpha_X,
-                                                             alpha_Y,
-                                                             alpha_Z,
-                                                             AA_b);
-                                                        if (m > 17) {
-                                                            vr18(alpha_over_p,
-                                                                 one_over_two_p,
-                                                                 m,
-                                                                 X_PA,
-                                                                 Y_PA,
-                                                                 Z_PA,
-                                                                 alpha_X,
-                                                                 alpha_Y,
-                                                                 alpha_Z,
-                                                                 AA_b);
-                                                            if (m > 18) {
-                                                                vr19(alpha_over_p,
-                                                                     one_over_two_p,
-                                                                     m,
-                                                                     X_PA,
-                                                                     Y_PA,
-                                                                     Z_PA,
-                                                                     alpha_X,
-                                                                     alpha_Y,
-                                                                     alpha_Z,
-                                                                     AA_b);
-                                                                if (m > 19) {
-                                                                    vr20(alpha_over_p,
-                                                                         one_over_two_p,
-                                                                         m,
-                                                                         X_PA,
-                                                                         Y_PA,
-                                                                         Z_PA,
-                                                                         alpha_X,
-                                                                         alpha_Y,
-                                                                         alpha_Z,
-                                                                         AA_b);
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
                             }
-                            // electron transfer
-                            if (l_34 >
-                                0) { // anything to transfer? if so, first ...
-                                //... preparation
-                                const double one_over_two_q = one_over_q / 2;
-                                const double prefactor_x =
-                                    -(ref_es2.primitive_exps[j] * X_AB +
-                                      ref_es4.primitive_exps[l] * X_CD) *
-                                    one_over_q;
-                                const double prefactor_y =
-                                    -(ref_es2.primitive_exps[j] * Y_AB +
-                                      ref_es4.primitive_exps[l] * Y_CD) *
-                                    one_over_q;
-                                const double prefactor_z =
-                                    -(ref_es2.primitive_exps[j] * Z_AB +
-                                      ref_es4.primitive_exps[l] * Z_CD) *
-                                    one_over_q;
-                                const double p_over_q = p * one_over_q;
-                                // and now going on transfering one by one
-                                unsigned underflow = l_34 - 1;
-                                unsigned first_min =
-                                    (first_pair_min > underflow
-                                     ? first_pair_min - underflow
-                                     : 0);
-                                unsigned first_max = first_pair_max + underflow;
-                                transfer_1(first_min,
-                                           first_max,
-                                           prefactor_x,
-                                           prefactor_y,
-                                           prefactor_z,
-                                           p_over_q,
-                                           one_over_two_q,
-                                           AA_b);
-                                if (l_34 > 1) {
-                                    underflow--;
-                                    first_min =
-                                        (first_pair_min > underflow
-                                         ? first_pair_min - underflow
-                                         : 0);
-                                    first_max--;
-                                    transfer_2(first_min,
-                                               first_max,
-                                               prefactor_x,
-                                               prefactor_y,
-                                               prefactor_z,
-                                               p_over_q,
-                                               one_over_two_q,
-                                               AA_b);
-                                    if (l_34 > 2) {
-                                        underflow--;
-                                        first_min =
-                                            (first_pair_min > underflow
-                                             ? first_pair_min - underflow
-                                             : 0);
-                                        first_max--;
-                                        transfer_3(first_min,
-                                                   first_max,
-                                                   prefactor_x,
-                                                   prefactor_y,
-                                                   prefactor_z,
-                                                   p_over_q,
-                                                   one_over_two_q,
-                                                   AA_b);
-                                        if (l_34 > 3) {
-                                            underflow--;
-                                            first_min =
-                                                (first_pair_min > underflow
-                                                 ? first_pair_min -
-                                                 underflow
-                                                 : 0);
-                                            first_max--;
-                                            transfer_4(first_min,
-                                                       first_max,
-                                                       prefactor_x,
-                                                       prefactor_y,
-                                                       prefactor_z,
-                                                       p_over_q,
-                                                       one_over_two_q,
-                                                       AA_b);
-                                            if (l_34 > 4) {
-                                                underflow--;
-                                                first_min =
-                                                    (first_pair_min > underflow
-                                                     ? first_pair_min -
-                                                     underflow
-                                                     : 0);
-                                                first_max--;
-                                                transfer_5(first_min,
-                                                           first_max,
-                                                           prefactor_x,
-                                                           prefactor_y,
-                                                           prefactor_z,
-                                                           p_over_q,
-                                                           one_over_two_q,
-                                                           AA_b);
-                                                if (l_34 > 5) {
-                                                    underflow--;
-                                                    first_min =
-                                                        (first_pair_min >
-                                                         underflow
-                                                         ? first_pair_min -
-                                                         underflow
-                                                         : 0);
-                                                    first_max--;
-                                                    transfer_6(first_min,
-                                                               first_max,
-                                                               prefactor_x,
-                                                               prefactor_y,
-                                                               prefactor_z,
-                                                               p_over_q,
-                                                               one_over_two_q,
-                                                               AA_b);
-                                                    if (l_34 > 6) {
-                                                        underflow--;
-                                                        first_min =
-                                                            (first_pair_min >
-                                                             underflow
-                                                             ? first_pair_min -
-                                                             underflow
-                                                             : 0);
-                                                        first_max--;
-                                                        transfer_7(
-                                                            first_min,
-                                                            first_max,
-                                                            prefactor_x,
-                                                            prefactor_y,
-                                                            prefactor_z,
-                                                            p_over_q,
-                                                            one_over_two_q,
-                                                            AA_b);
-                                                        if (l_34 > 7) {
-                                                            underflow--;
-                                                            first_min =
-                                                                (first_pair_min >
-                                                                 underflow
-                                                                 ? first_pair_min -
-                                                                 underflow
-                                                                 : 0);
-                                                            first_max--;
-                                                            transfer_8(
-                                                                first_min,
-                                                                first_max,
-                                                                prefactor_x,
-                                                                prefactor_y,
-                                                                prefactor_z,
-                                                                p_over_q,
-                                                                one_over_two_q,
-                                                                AA_b);
-                                                            if (l_34 > 8) {
-                                                                underflow--;
-                                                                first_min =
-                                                                    (first_pair_min >
-                                                                     underflow
-                                                                     ? first_pair_min -
-                                                                     underflow
-                                                                     : 0);
-                                                                first_max--;
-                                                                transfer_9(
-                                                                    first_min,
-                                                                    first_max,
-                                                                    prefactor_x,
-                                                                    prefactor_y,
-                                                                    prefactor_z,
-                                                                    p_over_q,
-                                                                    one_over_two_q,
-                                                                    AA_b);
-                                                                if (l_34 > 9) {
-                                                                    underflow--;
-                                                                    first_min =
-                                                                        (first_pair_min >
-                                                                         underflow
-                                                                         ? first_pair_min -
-                                                                         underflow
-                                                                         : 0);
-                                                                    first_max--;
-                                                                    transfer_10(
-                                                                        first_min,
-                                                                        first_max,
-                                                                        prefactor_x,
-                                                                        prefactor_y,
-                                                                        prefactor_z,
-                                                                        p_over_q,
-                                                                        one_over_two_q,
-                                                                        AA_b);
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
+                            // [e0|f0] is at e * OS1_S1 + f of AA_b, or at
+                            // f * OS1_S1 + e if built from the ket
+                            const unsigned ii_stride = (from_ket ? 1 : OS1_S1);
+                            const unsigned kk_stride = (from_ket ? OS1_S1 : 1);
                             if (segmented_ket) {
                                 double* AAAA_cur = AAAA_b;
                                 for (unsigned ii = i_index_begin;
@@ -880,7 +586,8 @@ namespace niedoida {
                                     for (unsigned kk = k_index_begin;
                                          kk < k_index_end;
                                          ++kk, ++AAAA_cur)
-                                        *AAAA_cur += *(AA_b + ii * OS1_S1 + kk);
+                                        *AAAA_cur += *(AA_b + ii * ii_stride +
+                                                       kk * kk_stride);
                             } else {
                                 double* B_cur = B_b;
                                 for (unsigned ii = i_index_begin;
@@ -889,7 +596,8 @@ namespace niedoida {
                                     for (unsigned kk = k_index_begin;
                                          kk < k_index_end;
                                          ++kk, ++B_cur)
-                                        *B_cur = *(AA_b + ii * OS1_S1 + kk);
+                                        *B_cur = *(AA_b + ii * ii_stride +
+                                                   kk * kk_stride);
 
                                 // contracting ket pair
                                 general_contraction(CT_34_cur,
@@ -3718,6 +3426,7 @@ namespace niedoida {
             const unsigned size_4 = ref_es4.size;
 
             const unsigned first_pair_min = (same_AB ? l_12_min : l_1_min);
+            const unsigned second_pair_min = (same_CD ? l_34_min : l_3_min);
 
             const unsigned i_index_begin =
                 (same_AB ? l_12_min * (l_12_min + 1) * (l_12_min + 2) / 6
@@ -3768,6 +3477,9 @@ namespace niedoida {
             const unsigned AA_s = 4;
             //    const unsigned AA_s = max(m + 1, k_index_end);
             memory_pointer += AA_s * (m + 1) * (m + 2) * (m + 3) / 6;
+            // [e0|f0] built from the ket
+            double* const AF_b = memory_pointer;
+            memory_pointer += OS1_S1 * (m + 1) * (m + 2) * (m + 3) / 6;
 
             /*
               array_type_2 AA(memory_pointer, extents_2
@@ -4015,6 +3727,52 @@ namespace niedoida {
                             if (segmented_bra)
                                 prefactor *= *CT_12_cur;
                             const double arg = alpha * R_PQ_2;
+
+                            // move the angular momentum from the pair where
+                            // the electron transfer relation loses fewer
+                            // digits, see OS1Implementation::transfer_from_ket
+                            const double b_exp = ref_es2.primitive_exps[j];
+                            const double d_exp = ref_es4.primitive_exps[l];
+                            if (transfer_from_ket(
+                                    l_12,
+                                    l_34,
+                                    b_exp * b_exp * R_AB_2 + p / 2,
+                                    d_exp * d_exp * R_CD_2 + q / 2)) {
+                                misc::fast_boys.generalized_boys(
+                                    m, arg, prefactor, AF_b);
+                                build_from_ket(same_CD,
+                                               l_12,
+                                               l_34,
+                                               second_pair_min,
+                                               p,
+                                               q,
+                                               alpha,
+                                               *(A_R_Q_b + 3 * kl_index) -
+                                                   ref_es3.atom->coords[0],
+                                               *(A_R_Q_b + 3 * kl_index + 1) -
+                                                   ref_es3.atom->coords[1],
+                                               *(A_R_Q_b + 3 * kl_index + 2) -
+                                                   ref_es3.atom->coords[2],
+                                               X_PQ,
+                                               Y_PQ,
+                                               Z_PQ,
+                                               -(b_exp * X_AB + d_exp * X_CD),
+                                               -(b_exp * Y_AB + d_exp * Y_CD),
+                                               -(b_exp * Z_AB + d_exp * Z_CD),
+                                               AF_b);
+                                contract_ket_from_ket(AF_b,
+                                                      i_index_begin,
+                                                      i_index_end,
+                                                      k_index_begin,
+                                                      k_index_end,
+                                                      segmented_ket,
+                                                      CT_34_cur,
+                                                      ket_naive_size,
+                                                      AAAA_b,
+                                                      B_b);
+                                continue;
+                            }
+
                             misc::fast_boys.generalized_boys(
                                 3, arg, prefactor, AA_b);
                             double* NIEDOIDA_RESTRICT b = AA_b;
@@ -4754,6 +4512,7 @@ namespace niedoida {
             const unsigned size_4 = ref_es4.size;
 
             const unsigned first_pair_min = (same_AB ? l_12_min : l_1_min);
+            const unsigned second_pair_min = (same_CD ? l_34_min : l_3_min);
 
             const unsigned i_index_begin =
                 (same_AB ? l_12_min * (l_12_min + 1) * (l_12_min + 2) / 6
@@ -4804,6 +4563,9 @@ namespace niedoida {
             const unsigned AA_s = 10;
             //    const unsigned AA_s = max(m + 1, k_index_end);
             memory_pointer += AA_s * (m + 1) * (m + 2) * (m + 3) / 6;
+            // [e0|f0] built from the ket
+            double* const AF_b = memory_pointer;
+            memory_pointer += OS1_S1 * (m + 1) * (m + 2) * (m + 3) / 6;
 
             /*
               array_type_2 AA(memory_pointer, extents_2
@@ -5051,6 +4813,52 @@ namespace niedoida {
                             if (segmented_bra)
                                 prefactor *= *CT_12_cur;
                             const double arg = alpha * R_PQ_2;
+
+                            // move the angular momentum from the pair where
+                            // the electron transfer relation loses fewer
+                            // digits, see OS1Implementation::transfer_from_ket
+                            const double b_exp = ref_es2.primitive_exps[j];
+                            const double d_exp = ref_es4.primitive_exps[l];
+                            if (transfer_from_ket(
+                                    l_12,
+                                    l_34,
+                                    b_exp * b_exp * R_AB_2 + p / 2,
+                                    d_exp * d_exp * R_CD_2 + q / 2)) {
+                                misc::fast_boys.generalized_boys(
+                                    m, arg, prefactor, AF_b);
+                                build_from_ket(same_CD,
+                                               l_12,
+                                               l_34,
+                                               second_pair_min,
+                                               p,
+                                               q,
+                                               alpha,
+                                               *(A_R_Q_b + 3 * kl_index) -
+                                                   ref_es3.atom->coords[0],
+                                               *(A_R_Q_b + 3 * kl_index + 1) -
+                                                   ref_es3.atom->coords[1],
+                                               *(A_R_Q_b + 3 * kl_index + 2) -
+                                                   ref_es3.atom->coords[2],
+                                               X_PQ,
+                                               Y_PQ,
+                                               Z_PQ,
+                                               -(b_exp * X_AB + d_exp * X_CD),
+                                               -(b_exp * Y_AB + d_exp * Y_CD),
+                                               -(b_exp * Z_AB + d_exp * Z_CD),
+                                               AF_b);
+                                contract_ket_from_ket(AF_b,
+                                                      i_index_begin,
+                                                      i_index_end,
+                                                      k_index_begin,
+                                                      k_index_end,
+                                                      segmented_ket,
+                                                      CT_34_cur,
+                                                      ket_naive_size,
+                                                      AAAA_b,
+                                                      B_b);
+                                continue;
+                            }
+
                             misc::fast_boys.generalized_boys(
                                 4, arg, prefactor, AA_b);
                             double* NIEDOIDA_RESTRICT b = AA_b;

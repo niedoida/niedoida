@@ -155,11 +155,14 @@ derivatives.
 libxc is licensed under the MPL-2.0, like niedoida.
 
 With libxc 7.2.1 the two implementations of the functionals offered in the
-input agree to about 1e-10 relative or better, in the energy densities and in
-their first and second derivatives. The exception is mPW91 exchange (mPW91,
-mPW91LYP, mPW2PLYP): its libxc version differs from the built-in one by about
-1e-9 in the energy density, and by up to 1e-5 in the derivatives at low,
-strongly spin-polarized densities. SCF energies of every functional in the
+input agree to about 1e-12 relative in the energy densities. Their first and
+second derivatives agree to about 1e-10 where both spin densities exceed 1e-3,
+and to about 1e-8 below that. The exception is mPW91 exchange (mPW91,
+mPW91LYP, mPW2PLYP): libxc writes its exponential term as exp(-100 s^2), and
+the built-in functional uses Adamo and Barone's exp(-1.6455 x^2), which is
+exp(-99.997 s^2). For reduced gradients s below about 0.4 the two therefore
+differ by up to 1.5e-8 in the energy density, 6e-6 in the first derivatives
+and 1e-3 in the second. SCF energies of every functional in the
 test suite agree between the two to the 1e-8 hartree the log prints, and
 B3LYP TDA excitation energies agree to 0.01 cm-1. BLYP and B3LYP energies are
 within about 2.5 microhartree of Gaussian 09's.

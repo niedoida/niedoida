@@ -241,8 +241,11 @@ BOOST_AUTO_TEST_CASE(derivatives_agree_with_finite_differences)
 }
 
 // Energy densities of the built-in implementation, which these functionals
-// reproduce to about 1e-15.  Left out: mpw91_x and pw91_c, whose libxc
-// versions differ from the built-in ones by about 1e-8 and 1e-5.
+// reproduce to about 1e-15.  mpw91_x is checked separately, with a looser
+// tolerance: libxc writes its exponential term as exp(-100 s^2), the
+// built-in functional as Adamo and Barone's exp(-1.6455 x^2), which is
+// exp(-99.997 s^2), so for reduced gradients s below about 0.4 the two
+// differ by up to about 1.5e-8 (1.4e-8 at the point used here).
 BOOST_AUTO_TEST_CASE(known_values)
 {
     const std::vector<std::tuple<const char*, double, double>> cases = {
@@ -276,6 +279,9 @@ BOOST_AUTO_TEST_CASE(known_values)
         {"pbe_c_functional",
          pbe_c_functional(0.3, 0.18, 0.05, 0.01, 0.02, 0).e,
          -2.968464017438819e-02},
+        {"pw91_c_functional",
+         pw91_c_functional(0.3, 0.18, 0.05, 0.01, 0.02, 0).e,
+         -2.966073919481377e-02},
         {"b3lyp_xc_functional",
          b3lyp_xc_functional(0.3, 0.18, 0.05, 0.01, 0.02, 0).e,
          -2.502953871724993e-01},
@@ -285,6 +291,13 @@ BOOST_AUTO_TEST_CASE(known_values)
         BOOST_TEST_INFO(name);
         BOOST_TEST(std::abs(computed - expected) <= 1e-12 * std::abs(expected));
     }
+
+    const double mpw91_x =
+        mpw91_x_functional(0.3, 0.18, 0.05, 0.01, 0.02, 0).e;
+    const double mpw91_x_expected = -2.831928893524804e-01;
+    BOOST_TEST_INFO("mpw91_x_functional");
+    BOOST_TEST(std::abs(mpw91_x - mpw91_x_expected) <=
+               1e-7 * std::abs(mpw91_x_expected));
 }
 
 // The built-in functionals treat a spin channel without density as absent.

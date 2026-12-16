@@ -164,6 +164,7 @@ add_subdirectory (posthf_kit)
 add_subdirectory (cphf_kit)
 add_subdirectory (el_stat_prop_kit)
 add_subdirectory (niedoida)
+add_subdirectory (tests)
 
 install (DIRECTORY data/ DESTINATION share/niedoida)
 install (DIRECTORY tests/niedoida DESTINATION share/niedoida/tests FILES_MATCHING PATTERN "*.inp" PATTERN "*.py")

@@ -91,6 +91,38 @@ for configuring and ``conan-release`` for building.
 Alternatively, ``conan build . --build=missing -s compiler.cppstd=23`` runs all of the steps above
 except the ``conan create`` ones.
 
+Testing
+~~~~~~~
+
+The regression tests in ``tests/niedoida`` run the freshly built binary on
+small inputs and compare the results with reference values. They need Python 3
+and a cclib that can read niedoida output:
+
+.. code-block:: bash
+
+   pip install git+https://github.com/grzegorzmazur/cclib.git@niedoida
+
+When CMake finds both, it registers the tests with CTest:
+
+.. code-block:: bash
+
+   ctest --preset conan-release --output-on-failure          # everything registered
+   ctest --preset conan-release -L smoke                     # only the smoke tests
+
+By default only the ten smoke tests are registered (a few minutes). Configure
+with ``-DNIEDOIDA_REGRESSION_SUITE=all`` to register the full set as well
+(hours): the ``test-*`` cases carry the label ``full`` and the older numbered
+``testNN`` cases the label ``legacy``; cases named after a group also carry
+``basis`` or ``methods``. Each case may run for ``NIEDOIDA_REGRESSION_TIMEOUT``
+seconds (default 3600). The regression tests run one at a time, since niedoida
+already uses every core, so ``ctest -j`` only parallelises the unit tests.
+``-DNIEDOIDA_ENABLE_REGRESSION_TESTS=OFF`` leaves them out altogether.
+
+The tests run in ``<build directory>/tests/niedoida``, where the inputs, the
+output files and a ``niedoida.cfg`` pointing at the source tree's basis sets
+are kept. ``tests/niedoida/run_tests.py`` still runs them by hand against any
+binary, e.g. an installed one.
+
 Integral engine
 ~~~~~~~~~~~~~~~
 

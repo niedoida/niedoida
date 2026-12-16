@@ -6,7 +6,9 @@ from cclib.parser import ccopen
 
 class NiedoidaTestCase(unittest.TestCase):
 
-    NIEDOIDA = './niedoida'
+    # the binary under test: run_tests.py sets it from its command line, and
+    # CTest passes it in the NIEDOIDA environment variable
+    NIEDOIDA = os.environ.get('NIEDOIDA', './niedoida')
 
     @classmethod
     def run_calculations(cls, fname):

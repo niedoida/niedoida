@@ -53,6 +53,10 @@ else:
 niedoida_test_case.NiedoidaTestCase.NIEDOIDA = args.niedoida
 
 test_file_strings = glob.glob(pattern + '.py')
+# the older numbered cases (test00.py, test01.py, ...) have no group in their
+# names, so the pattern above never matches them
+if args.kind.name in ('all', 'test') and args.group.name == 'all' and args.test == 'all':
+    test_file_strings += glob.glob('test[0-9][0-9].py')
 module_strings = [str[0:len(str)-3] for str in test_file_strings]
 suites = [unittest.defaultTestLoader.loadTestsFromName(str) for str in module_strings]
 testSuite = unittest.TestSuite(suites)

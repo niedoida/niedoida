@@ -15,6 +15,7 @@ library only.
 """
 
 import os
+import re
 
 from conan import ConanFile
 from conan.errors import ConanException
@@ -93,6 +94,19 @@ class LibdlfindConan(ConanFile):
         cmake = CMake(self)
         cmake.configure()
         cmake.build()
+        # libdlfind's CMakeLists returns quietly, building nothing, when
+        # find_dependency() does not find BLAS or LAPACK; the reason is in
+        # CMake's log of its checks
+        if not any(f.startswith(("dlfind.", "libdlfind."))
+                   for f in os.listdir(self.build_folder)):
+            log = os.path.join(self.build_folder, "CMakeFiles", "CMakeConfigureLog.yaml")
+            if os.path.exists(log):
+                with open(log, errors="replace") as f:
+                    errors = [line.rstrip() for line in f
+                              if re.search(r"error|unresolved|undefined", line, re.I)]
+                self.output.error("\n".join(errors[-80:]))
+            raise ConanException(
+                "libdlfind built no library: CMake did not find BLAS or LAPACK")
 
     def package(self):
         copy(self, "COPYING*", self.source_folder,
@@ -105,13 +119,6 @@ class LibdlfindConan(ConanFile):
             # niedoida's packaging) look for it; libdlfind installs it to lib
             copy(self, "*.dll", lib, os.path.join(self.package_folder, "bin"))
             rm(self, "*.dll", lib)
-        # libdlfind's CMakeLists ends quietly, building nothing, when
-        # find_dependency() does not find BLAS or LAPACK
-        built = os.listdir(lib) if os.path.isdir(lib) else []
-        if not any(f.startswith(("dlfind.", "libdlfind.")) for f in built):
-            raise ConanException(
-                "libdlfind built no library: CMake did not find BLAS or LAPACK "
-                "(see CMakeFiles/CMakeConfigureLog.yaml in the build folder)")
 
     def package_info(self):
         self.cpp_info.set_property("cmake_file_name", "libdlfind")

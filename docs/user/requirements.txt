@@ -1,1 +1,2 @@
-sphinxcontrib-bibtex
+sphinx>=8,<10
+sphinxcontrib-bibtex>=2.6,<3

@@ -1,0 +1,126 @@
+Release notes
+=============
+
+Version numbers have the form YY.MM.S: the year and the month of the release,
+and S, the number of the release within that month, counted from 0.
+
+niedoida 26.12.0
+----------------
+
+The first release since 18.10. It brings the build up to date (C++23, Conan 2,
+no more bundled third-party packages), adds libint and libxc as optional
+back ends, and fixes a number of bugs, several of which change computed
+results.
+
+Results that change
+~~~~~~~~~~~~~~~~~~~
+
+Results of the calculations below differ from those of 18.10. The new values
+were checked against finite differences, PySCF, ORCA or Gaussian, as noted.
+
+* **B88, PW91 and mPW91 exchange.** The generated code dropped the derivatives
+  of the inverse hyperbolic functions, so the first and higher derivatives of
+  these functionals were wrong (de/dgamma by about 2 %). This affected the
+  Kohn-Sham potential, the TDA/TDDFT kernels and the gradients of BLYP, B3LYP,
+  B3LYP5, mB3LYP, B2PLYP, PW91, mPW91, mPW91LYP, B3PW91 and mPW2PLYP. B3LYP
+  TDA excitation energies in the test suite change by up to 22 cm⁻¹.
+* **Analytic SCF gradients with d functions.** One derivative-integral kernel,
+  (dp|ds) with respect to the centre of the s function, was wrong, so
+  gradients with basis sets containing d functions were wrong and geometry
+  optimizations often stopped with "line search does not converge".
+* **GGA gradients.** The second derivatives of the atomic orbitals on the grid
+  were wrong for all kinds of shells, and the GGA term of the gradient lacked
+  a density matrix factor. Analytic DFT gradients now agree with finite
+  differences of the energy to about 3e-5 hartree/bohr (the grid weight
+  derivatives are not included).
+* **TDA oscillator strengths and excited-state symmetry labels.** The
+  transition densities of TDA and dressed TDA mixed up the occupied-virtual
+  pairs, so oscillator strengths were wrong (divinylbenzene B3LYP/STO-3G:
+  0.0003 instead of 1.18 for the bright 1Bu state), and the symmetry labels
+  of the states were often wrong. They now agree with ORCA.
+* **Nalewajski-Mrozek valences and bond orders.** The results depended on the
+  arbitrary orientation of degenerate free-atom orbitals, and so on the
+  machine. The reference densities are now symmetric and the configuration
+  average is taken in closed form over all orientations; the values change
+  (benzene C-C bond order: 1.566, previously between 1.52 and 1.55).
+* **g functions with the built-in integrals.** Some rows of the
+  cartesian-to-spherical transformation of g (and h) functions were wrong.
+  Cysteine HF/cc-pVQZ moves by 3.7e-7 hartree, and its Mulliken charges by a
+  few 1e-3 e.
+* **Precision of the built-in integrals.** The Boys function is now accurate
+  to 3e-15 relative (it lost up to 8e-7 relative for high orders and large
+  arguments), and the electron transfer step of the two-electron and density
+  fitting integrals is done in the numerically stable direction for each
+  primitive. Four-centre integrals in def2-QZVP now agree with libint to
+  about 1e-11 (previously up to 1e-5).
+* **Density fitting in the SCF.** Density-fitted SCF (a top-level
+  ``aux_basis_set``) crashed or produced a zero Coulomb matrix. DF-HF now
+  agrees with PySCF to 1e-8 hartree.
+* **Electrostatic properties of charged molecules with an input in
+  angstrom.** Symmetry was detected before the coordinates were converted to
+  bohr, which shifted the origin of the input-frame multipoles.
+* **Functionals at full spin polarization.** Built with ``-ffast-math``, the
+  spin interpolation of several functionals gave NaN where one of the spin
+  densities vanishes, which made the promolecule guess of hydrogen atoms
+  loop forever with PW91, mPW91, B3PW91, PBE0 and others. The functionals
+  are now built without ``-ffast-math`` and the atomic SCFs are bounded.
+* **CPHF.** The linear-response equations are now solved with Eigen's GMRES;
+  HF and UHF polarizabilities change by at most 3e-6 au.
+
+New features
+~~~~~~~~~~~~
+
+* **libint** (optional, ``NIEDOIDA_USE_LIBINT``, Conan option
+  ``with_libint``) computes the one-electron integrals, the four-centre
+  electron repulsion integrals and the integrals of density fitting in place
+  of the built-in OS1 engine.
+* **libxc** (optional, ``NIEDOIDA_USE_LIBXC``, Conan option ``with_libxc``)
+  evaluates the exchange-correlation functionals in place of the built-in
+  code; the functionals offered in the input stay the same.
+* **Geometry optimization with DL-FIND**, in cartesian or delocalized internal
+  coordinates, in place of PETSc's TAO. The SCF of each step is logged like a
+  single point, and a failing SCF ends the job with "termination: abnormal"
+  and its reason instead of a truncated log.
+* **Regression tests registered with CTest** (``ctest -L smoke`` for the smoke
+  tests, ``-DNIEDOIDA_REGRESSION_SUITE=all`` for the full set).
+* **Symmetry recognition** was rewritten (2018); ground and excited RCIS states
+  are labelled with their irreducible representations, and the principal axis
+  of cubic groups and irrep labels with 10-fold and higher axes are handled.
+
+Build and dependencies
+~~~~~~~~~~~~~~~~~~~~~~
+
+* C++23 is required (GCC 13, Clang 17, Apple Clang 15, Visual Studio 2022
+  17.6 or newer) and CMake 3.23.
+* Third-party libraries are managed with Conan 2 instead of the bundled
+  ``external_packages``; MPI comes from the system. See the installation
+  instructions.
+* Armadillo was replaced by Eigen (with OpenBLAS through BLAS and LAPACKE),
+  PETSc by DL-FIND and Eigen's GMRES, and many Boost facilities by their
+  C++ standard equivalents.
+* Binary packages are built for Linux, macOS and Windows, each with the
+  built-in integrals and functionals and with libint and libxc.
+
+Other fixes
+~~~~~~~~~~~
+
+* The CIS/TDDFT initial guess works for small orbital spaces, requesting more
+  excited states than there are fails with a message, and the default number
+  of excited states is 3.
+
+Known issues
+~~~~~~~~~~~~
+
+* With libint, SCF energies of larger molecules are about 1e-7 to 2e-6
+  hartree too low compared with the built-in engine and PySCF, because
+  libint's estimate-based screening drops small primitive contributions.
+  Small molecules are not affected.
+* Calculations with ``use_input_coords: true`` together with external charges
+  or an external electric field stop with "Do not apply.".
+* h functions cannot be used: the basis set readers stop at g, and the
+  built-in integrals over h functions are wrong.
+
+niedoida 18.10
+--------------
+
+The first public release (October 2018).

@@ -22,6 +22,7 @@ file (
       utils
       niedoida_logo.png
       conf.py
+      references.bib
     DESTINATION
       "${BINARY_BUILD_DIR}")
 

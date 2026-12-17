@@ -11,10 +11,12 @@ See http://www.niedoida.org for details.
     :maxdepth: 2
 
     license
+    installation
     running
     input
     keywords
     basis
+    changes
     contributors
     references
 

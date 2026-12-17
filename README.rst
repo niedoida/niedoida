@@ -32,6 +32,34 @@ and the following publication:
   Computational Chemistry Algorithms*, Computing and Informatics,
   28 (2009) 115.
 
+.. installation-start
+
+Binary packages
+---------------
+
+Each release on GitHub (https://github.com/niedoida/niedoida/releases) comes
+with packages for Linux (x86-64), macOS (Apple silicon) and Windows (x86-64),
+in two variants: ``niedoida``, with the built-in integrals and
+exchange-correlation functionals, and ``niedoida-libint-libxc``, which uses
+libint and libxc instead (see below). MPI is not included in the packages.
+
+* Ubuntu 24.04 or newer, Debian 13 or newer: ``sudo apt install
+  ./niedoida_<version>-1_amd64.deb`` installs niedoida in ``/usr``, together
+  with Open MPI.
+* Other Linux distributions: unpack the ``.tar.gz`` archive anywhere. The
+  binary was built on Ubuntu 24.04 and needs glibc 2.38 and the C++ library of
+  GCC 13 or newer, Open MPI (``libmpi.so.40``) and the GNU Fortran runtime
+  (``libgfortran.so.5``).
+* macOS: unpack the ``.tar.gz`` archive anywhere, and install Open MPI and
+  GCC, which provides the Fortran runtime: ``brew install open-mpi gcc``.
+* Windows: unpack the ``.zip`` archive anywhere, and install the Microsoft
+  MPI runtime (``msmpisetup.exe`` from https://aka.ms/msmpi).
+
+The program is ``bin/niedoida``; the user manual is in
+``share/niedoida/documentation``, and the regression tests, which
+``share/niedoida/tests/niedoida/run_tests.py`` runs, in
+``share/niedoida/tests``.
+
 Installation from sources
 -------------------------
 
@@ -207,6 +235,8 @@ To install the newly built binaries execute
 .. code-block:: bash
 
    cmake --install build/Release
+
+.. installation-end
 
 Contributors
 ------------

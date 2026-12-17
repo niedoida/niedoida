@@ -23,10 +23,10 @@ example of an input file (single-point HF calculations for water molecule in a
      length: angstrom
      energy: hartree
 
-   atoms: |
-     O  0.0000  0.0000  0.1068
-     H  0.0000  0.7852 -0.4273
-     H  0.0000 -0.7852 -0.4273
+   atoms:
+     - O  0.0000  0.0000  0.1068
+     - H  0.0000  0.7852 -0.4273
+     - H  0.0000 -0.7852 -0.4273
 
 Comments
 --------
@@ -87,19 +87,18 @@ Examples::
 Atom definitions
 ----------------
 
-Atoms are defined in one simple parameter named ``atoms``. Atoms ``value`` should contain a list
-of atom labels followed by cartesian coordinates. For multiline definition the | character followed by a newline should be used 
-at the beginning of the ``value`` field. Multiline atom definition should also be denoted by indentation.
+Atoms are defined in one parameter named ``atoms``, a YAML list with one entry
+per atom: its label (the element symbol) followed by its cartesian coordinates,
+in the length unit of the input, separated by spaces.
 
 Examples::
 
+   atoms: [h 0 0 0]
 
-   atoms: h 0 0 0
-
-   atoms: |
-     O  0.0000  0.0000  0.1068
-     H  0.0000  0.7852 -0.4273
-     H  0.0000 -0.7852 -0.4273
+   atoms:
+     - O  0.0000  0.0000  0.1068
+     - H  0.0000  0.7852 -0.4273
+     - H  0.0000 -0.7852 -0.4273
 
  
 More examples

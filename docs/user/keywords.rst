@@ -86,15 +86,45 @@ General
 ..   Specifies name of a basis set used during MP2 
 ..   jw + MP2 poisson
 
-.. yml:item:: external_electric_field:x_value y_value z_value
+.. yml:item:: external_electric_field:[x_value, y_value, z_value]
 
-   Defines values of the external electric field vector. Default is 0 0 0.
-   
-..  .. todo:: czy to nie powinno byc przerobione na tablice?
+   Defines values of the external electric field vector, given as a list,
+   e.g. ``external_electric_field: [0.004, 0.0, 0.0]``. Default is 0 0 0.
+
+.. yml:item:: external_charges:list
+
+   Specifies a list of external point charges. Each element of the list has
+   the form ``x y z q``: the cartesian coordinates of the charge, in the length
+   unit set in the :yml:section:`units` section, followed by its value in units
+   of the elementary charge. For example::
+
+      external_charges:
+        - 2.4  6.0 -1.8  0.8
+        - 1.0 -2.0  1.4  0.6
+
+   The potential of the charges enters the one-electron Hamiltonian, and their
+   interaction energy with the nuclei, with the external electric field and
+   with one another is included in the total energy. The charges are not taken into account when
+   the symmetry of the molecule is detected (see :yml:item:`tol_dist`).
 
 .. yml:item:: atoms:list
 
-   Specifies list of atoms and its coordinates. For more information see section :ref:`input <atoms>`.
+   Specifies list of atoms and its coordinates. Each element of the list has
+   the form ``symbol x y z``: the element symbol (case insensitive) followed by
+   the cartesian coordinates in the length unit set in the :yml:section:`units`
+   section. The symbol may be preceded by the mass number of an isotope, e.g.
+   ``2 H 0.0 0.0 0.0``; the results do not depend on it at present. For more
+   information see section :ref:`input <atoms>`.
+
+.. yml:item:: tol_dist:value
+
+   Tolerance used when the point group symmetry of the molecule is detected:
+   atomic positions that differ by no more than *value* are treated as the
+   same.
+   *value* is given in the length unit set in the :yml:section:`units` section.
+   The molecule is then moved to the standard frame (see
+   :yml:section:`electric`) and its coordinates are symmetrized. Default
+   *value* is *5e-3*.
 
 
 .. yml:section:: units:
@@ -218,7 +248,15 @@ SCF
 
    .. yml:item:: threshold_linear_independence:value
 
-      Threshold for elimination of (quasi)linear dependence from the basis set. Default *value* is *0*.      
+      Threshold for elimination of (quasi)linear dependence from the basis set. Default *value* is *0*.
+
+   .. yml:item:: incremental:logical_value
+
+      If *true*, the two-electron part of the Fock matrix is built
+      incrementally, from the change of the density matrix since the previous
+      iteration, whenever that change is small. A full build is done
+      periodically, and convergence is always confirmed with a full build.
+      Default *logical_value* is *true*.
 
 .. .. yml:section:: cdft:
 
@@ -288,7 +326,7 @@ Integration params
 
    .. yml:item:: threshold:value
 
-      Maximum value of integration error. Default *value* is *1e-11*.
+      Maximum value of integration error. Default *value* is *1e-12*.
 
    .. yml:item:: cache_size:value
      
@@ -361,7 +399,7 @@ Møller-Plesset
  
      .. * *laplace_cholesky_df* -
 
-   .. yml:item:: quadrature:name
+   .. yml:item:: quadrature_type:name
 
       Type of quadrature used in LT-MP2, possible values are:
  
@@ -414,7 +452,7 @@ Excited states
 
    .. yml:item:: no_states:value
 
-      Requested number of states. Default *value* is *0*.
+      Requested number of states. Default *value* is *3*.
 
    .. yml:item:: no_roots:value
 
@@ -424,15 +462,18 @@ Excited states
 
       Maximum number of Davidson diagonalization iterations. Default *value* is *50*.
 
-   .. yml:item:: diagonalization_threshold:value
+   .. yml:item:: dress_davidson_threshold:value
 
-      Davidson diagonalization threshold. Default *value* is *1e-4* (Hartree).
+      Davidson diagonalization threshold. Despite its name, this keyword sets the
+      threshold of the Davidson diagonalization itself, not of the dressing
+      iterations (see :yml:item:`dress_diagonalization_threshold`). Default
+      *value* is *1e-4* (Hartree).
 
    .. yml:item:: integral_threshold:value
 
       Maximum value of integration error. Default *value* is *1e-10*.
 
-   .. yml:item:: dress_davidson_threshold:value
+   .. yml:item:: dress_diagonalization_threshold:value
 
       Davidson diagonalization threshold during dressing iterations. Default *value* is *1e-3* (Hartree).
 
@@ -452,6 +493,18 @@ Excited states
 
       Number of the state to dress. Only states having non-negligible admixture of doubly excited configuration are counted. 
       Default *value* is *1* (dress the lowest state interacting with doubly excited configuration).
+
+   .. yml:item:: state_of_interest:value
+
+      Used only in excited-state geometry optimizations, i.e. when
+      :yml:item:`run_type` is *geometry_optimization* and *type* in this
+      section is not *none*. *value* is the index of the excited state whose
+      energy is minimized, counted from *0* (the lowest excited state).
+      Singlet states are used if *multiplicity* in this section includes
+      singlets, triplet states otherwise, and the states are always
+      computed in the Tamm-Dancoff approximation. At every step of the
+      optimization the state is followed by the overlap of its excitation
+      coefficients with those of the previous step. Default *value* is *0*.
 
 Properties
 ^^^^^^^^^^
@@ -518,7 +571,100 @@ Properties
 
    .. yml:section:: electric
 
-      Set of parameters controlling electric properties.  
+      Set of parameters controlling electric properties. They are computed
+      from the SCF wave function at the end of a single-point calculation and
+      printed in atomic units.
+
+      Some properties can be computed in two coordinate frames. The *input
+      frame* is the frame of the coordinates given in :yml:item:`atoms`. The
+      *standard frame*, in which the calculations are carried out, has its
+      origin at the centre of the nuclear charge and its axes in the standard
+      orientation found when the symmetry of the molecule is detected (see
+      :yml:item:`tol_dist`). Quadrupole moments are printed both as raw second
+      moments and in traceless form.
+
+      .. yml:item:: charge:logical_value
+
+         If enabled calculate the total charge of the system from the nuclear
+         charges and the electron density. Default *logical_value* is *false*.
+
+      .. yml:item:: dipole_in_std_frame:logical_value
+
+         If enabled calculate the dipole moment of the system in the standard
+         frame. Default *logical_value* is *false*.
+
+      .. yml:item:: dipole_in_inp_frame:logical_value
+
+         If enabled calculate the dipole moment of the system in the input
+         frame. Default *logical_value* is *false*.
+
+      .. yml:item:: quadrupole_in_std_frame:logical_value
+
+         If enabled calculate the quadrupole moment of the system in the
+         standard frame. Default *logical_value* is *false*.
+
+      .. yml:item:: quadrupole_in_inp_frame:logical_value
+
+         If enabled calculate the quadrupole moment of the system in the input
+         frame. Default *logical_value* is *false*.
+
+      .. yml:item:: atomic_partial_mulliken_charges:logical_value
+
+         If enabled calculate atomic partial charges from the Mulliken
+         partitioning of the electron density. Default *logical_value* is
+         *false*.
+
+      .. yml:item:: atomic_partial_lowdin_charges:logical_value
+
+         If enabled calculate atomic partial charges from the Löwdin
+         partitioning of the electron density. Default *logical_value* is
+         *false*.
+
+      .. yml:item:: atomic_partial_mulliken_dipoles_in_std_frame:logical_value
+
+         If enabled calculate atomic partial dipole moments, i.e. the dipole
+         moments of the atomic parts of the electron density from the Mulliken
+         partitioning, each with respect to its own nucleus, with components in
+         the standard frame. Default *logical_value* is *false*.
+
+      .. yml:item:: atomic_partial_mulliken_dipoles_in_inp_frame:logical_value
+
+         As :yml:item:`atomic_partial_mulliken_dipoles_in_std_frame`, with
+         components in the input frame. Default *logical_value* is *false*.
+
+      .. yml:item:: atomic_partial_lowdin_dipoles_in_std_frame:logical_value
+
+         As :yml:item:`atomic_partial_mulliken_dipoles_in_std_frame`, from the
+         Löwdin partitioning. Default *logical_value* is *false*.
+
+      .. yml:item:: atomic_partial_lowdin_dipoles_in_inp_frame:logical_value
+
+         As :yml:item:`atomic_partial_mulliken_dipoles_in_std_frame`, from the
+         Löwdin partitioning and with components in the input frame. Default
+         *logical_value* is *false*.
+
+      .. yml:item:: atomic_partial_mulliken_quadrupoles_in_std_frame:logical_value
+
+         If enabled calculate atomic partial quadrupole moments, i.e. the
+         quadrupole moments of the atomic parts of the electron density from
+         the Mulliken partitioning, each with respect to its own nucleus, with
+         components in the standard frame. Default *logical_value* is *false*.
+
+      .. yml:item:: atomic_partial_mulliken_quadrupoles_in_inp_frame:logical_value
+
+         As :yml:item:`atomic_partial_mulliken_quadrupoles_in_std_frame`, with
+         components in the input frame. Default *logical_value* is *false*.
+
+      .. yml:item:: atomic_partial_lowdin_quadrupoles_in_std_frame:logical_value
+
+         As :yml:item:`atomic_partial_mulliken_quadrupoles_in_std_frame`, from
+         the Löwdin partitioning. Default *logical_value* is *false*.
+
+      .. yml:item:: atomic_partial_lowdin_quadrupoles_in_inp_frame:logical_value
+
+         As :yml:item:`atomic_partial_mulliken_quadrupoles_in_std_frame`, from
+         the Löwdin partitioning and with components in the input frame.
+         Default *logical_value* is *false*.
 
       .. yml:item:: polarizability:logical_value
 
@@ -531,6 +677,13 @@ Properties
       .. yml:item:: hyperpolarizability:logical_value
 
          If enabled calculate hyperpolarizability of the system. Default *logical_value* is *false*.
+
+      .. yml:item:: mesh_london_homo_lumo_swap:logical_value
+
+         Used only with :yml:item:`mesh_london` in the :yml:section:`output`
+         section: if enabled, the highest occupied and the lowest unoccupied
+         α orbitals, together with their energies, are swapped before the
+         files are written. Default *logical_value* is *false*.
 
       .. .. yml:item:: atom_atom_N_mulliken:logical_value
 
@@ -557,10 +710,6 @@ Properties
          false (default)
 
       .. .. yml:item:: only_sos:logical_value
-         
-         false (default)
-
-      .. .. yml:item:: create_files:logical_value
 
          false (default)
 
@@ -578,6 +727,87 @@ Output
    .. yml:item:: molden:logical_value
 
       When *logical_value* is set to *true* output readable by `MOLDEN <http://www.cmbi.ru.nl/molden/>`_ is generated. Default *logical_value* is *false*.
+
+   .. yml:item:: output_verbosity:name
+
+      Specifies the amount of information written to the output. Valid *name*
+      values, in order of increasing verbosity, are:
+
+      * *terse*
+      * *normal* (default)
+      * *verbose*
+      * *debug*
+
+   The keywords below write matrices and other data to text files, named
+   ``<input_file>.<suffix>`` after the input file (see :doc:`running`).
+   Unless stated otherwise, the files are in the ``arma_ascii`` format of the
+   `Armadillo <https://arma.sourceforge.net/>`_ library: a header line, a line
+   with the numbers of rows and columns, and then the matrix row by row.
+   Matrices in the basis of atomic orbitals refer to the standard frame (see
+   :yml:section:`electric`).
+
+   .. yml:item:: dump_1e_matrices:logical_value
+
+      If *true*, the overlap matrix, the kinetic energy matrix and the matrix
+      of the potential of the nuclei, the external charges and the external
+      electric field, in the basis of atomic orbitals, are written to
+      ``<input_file>.overlap_matrix``, ``<input_file>.kinetic_matrix`` and
+      ``<input_file>.external_potential_matrix``. Default *logical_value* is
+      *false*.
+
+   .. yml:item:: dump_external_charges_potential:logical_value
+
+      If *true*, the matrix of the potential of the external charges (see
+      :yml:item:`external_charges`) in the basis of atomic orbitals is written
+      to ``<input_file>.external_charges_external_potential_matrix``. Default
+      *logical_value* is *false*.
+
+   .. yml:item:: dump_uef_potential:logical_value
+
+      If *true*, the matrix of the potential of the uniform external electric
+      field (see :yml:item:`external_electric_field`) in the basis of atomic
+      orbitals is written to ``<input_file>.uef_external_potential_matrix``.
+      Default *logical_value* is *false*.
+
+   .. yml:item:: dump_multipole_matrices:logical_value
+
+      If *true*, the matrices of the dipole (*x*, *y*, *z*) and second moment
+      (*xx*, *xy*, *xz*, *yy*, *yz*, *zz*) operators in the basis of atomic
+      orbitals are written to ``<input_file>.x``, ``<input_file>.y``, ...,
+      ``<input_file>.zz``. Default *logical_value* is *false*.
+
+   .. yml:item:: dump_scf_matrices:logical_value
+
+      If *true*, after the SCF of a single-point calculation the molecular
+      orbital coefficients, density matrices, orbital energies, Fock matrices
+      and orbital occupations are written, separately for spin α and β, to
+      ``<input_file>.alpha.C``, ``<input_file>.alpha.P``,
+      ``<input_file>.alpha.E``, ``<input_file>.alpha.F``,
+      ``<input_file>.alpha.occ`` and the corresponding ``beta`` files, and the
+      numbers of α and β electrons to ``<input_file>.n_electrons``. Default
+      *logical_value* is *false*.
+
+   .. yml:item:: pimuel:logical_value
+
+      If *true*, the atomic partial charges, and the atomic partial dipole and
+      quadrupole moments in the input frame, requested in the
+      :yml:section:`electric` section are also written to
+      ``<input_file>.mulliken.*`` and ``<input_file>.lowdin.*`` files, as plain
+      numbers without a header. Default *logical_value* is *false*.
+
+   .. yml:item:: mesh_london:logical_value
+
+      If *true*, after the SCF of a single-point calculation data for external
+      programs are written, separately for spin α and β: the
+      occupied-virtual blocks of the matrices, in the basis of molecular
+      orbitals, of the dipole operator in the input frame and of the operators
+      of the Löwdin atomic partial charge, dipole and quadrupole of every atom
+      (files ``<input_file>.<operator>.alpha.mo`` and
+      ``<input_file>.<operator>.beta.mo``), and the energies of the occupied
+      and of the virtual orbitals (``<input_file>.epsilon_occ.alpha``,
+      ``<input_file>.epsilon_virt.alpha`` and the corresponding ``beta``
+      files). See also :yml:item:`mesh_london_homo_lumo_swap`. Default
+      *logical_value* is *false*.
 
 Grid
 ^^^^

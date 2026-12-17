@@ -115,8 +115,9 @@ Known issues
   hartree too low compared with the built-in engine and PySCF, because
   libint's estimate-based screening drops small primitive contributions.
   Small molecules are not affected.
-* Calculations with ``use_input_coords: true`` together with external charges
-  or an external electric field stop with "Do not apply.".
+* ``use_input_coords: true`` cannot be used: the calculation stops with "Do
+  not apply.".
+* The ``fragments`` input key does not work.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.
 

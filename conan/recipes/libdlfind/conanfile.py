@@ -84,7 +84,13 @@ class LibdlfindConan(ConanFile):
             # case without a trailing underscore (SGEMM), while OpenBLAS's
             # BLAS and LAPACK are sgemm_ and so on, as everywhere else.  The
             # names of libdlfind's C interface (BIND(C)) are not affected.
-            tc.variables["CMAKE_Fortran_FLAGS_INIT"] = "/names:lowercase /assume:underscore"
+            # The run-time library is given here as well: CMake's checks in
+            # FindLAPACK linked with the static C run-time library, in which
+            # OpenBLAS (built for the DLL one) did not find cabsf, conjf and
+            # cimagf, so LAPACK was not found.
+            libs = "/libs:dll" if self.settings.compiler.runtime == "dynamic" else "/libs:static"
+            tc.variables["CMAKE_Fortran_FLAGS_INIT"] = \
+                f"/names:lowercase /assume:underscore {libs} /threads"
             # a DLL exports nothing unless told to; libdlfind's CMakeLists
             # does it only for its Python package
             tc.cache_variables["CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS"] = True

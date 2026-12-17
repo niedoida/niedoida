@@ -22,11 +22,12 @@ Building takes a while (thousands of generated sources); with
 """
 
 import os
+import tarfile
 
 from conan import ConanFile
 from conan.tools.build import check_min_cppstd
 from conan.tools.cmake import CMake, CMakeDeps, CMakeToolchain, cmake_layout
-from conan.tools.files import copy, get, rmdir
+from conan.tools.files import copy, download, rmdir
 
 required_conan_version = ">=2.0"
 
@@ -79,7 +80,24 @@ class LibintConan(ConanFile):
 
     def source(self):
         src = self._sources[str(self.version)]
-        get(self, src["url"], sha256=src["sha256"], strip_root=True)
+        tarball = os.path.basename(src["url"])
+        download(self, src["url"], tarball, sha256=src["sha256"])
+        # The tarball has basis set files named like 6-31g*.g94, which
+        # cannot be created on Windows, so they are left out there.  libint
+        # also ships them under the names its BasisSet looks them up by
+        # (6-31gs.g94 and so on), so nothing is lost.
+        invalid = set('*?"<>|:') if os.name == "nt" else set()
+        with tarfile.open(tarball) as tar:
+            members = []
+            for member in tar.getmembers():
+                # strip the top directory (libint-<version>/)
+                _, sep, name = member.name.partition("/")
+                if not sep or not name or invalid & set(name):
+                    continue
+                member.name = name
+                members.append(member)
+            tar.extractall(members=members, filter="data")
+        os.remove(tarball)
 
     def generate(self):
         tc = CMakeToolchain(self)

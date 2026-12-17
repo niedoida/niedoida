@@ -234,17 +234,25 @@ if (NIEDOIDA_USE_LIBINT)
     # like) is compiled into these sources, so keep IEEE semantics there,
     # as in libint's own build.  MSVC also needs its standard-conforming
     # preprocessor for libint's Boost.Preprocessor constructs (engine.h),
-    # which its traditional one expands wrongly.
+    # which its traditional one expands wrongly, and with it the
+    # Boost.Preprocessor of the Boost niedoida uses: the old copy bundled
+    # with libint (the libint package uses it, see its recipe) takes every
+    # MSVC for one with the traditional preprocessor, and libint's
+    # config.h leaves this switch to the consumer.
     if (MSVC)
         set (_niedoida_libint_options /fp:precise /Zc:preprocessor)
+        set (_niedoida_libint_definitions
+            LIBINT_HAS_SYSTEM_BOOST_PREPROCESSOR_VARIADICS=1)
     else ()
         set (_niedoida_libint_options -fno-fast-math)
+        set (_niedoida_libint_definitions "")
     endif ()
     set_source_files_properties (
         src/libint_basis.cpp
         src/libint_integral_engine.cpp
         src/libint_integral_engine_factory.cpp
-        PROPERTIES COMPILE_OPTIONS "${_niedoida_libint_options}")
+        PROPERTIES COMPILE_OPTIONS "${_niedoida_libint_options}"
+                   COMPILE_DEFINITIONS "${_niedoida_libint_definitions}")
 endif ()
 
 add_subdirectory (test)

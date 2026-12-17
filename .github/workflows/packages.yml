@@ -228,7 +228,7 @@ jobs:
           # for the source tree
           work="$RUNNER_TEMP/tests"
           cp -r "$NIEDOIDA_PACKAGE_ROOT/share/niedoida/tests/niedoida" "$work"
-          rm "$work/niedoida.cfg"
+          rm -f "$work/niedoida.cfg"
           cd "$work"
           exe="$NIEDOIDA_PACKAGE_ROOT/bin/niedoida"
           [[ "$RUNNER_OS" == Windows ]] && exe="$exe.exe"
@@ -242,7 +242,7 @@ jobs:
           dpkg-deb --info build/Release/niedoida*.deb
           work="$RUNNER_TEMP/deb-tests"
           cp -r /usr/share/niedoida/tests/niedoida "$work"
-          rm "$work/niedoida.cfg"
+          rm -f "$work/niedoida.cfg"
           cd "$work"
           export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
           python run_tests.py /usr/bin/niedoida -k smoke -g methods -t rhf

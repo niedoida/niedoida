@@ -61,24 +61,19 @@ namespace niedoida {
 
             m_polarized = (polarization_measure != 0);
 
-            m_J.resize(static_cast<Eigen::Index>(m_bs_info.m_no_contractions),
-                       static_cast<Eigen::Index>(m_bs_info.m_no_contractions),
-                       static_cast<Eigen::Index>(m_no_matrices));
+            // Tensor::resize takes Eigen::Index (MSVC rejects the narrowing
+            // from std::size_t)
+            const auto nc = static_cast<Eigen::Index>(m_bs_info.m_no_contractions);
+            const auto nm = static_cast<Eigen::Index>(m_no_matrices);
 
-            m_P[SPIN_ALPHA].resize(m_bs_info.m_no_contractions,
-                                     m_bs_info.m_no_contractions,
-                                     m_no_matrices);
-            m_K[SPIN_ALPHA].resize(m_bs_info.m_no_contractions,
-                                     m_bs_info.m_no_contractions,
-                                     m_no_matrices);
+            m_J.resize(nc, nc, nm);
+
+            m_P[SPIN_ALPHA].resize(nc, nc, nm);
+            m_K[SPIN_ALPHA].resize(nc, nc, nm);
 
             if (m_polarized) {
-                m_P[SPIN_BETA].resize(m_bs_info.m_no_contractions,
-                                        m_bs_info.m_no_contractions,
-                                        m_no_matrices);
-                m_K[SPIN_BETA].resize(m_bs_info.m_no_contractions,
-                                        m_bs_info.m_no_contractions,
-                                        m_no_matrices);
+                m_P[SPIN_BETA].resize(nc, nc, nm);
+                m_K[SPIN_BETA].resize(nc, nc, nm);
             }
 
             m_P[SPIN_ALPHA] = P[SPIN_ALPHA];
@@ -118,7 +113,8 @@ namespace niedoida {
                          ++s)
                         for (unsigned k = b1; k < b1 + n1; ++k)
                             for (unsigned l = b2; l < b2 + n2; ++l)
-                                for (std::size_t n = 0; n < m_no_matrices;
+                                for (Eigen::Index n = 0;
+                                     n < static_cast<Eigen::Index>(m_no_matrices);
                                      ++n) {
                                     if (std::abs(m_P[s](k, l, n)) > max)
                                         max = std::abs(m_P[s](k, l, n));

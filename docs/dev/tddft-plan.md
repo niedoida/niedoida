@@ -1,0 +1,262 @@
+# TDDFT / TDKS in niedoida — implementation plan
+
+Base: `dev` = `revival` at 66f5bc4 (2026-12-17).
+
+**Terminology.** This plan follows the naming in `td_kit`. **TDKS** means
+linear-response time-dependent Kohn–Sham (`TDKS_TDA`, `TDKS_RPA`). **TDDFT**
+means the full (non-TDA, Casida/RPA) response. **TDHF** means the same problem
+with a Hartree–Fock reference. Real-time propagation of the TDKS equations is a
+separate track, outlined at the end.
+
+---
+
+## 1. What `dev` has today
+
+| Path | Status |
+|---|---|
+| CIS (`td::RCIS`), HF, singlet + triplet | **Correct.** Matches PySCF to 1e-5 eV, oscillator strengths included |
+| TDA-TDKS (`td::TDKS_TDA`), GGA / hybrid | **Runs, wrong numbers.** 0.15–0.21 eV too high (§2.1) |
+| TDA-TDKS, LDA (svwn, slater, hfvwn) | **Throws** `std::get: wrong index for variant` (§2.2) |
+| TDA-TDKS, `multiplicity: 2` only | **Segfault** (§2.3) |
+| `type: rpa` (TDHF and TDDFT) | **Segfault.** Parsed but never dispatched (§2.4) |
+| Dressed CIS / dressed TDA | Built. Same kernel bug as TDA-TDKS |
+| Open-shell reference (UHF/UKS/ROHF) | **Silently wrong.** The restricted code runs on α orbitals only |
+| TD geometry optimization | HF singlet: null-deref crash. DFT: TDKS energy combined with a CIS gradient (wrong) |
+| Legacy RPA (`tdks_rpa.*`, `tdks_hybrid_rpa.*`, `hybrid_rpa.hpp`) | Dead code: pre-Eigen, uBLAS, old namespaces, not in CMake. Hybrid version only dumps the matrix to a file |
+| `xc_kernel_generator.cpp`, `u_matrices.cpp` | Dead code, not in CMake |
+| Polarized XC kernel (`update_block_{lda,gga}_polarized`) | Empty stubs |
+| Davidson (`misc::davidson_liu_diagonalize`) | Symmetric eigenproblems only. Multi-vector σ is supported |
+| Kernel nuclear gradient (`XCMultiKernelGenerator::gradient`), CIS gradient, `d_Fock_oo_vv`, `sigma_gradient` | Present; only the CIS gradient is wired up |
+| Tests | `test22`, `smoke-methods-tdab3lyp` (B3LYP TDA; references contain the bug), `test23` (CIS, correct). No `td_kit` unit tests |
+
+Reusable building blocks:
+- `core::PseudoFockMultiMatrixGenerator` takes batches of non-symmetric pseudo-densities. One build gives J[P] and K[P].
+- `XCMultiKernelGenerator` is a batched f_xc contraction on the grid, for LDA and GGA, unpolarized.
+- The small-subspace initial guess is in `RestrictedTD`.
+- NTO analysis, symmetry labels and transition dipoles are already in place.
+
+### Measured baseline (H₂O / 6-31G, test23 geometry, excitation energies in eV)
+
+PySCF 2.7.0 references, grid level 5. Niedoida's `b3lyp` = PySCF `b3lypg`; ground-state energies agree to < 1 µEh.
+
+| | S1 | S2 | S3 | S4 | S5 | T1 | T2 | T3 |
+|---|---|---|---|---|---|---|---|---|
+| HF CIS — niedoida | 9.05046 | 10.87426 | 11.74151 | 13.66375 | 14.64936 | 8.07158 | 9.91061 | 10.18996 |
+| HF CIS — PySCF | 9.05046 | 10.87426 | 11.74151 | 13.66375 | 14.64936 | 8.07158 | 9.91061 | 10.18996 |
+| B3LYP TDA — niedoida | 7.68673 | 9.73744 | 10.21803 | 12.49259 | 14.45991 | 6.91056 | 8.93814 | 9.15329 |
+| B3LYP TDA — PySCF | 7.53619 | 9.57715 | 10.05674 | 12.35074 | 14.12303 | 6.74148 | 8.67625 | 8.98100 |
+| PBE TDA — niedoida | 7.44778 | 9.55985 | 9.99409 | 12.35435 | 14.53382 | 6.70105 | 8.72931 | 8.96029 |
+| PBE TDA — PySCF | 7.25902 | 9.36573 | 9.77753 | 12.17043 | 14.08008 | 6.48853 | 8.38895 | 8.75040 |
+| **TDHF (RPA) — PySCF target** | 8.98615 | 10.79454 | 11.64652 | 13.56191 | 14.59052 | 7.94230 | 9.51984 | 10.05583 |
+| **B3LYP RPA — PySCF target** | 7.51439 | 9.57170 | 9.96139 | 12.29195 | 14.03829 | 6.71236 | 8.60142 | 8.95578 |
+| **PBE RPA — PySCF target** | 7.23805 | 9.36237 | 9.67211 | 12.09987 | 13.97784 | 6.46699 | 8.33529 | 8.73321 |
+
+Length-gauge oscillator strengths (PySCF):
+- TDHF RPA: 0.01211, 0, 0.11963, 0.05428, 0.50823
+- B3LYP RPA: 0.00978, 0, 0.10626, 0.06955, 0.45501
+
+---
+
+## 2. Bugs found in the existing TD path
+
+### 2.1 Missing f_ββ kernel block (TDA-TDKS energies wrong; present since the initial public release)
+For a closed-shell density the integrator computes only the αα and αβ kernel
+blocks. `xc_ints[ββ]` stays zero. `TDKS_TDA` (and `TDKS_DressedTDA`) still form
+`fxc_s = 0.5*faa + fab + 0.5*fbb` and `fxc_t = 0.5*faa - fab + 0.5*fbb`. With
+`fbb = 0` the effective kernels become ½f_αα ± f_αβ instead of f_αα ± f_αβ.
+
+**Verified:** rebuilding PySCF's A matrix with exactly this defective kernel
+reproduces niedoida's PBE and B3LYP singlets and triplets to 1e-4 eV. Everything
+else is already correct: the J and c_x·K scaling, the GGA kernel terms and the
+transition dipoles.
+
+Related: `XCMultiKernelGenerator::set_density_matrix` declares a local
+`const bool m_polarized` (xc_multi_kernel_generator.cpp:82). It shadows the
+member, so `reduce()` and `gradient()` read an uninitialized flag.
+
+### 2.2 LDA dispatch
+In `do_td.cpp`, `xc_functional.index() == 0` is meant to select
+`LocalXCFunctional`, but index 0 is `NoneXCFunctional`. Every LDA therefore
+falls into `std::get<GGAXCFunctional>` and throws. Use `std::visit`, or reuse
+`XCMultiKernelGeneratorFactory`, which already takes the variant.
+
+### 2.3 Triplet-only DFT
+`xc_kernel_gen` is created only inside the singlet block, so `multiplicity: 2`
+passes a null pointer to `TDKS_TDA`.
+
+### 2.4 `type: rpa`
+Neither branch matches, `rtd` stays null, and the next line dereferences it.
+
+### 2.5 Input keyword
+`td_params.diagonalization_threshold` is read from the key
+`dress_davidson_threshold` (input_data_specification.yaml:162).
+`diagonalization_threshold`, which is the key `docs/user/input_keywords.txt`
+lists, is rejected as an unknown field.
+
+### 2.6 No open-shell guard
+`do_td` never checks `scf->is_restricted()`.
+
+### 2.7 TD geometry optimization (`evaluate_gradient.cpp`)
+- HF singlets construct `TDKS_TDA` with a null kernel factory.
+- DFT adds the TDKS energy but uses `energy_gradient_cis`.
+- *(Found in Phase 1.)* The CIS gradient itself crashes in
+  `td::gradient_from_z_vector` (sigma_gradient.cpp), for triplets too and
+  with the pre-change binary as well. On reading:
+  - per-unique-atom arrays are indexed by the atom number (`atoms[un_it]`);
+  - the no-overlap branch of `CIS_gradient` pushes three empty matrices into
+    `u_z_virt_occ` and none into x/y;
+  - all three Cartesian components use the same `z_vec[1] - z_vec[0] + z_vec[2]`.
+
+  So TD geometry optimization has never worked on `dev`.
+
+---
+
+## 3. Phases
+
+Rough size: S ≈ day(s), M ≈ a week, L ≈ several weeks. Each phase ends with
+PySCF-validated regression tests and its own commit(s).
+
+### Phase 0 — Reference harness (S)
+- Add `tests/reference/td/make_refs.py` (PySCF): TDA and RPA, singlet and
+  triplet, energies and length-gauge f, for:
+  - H₂O / 6-31G (above);
+  - one molecule with d functions, e.g. formaldehyde / def2-SVP, to exercise spherical AOs;
+  - later an open-shell case (NH₂ or CH₂ ³B₁).
+- Fix functional equivalences by ground-state energy first: `b3lyp`↔`b3lypg`,
+  `b3lyp5`↔`b3lyp5`; check whether `svwn` is VWN5 or VWN-RPA.
+- Add `td_kit/test` (ctest), modelled on `core_kit/test`:
+  - **Kernel finite-difference test:** f_xc[ΔP] vs.
+    (V_xc[P+hΔ] − V_xc[P−hΔ])/2h, using the SCF XC matrix (already validated),
+    for symmetric ΔP, for LDA and GGA, in αα, αβ and ββ. This catches §2.1-type
+    bugs without PySCF.
+  - **Pseudo-Fock test:** J[P] and K[P] for a non-symmetric P, against explicit
+    ERIs. Check the full matrix, including the vo block, because Phase 2 needs
+    K[P]ᵀ.
+
+### Phase 1 — Make the existing TDA-TDKS correct (S, do first)
+1. Fill the ββ block for unpolarized densities (alias αα). Then build
+   `fxc_s = faa + fab` and `fxc_t = faa - fab` explicitly in `TDKS_TDA`,
+   `TDKS_DressedTDA` and anywhere else that combines blocks. Fix the shadowed
+   `m_polarized`.
+2. Make `do_td` build the kernel generator once, before the singlet and triplet
+   blocks, through `XCMultiKernelGeneratorFactory` (fixes §2.2 and §2.3).
+3. Add guards. `type: rpa` raises a clear "not implemented yet" until Phase 2.
+   An open-shell SCF raises a clear error until Phase 4. Every TD geometry
+   optimization is rejected until Phase 5, because the CIS gradient crashes
+   (§2.7). The guards live in `check_input.cpp`, so they fire before the SCF.
+4. Rename the input key to `diagonalization_threshold` and keep
+   `dress_davidson_threshold` as a deprecated alias. Update
+   `input_data_specification.yaml`, the generated headers and
+   `docs/user/input_keywords.txt`.
+5. Re-baseline `test22` and `smoke-methods-tdab3lyp` to the PySCF values. Add
+   LDA-TDA, triplet-only and PBE-TDA tests at 1e-4 eV.
+6. Add a CHANGELOG entry. The changed B3LYP TDA numbers are a correctness fix.
+
+**Done when:** H₂O/6-31G PBE and B3LYP TDA match the PySCF rows above to ≤ 2e-4 eV, singlets and triplets.
+
+### Phase 2 — Full linear response: TDHF and TDDFT (M)
+**σ-builder.** One J/K/f_xc build per trial vector b gives both products, so no
+extra integrals are needed compared with TDA. With P = C_o b C_vᵀ:
+- (A+B)b = Δε∘b + C_oᵀ [ 2J[P] + c_x(K[P] + K[P]ᵀ) + 2f_xc[P_sym] ] C_v
+- (A−B)b = Δε∘b + c_x C_oᵀ (K[P] − K[P]ᵀ) C_v
+
+Spin and sign conventions are as in the current `TDKS_TDA` (`F_A = c_x K + J + f`
+there). For triplets, drop J and use f_T. HF is c_x = 1 with no kernel, and gives TDHF.
+
+**Refactor.** `RCIS::MultiSigma` and `TDKS_TDA::MultiSigma` are near-duplicates.
+Merge them into one `td::ResponseBuilder`, parameterized by:
+- c_x;
+- an optional kernel generator;
+- multiplicity;
+- frozen/deleted windows;
+- mode (TDA → A·b; RPA → (A+B)b and (A−B)b).
+
+**Solver.** Add `misc::davidson_rpa` (Stratmann–Scuseria–Frisch, JCP 109, 8218 (1998)):
+- subspace M± = bᵀ(A±B)b;
+- reduced problem via the Cholesky factor or square root of M−; ω² from
+  M−^{½} M+ M−^{½};
+- recover X+Y and X−Y; residuals; (Δε − ω)⁻¹ preconditioner;
+- collapse and restart like the existing Davidson; TDA guess as the start.
+
+Detect a non-positive-definite M± and report a singlet or triplet instability
+instead of taking √ of a negative number. This matters for hybrid triplets. Do
+not revive the legacy (A−B)(A+B) symmetric-Davidson trick: it is only valid for
+c_x = 0, and the legacy preconditioner was wrong there too (Δε instead of Δε²).
+
+**Classes.**
+- `td::RTDHF` and `td::TDKS_RPA`, new implementations on the shared builder.
+- Delete the legacy files: `tdks_rpa.*`, `tdks_hybrid_rpa.*`, `hybrid_rpa.hpp`,
+  `xc_kernel_generator.cpp`.
+- Store X and Y separately; normalize (X+Y)ᵀ(X−Y) = 1.
+- Transition dipole = √2 Σ (X+Y)_ia μ_ia; f = ⅔ ω |μ|².
+
+**Driver.** Rewrite `do_td` as a single table {HF, DFT} × {TDA, RPA} × {S, T}.
+The singlet and triplet blocks are copy-paste today; the printing and NTO code
+is shared. Dressed TDA stays TDA-only.
+
+**Done when:**
+- TDHF, PBE-RPA and B3LYP-RPA singlets and triplets on H₂O/6-31G match the table to ≤ 2e-4 eV;
+- f matches to ≤ 1e-4;
+- the formaldehyde case passes;
+- new regression tests are in place.
+
+### Phase 3 — Output and tooling (S)
+- Print dominant X (and Y) amplitudes. Report |Y|² per state for RPA. Use X+Y for NTOs.
+- Keep the `energies` / `oscillator_strength` log blocks unchanged so the cclib
+  niedoida parser (fork `grzegorzmazur/cclib`, branch `niedoida`) keeps working.
+  Extend it if new blocks are added.
+- Optional: velocity-gauge f, rotatory strengths (needs ∇ and r×∇ AO integrals).
+
+### Phase 4 — Unrestricted response: UCIS, UTDHF, UTDA, UTDDFT (M–L)
+- Implement the empty polarized integrators (LDA and GGA, all three spin blocks).
+  Extend the Phase 0 finite-difference kernel test to polarized densities.
+- Add an unrestricted builder on (X_α, X_β):
+  - J from Pα+Pβ;
+  - K per spin;
+  - f_xc per spin pair;
+  - separate o/v windows per spin.
+
+  The same TDA and RPA solvers then work on the concatenated vector.
+- Report ⟨S²⟩ for each excited state.
+- References: UHF/UKS on NH₂ and CH₂ (PySCF `TDA`/`TDDFT` on UKS).
+
+### Phase 5 — Excited-state gradients (L)
+- TDA-TDKS gradient first:
+  - relaxed density via a Z-vector (CPKS with the kernel; see `cphf_kit`,
+    `core_kit/test/DFT_LDA_cpks_test.cpp`, `u_matrices_from_cphf.cpp`);
+  - kernel nuclear derivatives (`XCMultiKernelGenerator::gradient` exists);
+  - third functional derivatives for GGA. The `d3e_*` fields exist in
+    `XCFunctionalData`; verify they are filled for every functional.
+- Then RPA gradients (Furche & Ahlrichs, JCP 117, 7433 (2002)).
+- Validate against central finite differences and PySCF `td.nuc_grad_method()`.
+- Wire them into `evaluate_gradient.cpp` per method and remove the CIS-gradient fallback.
+- Fix the CIS gradient first (§2.7) and check it with finite differences.
+  Then lift the `check_input` ban on TD geometry optimization, method by method.
+
+### Phase 6 — Performance (M, optional)
+- DF-J (and, for hybrids, DF-K) in the response builder. The SCF already has
+  `denfit_j_matrix_generator` and `combined_jk_matrix_generator`.
+- Irrep-blocked guesses (labels are already computed after the fact).
+- Tune `integral_threshold` and screening for response densities.
+
+### Out of scope for now
+- **Range-separated hybrids** (CAM-B3LYP, ωB97X). The ground state has no
+  erf-attenuated exchange; this needs attenuated ERIs in both SCF and TD.
+- **Meta-GGA kernels.** `xc::XCFunctional` has no meta-GGA alternative.
+- **Real-time TDKS.** If that is what "TDKS" is meant to be, it is a separate
+  module:
+  - complex density matrix and Fock builds (complex P in J/K/V_xc);
+  - an ETRS or Magnus-2 propagator;
+  - δ-kick and dipole time series → spectrum via FFT.
+
+  It could reuse the SCF Fock generators and the Phase 1/2 results as a
+  cross-check (linear-response limit).
+
+---
+
+## 4. Suggested order and checkpoints
+1. Phase 0 kernel and pseudo-Fock unit tests, then Phase 1 → commit (bug-fix release candidate).
+2. Phase 2 → commit (TDHF/TDDFT feature).
+3. Phase 3.
+4. Phase 4 and Phase 5 are independent of each other once Phase 2 lands, and can proceed in parallel.
+5. Phase 6 when production-size molecules are needed.

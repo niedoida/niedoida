@@ -117,6 +117,12 @@ Other fixes
 * The CIS/TDDFT initial guess works for small orbital spaces, requesting more
   excited states than there are fails with a message, and the default number
   of excited states is 3.
+* TDA with an LDA functional (``slater``, ``svwn``, ``hfvwn``) stopped with
+  "std::get: wrong index for variant", and TDA with a functional crashed when
+  only triplets were requested (``multiplicity: 2``). Both work now.
+* Inputs the excited-state code cannot handle are rejected with a message
+  before the SCF instead of crashing or giving wrong results: ``type: rpa``,
+  an open-shell or UHF reference, and excited-state geometry optimization.
 * The threshold of the Davidson diagonalization of the ``td`` section is now
   spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
   still works and gives a deprecation warning.
@@ -129,6 +135,10 @@ Known issues
 * The ``fragments`` input key does not work.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.
+* Excited states: only the Tamm-Dancoff approximation (``type: tda``) with a
+  closed-shell restricted reference is available. Full TDHF/TDDFT
+  (``type: rpa``), unrestricted references and excited-state geometry
+  optimization are not (the CIS gradient crashes).
 
 niedoida 18.10
 --------------

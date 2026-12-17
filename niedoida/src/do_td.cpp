@@ -181,7 +181,21 @@ namespace niedoida {
         const double dress_delta_energy =
             input_data.td_params.dress_double_config_energy_range;
 
+        if (input_data.td_params.type != InputData::TDParams::TDA)
+            throw std::runtime_error(
+                "only td type tda is implemented");
+
+        // the XC kernel generator serves both the singlet and the triplet
+        // states; the generator takes the functional variant as is (LDA or
+        // GGA)
         std::shared_ptr<td::XCMultiKernelGenerator> xc_kernel_gen;
+        if (input_data.theory != InputData::THEORY_HF)
+            xc_kernel_gen = std::make_shared<td::XCMultiKernelGenerator>(
+                system,
+                grid_factory->make(system),
+                ao_value_engine_factory,
+                dft_method->xc_functional,
+                1024);
 
         const symmetry::FiniteSymmetryGroup& fsg =
             system->symmetry_info->finite_symmetry_group();
@@ -308,23 +322,6 @@ namespace niedoida {
                     }
                 }
             } else if (input_data.td_params.type == InputData::TDParams::TDA) {
-
-                if (dft_method->xc_functional.index() == 0)
-                    xc_kernel_gen.reset(new td::XCMultiKernelGenerator(
-                        system,
-                        grid_factory->make(system),
-                        ao_value_engine_factory,
-                        std::get<xc::LocalXCFunctional>(
-                            dft_method->xc_functional),
-                        1024));
-                else
-                    xc_kernel_gen.reset(new td::XCMultiKernelGenerator(
-                        system,
-                        grid_factory->make(system),
-                        ao_value_engine_factory,
-                        std::get<xc::GGAXCFunctional>(
-                            dft_method->xc_functional),
-                        1024));
 
                 rtd.reset(new td::TDKS_TDA(
                     td::RestrictedTD::SINGLET,

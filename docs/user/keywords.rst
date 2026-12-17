@@ -430,7 +430,11 @@ Excited states
 
       * *none* (default)
       * *tda* - Tamm-Dancoff approximation (in HF calculations results in CIS method)
-      * *rpa* - random phase approximation 
+      * *rpa* - random phase approximation (not implemented yet; rejected
+        with an error)
+
+      Excited states need a closed-shell restricted reference (*rhf*,
+      multiplicity *1*).
 
       .. .. todo:: jest default *none* a nie ma mozliwosci zdefiniowania takiej wartosci w inpucie
 
@@ -498,8 +502,10 @@ Excited states
 
       Used only in excited-state geometry optimizations, i.e. when
       :yml:item:`run_type` is *geometry_optimization* and *type* in this
-      section is not *none*. *value* is the index of the excited state whose
-      energy is minimized, counted from *0* (the lowest excited state).
+      section is not *none*. Excited-state geometry optimization is not
+      available yet: such an input is rejected with an error. *value* is the
+      index of the excited state whose energy is minimized, counted from *0*
+      (the lowest excited state).
       Singlet states are used if *multiplicity* in this section includes
       singlets, triplet states otherwise, and the states are always
       computed in the Tamm-Dancoff approximation. At every step of the

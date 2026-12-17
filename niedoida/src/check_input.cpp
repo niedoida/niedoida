@@ -62,6 +62,41 @@ namespace {
         return id.multiplicity == 1 ? 0 : &wrong;
     }
 
+    const ErrorInfo* check_td(const niedoida::InputData& id,
+                              const niedoida::Config&)
+    {
+        static const ErrorInfo rpa = {
+            true,
+            "td type rpa (full TDHF/TDDFT) is not implemented yet, use tda"};
+        static const ErrorInfo open_shell = {
+            true,
+            "excited states need a closed-shell restricted (rhf) reference"};
+        // the only excited-state gradient, the CIS one (td_kit/cis_gradient),
+        // crashes and has never been validated; the DFT path would combine
+        // TDA-TDKS energies with it
+        static const ErrorInfo td_optimization = {
+            true,
+            "excited-state geometry optimization is not available yet"};
+
+        const niedoida::InputData::TDParams& td = id.td_params;
+
+        if (td.type == niedoida::InputData::TDParams::TD_NONE)
+            return 0;
+
+        if (td.type == niedoida::InputData::TDParams::RPA)
+            return &rpa;
+
+        if (id.scf_params.method !=
+                niedoida::InputData::SCFParams::METHOD_RHF ||
+            id.multiplicity != 1)
+            return &open_shell;
+
+        if (id.run_type == niedoida::InputData::RUN_TYPE_GEOMETRY_OPTIMIZATION)
+            return &td_optimization;
+
+        return 0;
+    }
+
     const ErrorInfo* check_basis_set(const niedoida::InputData& id,
                                      const niedoida::Config& cfg)
     {
@@ -122,6 +157,7 @@ namespace {
         &check_excessive_charge,
         &check_multiplicity,
         &check_rhf,
+        &check_td,
         &check_basis_set,
         &check_thresholds,
         //&check_initial_guess,

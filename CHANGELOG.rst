@@ -117,6 +117,9 @@ Other fixes
 * The CIS/TDDFT initial guess works for small orbital spaces, requesting more
   excited states than there are fails with a message, and the default number
   of excited states is 3.
+* The threshold of the Davidson diagonalization of the ``td`` section is now
+  spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
+  still works and gives a deprecation warning.
 
 Known issues
 ~~~~~~~~~~~~

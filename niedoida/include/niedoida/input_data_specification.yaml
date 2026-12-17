@@ -159,7 +159,7 @@
         - { cpp-type: unsigned, cpp-name: no_states, cpp-init: =3, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: no_roots, cpp-init: =0, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: no_iterations, cpp-init: =50, fill-strategy: optional-scalar}
-        - { cpp-type: double, cpp-name: diagonalization_threshold, cpp-init: =1e-4, fill-strategy: optional-scalar, input-key: dress_davidson_threshold}
+        - { cpp-type: double, cpp-name: diagonalization_threshold, cpp-init: =1e-4, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: integral_threshold, cpp-init: =1e-10, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: dress_no_iterations, cpp-init: =0, fill-strategy: optional-scalar, input-key: max_no_dressing_iterations}
         - { cpp-type: unsigned, cpp-name: dress_no_davidson_iterations, cpp-init: =0, fill-strategy: optional-scalar, input-key: max_no_davidson_dressing_iterations}

@@ -462,12 +462,12 @@ Excited states
 
       Maximum number of Davidson diagonalization iterations. Default *value* is *50*.
 
-   .. yml:item:: dress_davidson_threshold:value
+   .. yml:item:: diagonalization_threshold:value
 
-      Davidson diagonalization threshold. Despite its name, this keyword sets the
-      threshold of the Davidson diagonalization itself, not of the dressing
-      iterations (see :yml:item:`dress_diagonalization_threshold`). Default
-      *value* is *1e-4* (Hartree).
+      Davidson diagonalization threshold. Default *value* is *1e-4* (Hartree).
+      The deprecated spelling *dress_davidson_threshold* is still accepted;
+      despite its name it sets this threshold, not that of the dressing
+      iterations (see :yml:item:`dress_diagonalization_threshold`).
 
    .. yml:item:: integral_threshold:value
 

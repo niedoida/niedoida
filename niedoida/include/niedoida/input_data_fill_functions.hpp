@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Wed Dec 16 13:51:28 2026
+ * File generation date: Thu Dec 17 14:44:20 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -142,7 +142,7 @@ namespace niedoida {
         filler.target(instance.no_states).fill_optional_scalar(std::forward<Ts>(keys)..., "no_states");
         filler.target(instance.no_roots).fill_optional_scalar(std::forward<Ts>(keys)..., "no_roots");
         filler.target(instance.no_iterations).fill_optional_scalar(std::forward<Ts>(keys)..., "no_iterations");
-        filler.target(instance.diagonalization_threshold).fill_optional_scalar(std::forward<Ts>(keys)..., "dress_davidson_threshold");
+        filler.target(instance.diagonalization_threshold).fill_optional_scalar(std::forward<Ts>(keys)..., "diagonalization_threshold");
         filler.target(instance.integral_threshold).fill_optional_scalar(std::forward<Ts>(keys)..., "integral_threshold");
         filler.target(instance.dress_no_iterations).fill_optional_scalar(std::forward<Ts>(keys)..., "max_no_dressing_iterations");
         filler.target(instance.dress_no_davidson_iterations).fill_optional_scalar(std::forward<Ts>(keys)..., "max_no_davidson_dressing_iterations");
@@ -151,7 +151,7 @@ namespace niedoida {
         filler.target(instance.dress_state).fill_optional_scalar(std::forward<Ts>(keys)..., "dress_state");
         filler.target(instance.state_of_interest).fill_optional_scalar(std::forward<Ts>(keys)..., "state_of_interest");
         {  // check-stray-fields block
-            std::set<std::string> correct_fields = {"type", "multiplicity", "no_frozen", "no_deleted", "no_states", "no_roots", "no_iterations", "dress_davidson_threshold", "integral_threshold", "max_no_dressing_iterations", "max_no_davidson_dressing_iterations", "dress_diagonalization_threshold", "dress_delta_energy", "dress_state", "state_of_interest"};
+            std::set<std::string> correct_fields = {"type", "multiplicity", "no_frozen", "no_deleted", "no_states", "no_roots", "no_iterations", "diagonalization_threshold", "integral_threshold", "max_no_dressing_iterations", "max_no_davidson_dressing_iterations", "dress_diagonalization_threshold", "dress_delta_energy", "dress_state", "state_of_interest"};
             filler.check_stray_fields(correct_fields, std::forward<Ts>(keys)...);
         } // end of check-stray-fields block
     } // end of fill function

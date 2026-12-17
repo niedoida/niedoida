@@ -9,18 +9,25 @@
 // density fitting integrals.  The g cases guard the hand-written
 // cartesian-to-spherical transformations of the OS1 engine, whose l = 4
 // rows for m = -1 and m = 3 used to be wrong, and the numerical stability
-// of its two-centre electron repulsion integrals.
+// of its two-centre electron repulsion integrals.  The cysteine case checks
+// the Schwarz estimates sqrt((ab|ab)) that decide which shell quartets the
+// Fock build skips, and the two-electron energy summed over the quartets
+// they keep, which catches small errors the per-integral checks miss.
 
 #define BOOST_TEST_MODULE libint_vs_os1
 #include <boost/test/included/unit_test.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <fstream>
+#include <iomanip>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <Eigen/Dense>
 
 #include "compat_kit/g94_basis_set_builder.hpp"
 #include "compat_kit/molcas_basis_set_builder.hpp"
@@ -239,6 +246,162 @@ namespace {
         BOOST_CHECK_MESSAGE(d_acd < tolerance,
                             "(A|CD): max |OS1 - libint| = " << d_acd);
     }
+
+    // L-cysteine, from the regression tests (angstrom, converted to bohr)
+    std::vector<AtomSpec> cysteine()
+    {
+        const double bohr = 1 / 0.529177210903;
+        std::vector<AtomSpec> atoms = {
+            {"N", -0.573256523, 1.346439477, 0.210610410},
+            {"C", 0.308094299, 0.143702353, 0.526788451},
+            {"C", 1.524352718, 0.145574793, -0.434005908},
+            {"O", 2.200175890, -0.899397950, -0.522055922},
+            {"H", -0.910362782, 1.871555338, 1.014170420},
+            {"O", 1.597557277, 1.278464653, -1.014933678},
+            {"H", -1.308512745, 1.087285903, -0.456294074},
+            {"H", 0.695057847, 0.319061573, 1.537013140},
+            {"C", -0.501086595, -1.146884019, 0.480398131},
+            {"S", -1.544220492, -1.276483548, -1.016915883},
+            {"H", -0.542477256, -1.594894194, -1.859671225},
+            {"H", 0.136963970, -2.033808550, 0.540644135},
+            {"H", -1.180466025, -1.175172135, 1.339292344},
+            {"H", 0.098180417, 1.934556306, -0.345040339}};
+        for (AtomSpec& a : atoms) {
+            a.x *= bohr;
+            a.y *= bohr;
+            a.z *= bohr;
+        }
+        return atoms;
+    }
+
+    // Closed-shell density of the core Hamiltonian guess: a realistic
+    // density without running an SCF.
+    Eigen::MatrixXd core_guess_density(const core::System& s)
+    {
+        unsigned no_electrons = 0;
+        for (const core::Atom* atom : s.atoms)
+            no_electrons += atom->isotope->element->atomic_number;
+        BOOST_REQUIRE(no_electrons % 2 == 0);
+
+        const gto::OS1OneElectronIntegralEngine os1(s);
+        const Eigen::MatrixXd h =
+            os1.kinetic_matrix() + os1.external_potential_matrix_from_nucl();
+        const Eigen::GeneralizedSelfAdjointEigenSolver<Eigen::MatrixXd> es(
+            h, os1.overlap_matrix());
+        BOOST_REQUIRE(es.info() == Eigen::Success);
+        const Eigen::MatrixXd c = es.eigenvectors().leftCols(no_electrons / 2);
+        return 2 * c * c.transpose();
+    }
+
+    // Schwarz estimates of the shell pairs, as core::SchwartzEstimator
+    // computes them: Q(i, j) = max over functions a of shell i and b of
+    // shell j of sqrt(|(ab|ab)|).  The Fock build skips the shell quartet
+    // (ij|kl) when max|D| Q(i, j) Q(k, l) is below its threshold.
+    Eigen::MatrixXd
+    schwarz_estimates(const core::TwoElectronIntegralEngine& engine,
+                      const core::BasisSet& bs)
+    {
+        const std::vector<unsigned> n = shell_sizes(bs);
+        const unsigned ns = n.size();
+        Eigen::MatrixXd q = Eigen::MatrixXd::Zero(ns, ns);
+        std::vector<double> v;
+        for (unsigned i = 0; i < ns; ++i)
+            for (unsigned j = i; j < ns; ++j) {
+                v.assign(n[i] * n[j] * n[i] * n[j], 0);
+                std::vector<core::Request> r = {
+                    {{i, j, i, j}, false, v.data()}};
+                engine.calc(r);
+                BOOST_REQUIRE(r[0].done);
+                double m = 0;
+                for (unsigned a = 0; a < n[i]; ++a)
+                    for (unsigned b = 0; b < n[j]; ++b) {
+                        const std::size_t x =
+                            ((a * n[j] + b) * n[i] + a) * n[j] + b;
+                        m = std::max(m, std::abs(v[x]));
+                    }
+                q(i, j) = q(j, i) = std::sqrt(m);
+            }
+        return q;
+    }
+
+    // Two-electron energy 1/2 sum D_ab D_cd [(ab|cd) - 1/2 (ac|bd)] from the
+    // canonical shell quartets, skipping those the Schwarz estimates q put
+    // below `threshold`, as the Fock build does.  Errors that each pass the
+    // per-integral check of compare_two_electron() add up here when they
+    // share a sign, as in an SCF energy.
+    double two_electron_energy(const core::TwoElectronIntegralEngine& engine,
+                               const core::BasisSet& bs,
+                               const Eigen::MatrixXd& D,
+                               const Eigen::MatrixXd& q,
+                               double threshold)
+    {
+        const double max_d = D.cwiseAbs().maxCoeff();
+        const std::vector<unsigned> n = shell_sizes(bs);
+        const unsigned ns = n.size();
+        std::vector<unsigned> first(ns + 1, 0);
+        for (unsigned i = 0; i < ns; ++i)
+            first[i + 1] = first[i] + n[i];
+        BOOST_REQUIRE_EQUAL(first[ns], D.rows());
+
+        // the eight index permutations (ab|cd) = (ba|cd) = ... = (dc|ba)
+        static const std::array<std::array<unsigned, 4>, 8> perms = {
+            {{0, 1, 2, 3},
+             {1, 0, 2, 3},
+             {0, 1, 3, 2},
+             {1, 0, 3, 2},
+             {2, 3, 0, 1},
+             {3, 2, 0, 1},
+             {2, 3, 1, 0},
+             {3, 2, 1, 0}}};
+
+        double e = 0;
+        std::vector<double> v;
+        for (unsigned i = 0; i < ns; ++i)
+            for (unsigned j = 0; j <= i; ++j)
+                for (unsigned k = 0; k <= i; ++k)
+                    for (unsigned l = 0; l <= (k == i ? j : k); ++l) {
+                        if (max_d * q(i, j) * q(k, l) < threshold)
+                            continue;
+                        const std::array<unsigned, 4> sh = {i, j, k, l};
+                        v.assign(n[i] * n[j] * n[k] * n[l], 0);
+                        std::vector<core::Request> r = {
+                            {{i, j, k, l}, false, v.data()}};
+                        engine.calc(r);
+                        BOOST_REQUIRE(r[0].done);
+
+                        // the distinct shell quartets this one stands for
+                        std::vector<std::array<unsigned, 4>> distinct;
+                        std::vector<const std::array<unsigned, 4>*> used;
+                        for (const auto& p : perms) {
+                            const std::array<unsigned, 4> q = {
+                                sh[p[0]], sh[p[1]], sh[p[2]], sh[p[3]]};
+                            if (std::find(distinct.begin(), distinct.end(),
+                                          q) == distinct.end()) {
+                                distinct.push_back(q);
+                                used.push_back(&p);
+                            }
+                        }
+
+                        std::size_t x = 0;
+                        std::array<unsigned, 4> g;
+                        for (g[0] = first[i]; g[0] < first[i + 1]; ++g[0])
+                            for (g[1] = first[j]; g[1] < first[j + 1]; ++g[1])
+                                for (g[2] = first[k]; g[2] < first[k + 1];
+                                     ++g[2])
+                                    for (g[3] = first[l]; g[3] < first[l + 1];
+                                         ++g[3], ++x)
+                                        for (const auto* p : used) {
+                                            const unsigned a = g[(*p)[0]],
+                                                           b = g[(*p)[1]],
+                                                           c = g[(*p)[2]],
+                                                           d = g[(*p)[3]];
+                                            e += v[x] *
+                                                 (0.5 * D(a, b) * D(c, d) -
+                                                  0.25 * D(a, c) * D(b, d));
+                                        }
+                    }
+        return e;
+    }
 }
 
 BOOST_AUTO_TEST_CASE(water_6_31g_star_sp_shells_and_point_charges)
@@ -327,6 +490,40 @@ BOOST_AUTO_TEST_CASE(water_molcas_cc_pvdz_general_contractions)
     auto s = make_system(water, "molcas-cc-pVDZ.base");
     compare_one_electron(*s);
     compare_two_electron(*s);
+}
+
+BOOST_AUTO_TEST_CASE(cysteine_6_31g_schwarz_screening)
+{
+    // libint's primitive screening drops contributions of the order of its
+    // precision (machine epsilon).  Harmless in an integral, but the Fock
+    // build screens shell quartets with sqrt((ab|ab)), where an error of
+    // 1e-16 becomes 1e-8: with libint's estimates it skipped quartets that
+    // OS1's estimates keep, and the SCF energy of cysteine came out 1.9e-7
+    // Eh too low in 6-31G (1.7e-6 Eh for bithiophene, test30).
+    auto s = make_system(cysteine(), "g94-6-31g.base");
+    const Eigen::MatrixXd D = core_guess_density(*s);
+
+    const gto::OS1TwoElectronIntegralEngine os1(s->basis_set, threshold);
+    const gto::LibintTwoElectronIntegralEngine li(s->basis_set, threshold);
+    const Eigen::MatrixXd q_os1 = schwarz_estimates(os1, s->basis_set);
+    const Eigen::MatrixXd q_li = schwarz_estimates(li, s->basis_set);
+
+    const double d_q = (q_os1 - q_li).cwiseAbs().maxCoeff();
+    BOOST_TEST_MESSAGE("Schwarz estimates: max |OS1 - libint| = " << d_q);
+    BOOST_CHECK_MESSAGE(d_q < tolerance,
+                        "Schwarz estimates: max |OS1 - libint| = " << d_q);
+
+    const double e_os1 =
+        two_electron_energy(os1, s->basis_set, D, q_os1, threshold);
+    const double e_li =
+        two_electron_energy(li, s->basis_set, D, q_li, threshold);
+    BOOST_TEST_MESSAGE(std::setprecision(12)
+                       << "screened two-electron energy: OS1 " << e_os1
+                       << ", libint " << e_li << ", libint - OS1 = "
+                       << e_li - e_os1);
+    BOOST_CHECK_MESSAGE(std::abs(e_li - e_os1) < 1e-9,
+                        "screened two-electron energy: libint - OS1 = "
+                            << e_li - e_os1);
 }
 
 BOOST_AUTO_TEST_CASE(water_density_fitting_cc_pvdz_ri)

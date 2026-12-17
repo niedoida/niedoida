@@ -162,13 +162,32 @@ namespace niedoida {
                        basis.max_nprim,
                        basis.max_l,
                        0,
-                       engine_precision(threshold))
+                       engine_precision(threshold)),
+                diagonal_engine(libint2::Operator::coulomb,
+                                basis.max_nprim,
+                                basis.max_l,
+                                0,
+                                0.0) // no primitive screening
             {
             }
 
             void calc(core::Request& r)
             {
-                const auto& results = engine.results();
+                // (ab|ab) bounds every (ab|cd) through the Schwarz
+                // inequality, and the Fock build skips shell quartets by
+                // its square root (core::SchwartzEstimator), which turns an
+                // error of 1e-16 into 1e-8.  Even at full precision libint's
+                // primitive screening is off by that much for distant
+                // pairs: the estimates were off by up to 1.2e-7 for
+                // cysteine, quartets that matter were skipped, and SCF
+                // energies came out too low (cysteine HF/6-31G by 1.9e-7
+                // Eh, bithiophene B3LYP/6-31G** by 1.7e-6 Eh).  These few
+                // integrals, one block per shell pair, are therefore
+                // computed without screening any primitives.
+                const bool diagonal =
+                    r.shells[0] == r.shells[2] && r.shells[1] == r.shells[3];
+                libint2::Engine& e = diagonal ? diagonal_engine : engine;
+                const auto& results = e.results();
                 libint::block_integrals(
                     basis.blocks[r.shells[0]],
                     basis.blocks[r.shells[1]],
@@ -178,7 +197,7 @@ namespace niedoida {
                         const libint2::Shell& s2,
                         const libint2::Shell& s3,
                         const libint2::Shell& s4) {
-                        engine.compute(s1, s2, s3, s4);
+                        e.compute(s1, s2, s3, s4);
                         return results[0];
                     },
                     r.results);
@@ -187,6 +206,7 @@ namespace niedoida {
 
             const Basis basis;
             libint2::Engine engine;
+            libint2::Engine diagonal_engine;
         };
 
         LibintTwoElectronIntegralEngine::LibintTwoElectronIntegralEngine(

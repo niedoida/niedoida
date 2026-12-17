@@ -73,7 +73,8 @@ New features
 * **libint** (optional, ``NIEDOIDA_USE_LIBINT``, Conan option
   ``with_libint``) computes the one-electron integrals, the four-centre
   electron repulsion integrals and the integrals of density fitting in place
-  of the built-in OS1 engine.
+  of the built-in OS1 engine. SCF energies agree with those of the built-in
+  engine to 1e-8 hartree.
 * **libxc** (optional, ``NIEDOIDA_USE_LIBXC``, Conan option ``with_libxc``)
   evaluates the exchange-correlation functionals in place of the built-in
   code; the functionals offered in the input stay the same.
@@ -111,10 +112,6 @@ Other fixes
 Known issues
 ~~~~~~~~~~~~
 
-* With libint, SCF energies of larger molecules are about 1e-7 to 2e-6
-  hartree too low compared with the built-in engine and PySCF, because
-  libint's estimate-based screening drops small primitive contributions.
-  Small molecules are not affected.
 * ``use_input_coords: true`` cannot be used: the calculation stops with "Do
   not apply.".
 * The ``fragments`` input key does not work.

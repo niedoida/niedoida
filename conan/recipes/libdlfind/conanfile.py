@@ -54,7 +54,11 @@ class LibdlfindConan(ConanFile):
         cmake_layout(self, src_folder="src")
 
     def requirements(self):
-        self.requires("openblas/0.3.30")
+        # the same OpenBLAS as niedoida's conanfile.py
+        if self.settings.os == "Windows":
+            self.requires("openblas/0.3.34")
+        else:
+            self.requires("openblas/0.3.30")
 
     def package_id(self):
         # Fortran: the C++ standard and library do not matter

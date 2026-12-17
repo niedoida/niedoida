@@ -229,17 +229,20 @@ if (NIEDOIDA_USE_LIBINT)
     # libint stays private: its headers are only included by gto_kit's
     # own sources.
     target_link_libraries (gto_kit PRIVATE ${NIEDOIDA_LIBINT_TARGET})
-    if (NOT MSVC)
-        # The whole code base is built with -ffast-math; libint's
-        # header-only engine code (Boys function evaluation and the
-        # like) is compiled into these sources, so keep IEEE semantics
-        # there, as in libint's own build.
-        set_source_files_properties (
-            src/libint_basis.cpp
-            src/libint_integral_engine.cpp
-            src/libint_integral_engine_factory.cpp
-            PROPERTIES COMPILE_OPTIONS "-fno-fast-math")
+    # The whole code base is built with -ffast-math (/fp:fast with MSVC);
+    # libint's header-only engine code (Boys function evaluation and the
+    # like) is compiled into these sources, so keep IEEE semantics there,
+    # as in libint's own build.
+    if (MSVC)
+        set (_niedoida_ieee_math /fp:precise)
+    else ()
+        set (_niedoida_ieee_math -fno-fast-math)
     endif ()
+    set_source_files_properties (
+        src/libint_basis.cpp
+        src/libint_integral_engine.cpp
+        src/libint_integral_engine_factory.cpp
+        PROPERTIES COMPILE_OPTIONS "${_niedoida_ieee_math}")
 endif ()
 
 add_subdirectory (test)

@@ -114,8 +114,11 @@ From the niedoida source directory:
    cmake --preset conan-release [-DNIEDOIDA_ENABLE_USER_DOCS=On] [-DCMAKE_INSTALL_PREFIX=<installation path>]
    cmake --build --preset conan-release --parallel
 
-On Windows (Visual Studio generator) the preset names are ``conan-default``
-for configuring and ``conan-release`` for building.
+On Windows first run ``conan export conan/recipes/openblas --version 0.3.34``:
+Windows uses OpenBLAS 0.3.34, which ConanCenter lacks (its LAPACK is OpenBLAS's
+C translation there, whose complex routines are wrong with MSVC before 0.3.31).
+With the Visual Studio generator the preset names are ``conan-default`` for
+configuring and ``conan-release`` for building.
 
 Alternatively, ``conan build . --build=missing -s compiler.cppstd=23`` runs all of the steps above
 except the ``conan create`` ones.

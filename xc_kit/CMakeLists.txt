@@ -71,6 +71,9 @@ if (${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL
     # of the promolecule guess: in the first derivatives of PBE and PW91
     # correlation and the second derivatives of VWN and PW92.
     target_compile_options(xc_kit PRIVATE -Wno-unused-variable -fno-fast-math)
+elseif (MSVC)
+    # the same with MSVC, which builds the code base with /fp:fast
+    target_compile_options(xc_kit PRIVATE /fp:precise)
 endif ()
 
 enable_testing ()

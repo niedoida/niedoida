@@ -1,7 +1,8 @@
 # The ConanCenter recipe for OpenBLAS (conan-center-index, recipes/openblas/
 # all/conanfile.py, as published with openblas/0.3.30), with the sources of
-# OpenBLAS 0.3.34 in conandata.yml and one addition: source() applies
-# OpenBLAS PR 6286 (_fix_msvc_complex_helpers below).
+# OpenBLAS 0.3.34 in conandata.yml and two additions: source() applies
+# OpenBLAS PR 6286 (_fix_msvc_complex_helpers below) and the upstream fixes
+# in patches/ (listed in conandata.yml), all merged after 0.3.34.
 #
 # ConanCenter has OpenBLAS only up to 0.3.30.  Without a Fortran compiler
 # (as on Windows here) OpenBLAS builds LAPACK from its C translation, where
@@ -16,6 +17,19 @@
 # msvc_complex_helpers.c holds that version, and source() puts it in place,
 # which on the PR's base commit gives exactly the PR's tree.  niedoida uses
 # this OpenBLAS on Windows only (see its conanfile.py).
+#
+# The patches fix what else breaks a Windows build made with clang-cl and
+# called from MSVC-built code (as niedoida's is): the AVX-512 GEMM kernels
+# that OpenBLAS uses with LLVM on Windows (on SkylakeX, Cooperlake and
+# SapphireRapids, i.e. on any CPU with AVX-512, AMD's Zen 4 and 5 included)
+# overran a stack buffer whenever K exceeded 341, giving wrong products
+# and then crashes; the larger GEMM blocking for AMD's Zen 4/5 servers was
+# applied to kernels with smaller buffers too; and DNRM2/DZNRM2 summed in
+# the caller's x87 precision, which is 53 bits in MSVC-built programs, so
+# that LAPACK's SVDs failed to converge.  patches/ has the upstream changes
+# unaltered (the three for the blocking as one diff); the threading fixes
+# merged with them are left out, since niedoida builds OpenBLAS without
+# threads.
 #
 # Copyright (c) 2019 Conan.io
 #
@@ -42,7 +56,7 @@ from conan.errors import ConanException, ConanInvalidConfiguration
 from conan.tools.apple import fix_apple_shared_install_name
 from conan.tools.build import cross_building
 from conan.tools.cmake import CMake, CMakeToolchain, cmake_layout
-from conan.tools.files import copy, get, rmdir
+from conan.tools.files import apply_conandata_patches, copy, export_conandata_patches, get, rmdir
 from conan.tools.microsoft import is_msvc_static_runtime, is_msvc
 from conan.tools.scm import Version
 import os
@@ -183,8 +197,12 @@ class OpenblasConan(ConanFile):
         if cross_building(self, skip_x64_x86=True) and not self.options.target:
             raise ConanInvalidConfiguration(f'Could not determine OpenBLAS TARGET. Please set the "{self.name}/*:target=XXX" option.')
 
+    def export_sources(self):
+        export_conandata_patches(self)
+
     def source(self):
         get(self, **self.conan_data["sources"][self.version], strip_root=True)
+        apply_conandata_patches(self)
         self._fix_msvc_complex_helpers()
 
     def _fix_msvc_complex_helpers(self):

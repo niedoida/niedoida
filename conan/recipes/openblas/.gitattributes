@@ -1,0 +1,2 @@
+# applied to the LF sources of the release tarball: no CRLF on Windows
+*.patch -text

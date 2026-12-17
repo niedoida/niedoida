@@ -115,8 +115,10 @@ From the niedoida source directory:
    cmake --build --preset conan-release --parallel
 
 On Windows first run ``conan export conan/recipes/openblas --version 0.3.34``:
-Windows uses OpenBLAS 0.3.34 with a fix for the complex routines of its LAPACK
-(OpenBLAS's C translation there, wrong with MSVC), which ConanCenter lacks.
+Windows uses OpenBLAS 0.3.34 with upstream fixes made since, for faults that
+show with MSVC and LLVM on Windows: among them wrong complex routines in its
+LAPACK (OpenBLAS's C translation there), and wrong results and crashes of its
+matrix multiplication on CPUs with AVX-512.  ConanCenter has none of this.
 With the Visual Studio generator the preset names are ``conan-default`` for
 configuring and ``conan-release`` for building.
 

@@ -50,7 +50,7 @@ libint and libxc instead (see below). MPI is not included in the packages.
   (its C and C++ libraries), Open MPI (``libmpi.so.40``) and the GNU Fortran
   runtime (``libgfortran.so.5``). On older systems, build niedoida from the
   sources.
-* macOS 26 or newer on Apple silicon: unpack the ``.tar.gz`` archive anywhere,
+* macOS 15 or newer on Apple silicon: unpack the ``.tar.gz`` archive anywhere,
   and install Open MPI and GCC, which provides the Fortran runtime:
   ``brew install open-mpi gcc``.
 * Windows (x86-64): unpack the ``.zip`` archive anywhere, and install the

@@ -3,7 +3,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 # Builds the binary packages of niedoida for Linux (Ubuntu 26.04, x86-64),
-# macOS (26, Apple silicon) and Windows (Server 2025, Visual Studio 2026), each
+# macOS (15, Apple silicon) and Windows (Server 2025, Visual Studio 2026), each
 # in two variants: with the built-in integrals and xc functionals, and with
 # libint and libxc.  Each package is tested by running the smoke tests with
 # the binary of the unpacked archive (and, on Linux, of the installed Debian
@@ -50,7 +50,10 @@ jobs:
           - platform: linux
             runner: ubuntu-26.04
           - platform: macos
-            runner: macos-26
+            # macos-26 jobs were repeatedly never given a runner (GitHub's
+            # Apple silicon capacity); a binary built on macOS 15 also runs
+            # on macOS 26
+            runner: macos-15
           - platform: windows
             runner: windows-2025
           - variant: builtin
@@ -132,6 +135,15 @@ jobs:
           # the same standard in the build context, so the yacas built by
           # `conan create` is the one `conan install` uses as a tool
           text = re.sub(r"(?m)^compiler\.cppstd=.*$", "compiler.cppstd=23", text)
+          # OpenBLAS picks its kernels for the CPU at run time
+          # (dynamic_arch), but compiles the rest of its code for TARGET,
+          # which is otherwise the CPU of the build machine: a binary built
+          # on a runner with AVX-512 stopped with an illegal instruction on
+          # one without.  The oldest CPUs the packages are for:
+          import platform
+          target = {"x86_64": "PRESCOTT", "amd64": "PRESCOTT",
+                    "arm64": "VORTEX"}[platform.machine().lower()]
+          text += f"\n[options]\nopenblas/*:target={target}\n"
           text += "\n[conf]\ntools.cmake.cmaketoolchain:generator=Ninja\n"
           if sys.platform == "win32":
               # OpenBLAS with DYNAMIC_ARCH does not compile with cl (it uses
@@ -173,7 +185,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.conan2/p
-          key: conan-${{ matrix.runner }}-${{ steps.conan.outputs.compiler }}-${{ matrix.variant }}-${{ hashFiles('conanfile.py', 'conan/recipes/**') }}
+          key: conan-${{ matrix.runner }}-${{ steps.conan.outputs.compiler }}-${{ matrix.variant }}-${{ hashFiles('conanfile.py', 'conan/recipes/**', '.github/workflows/packages.yml') }}
           restore-keys: |
             conan-${{ matrix.runner }}-${{ steps.conan.outputs.compiler }}-${{ matrix.variant }}-
             conan-${{ matrix.runner }}-${{ steps.conan.outputs.compiler }}-

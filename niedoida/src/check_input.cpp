@@ -68,9 +68,12 @@ namespace {
         static const ErrorInfo rpa_dress = {
             true,
             "dressing (max_no_dressing_iterations) needs td type tda"};
-        static const ErrorInfo open_shell = {
+        static const ErrorInfo rohf = {
             true,
-            "excited states need a closed-shell restricted (rhf) reference"};
+            "excited states need an rhf or uhf reference, not rohf"};
+        static const ErrorInfo uhf_dress = {
+            true,
+            "dressing (max_no_dressing_iterations) needs an rhf reference"};
         // the only excited-state gradient, the CIS one (td_kit/cis_gradient),
         // crashes and has never been validated; the DFT path would combine
         // TDA-TDKS energies with it, and there is no RPA gradient
@@ -87,10 +90,15 @@ namespace {
             td.dress_no_iterations > 0)
             return &rpa_dress;
 
-        if (id.scf_params.method !=
-                niedoida::InputData::SCFParams::METHOD_RHF ||
-            id.multiplicity != 1)
-            return &open_shell;
+        // rhf with an open shell is rejected by check_rhf
+        if (id.scf_params.method ==
+            niedoida::InputData::SCFParams::METHOD_ROHF)
+            return &rohf;
+
+        if (id.scf_params.method ==
+                niedoida::InputData::SCFParams::METHOD_UHF &&
+            td.dress_no_iterations > 0)
+            return &uhf_dress;
 
         if (id.run_type == niedoida::InputData::RUN_TYPE_GEOMETRY_OPTIMIZATION)
             return &td_optimization;

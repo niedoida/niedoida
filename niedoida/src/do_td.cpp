@@ -16,8 +16,12 @@
 #include "td_kit/tdks_dressed_tda.hpp"
 #include "td_kit/tdks_rpa.hpp"
 #include "td_kit/tdks_tda.hpp"
+#include "td_kit/unrestricted_td.hpp"
 
 #include "core_kit/mo_symmetry.hpp"
+
+#include <algorithm>
+#include <array>
 
 namespace {
     using namespace niedoida;
@@ -218,6 +222,202 @@ namespace {
             }
         }
     }
+
+    // a (no_occ x no_virt) amplitude block as a vector, i * no_virt + a
+    Eigen::VectorXd flatten(const Eigen::MatrixXd& m)
+    {
+        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> r = m;
+        return Eigen::Map<const Eigen::VectorXd>(r.data(), r.size());
+    }
+
+    // Excited states of an unrestricted (UHF or UKS) reference: one set of
+    // states, not spin-adapted, with <S^2>.  The amplitudes of each spin
+    // are printed separately ("alpha coefficients", "beta coefficients"),
+    // labelled with that spin's MO numbers.
+    void do_td_unrestricted(
+        const InputData& input_data,
+        std::shared_ptr<const core::System> system,
+        const scf::SCF& scf,
+        std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
+            two_e_ie_factory,
+        std::shared_ptr<const core::AOValueEngineFactory>
+            ao_value_engine_factory,
+        std::shared_ptr<const grid::GridFactory> grid_factory,
+        std::shared_ptr<const DFTMethod> dft_method,
+        const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes)
+    {
+        const InputData::TDParams& tp = input_data.td_params;
+
+        const bool hf = input_data.theory == InputData::THEORY_HF;
+        const bool rpa = tp.type == InputData::TDParams::RPA;
+
+        const std::array<Eigen::MatrixXd, 2> C = {
+            scf.mo_coefficients(core::SPIN_ALPHA),
+            scf.mo_coefficients(core::SPIN_BETA)};
+        const std::array<Eigen::VectorXd, 2> eps = {
+            scf.mo_energies(core::SPIN_ALPHA), scf.mo_energies(core::SPIN_BETA)};
+
+        unsigned max_no_states = 0;
+        for (int s = 0; s < 2; ++s) {
+            const unsigned no_occ = system->no_electrons(core::Spin(s));
+            const unsigned no_mo = unsigned(C[s].cols());
+            if (no_occ >= tp.no_frozen && no_occ + tp.no_deleted <= no_mo)
+                max_no_states += (no_occ - tp.no_frozen) *
+                                 (no_mo - no_occ - tp.no_deleted);
+        }
+
+        const unsigned no_roots = std::min(tp.no_roots, max_no_states);
+        const unsigned no_states = std::min(tp.no_states, no_roots);
+
+        if (no_states < tp.no_states)
+            throw std::runtime_error(
+                "too many excited states requested, max allowed is " +
+                std::to_string(max_no_states));
+
+        std::shared_ptr<td::XCMultiKernelGenerator> xc_kernel_gen;
+        if (!hf)
+            xc_kernel_gen = std::make_shared<td::XCMultiKernelGenerator>(
+                system,
+                grid_factory->make(system),
+                ao_value_engine_factory,
+                dft_method->xc_functional,
+                1024);
+
+        io::Log::Section section("excited states");
+
+        const td::UnrestrictedTD utd(system,
+                                     C,
+                                     eps,
+                                     two_e_ie_factory,
+                                     tp.no_frozen,
+                                     tp.no_deleted,
+                                     no_states,
+                                     no_roots,
+                                     tp.no_iterations,
+                                     tp.diagonalization_threshold,
+                                     tp.integral_threshold,
+                                     xc_kernel_gen,
+                                     hf ? 1.0 : dft_method->fock_exchange_contrib,
+                                     rpa);
+
+        const Eigen::VectorXd& energies = utd.energies();
+
+        io::Log::instance().write(io::Logger::VERBOSE,
+                                  "no_states_converged",
+                                  std::size_t(energies.size()));
+
+        if (energies.size() == 0)
+            return;
+
+        io::Log::instance().write(io::Logger::NORMAL, "energies", energies);
+        io::Log::instance().write(
+            io::Logger::NORMAL,
+            "energies (eV)",
+            Eigen::VectorXd(misc::hartree_to_ev * energies));
+
+        if (rpa)
+            io::Log::instance().write(
+                io::Logger::NORMAL,
+                "deexcitation weights",
+                Eigen::VectorXd(utd.y().colwise().squaredNorm().transpose()));
+
+        io::Log::instance().write(
+            io::Logger::NORMAL, "ground state S^2", utd.ground_state_s2());
+        io::Log::instance().write(io::Logger::NORMAL, "S^2", utd.s2());
+
+        // the irreps of the MOs of each spin
+        std::array<Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>, 2> degeneracy;
+        std::array<Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>, 2> mo_symmetry;
+        for (int s = 0; s < 2; ++s) {
+            degeneracy[s] = core::mo_degeneracy(*system, eps[s]);
+            mo_symmetry[s] = core::mo_symmetry(
+                *system, core::symmetrize_mo(*system, eps[s], C[s]));
+        }
+
+        const symmetry::FiniteSymmetryGroup& fsg =
+            system->symmetry_info->finite_symmetry_group();
+        const Eigen::MatrixXd rct = fsg.real_character_table();
+        const std::vector<std::string>& rcl = fsg.real_character_labels();
+
+        const std::array<const char*, 2> spin_name = {"alpha", "beta"};
+
+        for (Eigen::Index n = 0; n < energies.size(); ++n) {
+            io::Log::instance().write(
+                io::Logger::NORMAL, "state", std::size_t(n + 1));
+            io::Log::instance().write(io::Logger::NORMAL,
+                                      "energy (eV)",
+                                      misc::hartree_to_ev * energies(n));
+
+            // the dominant configuration of this state gives its symmetry
+            int s_max = 0;
+            Eigen::Index i_max = 0, a_max = 0;
+            double v_max = -1;
+            for (int s = 0; s < 2; ++s) {
+                const Eigen::MatrixXd x = utd.block(utd.x(), n, core::Spin(s));
+                Eigen::Index i, a;
+                if (x.size() > 0 && x.cwiseAbs().maxCoeff(&i, &a) > v_max) {
+                    v_max = std::abs(x(i, a));
+                    s_max = s;
+                    i_max = i;
+                    a_max = a;
+                }
+            }
+
+            std::array<Eigen::VectorXd, 2> occ;
+            for (int s = 0; s < 2; ++s) {
+                occ[s] = Eigen::VectorXd::Zero(C[s].cols());
+                occ[s].head(system->no_electrons(core::Spin(s))).setOnes();
+            }
+            occ[s_max](utd.first_occ() + i_max) = 0;
+            occ[s_max](utd.first_virt(core::Spin(s_max)) + a_max) = 1;
+
+            const std::size_t ss = core::state_symmetry(
+                rct, cc_sizes, occ, degeneracy, mo_symmetry);
+
+            io::Log::instance().write(
+                io::Logger::NORMAL,
+                "symmetry",
+                ss == std::size_t(-1) ? std::string("?symmetry") : rcl[ss]);
+
+            for (int s = 0; s < 2; ++s) {
+                const core::Spin spin = core::Spin(s);
+                write_amplitudes(std::string(spin_name[s]) + " coefficients",
+                                 flatten(utd.block(utd.x(), n, spin)),
+                                 "->",
+                                 utd.first_virt(spin),
+                                 utd.first_occ(),
+                                 utd.no_occ(spin),
+                                 utd.no_virt(spin),
+                                 true);
+            }
+
+            if (rpa)
+                for (int s = 0; s < 2; ++s) {
+                    const core::Spin spin = core::Spin(s);
+                    write_amplitudes(std::string(spin_name[s]) +
+                                         " deexcitation coefficients",
+                                     flatten(utd.block(utd.y(), n, spin)),
+                                     "<-",
+                                     utd.first_virt(spin),
+                                     utd.first_occ(),
+                                     utd.no_occ(spin),
+                                     utd.no_virt(spin),
+                                     true);
+                }
+        }
+
+        io::Log::instance().write(
+            io::Logger::TERSE,
+            "ground state -> excited states transition dipole moments",
+            utd.transition_dipoles());
+
+        Eigen::VectorXd f(energies.size());
+        for (Eigen::Index n = 0; n < energies.size(); ++n)
+            f(n) = 2.0 / 3.0 * energies(n) *
+                   utd.transition_dipoles().row(n).squaredNorm();
+
+        io::Log::instance().write(io::Logger::NORMAL, "oscillator_strength", f);
+    }
 }
 
 namespace niedoida {
@@ -238,6 +438,18 @@ namespace niedoida {
                const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& mo_symmetry)
     {
         const InputData::TDParams& tp = input_data.td_params;
+
+        if (!scf->is_restricted()) {
+            do_td_unrestricted(input_data,
+                               system,
+                               *scf,
+                               two_e_ie_factory,
+                               ao_value_engine_factory,
+                               grid_factory,
+                               dft_method,
+                               cc_sizes);
+            return;
+        }
 
         const unsigned no_frozen = tp.no_frozen;
         const unsigned no_deleted = tp.no_deleted;

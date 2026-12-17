@@ -438,8 +438,15 @@ Excited states
         has no real excitation energies and the calculation stops with an
         error.
 
-      Excited states need a closed-shell restricted reference (*rhf*,
-      multiplicity *1*).
+      Excited states need an *rhf* reference with multiplicity *1* or a
+      *uhf* reference (UHF or UKS) of any multiplicity; *rohf* is not
+      supported. With a *uhf* reference the states are not spin-adapted:
+      one set of states of mixed spin is computed (a closed-shell *uhf*
+      reference gives its singlets and the :math:`M_S = 0` components of
+      its triplets together), :yml:item:`multiplicity` is ignored, the
+      output reports :math:`\langle S^2 \rangle` of every state and
+      lists the alpha and beta amplitudes separately, and dressing is not
+      available.
 
       .. .. todo:: jest default *none* a nie ma mozliwosci zdefiniowania takiej wartosci w inpucie
 
@@ -448,7 +455,7 @@ Excited states
 
       If *value* is set to *1* performs calculations only for singlets, *2* results in calculation only for triplets, *3* results
       in calculations for singlets and triplets.
-      Default *value* is *3*.
+      Default *value* is *3*. Ignored with a *uhf* reference.
 
 
    .. yml:item:: no_frozen:value

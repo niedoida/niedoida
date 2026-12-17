@@ -3,7 +3,7 @@
 Base: `dev` = `revival` at 66f5bc4 (2026-12-17). Work happens on the branch
 `tddft`.
 
-**Status (2026-12-17):** Phases 1, 2 and 3 are done (in Phase 3, without the optional velocity gauge and rotatory strengths). The table in §1
+**Status (2026-12-17):** Phases 1 to 4 are done (in Phase 3, without the optional velocity gauge and rotatory strengths). The table in §1
 describes `dev` before Phase 1.
 
 **Terminology.** This plan follows the naming in `td_kit`. **TDKS** means
@@ -273,6 +273,51 @@ is shared. Dressed TDA stays TDA-only.
   The same TDA and RPA solvers then work on the concatenated vector.
 - Report ⟨S²⟩ for each excited state.
 - References: UHF/UKS on NH₂ and CH₂ (PySCF `TDA`/`TDDFT` on UKS).
+
+**Done (2026-12-17).**
+- `XCMultiKernelGenerator` has spin-polarized LDA and GGA integrators. A
+  spin-resolved `set_density_matrix(Pα, Pβ, δP, true)` takes the ground-state
+  density of each spin and one pseudo-density per spin and perturbation, and
+  `response_potential(n, s)` returns δV_s = Σ_t f_st δρ_t (with the GGA terms
+  through δγ_αα, δγ_αβ, δγ_ββ). The closed-shell path is unchanged and throws
+  if given a spin-polarized ground state.
+- `td::UnrestrictedTD` builds A, A + B and A − B on the concatenated
+  (X_α, X_β) vector: J of P_α + P_β, K and δV_xc per spin, separate occupied
+  and virtual windows per spin (`no_frozen` and `no_deleted` apply to both
+  spins). TDA uses `davidson_liu_diagonalize` and RPA `davidson_rpa`, with
+  unit-vector guesses on the lowest Δε of either spin.
+- ⟨S²⟩ of each state from the amplitudes X/|X| (for RPA too) and the overlap
+  S = C_αᵀ S_AO C_β of the alpha and beta MOs:
+  ⟨S²⟩ = ⟨S²⟩₀ + ‖S_vv X_βᵀ − X_αᵀ S_oo‖² − ‖X_α S_vo‖² − ‖S_vo X_β‖², with
+  ⟨S²⟩₀ = S_z² + (N_α + N_β)/2 − ‖S_oo‖² (blocks over all occupied and virtual
+  MOs; first index alpha, second beta). It agrees with a brute-force
+  determinant expansion (NH₂/STO-3G) to 1e-15.
+- `do_td` sends a UHF/UKS reference to the unrestricted path. The log
+  section `excited states` holds `energies`, `energies (eV)`, `deexcitation
+  weights` (RPA), `ground state S^2`, `S^2`, then per state `state`, `energy
+  (eV)`, `symmetry` (from the dominant configuration, through a
+  spin-resolved `core::state_symmetry`), `alpha coefficients` and `beta
+  coefficients` (labelled with each spin's MO numbers) and, for RPA, `alpha
+  deexcitation coefficients` and `beta deexcitation coefficients`; then the
+  transition dipoles and `oscillator_strength`. There are no NTOs.
+  `td: multiplicity` is ignored. `check_input` accepts UHF, still rejects
+  ROHF, and rejects dressing with a UHF reference.
+- Against PySCF 2.15 (NH₂/6-31G with HF, SVWN, PBE, B3LYP; triplet
+  CH₂/def2-SVP with HF, PBE, B3LYP; TDA and RPA; 8 states): excitation
+  energies to ≤ 1.5e-6 eV (HF) and ≤ 8.3e-5 eV (DFT, the largest in a
+  near-degenerate pair), oscillator strengths to ≤ 3.2e-6, |Y|² to ≤ 2e-7,
+  ⟨S²⟩ to ≤ 1.1e-4 (≤ 2e-6 below the near-degenerate pairs), |X| amplitudes
+  to ≤ 4e-5. Closed-shell water with UHF, UKS (B3LYP) and frozen/deleted
+  orbitals gives exactly the restricted singlets and triplets.
+- Smoke tests: smoke-methods-ucis, -utdhf, -utdasvwn, -urpapbe and
+  -urpab3lyp. They read the excited states from the log
+  (`NiedoidaTestCase.read_excited_states`), because cclib skips the
+  `excited states` section; cclib still reads the SCF of these logs.
+- There is no `td_kit/test` with a finite-difference kernel test (Phase 0
+  used PySCF references instead), so the polarized kernels are checked
+  through the UKS excitation energies.
+- Follow-up: the cclib niedoida parser could read the unrestricted section
+  (`etenergies`, `etoscs`, `etsecs` with both spins).
 
 ### Phase 5 — Excited-state gradients (L)
 - TDA-TDKS gradient first:

@@ -38,13 +38,33 @@ namespace niedoida {
                 xc::XCFunctional xc_functional,
                 std::size_t max_cache_size);
 
+            /*
+             * Integrates the XC kernel of the ground-state spin densities
+             * P_alpha, P_beta (per-spin density matrices) with the
+             * perturbation densities fake_P[spin] (n slices each).
+             *
+             * Closed shell (spin_resolved false; P_alpha must equal
+             * P_beta): only fake_P[SPIN_ALPHA] is used, and
+             * integrals(n, alpha, alpha) and integrals(n, alpha, beta) are
+             * the f_aa and f_ab kernel blocks applied to it.
+             *
+             * Spin resolved (spin_resolved true; any P_alpha, P_beta): the
+             * first-order XC potentials of perturbation n,
+             *   dV_s = f_s,alpha d(rho_alpha) + f_s,beta d(rho_beta),
+             * are read with response_potential(n, s).
+             */
             void set_density_matrix(
-                const Eigen::MatrixXd&,
-                const Eigen::MatrixXd&,
-                const std::vector<la::Tensor3>&);
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const std::vector<la::Tensor3>& fake_P,
+                bool spin_resolved = false);
 
             // view of slice n of the stored kernel tensor (valid while *this lives)
             Eigen::Map<const Eigen::MatrixXd> integrals(std::size_t, core::Spin, core::Spin) const;
+
+            // dV_s of perturbation n after a spin-resolved set_density_matrix
+            // (valid while *this lives)
+            Eigen::Map<const Eigen::MatrixXd> response_potential(std::size_t, core::Spin) const;
 
             const la::Field<Eigen::MatrixXd>& gradient(const std::vector<unsigned>& atoms, std::size_t state, core::Spin, core::Spin);
 

@@ -7,6 +7,7 @@
 #include "io_kit/io_kit.hpp"
 
 #include <boost/algorithm/string.hpp>
+#include <map>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
@@ -190,6 +191,60 @@ namespace niedoida {
                     if (static_cast<unsigned>(std::round(occ(i + k))) != 2)
                         ss = irrep_product(rct, cc_sizes, ss, mo_symmetry(i + k));
             }
+
+            if (ss.sum() > 1)
+                return -1;
+            for (Eigen::Index k = 0; k < ss.size(); ++k)
+                if (ss(k) != 0)
+                    return k;
+            return -1;
+        }
+
+        std::size_t state_symmetry(
+            const Eigen::MatrixXd& rct,
+            const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
+            const std::array<Eigen::VectorXd, 2>& occ,
+            const std::array<Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>, 2>& degeneracy,
+            const std::array<Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>, 2>& mo_symmetry)
+        {
+            Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> ss =
+                Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>::Zero(rct.rows());
+            ss(0) = 1;
+
+            // filled degenerate levels per irrep, both spins together: a
+            // filled level of one spin transforms as the antisymmetric
+            // power of its irrep, a one-dimensional irrep whose square is
+            // totally symmetric, so the levels cancel in pairs
+            std::map<std::size_t, unsigned> filled;
+
+            for (int s = 0; s < 2; ++s)
+                for (unsigned i = 0, j = 0; j < degeneracy[s].rows();
+                     i += degeneracy[s](j++)) {
+                    const unsigned d = degeneracy[s](j);
+                    const unsigned n = static_cast<unsigned>(
+                        std::round(occ[s].segment(i, d).sum()));
+
+                    if (n == 0)
+                        continue;
+
+                    for (unsigned k = 0; k < d; ++k)
+                        if (mo_symmetry[s](i + k) == std::size_t(-1))
+                            return -1;
+
+                    if (d > 1 && n == d) {
+                        filled[mo_symmetry[s](i)] += 1;
+                        continue;
+                    }
+
+                    for (unsigned k = 0; k < d; ++k)
+                        if (static_cast<unsigned>(std::round(occ[s](i + k))) == 1)
+                            ss = irrep_product(
+                                rct, cc_sizes, ss, mo_symmetry[s](i + k));
+                }
+
+            for (const auto& [irrep, count] : filled)
+                if (count % 2 != 0)
+                    return -1;
 
             if (ss.sum() > 1)
                 return -1;

@@ -26,3 +26,38 @@ class NiedoidaTestCase(unittest.TestCase):
         log = ccopen(log_fname)
         log.logger.setLevel(logging.WARNING)
         return log.parse()
+
+    @staticmethod
+    def read_excited_states(log_fname):
+        """The excited states of an unrestricted reference (the "excited
+        states" section of the niedoida log LOG_FNAME), which cclib does not
+        read: a dict with the lists 'energies (eV)', 'S^2',
+        'oscillator_strength', 'deexcitation weights' (td type rpa only)
+        and 'symmetry' (one irrep label per state), and the number
+        'ground state S^2'."""
+        lines = open(log_fname).read().splitlines()
+        result = {'symmetry': []}
+        inside = False
+        for i, line in enumerate(lines):
+            if line == 'begin excited states':
+                inside = True
+            elif line == 'end excited states':
+                inside = False
+            elif not inside:
+                continue
+            elif line.startswith('ground state S^2:'):
+                result['ground state S^2'] = float(line.split(':')[1])
+            elif line.startswith('symmetry:'):
+                result['symmetry'].append(line.split(':')[1].strip())
+            else:
+                key = line.split(':')[0]
+                if key in ('energies (eV)', 'S^2', 'oscillator_strength',
+                           'deexcitation weights'):
+                    # "key: n, columns", then rows of indices and of values
+                    n = int(line.split(':')[1].split(',')[0])
+                    values, j = [], i + 2
+                    while len(values) < n:
+                        values += [float(x) for x in lines[j].split()]
+                        j += 2
+                    result[key] = values
+        return result

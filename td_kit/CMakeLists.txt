@@ -17,6 +17,7 @@ set (HDRS
     include/td_kit/tdks_dressed_tda.hpp
     include/td_kit/tdks_rpa.hpp
     include/td_kit/tdks_tda.hpp
+    include/td_kit/unrestricted_td.hpp
     include/td_kit/xc_kernel_generator.hpp)
 
 set (SRCS
@@ -33,6 +34,7 @@ set (SRCS
     src/sigma_gradient.cpp
     src/d_Fock_oo_vv.cpp
     src/tdks_tda.cpp
+    src/unrestricted_td.cpp
     src/tdks_dressed_tda.cpp
     src/tdks_rpa.cpp
     src/xc_multi_kernel_generator.cpp

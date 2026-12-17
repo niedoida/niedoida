@@ -1,0 +1,18 @@
+title: NH2 radical, unrestricted TDA with SVWN
+
+basis_set: 6-31g
+theory: svwn
+multiplicity: 2
+scf:
+  method: uhf
+td:
+  type: tda
+  no_states: 5
+  diagonalization_threshold: 1e-6
+units:
+  length: angstrom
+  energy: hartree
+atoms:
+ - n  0.0000000    0.0000000    0.0000000
+ - h  0.0000000    0.8036000   -0.6345000
+ - h  0.0000000   -0.8036000   -0.6345000

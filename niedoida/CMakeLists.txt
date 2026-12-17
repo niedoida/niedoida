@@ -88,16 +88,29 @@ target_compile_definitions(niedoida PRIVATE -DNIEDOIDA_VERSION="${PROJECT_VERSIO
 install (TARGETS niedoida RUNTIME DESTINATION bin)
 
 if (WIN32)
+    # The DLLs niedoida needs, other than Windows's own: those of the
+    # dependencies that Conan built shared (collected in NIEDOIDA_BUNDLE_DIR,
+    # see conanfile.py), and the ones these need in turn, such as the
+    # Fortran runtime of DL-FIND, found on PATH.  MS-MPI's msmpi.dll lives in
+    # system32 and comes with the MS-MPI runtime.
+    install (CODE "set (_niedoida_bundle_bin \"${NIEDOIDA_BUNDLE_DIR}/bin\")")
     install (CODE [[
         file (GET_RUNTIME_DEPENDENCIES
             EXECUTABLES
                 "$<TARGET_FILE:niedoida>"
+            DIRECTORIES
+                "${_niedoida_bundle_bin}"
+            PRE_EXCLUDE_REGEXES
+                "^api-ms-" "^ext-ms-"
             RESOLVED_DEPENDENCIES_VAR _r_deps
             UNRESOLVED_DEPENDENCIES_VAR _u_deps
         )
+        if (_u_deps)
+            message (STATUS "niedoida: DLLs not found (not installed): ${_u_deps}")
+        endif ()
         foreach (_file ${_r_deps})
             string (TOLOWER ${_file} _file_lower)
-            if (NOT ${_file_lower} MATCHES "[\\/]windows[\\/]system32.*")
+            if (NOT ${_file_lower} MATCHES "[\\/]windows[\\/]")
                 file (INSTALL
                     DESTINATION "${CMAKE_INSTALL_PREFIX}/bin"
                     TYPE SHARED_LIBRARY

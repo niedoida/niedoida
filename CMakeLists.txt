@@ -18,6 +18,18 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Installation layout.  An installed tree can be moved anywhere: niedoida
+# finds its data relative to its executable (share/niedoida), and the shared
+# libraries of the dependencies that are installed with it (see the end of
+# this file) in lib/niedoida, through a relative run path.  On Windows they
+# go next to niedoida.exe.
+set (NIEDOIDA_INSTALL_PRIVATE_LIBDIR lib/niedoida)
+if (APPLE)
+    set (CMAKE_INSTALL_RPATH "@loader_path/../${NIEDOIDA_INSTALL_PRIVATE_LIBDIR}")
+elseif (UNIX)
+    set (CMAKE_INSTALL_RPATH "$ORIGIN/../${NIEDOIDA_INSTALL_PRIVATE_LIBDIR}")
+endif ()
+
 if (${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL "Clang" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL "AppleClang")
     set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pedantic -Wall -Wno-unknown-pragmas -pthread -ffast-math")
     add_definitions (-DNIEDOIDA_RESTRICT=__restrict__)
@@ -168,3 +180,26 @@ add_subdirectory (tests)
 
 install (DIRECTORY data/ DESTINATION share/niedoida)
 install (DIRECTORY tests/niedoida DESTINATION share/niedoida/tests FILES_MATCHING PATTERN "*.inp" PATTERN "*.py")
+install (FILES COPYING.MPL2 README.rst CHANGELOG.rst DESTINATION share/doc/niedoida)
+
+# The shared libraries and the license files of the dependencies, collected
+# by conanfile.py (CMakeToolchain sets NIEDOIDA_BUNDLE_DIR).  Without Conan
+# the dependencies are the system's and nothing is bundled.
+if (NIEDOIDA_BUNDLE_DIR)
+    if (EXISTS "${NIEDOIDA_BUNDLE_DIR}/lib")
+        install (DIRECTORY "${NIEDOIDA_BUNDLE_DIR}/lib/"
+                 DESTINATION ${NIEDOIDA_INSTALL_PRIVATE_LIBDIR}
+                 USE_SOURCE_PERMISSIONS)
+    endif ()
+    if (EXISTS "${NIEDOIDA_BUNDLE_DIR}/bin")
+        install (DIRECTORY "${NIEDOIDA_BUNDLE_DIR}/bin/"
+                 DESTINATION bin
+                 USE_SOURCE_PERMISSIONS)
+    endif ()
+    if (EXISTS "${NIEDOIDA_BUNDLE_DIR}/licenses")
+        install (DIRECTORY "${NIEDOIDA_BUNDLE_DIR}/licenses/"
+                 DESTINATION share/doc/niedoida/third-party)
+    endif ()
+endif ()
+
+include (NiedoidaPackaging)

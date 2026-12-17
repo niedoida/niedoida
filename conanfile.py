@@ -34,7 +34,7 @@ import re
 from conan import ConanFile
 from conan.tools.build import check_min_cppstd
 from conan.tools.cmake import CMake, CMakeDeps, CMakeToolchain, cmake_layout
-from conan.tools.files import load
+from conan.tools.files import copy, load
 
 
 class NiedoidaConan(ConanFile):
@@ -105,7 +105,29 @@ class NiedoidaConan(ConanFile):
         tc = CMakeToolchain(self)
         tc.cache_variables["NIEDOIDA_USE_LIBINT"] = bool(self.options.with_libint)
         tc.cache_variables["NIEDOIDA_USE_LIBXC"] = bool(self.options.with_libxc)
+        tc.cache_variables["NIEDOIDA_BUNDLE_DIR"] = self._collect_bundle().replace("\\", "/")
         tc.generate()
+
+    def _collect_bundle(self):
+        """Collect what an installation of niedoida needs from the
+        dependencies: their shared libraries (DL-FIND's, and libint's or
+        libxc's if built shared), installed next to niedoida, and their
+        license files.  CMakeLists.txt installs the bundle."""
+        bundle = os.path.join(self.generators_folder, "bundle")
+        for dep in self.dependencies.host.values():
+            if not dep.package_folder:
+                continue
+            copy(self, "*", os.path.join(dep.package_folder, "licenses"),
+                 os.path.join(bundle, "licenses", dep.ref.name))
+            if dep.package_type != "shared-library" and not dep.options.get_safe("shared"):
+                continue
+            cpp_info = dep.cpp_info.aggregated_components()
+            for d in cpp_info.libdirs:
+                copy(self, "*.so*", d, os.path.join(bundle, "lib"), keep_path=False)
+                copy(self, "*.dylib", d, os.path.join(bundle, "lib"), keep_path=False)
+            for d in cpp_info.bindirs:
+                copy(self, "*.dll", d, os.path.join(bundle, "bin"), keep_path=False)
+        return bundle
 
     def build(self):
         cmake = CMake(self)

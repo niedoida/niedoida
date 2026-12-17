@@ -79,6 +79,13 @@ if (LAPACKE_LIBRARY)
     target_link_libraries (niedoida_linear_algebra INTERFACE ${LAPACKE_LIBRARY})
 endif ()
 target_compile_definitions (niedoida_linear_algebra INTERFACE EIGEN_USE_BLAS EIGEN_USE_LAPACKE)
+# lapacke.h declares the complex routines with float _Complex, which MSVC
+# does not have in C++; std::complex has the same layout
+if (MSVC)
+    target_compile_definitions (niedoida_linear_algebra INTERFACE
+        "lapack_complex_float=std::complex<float>"
+        "lapack_complex_double=std::complex<double>")
+endif ()
 
 # libint (optional, NIEDOIDA_USE_LIBINT).  CMake-built libint installs a
 # CMake package (Libint2::cxx; the Conan recipe in conan/recipes/libint

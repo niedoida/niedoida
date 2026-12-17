@@ -207,7 +207,8 @@ jobs:
             -DNIEDOIDA_ENABLE_REGRESSION_TESTS=OFF
 
       - name: Build
-        run: cmake --build --preset conan-release --parallel
+        # -k 0: report every file that does not compile, not just the first
+        run: cmake --build --preset conan-release --parallel -- -k 0
 
       - name: Unit tests
         run: |

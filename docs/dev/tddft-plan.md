@@ -3,7 +3,7 @@
 Base: `dev` = `revival` at 66f5bc4 (2026-12-17). Work happens on the branch
 `tddft`.
 
-**Status (2026-12-17):** Phase 1 and Phase 2 are done. The table in §1
+**Status (2026-12-17):** Phases 1, 2 and 3 are done (in Phase 3, without the optional velocity gauge and rotatory strengths). The table in §1
 describes `dev` before Phase 1.
 
 **Terminology.** This plan follows the naming in `td_kit`. **TDKS** means
@@ -237,6 +237,29 @@ is shared. Dressed TDA stays TDA-only.
   niedoida parser (fork `grzegorzmazur/cclib`, branch `niedoida`) keeps working.
   Extend it if new blocks are added.
 - Optional: velocity-gauge f, rotatory strengths (needs ∇ and r×∇ AO integrals).
+
+**Done (2026-12-17).**
+- `coefficients` stay the X amplitudes above 0.05 (labels `i->a`), so the
+  cclib parser's `etsecs` are unchanged. For `type: rpa` the log adds
+  `deexcitation weights` (|Y|² per state, after `energies (eV)`) and, per
+  state, `deexcitation coefficients` (Y above 0.05, labels `i<-a`; left out
+  when there are none).
+- The NTOs come from the transition density X + Y (X for CIS and TDA),
+  normalized so that the contributions add up to 1. The NTO blocks number
+  the states from 1, like the rest of the output (they counted from 0).
+- Against PySCF 2.15 (water/6-31G and formaldehyde/def2-SVP; HF and B3LYP;
+  TDA and RPA; S and T): |Y|² to ≤ 1.7e-6, |X| amplitudes to ≤ 2.1e-6, NTO
+  contributions to ≤ 2.4e-6. CIS/TDA logs are unchanged; RPA logs change
+  only in the NTO block. smoke-methods-rpahf checks |Y|² and the leading
+  NTO contributions, reading the log directly, since cclib reads neither.
+- The cclib parser needs no change for the new blocks. Two additions were
+  prepared but are not committed to the cclib fork: `restricted tdhf` →
+  `excited_states_method = "RPA"` (the cclib name for TDHF), and the
+  transition dipoles → `etdips`.
+- The velocity gauge and rotatory strengths are not done. niedoida has no ∇
+  or r×∇ integrals, and the overlap derivatives of gto_d1_kit, from which ∇
+  could be built, fail their own finite-difference test (gto_d1_kit_test,
+  failing before the TD work).
 
 ### Phase 4 — Unrestricted response: UCIS, UTDHF, UTDA, UTDDFT (M–L)
 - Implement the empty polarized integrators (LDA and GGA, all three spin blocks).

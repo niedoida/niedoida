@@ -22,6 +22,51 @@
 namespace {
     using namespace niedoida;
 
+    // the Y amplitudes of full linear response (TDHF, TDDFT); null for CIS
+    // and TDA, where Y = 0
+    const td::TDKS_RPA* full_response(const td::RestrictedTD& rtd)
+    {
+        return dynamic_cast<const td::TDKS_RPA*>(&rtd);
+    }
+
+    // the amplitudes t of one state above 0.05, labelled
+    // "<occupied><arrow><virtual>" with the MOs counted from 1
+    void write_amplitudes(const std::string& key,
+                          const Eigen::VectorXd& t,
+                          const std::string& arrow,
+                          unsigned no_occ,
+                          unsigned no_frozen,
+                          unsigned eff_no_occ,
+                          unsigned eff_no_virt,
+                          bool skip_if_none)
+    {
+        std::vector<std::string> labels;
+        std::vector<double> values;
+        for (unsigned i = 0; i < eff_no_occ; ++i)
+            for (unsigned a = 0; a < eff_no_virt; ++a) {
+                const double v = t(i * eff_no_virt + a);
+                if (std::abs(v) > 5e-2) {
+                    labels.push_back(std::to_string(i + no_frozen + 1) +
+                                     arrow +
+                                     std::to_string(a + no_occ + 1));
+                    values.push_back(v);
+                }
+            }
+
+        if (values.empty() && skip_if_none)
+            return;
+
+        io::Logger::VectorFormatInfo vfi = io::Logger::DEFAULT_VECTOR_FORMAT;
+        vfi.labels = labels;
+
+        io::Log::instance().write(
+            io::Logger::TERSE,
+            key,
+            Eigen::VectorXd(Eigen::Map<const Eigen::VectorXd>(
+                values.data(), Eigen::Index(values.size()))),
+            vfi);
+    }
+
     void print_excitation_info(const td::RestrictedTD& rtd,
                                unsigned no_occ,
                                unsigned no_virt,
@@ -39,100 +84,92 @@ namespace {
                                   "no_states_converged",
                                   std::size_t(rtd.energies().size()));
 
-        if (rtd.energies().size() > 0) {
+        if (rtd.energies().size() == 0)
+            return;
 
-            io::Log::instance().write(
-                io::Logger::NORMAL, "energies", rtd.energies());
+        const Eigen::VectorXd energies = rtd.energies();
+        const Eigen::MatrixXd x = rtd.coefficients();
+
+        // Y for full linear response, normalized with X, as
+        // X^T X - Y^T Y = 1
+        const td::TDKS_RPA* rpa = full_response(rtd);
+        const Eigen::MatrixXd y =
+            rpa ? rpa->y_coefficients() : Eigen::MatrixXd();
+
+        io::Log::instance().write(io::Logger::NORMAL, "energies", energies);
+        io::Log::instance().write(
+            io::Logger::NORMAL,
+            "energies (eV)",
+            Eigen::VectorXd(misc::hartree_to_ev * energies));
+
+        if (rpa)
             io::Log::instance().write(
                 io::Logger::NORMAL,
-                "energies (eV)",
-                Eigen::VectorXd(misc::hartree_to_ev * rtd.energies()));
+                "deexcitation weights",
+                Eigen::VectorXd(y.colwise().squaredNorm().transpose()));
 
-            for (std::size_t n = 0; n < rtd.coefficients().cols(); ++n) {
-                // dominant configuration of this state, used to assign its
-                // symmetry
-                std::size_t a_max = no_frozen;
-                std::size_t i_max = no_occ;
-                double max_v = 0;
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "state", n + 1);
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "energy (eV)",
-                                          misc::hartree_to_ev * rtd.energies()(n));
+        const Eigen::MatrixXd rct = fsg.real_character_table();
+        const std::vector<std::string>& rcl = fsg.real_character_labels();
 
-                std::vector<std::string> labels;
-                Eigen::VectorXd values = Eigen::VectorXd::Zero(rtd.coefficients().rows());
-                std::size_t k = 0;
-                for (std::size_t a = 0; a < eff_no_occ; ++a)
-                    for (std::size_t i = 0; i < eff_no_virt; ++i) {
-                        const double v =
-                            rtd.coefficients()(a * eff_no_virt + i, n);
-                        if (std::abs(v) > max_v) {
-                            max_v = std::abs(v);
-                            a_max = a + no_frozen;
-                            i_max = i + no_occ;
-                        }
-                        if (std::abs(v) > 5e-2) {
-                            const std::string sa =
-                                std::to_string(a + no_frozen + 1);
-                            const std::string si =
-                                std::to_string(i + no_occ + 1);
-                            const std::string label = sa + "->" + si;
-                            labels.push_back(label);
-                            values(k) = v;
-                            k += 1;
-                        }
-                    }
-
-                // occupations of all MOs (as mo_symmetry), a_max and
-                // i_max are absolute MO indices
-                Eigen::VectorXd occ = Eigen::VectorXd::Zero(no_occ + no_virt);
-
-                for (unsigned i = 0; i < no_occ; ++i)
-                    occ(i) = 2;
-                occ(a_max) -= 1;
-                occ(i_max) += 1;
-
-                const Eigen::MatrixXd rct = fsg.real_character_table();
-                const std::vector<std::string>& rcl =
-                    fsg.real_character_labels();
-
-                const std::size_t ss =
-                    core::state_symmetry(rct,
-                                         cc_sizes,
-                                         occ,
-                                         degeneracy,
-                                         mo_symmetry);
-
-                const std::string ss_label = (ss == std::size_t(-1))
-                    ? "?symmetry"
-                    : rcl[ss];
-
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "symmetry",
-                                          ss_label);
-
-                io::Logger::VectorFormatInfo vfi =
-                    io::Logger::DEFAULT_VECTOR_FORMAT;
-
-                vfi.labels = labels;
-
-                io::Log::instance().write(
-                    io::Logger::TERSE, "coefficients", values.head(k), vfi);
-            }
+        for (Eigen::Index n = 0; n < x.cols(); ++n) {
             io::Log::instance().write(
-                io::Logger::TERSE,
-                "ground state -> excited states transition dipole moments",
-                rtd.transition_dipoles());
+                io::Logger::NORMAL, "state", std::size_t(n + 1));
+            io::Log::instance().write(io::Logger::NORMAL,
+                                      "energy (eV)",
+                                      misc::hartree_to_ev * energies(n));
+
+            // the dominant configuration of this state gives its symmetry
+            Eigen::Index ia_max = 0;
+            x.col(n).cwiseAbs().maxCoeff(&ia_max);
+
+            // occupations of all MOs (as mo_symmetry)
+            Eigen::VectorXd occ = Eigen::VectorXd::Zero(no_occ + no_virt);
+            for (unsigned i = 0; i < no_occ; ++i)
+                occ(i) = 2;
+            occ(ia_max / eff_no_virt + no_frozen) -= 1;
+            occ(ia_max % eff_no_virt + no_occ) += 1;
+
+            const std::size_t ss = core::state_symmetry(
+                rct, cc_sizes, occ, degeneracy, mo_symmetry);
+
+            io::Log::instance().write(
+                io::Logger::NORMAL,
+                "symmetry",
+                ss == std::size_t(-1) ? std::string("?symmetry") : rcl[ss]);
+
+            write_amplitudes("coefficients",
+                             x.col(n),
+                             "->",
+                             no_occ,
+                             no_frozen,
+                             eff_no_occ,
+                             eff_no_virt,
+                             false);
+
+            if (rpa)
+                write_amplitudes("deexcitation coefficients",
+                                 y.col(n),
+                                 "<-",
+                                 no_occ,
+                                 no_frozen,
+                                 eff_no_occ,
+                                 eff_no_virt,
+                                 true);
         }
+
+        io::Log::instance().write(
+            io::Logger::TERSE,
+            "ground state -> excited states transition dipole moments",
+            rtd.transition_dipoles());
     }
-    // oscillator strengths and natural transition orbitals of singlet states
+
+    // oscillator strengths and natural transition orbitals of singlet
+    // states
     void print_singlet_properties(const td::RestrictedTD& rtd,
                                   unsigned eff_no_occ,
                                   unsigned eff_no_virt)
     {
         const Eigen::VectorXd energies = rtd.energies();
-        const Eigen::MatrixXd coeffs = rtd.coefficients();
 
         if (energies.size() == 0)
             return;
@@ -145,17 +182,25 @@ namespace {
 
         io::Log::instance().write(io::Logger::NORMAL, "oscillator_strength", f);
 
+        // the NTOs diagonalize the transition density, X + Y (X for CIS
+        // and TDA), normalized so that the contributions add up to 1
+        Eigen::MatrixXd amplitudes = rtd.coefficients();
+        if (const td::TDKS_RPA* rpa = full_response(rtd))
+            amplitudes += rpa->y_coefficients();
+
         io::Log::Section section("NTO");
 
-        for (Eigen::Index n = 0; n < coeffs.cols(); ++n) {
+        for (Eigen::Index n = 0; n < amplitudes.cols(); ++n) {
             io::Log::instance().write(
-                io::Logger::NORMAL, "state", std::size_t(n));
+                io::Logger::NORMAL, "state", std::size_t(n + 1));
 
             Eigen::MatrixXd T = Eigen::MatrixXd::Zero(eff_no_occ, eff_no_virt);
 
-            for (std::size_t a = 0; a < eff_no_occ; ++a)
-                for (std::size_t i = 0; i < eff_no_virt; ++i)
-                    T(a, i) = coeffs(a * eff_no_virt + i, n);
+            for (std::size_t i = 0; i < eff_no_occ; ++i)
+                for (std::size_t a = 0; a < eff_no_virt; ++a)
+                    T(i, a) = amplitudes(i * eff_no_virt + a, n);
+
+            T /= T.norm();
 
             td::NTO nto(T);
 

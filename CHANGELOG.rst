@@ -99,6 +99,13 @@ New features
   message. Excitation energies and oscillator strengths agree with PySCF to
   4e-5 eV and 2e-6 (water/6-31G with HF, SVWN, PBE and B3LYP;
   formaldehyde/def2-SVP with HF and B3LYP).
+* **Excited-state output.** With ``td: type: rpa`` the log gives the
+  de-excitation weight |Y|² of each state (``deexcitation weights``) and its
+  de-excitation amplitudes above 0.05 (``deexcitation coefficients``, labelled
+  ``i<-a``); ``coefficients`` remain the excitation amplitudes X. The natural
+  transition orbitals come from the transition density X + Y, normalized so
+  that the contributions add up to 1, and the NTO blocks number the states
+  from 1, like the rest of the excited-state output (they counted from 0).
 * **Regression tests registered with CTest** (``ctest -L smoke`` for the smoke
   tests, ``-DNIEDOIDA_REGRESSION_SUITE=all`` for the full set).
 * **Symmetry recognition** was rewritten (2018); ground and excited RCIS states

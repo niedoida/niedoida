@@ -232,17 +232,19 @@ if (NIEDOIDA_USE_LIBINT)
     # The whole code base is built with -ffast-math (/fp:fast with MSVC);
     # libint's header-only engine code (Boys function evaluation and the
     # like) is compiled into these sources, so keep IEEE semantics there,
-    # as in libint's own build.
+    # as in libint's own build.  MSVC also needs its standard-conforming
+    # preprocessor for libint's Boost.Preprocessor constructs (engine.h),
+    # which its traditional one expands wrongly.
     if (MSVC)
-        set (_niedoida_ieee_math /fp:precise)
+        set (_niedoida_libint_options /fp:precise /Zc:preprocessor)
     else ()
-        set (_niedoida_ieee_math -fno-fast-math)
+        set (_niedoida_libint_options -fno-fast-math)
     endif ()
     set_source_files_properties (
         src/libint_basis.cpp
         src/libint_integral_engine.cpp
         src/libint_integral_engine_factory.cpp
-        PROPERTIES COMPILE_OPTIONS "${_niedoida_ieee_math}")
+        PROPERTIES COMPILE_OPTIONS "${_niedoida_libint_options}")
 endif ()
 
 add_subdirectory (test)

@@ -1,6 +1,10 @@
 # TDDFT / TDKS in niedoida — implementation plan
 
-Base: `dev` = `revival` at 66f5bc4 (2026-12-17).
+Base: `dev` = `revival` at 66f5bc4 (2026-12-17). Work happens on the branch
+`tddft`.
+
+**Status (2026-12-17):** Phase 1 and Phase 2 are done. The table in §1
+describes `dev` before Phase 1.
 
 **Terminology.** This plan follows the naming in `td_kit`. **TDKS** means
 linear-response time-dependent Kohn–Sham (`TDKS_TDA`, `TDKS_RPA`). **TDDFT**
@@ -109,6 +113,12 @@ lists, is rejected as an unknown field.
 
   So TD geometry optimization has never worked on `dev`.
 
+### 2.8 Dressed CIS crashes *(found in Phase 2)*
+`max_no_dressing_iterations` with `theory: hf` segfaults in the first dressing
+iteration, at the end of the `restricted dressed cis` section. This happens
+with the Phase 1 binary too. Dressed TDA (DFT) runs, and Phase 2 leaves its
+results unchanged. No regression test covers dressing.
+
 ---
 
 ## 3. Phases
@@ -199,6 +209,27 @@ is shared. Dressed TDA stays TDA-only.
 - f matches to ≤ 1e-4;
 - the formaldehyde case passes;
 - new regression tests are in place.
+
+**Done (2026-12-17).**
+- `td::ResponseBuilder` (response_builder.cpp) gives A·b, (A+B)·b and
+  (A−B)·b from one J/K/f_xc build; `RCIS` and `TDKS_TDA` use it too.
+  Dressed CIS/TDA keep their own sigma.
+- `misc::davidson_rpa` (misc_kit/src/davidson_rpa.cpp) is the SSF solver.
+  It throws `misc::RPAInstability` when M− or M+ is not positive
+  definite. Unit tests are in misc_kit/test (dense comparison, subspace
+  collapse, B = 0, both instabilities).
+- `td::TDKS_RPA` and `td::RTDHF` are in tdks_rpa.cpp. The starting vectors
+  are the unit vectors of the lowest Δε: a TDA guess in their span gives the
+  same first subspace.
+- `do_td` is one loop over the multiplicities with a {HF, DFT} × {TDA, RPA}
+  dispatch. `check_input` rejects dressing with `type: rpa`.
+- The legacy RPA files and `xc_kernel_generator.cpp` are deleted.
+- Against PySCF 2.15 (grids.level 5): every water/6-31G case (HF, SVWN,
+  PBE, B3LYP; TDA and RPA; S and T, 5 states) to ≤ 3.3e-5 eV and f to
+  ≤ 1.4e-6. Formaldehyde/def2-SVP (HF, B3LYP; TDA and RPA) is within
+  1.4e-5 eV and 1e-6.
+- New tests: smoke-methods-rpahf, smoke-methods-rpapbe (water) and
+  smoke-methods-rpab3lyp (formaldehyde, d functions).
 
 ### Phase 3 — Output and tooling (S)
 - Print dominant X (and Y) amplitudes. Report |Y|² per state for RPA. Use X+Y for NTOs.

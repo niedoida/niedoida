@@ -430,8 +430,13 @@ Excited states
 
       * *none* (default)
       * *tda* - Tamm-Dancoff approximation (in HF calculations results in CIS method)
-      * *rpa* - random phase approximation (not implemented yet; rejected
-        with an error)
+      * *rpa* - random phase approximation, i.e. full linear response
+        (Casida's equations): TDDFT, or time-dependent Hartree-Fock (TDHF)
+        in HF calculations. Dressing
+        (:yml:item:`max_no_dressing_iterations`) needs *tda*. If the
+        reference is unstable (A + B or A - B not positive definite) the RPA
+        has no real excitation energies and the calculation stops with an
+        error.
 
       Excited states need a closed-shell restricted reference (*rhf*,
       multiplicity *1*).
@@ -468,7 +473,11 @@ Excited states
 
    .. yml:item:: diagonalization_threshold:value
 
-      Davidson diagonalization threshold. Default *value* is *1e-4* (Hartree).
+      Davidson diagonalization threshold: a state is converged when the norm
+      of its residual vector is below *value*. For *rpa* the residual is
+      :math:`\sqrt{(|R_+|^2 + |R_-|^2)/2}` with
+      :math:`R_\pm = (A \pm B)(X \pm Y) - \omega (X \mp Y)`, which is the
+      TDA residual when *B* vanishes. Default *value* is *1e-4* (Hartree).
       The deprecated spelling *dress_davidson_threshold* is still accepted;
       despite its name it sets this threshold, not that of the dressing
       iterations (see :yml:item:`dress_diagonalization_threshold`).

@@ -91,6 +91,14 @@ New features
   coordinates, in place of PETSc's TAO. The SCF of each step is logged like a
   single point, and a failing SCF ends the job with "termination: abnormal"
   and its reason instead of a truncated log.
+* **Full TDHF and TDDFT** (``td: type: rpa``): the random phase
+  approximation (Casida's equations) for closed-shell RHF and RKS references,
+  singlets and triplets, with LDA, GGA and hybrid functionals, solved by the
+  Davidson method of Stratmann, Scuseria and Frisch. An unstable reference
+  (A + B or A - B not positive definite) stops the calculation with a
+  message. Excitation energies and oscillator strengths agree with PySCF to
+  4e-5 eV and 2e-6 (water/6-31G with HF, SVWN, PBE and B3LYP;
+  formaldehyde/def2-SVP with HF and B3LYP).
 * **Regression tests registered with CTest** (``ctest -L smoke`` for the smoke
   tests, ``-DNIEDOIDA_REGRESSION_SUITE=all`` for the full set).
 * **Symmetry recognition** was rewritten (2018); ground and excited RCIS states
@@ -121,8 +129,9 @@ Other fixes
   "std::get: wrong index for variant", and TDA with a functional crashed when
   only triplets were requested (``multiplicity: 2``). Both work now.
 * Inputs the excited-state code cannot handle are rejected with a message
-  before the SCF instead of crashing or giving wrong results: ``type: rpa``,
-  an open-shell or UHF reference, and excited-state geometry optimization.
+  before the SCF instead of crashing or giving wrong results: an open-shell
+  or UHF reference, excited-state geometry optimization, and dressing with
+  ``type: rpa``.
 * The threshold of the Davidson diagonalization of the ``td`` section is now
   spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
   still works and gives a deprecation warning.
@@ -135,10 +144,11 @@ Known issues
 * The ``fragments`` input key does not work.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.
-* Excited states: only the Tamm-Dancoff approximation (``type: tda``) with a
-  closed-shell restricted reference is available. Full TDHF/TDDFT
-  (``type: rpa``), unrestricted references and excited-state geometry
-  optimization are not (the CIS gradient crashes).
+* Excited states need a closed-shell restricted reference; unrestricted
+  references and excited-state geometry optimization are not available (the
+  CIS gradient crashes).
+* Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) crashes in
+  the first dressing iteration.
 
 niedoida 18.10
 --------------

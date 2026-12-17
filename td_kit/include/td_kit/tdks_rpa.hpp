@@ -2,59 +2,84 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-#ifndef TDKS_TDKS_RPA_HPP
-#define TDKS_TDKS_RPA_HPP
+#ifndef NIEDOIDA_TD_KIT_TDKS_RPA_HPP
+#define NIEDOIDA_TD_KIT_TDKS_RPA_HPP
+
+#include "core_kit/fock_matrix_generator_factory.hpp"
+#include "core_kit/system.hpp"
+#include "td_kit/restricted_td.hpp"
+#include "td_kit/xc_kernel_generator.hpp"
 
 #include <memory>
 
-#include "core_kit/system.hpp"
-#include "td_kit/xc_kernel_generator.hpp"
-#include "core_kit/fock_matrix_generator_factory.hpp"
-#include "scf_kit/scf_utils.hpp"
-#include "td_kit/restricted_td.hpp"
-#include "core_kit/pseudo_fock_matrix_generator.hpp"
+namespace niedoida {
+    namespace td {
+        /**
+         * Full linear response (Casida's equations, the random phase
+         * approximation) for a closed-shell restricted reference: TDDFT
+         * with an XC kernel and a fraction c_x of exact exchange, TDHF
+         * (RTDHF) without a kernel and with c_x = 1.
+         *
+         * coefficients() are the X amplitudes and y_coefficients() the Y
+         * amplitudes, normalized to X^T X - Y^T Y = 1; the transition
+         * dipoles of singlet states are sqrt(2) sum_ia (X + Y)_ia <i|r|a>.
+         */
+        class TDKS_RPA: public RestrictedTD {
+        public:
+            TDKS_RPA(
+                Multiplicity multiplicity,
+                std::shared_ptr<const core::System> system,
+                const Eigen::MatrixXd C,
+                const Eigen::VectorXd eps,
+                std::shared_ptr<const core::TwoElectronIntegralEngineFactory>,
+                unsigned no_frozen,
+                unsigned no_deleted,
+                unsigned no_states,
+                unsigned no_roots,
+                unsigned no_iterations,
+                double diagonalization_threshold,
+                double integral_threshold,
+                std::shared_ptr<XCMultiKernelGenerator> generator,
+                double hf_exchange_contribution);
 
-class TDKS_RPA: public RestrictedTD {
+            Eigen::MatrixXd y_coefficients(bool all = false) const;
 
-typedef RestrictedTD Base;
+            // not implemented: throws
+            Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned) override;
 
-public:
-    TDKS_RPA(
-        Multiplicity multiplicity,
-        std::shared_ptr<const System> system,
-        const Eigen::MatrixXd C,
-        const Eigen::VectorXd eps,
-        std::shared_ptr<const TwoElectronIntegralEngineFactory>,
-        unsigned no_frozen,
-        unsigned no_deleted,
-        unsigned no_states,
-        unsigned no_roots,
-        unsigned no_iterations,
-        double diagonalization_threshold,
-        std::shared_ptr<XCKernelGenerator> generator,
-        double hf_exchange_contribution = 0.0);
+        private:
+            Eigen::MatrixXd m_y_coefficients;
+        };
 
-private:
-    class Sigma: public Base::Sigma {
-    public:
-        Sigma(
-            std::shared_ptr<const System> system,
-            const Eigen::MatrixXd& mo_coeffs,
-            const Eigen::VectorXd& eps,
-            std::size_t no_frozen,
-            std::size_t no_deleted,
-            Multiplicity mult,
-            PseudoFockMatrixGenerator& fm,
-            std::shared_ptr<XCKernelGenerator> generator,
-            double hf_exchange_contribution);
-        
-    protected:
-        Eigen::MatrixXd calc(const Eigen::MatrixXd&) const;
-        PseudoFockMatrixGenerator* m_fock_matrix_generator;
-        std::shared_ptr<XCKernelGenerator> m_xc_kernel_generator;
-        Eigen::MatrixXd m_delta_eps12;
-    };
-};
+        /**
+         * Time-dependent Hartree-Fock (RPA) for a closed-shell RHF
+         * reference.
+         */
+        class RTDHF: public TDKS_RPA {
+        public:
+            RTDHF(
+                Multiplicity multiplicity,
+                std::shared_ptr<const core::System> system,
+                const Eigen::MatrixXd C,
+                const Eigen::VectorXd eps,
+                std::shared_ptr<const core::TwoElectronIntegralEngineFactory>,
+                unsigned no_frozen,
+                unsigned no_deleted,
+                unsigned no_states,
+                unsigned no_roots,
+                unsigned no_iterations,
+                double diagonalization_threshold,
+                double integral_threshold);
+        };
+
+        inline Eigen::MatrixXd TDKS_RPA::y_coefficients(bool all) const
+        {
+            if (all)
+                return m_y_coefficients;
+
+            return m_y_coefficients.leftCols(m_no_states_converged);
+        }
+    }
+}
 
 #endif
-

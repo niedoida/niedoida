@@ -114,13 +114,5 @@ namespace niedoida {
 
             std::function<Eigen::VectorXd(const Eigen::VectorXd&)> s(std::ref(sigma));
         }
-
-        Eigen::MatrixXd RDressedCIS::gradient(const std::vector<unsigned>&,
-                                        unsigned state)
-        {
-            Eigen::MatrixXd gradient;
-
-            return gradient;
-        }
     }
 }

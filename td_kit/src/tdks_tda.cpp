@@ -107,12 +107,5 @@ namespace niedoida {
                                        no_deleted,
                                        m_coefficients.leftCols(no_states));
         }
-
-        Eigen::MatrixXd TDKS_TDA::gradient(const std::vector<unsigned>&, unsigned)
-        {
-            Eigen::MatrixXd gradient;
-
-            return gradient;
-        }
     }
 }

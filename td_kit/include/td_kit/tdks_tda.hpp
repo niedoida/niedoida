@@ -35,8 +35,6 @@ namespace niedoida {
                 std::shared_ptr<XCMultiKernelGenerator> generator,
                 double hf_exchange_contribution = 0.0);
 
-            Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned) override;
-
         };
         
     }

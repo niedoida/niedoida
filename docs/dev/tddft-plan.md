@@ -3,7 +3,7 @@
 Base: `dev` = `revival` at 66f5bc4 (2026-12-17). Work happens on the branch
 `tddft`.
 
-**Status (2026-12-17):** Phases 1 to 4 are done (in Phase 3, without the optional velocity gauge and rotatory strengths). The table in §1
+**Status (2026-12-17):** Phases 1 to 5 are done (in Phase 3, without the optional velocity gauge and rotatory strengths). The table in §1
 describes `dev` before Phase 1.
 
 **Terminology.** This plan follows the naming in `td_kit`. **TDKS** means
@@ -112,6 +112,11 @@ lists, is rejected as an unknown field.
   - all three Cartesian components use the same `z_vec[1] - z_vec[0] + z_vec[2]`.
 
   So TD geometry optimization has never worked on `dev`.
+
+  *(Resolved in Phase 5.)* The old CIS gradient (`cis_gradient`,
+  `sigma_gradient`, `d_Fock_oo_vv` and the `gradient` members of the
+  `RestrictedTD` classes) is gone; one Lagrangian gradient covers CIS, TDHF,
+  TDA and TDDFT.
 
 ### 2.8 Dressed CIS crashes *(found in Phase 2)*
 `max_no_dressing_iterations` with `theory: hf` segfaults in the first dressing
@@ -331,6 +336,69 @@ is shared. Dressed TDA stays TDA-only.
 - Wire them into `evaluate_gradient.cpp` per method and remove the CIS-gradient fallback.
 - Fix the CIS gradient first (§2.7) and check it with finite differences.
   Then lift the `check_input` ban on TD geometry optimization, method by method.
+
+**Done (2026-12-17).**
+- `td::excitation_energy_gradient` (`td_kit/excited_state_gradient`) is the
+  gradient of the excitation energy of a closed-shell reference, from the
+  Lagrangian of Furche and Ahlrichs, for CIS, TDHF, TDA and TDDFT (TDA is
+  Y = 0). With the normalization (X+Y)ᵀ(X−Y) = 1 and D = 2 C_o C_oᵀ:
+  - the unrelaxed difference density T (oo and vv blocks), and the
+    potentials of T, of sym(C_o(X+Y)C_vᵀ) and of antisym(C_o(X−Y)C_vᵀ)
+    (J, K and the singlet or triplet kernel, through `ResponseBuilder`'s
+    pseudo-Fock generator);
+  - the Z-vector equation (A+B) Z = −R with the singlet orbital Hessian of
+    the ground state, by preconditioned conjugate gradients restarted from
+    the true residual every 20 steps;
+  - the energy-weighted density W from the Lagrangian blocks and the
+    relaxed density P = T + Z;
+  - the gradient: one-electron derivatives with P, the overlap derivative
+    with W, and the two-electron derivatives of the density products
+    (D,P), (X+Y,X+Y), (X−Y,X−Y) contracted shell quartet by shell quartet
+    with the OS1 integral gradient engine (`two_electron_gradient`);
+  - XC (singlets): `XCMultiKernelGenerator::excitation_potential` (the
+    third-derivative term of the right-hand side) and
+    `excitation_gradient` (the nuclear derivatives of the kernel term and
+    of the XC energy along P), integrated point by point with the
+    functional's analytic first and second derivatives; the third
+    derivatives are central differences of the second derivatives in ρ and
+    γ at each point, with relative steps 1e-4. A first version took global
+    finite differences of the integrated XC potential, kernel and
+    gradient along the transition density; it was noisy with LYP (errors
+    up to 4.5e-5), from tail points where the displaced density goes
+    negative.
+  - The response builds and the two-electron gradient screen at
+    min(`integral_threshold`, 1e-12): with 1e-10 the Z-vector residual
+    stalls near 1e-8 and the iterations did not converge.
+- `evaluate_gradient.cpp` computes the excited state at every step (TDA or
+  RPA from `td: type`, CIS for HF with TDA), follows `state_of_interest` by
+  the overlap of the X amplitudes with the previous step, and adds the
+  excitation gradient to the ground-state gradient. `check_input` allows
+  TD geometry optimization with an RHF reference, `no_frozen` and
+  `no_deleted` 0, no dressing, and with DFT singlets only.
+- Validation (water and HOF/6-31G, step 0 of an optimization, against
+  PySCF 2.15 `td.nuc_grad_method()` and central finite differences of the
+  niedoida energies, step 1e-4 bohr):
+  - HF (CIS and TDHF, singlets and triplets, S1 and a higher state):
+    PySCF ≤ 3.2e-8 hartree/bohr (water ≤ 5.5e-9), finite differences
+    ≤ 5.5e-7 (the 8 printed decimals of the energy).
+  - DFT with a fine grid (100 radial points), the excitation part against
+    PySCF: SVWN TDA 5.6e-7, PBE TDA 3.8e-7, PBE RPA 4.0e-7, BLYP TDA 9.0e-7,
+    PBE0 TDA 3.6e-7, B3LYP TDA 7.0e-7 (S1) and 6.0e-7 (S2), B3LYP RPA
+    5.8e-7 (water) and 2.3e-6 (HOF). The total gradients differ by
+    ≤ 5.4e-6, the difference of the two programs' ground-state DFT
+    gradients on their grids. Finite differences (B3LYP and BLYP TDA): the
+    excitation part within 3.6e-6 and the ground state within 6.3e-6;
+    neither includes the derivatives of the grid weights.
+  - The S1 (n → π*) state of formaldehyde, CIS/6-31G, optimizes from a
+    pyramidal start to a planar structure in 14 steps; PySCF's gradient
+    at the final geometry is below 2.5e-5.
+- Smoke tests: smoke-gradient-cis, -tdhf-triplet, -pbe-tda, -b3lyp-rpa
+  (energy and gradient at step 0, read by
+  `NiedoidaTestCase.read_geometry_steps`) and -opt-cis (the optimization).
+- Not covered: unrestricted references, frozen or deleted orbitals,
+  dressed methods, DFT triplets (they need the spin-flip kernel's third
+  derivatives) and the grid-weight derivatives (also missing from the
+  ground-state DFT gradient).
 
 ### Phase 6 — Performance (M, optional)
 - DF-J (and, for hybrids, DF-K) in the response builder. The SCF already has

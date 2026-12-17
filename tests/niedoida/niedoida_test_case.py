@@ -61,3 +61,33 @@ class NiedoidaTestCase(unittest.TestCase):
                         j += 2
                     result[key] = values
         return result
+
+    @staticmethod
+    def read_geometry_steps(log_fname):
+        """The steps of a geometry optimization in the niedoida log
+        LOG_FNAME: a list of dicts with the 'energy' and the 'coordinates'
+        and 'gradient' (lists of [x, y, z] rows, one per atom, in bohr and
+        hartree/bohr, in the standard frame) of each step."""
+        lines = open(log_fname).read().splitlines()
+
+        def matrix(i):
+            rows, j = [], i + 2
+            while j < len(lines) and lines[j].strip():
+                rows.append([float(x) for x in lines[j].split()[1:]])
+                j += 1
+            return rows
+
+        steps = []
+        for i, line in enumerate(lines):
+            if line.startswith('geometry step:'):
+                steps.append({})
+            elif not steps:
+                continue
+            elif line.startswith('energy:') and 'energy' not in steps[-1]:
+                steps[-1]['energy'] = float(line.split(':')[1])
+            elif line.startswith('coordinates:') and \
+                    'coordinates' not in steps[-1]:
+                steps[-1]['coordinates'] = matrix(i)
+            elif line.startswith('gradient:') and 'gradient' not in steps[-1]:
+                steps[-1]['gradient'] = matrix(i)
+        return steps

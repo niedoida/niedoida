@@ -44,9 +44,6 @@ namespace niedoida {
 
             Eigen::MatrixXd y_coefficients(bool all = false) const;
 
-            // not implemented: throws
-            Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned) override;
-
         private:
             Eigen::MatrixXd m_y_coefficients;
         };

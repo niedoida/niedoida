@@ -1,0 +1,32 @@
+import unittest
+from niedoida_test_case import NiedoidaTestCase
+
+
+# The analytic gradient of the T1 state of water, TDHF/6-31G, at step 0 of a
+# geometry optimization (the standard frame, hartree/bohr). The energy and
+# the gradient agree with PySCF 2.15 (TDHF, td.nuc_grad_method()) within
+# 3e-9 hartree and 4e-9 hartree/bohr, and the gradient with central finite
+# differences of the energy within 6e-7 hartree/bohr.
+class NiedoidaSmokeCaseGradientTdhfTriplet(NiedoidaTestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = cls.run_calculations("smoke-gradient-tdhf-triplet")
+        cls.steps = cls.read_geometry_steps("smoke-gradient-tdhf-triplet.log")
+
+    def test_energy(self):
+        self.assertAlmostEqual(self.steps[0]['energy'], -75.68274064, 7)
+
+    def test_gradient(self):
+        expected = [[0.0, 0.0, -0.11226688],
+                    [0.0, -0.09881994, 0.05613344],
+                    [0.0, 0.09881994, 0.05613344]]
+        got = self.steps[0]['gradient']
+        self.assertEqual(len(got), len(expected))
+        for row, ref in zip(got, expected):
+            for x, y in zip(row, ref):
+                self.assertAlmostEqual(x, y, 6)
+
+
+if __name__ == '__main__':
+    unittest.main()

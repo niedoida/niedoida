@@ -3,10 +3,10 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 set (HDRS
-    include/td_kit/cis_gradient.hpp
     include/td_kit/cis.hpp
     include/td_kit/dressed_cis.hpp
     include/td_kit/dress.hpp
+    include/td_kit/excited_state_gradient.hpp
     include/td_kit/mo_integral.hpp
     include/td_kit/nto.hpp
     include/td_kit/pseudo_fock_matrix_generator.hpp
@@ -23,6 +23,7 @@ set (HDRS
 set (SRCS
     src/cis.cpp
     src/dress.cpp
+    src/excited_state_gradient.cpp
     src/dress_matrix.cpp
     src/dressed_cis.cpp
     src/dressFakeP.cpp
@@ -30,13 +31,11 @@ set (SRCS
     src/nto.cpp
     src/response_builder.cpp
     src/restricted_td.cpp
-    src/cis_gradient.cpp
-    src/sigma_gradient.cpp
-    src/d_Fock_oo_vv.cpp
     src/tdks_tda.cpp
     src/unrestricted_td.cpp
     src/tdks_dressed_tda.cpp
     src/tdks_rpa.cpp
+    src/xc_excitation_terms.cpp
     src/xc_multi_kernel_generator.cpp
     src/xc_multi_kernel_generator_factory.cpp)
 

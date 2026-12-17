@@ -35,8 +35,6 @@ namespace niedoida {
             const unsigned& no_states_converged() const;
             Eigen::MatrixXd transition_dipoles(bool all = false) const;
 
-            virtual Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned state) = 0;
-            
         protected:
             unsigned m_no_frozen;
             unsigned m_no_deleted;

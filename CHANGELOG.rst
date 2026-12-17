@@ -108,6 +108,18 @@ New features
   oscillator strengths and S² agree with PySCF to 2e-6 eV (HF), 1e-4 eV
   (DFT), 3e-6 and 1e-4 (NH2/6-31G and triplet CH2/def2-SVP with HF, SVWN,
   PBE and B3LYP), and S² with a determinant expansion of the states.
+* **Excited-state geometry optimization** (``run_type:
+  geometry_optimization`` with ``td: type: tda`` or ``rpa``): analytic
+  gradients of CIS, TDHF, TDA and TDDFT states of closed-shell RHF and RKS
+  references, from the Lagrangian of Furche and Ahlrichs with a Z-vector
+  equation for the orbital relaxation; singlets and triplets with HF,
+  singlets with LDA, GGA and hybrid functionals. The state
+  ``td: state_of_interest`` is followed through the optimization by the
+  overlap of its amplitudes. The gradients agree with PySCF to 3e-8
+  hartree/bohr with HF; with SVWN, PBE, BLYP, PBE0 and B3LYP their
+  excitation part agrees to 1e-6 for water/6-31G and 2.3e-6 for HOF/6-31G
+  (B3LYP), and the total gradients differ by up to 5e-6 because the two
+  programs' grids differ. The old CIS gradient, which crashed, is gone.
 * **Excited-state output.** With ``td: type: rpa`` the log gives the
   de-excitation weight |Y|² of each state (``deexcitation weights``) and its
   de-excitation amplitudes above 0.05 (``deexcitation coefficients``, labelled
@@ -146,8 +158,9 @@ Other fixes
   only triplets were requested (``multiplicity: 2``). Both work now.
 * Inputs the excited-state code cannot handle are rejected with a message
   before the SCF instead of crashing or giving wrong results: an ROHF
-  reference, excited-state geometry optimization, and dressing with
-  ``type: rpa`` or a UHF reference.
+  reference, dressing with ``type: rpa`` or a UHF reference, and
+  excited-state geometry optimizations the gradient does not cover (a UHF
+  reference, frozen or deleted orbitals, dressing, and DFT triplets).
 * The threshold of the Davidson diagonalization of the ``td`` section is now
   spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
   still works and gives a deprecation warning.
@@ -160,9 +173,9 @@ Known issues
 * The ``fragments`` input key does not work.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.
-* Excited states cannot be computed from an ROHF reference, and
-  excited-state geometry optimization is not available (the CIS gradient
-  crashes).
+* Excited states cannot be computed from an ROHF reference.
+  Excited-state geometry optimization needs an RHF reference with all
+  orbitals active, and with DFT it is available for singlets only.
 * Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) crashes in
   the first dressing iteration.
 

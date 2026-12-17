@@ -105,12 +105,6 @@ namespace niedoida {
                     (m_coefficients + m_y_coefficients).leftCols(no_states));
         }
 
-        Eigen::MatrixXd TDKS_RPA::gradient(const std::vector<unsigned>&, unsigned)
-        {
-            throw std::logic_error(
-                "excited-state gradients are not implemented for the RPA");
-        }
-
         RTDHF::RTDHF(
             Multiplicity multiplicity,
             std::shared_ptr<const core::System> system,

@@ -1,0 +1,29 @@
+# excited-state gradient: step 0 of a geometry optimization of water
+title: water b3lyp rpa state 1 multiplicity 1 gradient
+
+run_type: geometry_optimization
+basis_set: 6-31g
+theory: b3lyp
+
+geometry_optimization:
+  max_no_steps: 1
+
+scf:
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+td:
+  type: rpa
+  multiplicity: 1
+  no_states: 4
+  state_of_interest: 1
+  diagonalization_threshold: 1e-7
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O 0.0000 0.0000 0.1141
+ - H 0.0000 0.7803 -0.4563
+ - H 0.0000 -0.7803 -0.4563

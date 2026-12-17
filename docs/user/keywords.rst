@@ -518,15 +518,25 @@ Excited states
 
       Used only in excited-state geometry optimizations, i.e. when
       :yml:item:`run_type` is *geometry_optimization* and *type* in this
-      section is not *none*. Excited-state geometry optimization is not
-      available yet: such an input is rejected with an error. *value* is the
-      index of the excited state whose energy is minimized, counted from *0*
-      (the lowest excited state).
+      section is not *none*. *value* is the index of the excited state whose
+      energy is minimized, counted from *0* (the lowest excited state).
       Singlet states are used if *multiplicity* in this section includes
-      singlets, triplet states otherwise, and the states are always
-      computed in the Tamm-Dancoff approximation. At every step of the
-      optimization the state is followed by the overlap of its excitation
-      coefficients with those of the previous step. Default *value* is *0*.
+      singlets, triplet states otherwise, and the states are computed with
+      the *type* of this section: CIS or TDA (*tda*), TDHF or TDDFT
+      (*rpa*). At every step of the optimization the state is followed by
+      the overlap of its excitation amplitudes with those of the previous
+      step. Default *value* is *0*.
+
+      The analytic gradient of the excited state comes from the Lagrangian
+      of Furche and Ahlrichs :cite:`furche2002:td_gradients`, with the
+      relaxed density from a Z-vector equation. It needs an *rhf*
+      reference, :yml:item:`no_frozen` and :yml:item:`no_deleted` *0* and
+      no dressing; with DFT, only singlet states can be optimized. The
+      exchange-correlation terms are integrated point by point on the
+      grid; the third derivatives of the functional they need are central
+      differences of its second derivatives in the density and its gradient
+      at each point. Like the ground-state DFT gradient, the gradient lacks
+      the derivatives of the grid weights.
 
 Properties
 ^^^^^^^^^^

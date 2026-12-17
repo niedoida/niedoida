@@ -66,7 +66,42 @@ namespace niedoida {
             // (valid while *this lives)
             Eigen::Map<const Eigen::MatrixXd> response_potential(std::size_t, core::Spin) const;
 
-            const la::Field<Eigen::MatrixXd>& gradient(const std::vector<unsigned>& atoms, std::size_t state, core::Spin, core::Spin);
+            /*
+             * The exchange-correlation terms of the gradient of the
+             * excitation energy of a closed-shell singlet state, for a
+             * closed-shell ground state with the total density matrix D.
+             * With rho_M the density of a symmetric matrix M and E_xc[M]
+             * the XC energy of the total density rho_M (spin densities
+             * rho_M / 2), the kernel term of the excitation energy is
+             *
+             *     w = 2 d^2/de^2 E_xc[D + e X] at e = 0,
+             *
+             * X the symmetrized transition density C_o (X + Y) C_v^T.
+             *
+             * excitation_potential: dw/dD, the matrix of a third
+             * functional derivative of E_xc.
+             *
+             * excitation_gradient: the derivative with respect to the
+             * nuclear coordinates of the atoms, with the matrices fixed
+             * (the functions move with their atoms), of
+             *
+             *     w + d/de E_xc[D + e P] at e = 0,
+             *
+             * P the relaxed difference density; one row per atom.
+             *
+             * Both are integrated point by point on the grid.  The third
+             * derivatives of the functional are central differences of its
+             * analytic second derivatives in the ground-state density and
+             * its gradient, with steps relative to their values at each
+             * point; points with a ground-state density below 1e-10 are
+             * skipped.  The grid weights are fixed (no grid response).
+             */
+            Eigen::MatrixXd excitation_potential(const Eigen::MatrixXd& D,
+                                                 const Eigen::MatrixXd& X) const;
+            Eigen::MatrixXd excitation_gradient(const Eigen::MatrixXd& D,
+                                                const Eigen::MatrixXd& P,
+                                                const Eigen::MatrixXd& X,
+                                                const std::vector<unsigned>& atoms) const;
 
         protected:
             void update();
@@ -98,6 +133,15 @@ namespace niedoida {
 
             std::shared_ptr<const core::System> m_system;
             std::unique_ptr<core::Grid> m_grid;
+            std::shared_ptr<const core::AOValueEngineFactory> m_ao_value_engine_factory;
+            xc::XCFunctional m_xc_functional;
+
+            // the potential (P null) or the gradient of excitation_*
+            void excitation_terms(const Eigen::MatrixXd& D,
+                                  const Eigen::MatrixXd* P,
+                                  const Eigen::MatrixXd& X,
+                                  const std::vector<unsigned>& atoms,
+                                  Eigen::MatrixXd& result) const;
 
             bool m_polarized;
             Cache m_cache;
@@ -116,13 +160,11 @@ namespace niedoida {
                 la::Tensor3 P;
                 std::vector<la::Tensor3> fake_P;
                 std::vector<la::Tensor3> xc_ints;
-                la::Field<Eigen::MatrixXd> xc_derivs;
             };
 
             struct Result {
                 std::mutex mutex;
                 std::vector<la::Tensor3> xc_ints;
-                la::Field<Eigen::MatrixXd> xc_derivs;
                 double density_integral;
             };
 
@@ -152,13 +194,10 @@ namespace niedoida {
                     _cycle(0) {}
 
                 void reset(bool polarized);
-                void reset_gradient(unsigned no_atoms);
                 void run();
-                void gradient(const std::vector<unsigned>& atoms, unsigned state);
                 
             private:
                 void update_block(std::size_t b);
-                void update_block_gradient(const std::vector<unsigned>& atoms, unsigned state, std::size_t b);
 
                 void update_block_lda_unpolarized(
                     const core::Grid::Block&, 
@@ -173,30 +212,6 @@ namespace niedoida {
                     const BlockAOData& data);
 
                 void update_block_gga_polarized(
-                    const core::Grid::Block&, 
-                    const BlockAOData& data);
-
-                void update_block_gradient_lda_unpolarized(
-                    const std::vector<unsigned>& atoms,
-                    unsigned state,
-                    const core::Grid::Block&, 
-                    const BlockAOData& data);
-
-                void update_block_gradient_gga_unpolarized(
-                    const std::vector<unsigned>& atoms,
-                    unsigned state,
-                    const core::Grid::Block&, 
-                    const BlockAOData& data);
-
-                void update_block_gradient_lda_polarized(
-                    const std::vector<unsigned>& atoms,
-                    unsigned state,
-                    const core::Grid::Block&, 
-                    const BlockAOData& data);
-
-                void update_block_gradient_gga_polarized(
-                    const std::vector<unsigned>& atoms,
-                    unsigned state,
                     const core::Grid::Block&, 
                     const BlockAOData& data);
 

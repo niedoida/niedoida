@@ -9,6 +9,7 @@
 #include "misc_kit/dispatcher.hpp"
 
 #include <cmath>
+#include <stdexcept>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
@@ -34,6 +35,7 @@ namespace niedoida {
                                        ao_value_engine_factory->make(system)),
             m_system(system),
             m_grid(std::move(grid)),
+            m_polarized(false),
             m_cache(max_cache_size)
         {
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
@@ -79,12 +81,24 @@ namespace niedoida {
             // Note: I assume that no matter how the expression is actually
             // calculated, difference between _exactly_ the same matrices should
             // give _exactly_ 0. Fingers crossed...
-            const bool m_polarized = la::norm_inf(P_alpha - P_beta) != 0;
+            m_polarized = la::norm_inf(P_alpha - P_beta) != 0;
+
+            // the spin-polarized integrators (update_block_*_polarized) are
+            // empty, so a polarized density would silently give a zero kernel
+            if (m_polarized)
+                throw std::logic_error(
+                    "the spin-polarized XC kernel is not implemented");
 
             for (Integrator& i : m_integrators)
                 i.reset(m_polarized);
 
             update();
+
+            // For an unpolarized density the integrators compute only the
+            // alpha-alpha and alpha-beta blocks; the beta-beta block equals
+            // the alpha-alpha one.
+            m_result.xc_ints[_index(core::SPIN_BETA, core::SPIN_BETA)] =
+                m_result.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_ALPHA)];
 
             const double cache_hit_ratio =
                 double(m_cache.no_hits) / (m_cache.no_hits + m_cache.no_misses);

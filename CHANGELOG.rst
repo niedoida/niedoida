@@ -66,6 +66,15 @@ were checked against finite differences, PySCF, ORCA or Gaussian, as noted.
   are now built without ``-ffast-math`` and the atomic SCFs are bounded.
 * **CPHF.** The linear-response equations are now solved with Eigen's GMRES;
   HF and UHF polarizabilities change by at most 3e-6 au.
+* **TDA-TDDFT exchange-correlation kernel.** The beta-beta block of the kernel
+  was never computed for a closed-shell density, so the singlet and triplet
+  kernels were 1/2 f_aa + f_ab and 1/2 f_aa - f_ab instead of f_aa + f_ab and
+  f_aa - f_ab. TDA excitation energies with every functional were wrong (CIS
+  is unaffected), too high in all cases checked: by 0.15-0.21 eV for water
+  with PBE and B3LYP, and by up to 0.5 eV for the divinylbenzene triplets of
+  the test suite. Singlet and triplet energies and oscillator strengths now
+  agree with PySCF to 4e-5 eV and 1e-5 (water, 6-31G, SVWN, PBE and B3LYP)
+  and to 0.1 cm⁻¹ (divinylbenzene, STO-3G, B3LYP).
 
 New features
 ~~~~~~~~~~~~

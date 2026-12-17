@@ -107,6 +107,9 @@ if (WIN32)
                 "${_niedoida_bundle_bin}" ${_niedoida_path}
             PRE_EXCLUDE_REGEXES
                 "^api-ms-" "^ext-ms-"
+            # Windows's own DLLs: neither installed nor followed
+            POST_EXCLUDE_REGEXES
+                "[\\/][Ww][Ii][Nn][Dd][Oo][Ww][Ss][\\/]"
             RESOLVED_DEPENDENCIES_VAR _r_deps
             UNRESOLVED_DEPENDENCIES_VAR _u_deps
         )

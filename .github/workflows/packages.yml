@@ -2,7 +2,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-# Builds the binary packages of niedoida for Linux, macOS and Windows, each
+# Builds the binary packages of niedoida for Linux (Ubuntu 26.04, x86-64),
+# macOS (26, Apple silicon) and Windows (Server 2025, Visual Studio 2026), each
 # in two variants: with the built-in integrals and xc functionals, and with
 # libint and libxc.  Each package is tested by running the smoke tests with
 # the binary of the unpacked archive (and, on Linux, of the installed Debian
@@ -47,11 +48,11 @@ jobs:
         variant: [builtin, libint-libxc]
         include:
           - platform: linux
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
           - platform: macos
-            runner: macos-15
+            runner: macos-26
           - platform: windows
-            runner: windows-2022
+            runner: windows-2025
           - variant: builtin
             conan-options: -o with_libint=False -o with_libxc=False
             # tests that already failed when the workflow was set up (see
@@ -133,9 +134,30 @@ jobs:
           text = re.sub(r"(?m)^compiler\.cppstd=.*$", "compiler.cppstd=23", text)
           text += "\n[conf]\ntools.cmake.cmaketoolchain:generator=Ninja\n"
           if sys.platform == "win32":
-              # OpenBLAS compiles some kernels as ASM with cl, for which CMake
-              # has no table of runtime library flags, so it rejects the
-              # CMAKE_MSVC_RUNTIME_LIBRARY that Conan's toolchain sets
+              # OpenBLAS with DYNAMIC_ARCH does not compile with cl (it uses
+              # variable-length arrays); OpenBLAS supports clang-cl for it,
+              # which produces objects for the same (MSVC) ABI and runtime.
+              # Only OpenBLAS is built with it.
+              import shutil, subprocess
+              clang_cl = (shutil.which("clang-cl")
+                          or "C:/Program Files/LLVM/bin/clang-cl.exe").replace("\\", "/")
+              out = subprocess.run([clang_cl, "--version"], capture_output=True, text=True).stdout
+              print(out)
+              clang_major = re.search(r"clang version (\d+)", out).group(1)
+              msvc = re.search(r"(?m)^compiler\.version=(\d+)$", text).group(1)
+              per_package = "".join(f"openblas/*:{k}={v}\n" for k, v in (
+                  ("compiler", "clang"),
+                  ("compiler.version", clang_major),
+                  ("compiler.runtime", "dynamic"),
+                  ("compiler.runtime_type", "Release"),
+                  ("compiler.runtime_version", f"v14{int(msvc) - 190}"),
+              ))
+              text = text.replace("[settings]\n", "[settings]\n" + per_package, 1)
+              text += ("openblas/*:tools.build:compiler_executables="
+                       f"{{'c': '{clang_cl}', 'cpp': '{clang_cl}'}}\n")
+              # CMake has no table of runtime library flags for OpenBLAS's
+              # ASM sources, so it rejects the CMAKE_MSVC_RUNTIME_LIBRARY
+              # that Conan's toolchain sets; give it the flag
               text += ("openblas/*:tools.cmake.cmaketoolchain:extra_variables="
                        "{'CMAKE_ASM_COMPILE_OPTIONS_MSVC_RUNTIME_LIBRARY_MultiThreadedDLL': '-MD'}\n")
           open(path, "w").write(text)

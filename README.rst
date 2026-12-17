@@ -43,17 +43,18 @@ in two variants: ``niedoida``, with the built-in integrals and
 exchange-correlation functionals, and ``niedoida-libint-libxc``, which uses
 libint and libxc instead (see below). MPI is not included in the packages.
 
-* Ubuntu 24.04 or newer, Debian 13 or newer: ``sudo apt install
-  ./niedoida_<version>-1_amd64.deb`` installs niedoida in ``/usr``, together
-  with Open MPI.
+* Ubuntu 26.04 or newer: ``sudo apt install ./niedoida_<version>-1_amd64.deb``
+  installs niedoida in ``/usr``, together with Open MPI.
 * Other Linux distributions: unpack the ``.tar.gz`` archive anywhere. The
-  binary was built on Ubuntu 24.04 and needs glibc 2.38 and the C++ library of
-  GCC 13 or newer, Open MPI (``libmpi.so.40``) and the GNU Fortran runtime
-  (``libgfortran.so.5``).
-* macOS: unpack the ``.tar.gz`` archive anywhere, and install Open MPI and
-  GCC, which provides the Fortran runtime: ``brew install open-mpi gcc``.
-* Windows: unpack the ``.zip`` archive anywhere, and install the Microsoft
-  MPI runtime (``msmpisetup.exe`` from https://aka.ms/msmpi).
+  binary was built on Ubuntu 26.04 and needs a distribution at least as recent
+  (its C and C++ libraries), Open MPI (``libmpi.so.40``) and the GNU Fortran
+  runtime (``libgfortran.so.5``). On older systems, build niedoida from the
+  sources.
+* macOS 26 or newer on Apple silicon: unpack the ``.tar.gz`` archive anywhere,
+  and install Open MPI and GCC, which provides the Fortran runtime:
+  ``brew install open-mpi gcc``.
+* Windows (x86-64): unpack the ``.zip`` archive anywhere, and install the
+  Microsoft MPI runtime (``msmpisetup.exe`` from https://aka.ms/msmpi).
 
 The program is ``bin/niedoida``; the user manual is in
 ``share/niedoida/documentation``, and the regression tests, which

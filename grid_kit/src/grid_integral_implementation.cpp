@@ -42,10 +42,14 @@ namespace niedoida {
             // FIXME: don't allocate derivative buffer if derivs_order == 0
             if (block.size > m_ao_derivs_buf.dimension(2))
                 m_ao_derivs_buf.resize(
-                    3, m_bs_info.m_no_contractions, block.size);
+                    3,
+                    static_cast<Eigen::Index>(m_bs_info.m_no_contractions),
+                    static_cast<Eigen::Index>(block.size));
             if (block.size > m_ao_derivs2_buf.dimension(2))
                 m_ao_derivs2_buf.resize(
-                    6, m_bs_info.m_no_contractions, block.size);
+                    6,
+                    static_cast<Eigen::Index>(m_bs_info.m_no_contractions),
+                    static_cast<Eigen::Index>(block.size));
 
             // values and derivs for all significant shells for each point
             for (std::size_t p = 0; p < block.size; ++p) {

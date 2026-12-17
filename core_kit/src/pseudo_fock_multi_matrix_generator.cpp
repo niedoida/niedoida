@@ -61,9 +61,9 @@ namespace niedoida {
 
             m_polarized = (polarization_measure != 0);
 
-            m_J.resize(m_bs_info.m_no_contractions,
-                         m_bs_info.m_no_contractions,
-                         m_no_matrices);
+            m_J.resize(static_cast<Eigen::Index>(m_bs_info.m_no_contractions),
+                       static_cast<Eigen::Index>(m_bs_info.m_no_contractions),
+                       static_cast<Eigen::Index>(m_no_matrices));
 
             m_P[SPIN_ALPHA].resize(m_bs_info.m_no_contractions,
                                      m_bs_info.m_no_contractions,

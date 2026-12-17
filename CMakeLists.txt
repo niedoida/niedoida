@@ -30,6 +30,12 @@ elseif (UNIX)
     set (CMAKE_INSTALL_RPATH "$ORIGIN/../${NIEDOIDA_INSTALL_PRIVATE_LIBDIR}")
 endif ()
 
+# windows.h, which some of the dependencies' headers include, defines min
+# and max as macros, which break std::min and std::max
+if (WIN32)
+    add_compile_definitions (NOMINMAX)
+endif ()
+
 if (${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL "Clang" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL "AppleClang")
     set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pedantic -Wall -Wno-unknown-pragmas -pthread -ffast-math")
     add_definitions (-DNIEDOIDA_RESTRICT=__restrict__)

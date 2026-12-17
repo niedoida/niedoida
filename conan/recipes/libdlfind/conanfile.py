@@ -7,8 +7,8 @@ niedoida's geometry optimisation.
 
 libdlfind is not on ConanCenter, so it is packaged here, from the release tag
 on GitHub.  It is written in Fortran: building it needs a Fortran compiler
-(gfortran), and using it needs that compiler's runtime library.  It takes BLAS
-and LAPACK from OpenBLAS, like Eigen.
+(gfortran; on Windows, Intel's ifx), and using it needs that compiler's
+runtime library.  It takes BLAS and LAPACK from OpenBLAS, like Eigen.
 
 DL-FIND and libdlfind are LGPL-3.0-or-later; libdlfind builds a shared
 library only.
@@ -19,7 +19,7 @@ import os
 from conan import ConanFile
 from conan.errors import ConanException
 from conan.tools.cmake import CMake, CMakeToolchain, cmake_layout
-from conan.tools.files import copy
+from conan.tools.files import copy, rm
 from conan.tools.scm import Git
 
 required_conan_version = ">=2.0"
@@ -78,6 +78,15 @@ class LibdlfindConan(ConanFile):
         # FindBLAS and FindLAPACK search the dependencies' library folders,
         # which the toolchain adds to CMAKE_LIBRARY_PATH
         tc.cache_variables["BLA_VENDOR"] = "OpenBLAS"
+        if self.settings.os == "Windows":
+            # Intel Fortran on Windows names external procedures in upper
+            # case without a trailing underscore (SGEMM), while OpenBLAS's
+            # BLAS and LAPACK are sgemm_ and so on, as everywhere else.  The
+            # names of libdlfind's C interface (BIND(C)) are not affected.
+            tc.variables["CMAKE_Fortran_FLAGS_INIT"] = "/names:lowercase /assume:underscore"
+            # a DLL exports nothing unless told to; libdlfind's CMakeLists
+            # does it only for its Python package
+            tc.cache_variables["CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS"] = True
         tc.generate()
 
     def build(self):
@@ -90,6 +99,19 @@ class LibdlfindConan(ConanFile):
              os.path.join(self.package_folder, "licenses"))
         cmake = CMake(self)
         cmake.install()
+        lib = os.path.join(self.package_folder, "lib")
+        if self.settings.os == "Windows":
+            # the DLL belongs next to the executables, where Conan (and
+            # niedoida's packaging) look for it; libdlfind installs it to lib
+            copy(self, "*.dll", lib, os.path.join(self.package_folder, "bin"))
+            rm(self, "*.dll", lib)
+        # libdlfind's CMakeLists ends quietly, building nothing, when
+        # find_dependency() does not find BLAS or LAPACK
+        built = os.listdir(lib) if os.path.isdir(lib) else []
+        if not any(f.startswith(("dlfind.", "libdlfind.")) for f in built):
+            raise ConanException(
+                "libdlfind built no library: CMake did not find BLAS or LAPACK "
+                "(see CMakeFiles/CMakeConfigureLog.yaml in the build folder)")
 
     def package_info(self):
         self.cpp_info.set_property("cmake_file_name", "libdlfind")

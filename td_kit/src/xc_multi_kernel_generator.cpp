@@ -200,7 +200,7 @@ namespace niedoida {
                                          core::Spin,
                                          core::Spin)
         {
-            m_result.xc_derivs.resize(3, atoms.size(), m_polarized ? 3 : 2);
+            m_result.xc_derivs.resize(3, la::idx(atoms.size()), m_polarized ? 3 : 2);
 
             for (int d = 0; d < 3; ++d)
                 for (unsigned a = 0; a < atoms.size(); ++a) {
@@ -306,8 +306,8 @@ namespace niedoida {
             for (std::size_t c = 0; c < no_block_contractions; ++c)
                 _block_data.b2g_map[c] = data->indices[c];
 
-            _block_data.P.resize(no_block_contractions,
-                                   no_block_contractions,
+            _block_data.P.resize(la::idx(no_block_contractions),
+                                   la::idx(no_block_contractions),
                                    _polarized ? 2 : 1);
 
             for (std::size_t i = 0; i < no_block_contractions; ++i)
@@ -333,7 +333,7 @@ namespace niedoida {
             }
 
             _block_data.fake_P[core::SPIN_ALPHA].resize(
-                no_block_contractions, no_block_contractions, _no_matrices);
+                la::idx(no_block_contractions), la::idx(no_block_contractions), la::idx(_no_matrices));
             _block_data.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_ALPHA)]
                  = la::zeros(no_block_contractions, no_block_contractions, _no_matrices);
             _block_data.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_BETA)]
@@ -341,12 +341,12 @@ namespace niedoida {
 
             if (_polarized) {
                 _block_data.fake_P[core::SPIN_BETA].resize(
-                    no_block_contractions, no_block_contractions, _no_matrices);
+                    la::idx(no_block_contractions), la::idx(no_block_contractions), la::idx(_no_matrices));
                 _block_data.xc_ints[_index(core::SPIN_BETA, core::SPIN_BETA)]
                      = la::zeros(no_block_contractions, no_block_contractions, _no_matrices);
             }
 
-            for (std::size_t n = 0; n < _no_matrices; ++n) {
+            for (Eigen::Index n = 0; n < la::idx(_no_matrices); ++n) {
 
                 for (std::size_t i = 0; i < no_block_contractions; ++i)
                     for (std::size_t j = 0; j <= i; ++j)
@@ -390,7 +390,7 @@ namespace niedoida {
 
             _result.density_integral += _density_integral;
 
-            for (std::size_t n = 0; n < _no_matrices; ++n) {
+            for (Eigen::Index n = 0; n < la::idx(_no_matrices); ++n) {
 
                 for (std::size_t i = 0; i < no_block_contractions; ++i)
                     for (std::size_t j = 0; j <= i; ++j)
@@ -453,8 +453,8 @@ namespace niedoida {
             for (std::size_t c = 0; c < no_block_contractions; ++c)
                 _block_data.b2g_map[c] = data->indices[c];
 
-            _block_data.P.resize(no_block_contractions,
-                                   no_block_contractions,
+            _block_data.P.resize(la::idx(no_block_contractions),
+                                   la::idx(no_block_contractions),
                                    _polarized ? 2 : 1);
 
             for (std::size_t i = 0; i < no_block_contractions; ++i)
@@ -480,12 +480,12 @@ namespace niedoida {
             }
 
             _block_data.fake_P[core::SPIN_ALPHA].resize(
-                no_block_contractions, no_block_contractions, _no_matrices);
+                la::idx(no_block_contractions), la::idx(no_block_contractions), la::idx(_no_matrices));
             if (_polarized)
                 _block_data.fake_P[core::SPIN_BETA].resize(
-                    no_block_contractions, no_block_contractions, _no_matrices);
+                    la::idx(no_block_contractions), la::idx(no_block_contractions), la::idx(_no_matrices));
 
-            for (std::size_t n = 0; n < _no_matrices; ++n) {
+            for (Eigen::Index n = 0; n < la::idx(_no_matrices); ++n) {
 
                 for (std::size_t i = 0; i < no_block_contractions; ++i)
                     for (std::size_t j = 0; j <= i; ++j)
@@ -511,7 +511,7 @@ namespace niedoida {
                 }
             }
 
-            _block_data.xc_derivs.resize(3, atoms.size(), _polarized ? 3 : 2);
+            _block_data.xc_derivs.resize(3, la::idx(atoms.size()), _polarized ? 3 : 2);
 
             for (int d = 0; d < 3; ++d)
                 for (unsigned a = 0; a < atoms.size(); ++a) {
@@ -554,7 +554,7 @@ namespace niedoida {
 
             _result.density_integral += _density_integral;
 
-            for (std::size_t n = 0; n < _no_matrices; ++n) {
+            for (Eigen::Index n = 0; n < la::idx(_no_matrices); ++n) {
 
                 for (std::size_t i = 0; i < no_block_contractions; ++i)
                     for (std::size_t j = 0; j <= i; ++j)
@@ -859,8 +859,8 @@ namespace niedoida {
             Eigen::MatrixXd C = Eigen::MatrixXd::Zero(block.size, no_block_contractions);
             Eigen::MatrixXd Baa = Eigen::MatrixXd::Zero(block.size, no_block_contractions);
             Eigen::MatrixXd Bab = Eigen::MatrixXd::Zero(block.size, no_block_contractions);
-            la::Tensor3 dvaa_dR(3, atoms.size(), block.size);
-            la::Tensor3 dvab_dR(3, atoms.size(), block.size);
+            la::Tensor3 dvaa_dR(3, la::idx(atoms.size()), la::idx(block.size));
+            la::Tensor3 dvab_dR(3, la::idx(atoms.size()), la::idx(block.size));
             Eigen::MatrixXd full_P;
 
             Eigen::MatrixXd dfake_rho_dR = Eigen::MatrixXd::Zero(3, atoms.size());
@@ -903,7 +903,7 @@ namespace niedoida {
 
                         // vaa(k, p) = 0.5 * functional.d2e_drara * fake_rho *
                         // block.weights[p];
-                        dvaa_dR(k, a, p) =
+                        dvaa_dR(k, a, la::idx(p)) =
                             0.5 * block.weights[p] *
                             (dfake_rho_dR(k, a) * functional.d2e_drara +
                              fake_rho * drho_dR(k, a) *
@@ -912,7 +912,7 @@ namespace niedoida {
 
                         // vab(k, p) = 0.5 * functional.d2e_drarb * fake_rho *
                         // block.weights[p];
-                        dvab_dR(k, a, p) =
+                        dvab_dR(k, a, la::idx(p)) =
                             0.5 * block.weights[p] *
                             (dfake_rho_dR(k, a) * functional.d2e_drarb +
                              2 * fake_rho * drho_dR(k, a) *
@@ -926,8 +926,8 @@ namespace niedoida {
                     for (std::size_t p = 0; p < block.size; ++p)
                         for (std::size_t i = 0; i < no_block_contractions;
                              ++i) {
-                            Baa(p, i) = dvaa_dR(k, a, p) * C(p, i);
-                            Bab(p, i) = dvab_dR(k, a, p) * C(p, i);
+                            Baa(p, i) = dvaa_dR(k, a, la::idx(p)) * C(p, i);
+                            Bab(p, i) = dvab_dR(k, a, la::idx(p)) * C(p, i);
                         }
 
                     Eigen::MatrixXd dVaa = Eigen::MatrixXd::Zero(no_block_contractions, no_block_contractions);

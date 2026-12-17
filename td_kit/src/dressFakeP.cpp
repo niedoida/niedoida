@@ -34,9 +34,9 @@ namespace niedoida {
             unique_p.sort();
 
             fakeP[core::SPIN_ALPHA].resize(
-                m_mo_coeffs.rows(), m_mo_coeffs.rows(), unique_p.size());
+                m_mo_coeffs.rows(), m_mo_coeffs.rows(), la::idx(unique_p.size()));
             fakeP[core::SPIN_BETA].resize(
-                m_mo_coeffs.rows(), m_mo_coeffs.rows(), unique_p.size());
+                m_mo_coeffs.rows(), m_mo_coeffs.rows(), la::idx(unique_p.size()));
 
             int fakePind = 0;
             for (std::list<std::size_t>::iterator pIt = unique_p.begin();

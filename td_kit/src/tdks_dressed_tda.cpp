@@ -56,14 +56,14 @@ namespace niedoida {
             std::vector<la::Tensor3> symmetrized_fake_P(2);
 
             fake_P[core::SPIN_ALPHA].resize(
-                m_mo_coeffs.rows(), m_mo_coeffs.rows(), no_vectors);
+                m_mo_coeffs.rows(), m_mo_coeffs.rows(), la::idx(no_vectors));
             fake_P[core::SPIN_BETA].resize(
-                m_mo_coeffs.rows(), m_mo_coeffs.rows(), no_vectors);
+                m_mo_coeffs.rows(), m_mo_coeffs.rows(), la::idx(no_vectors));
 
             symmetrized_fake_P[core::SPIN_ALPHA].resize(
-                m_mo_coeffs.rows(), m_mo_coeffs.rows(), no_vectors);
+                m_mo_coeffs.rows(), m_mo_coeffs.rows(), la::idx(no_vectors));
             symmetrized_fake_P[core::SPIN_BETA].resize(
-                m_mo_coeffs.rows(), m_mo_coeffs.rows(), no_vectors);
+                m_mo_coeffs.rows(), m_mo_coeffs.rows(), la::idx(no_vectors));
 
             for (std::size_t n = 0; n < no_vectors; ++n) {
                 const Eigen::MatrixXd fP =

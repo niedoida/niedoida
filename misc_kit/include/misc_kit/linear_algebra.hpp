@@ -139,6 +139,17 @@ namespace niedoida {
             x.conservativeResizeLike(Derived::Zero(size));
         }
 
+        /// A size or index as Eigen::Index.  Eigen::Tensor's constructor,
+        /// resize() and operator() take their arguments as a parameter pack
+        /// and put them in an array of Eigen::Index with braces, so a
+        /// std::size_t argument is a narrowing conversion, which MSVC
+        /// rejects.
+        template <typename T>
+        constexpr Eigen::Index idx(T n)
+        {
+            return static_cast<Eigen::Index>(n);
+        }
+
         /// Tensor of the given size with all elements set to zero.
         inline Tensor3 zeros(Eigen::Index rows, Eigen::Index cols, Eigen::Index slices)
         {

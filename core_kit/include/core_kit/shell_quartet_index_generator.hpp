@@ -8,6 +8,7 @@
 #include <iterator>
 #include <cassert>
 #include <map>
+#include <stdexcept>
 
 
 #include "core_kit/shell_quartet.hpp"

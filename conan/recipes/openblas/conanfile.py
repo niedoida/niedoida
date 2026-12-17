@@ -1,14 +1,21 @@
 # The ConanCenter recipe for OpenBLAS (conan-center-index, recipes/openblas/
-# all/conanfile.py, as published with openblas/0.3.30), unchanged, with the
-# sources of OpenBLAS 0.3.34 in conandata.yml.
+# all/conanfile.py, as published with openblas/0.3.30), with the sources of
+# OpenBLAS 0.3.34 in conandata.yml and one addition: source() applies
+# OpenBLAS PR 6286 (_fix_msvc_complex_helpers below).
 #
 # ConanCenter has OpenBLAS only up to 0.3.30.  Without a Fortran compiler
-# (as on Windows here) OpenBLAS builds LAPACK from its C translation, and in
-# 0.3.30 that translation's complex dot products (cdotc_, zdotc_, cdotu_,
-# zdotu_) are wrong when _MSC_VER is defined (cl, clang-cl): they multiply
-# real by real and imaginary by imaginary parts.  zgeev and zgesdd then gave
-# wrong results, which stopped niedoida's symmetry analysis.  OpenBLAS 0.3.31
-# fixed it; niedoida uses 0.3.34 on Windows (see conanfile.py).
+# (as on Windows here) OpenBLAS builds LAPACK from its C translation, where
+# every file carries its own copies of a few complex helpers, with separate
+# versions for _MSC_VER (cl, clang-cl).  Several MSVC versions are wrong:
+# up to 0.3.30 zdotc_ multiplied real by real and imaginary by imaginary
+# parts (fixed in 0.3.31), and up to 0.3.34 zpow_ui does the same, which
+# breaks the shifts in ZLAHQR, so that ZGEEV fails on matrices with complex
+# eigenvalues (zdotu_ and cdotu_ are wrong too).  That stopped niedoida's
+# symmetry analysis on Windows.  PR 6286 (merged after 0.3.34) replaces the
+# MSVC versions of all six helpers in every file by one correct version;
+# msvc_complex_helpers.c holds that version, and source() puts it in place,
+# which on the PR's base commit gives exactly the PR's tree.  niedoida uses
+# this OpenBLAS on Windows only (see its conanfile.py).
 #
 # Copyright (c) 2019 Conan.io
 #
@@ -31,7 +38,7 @@
 # DEALINGS IN THE SOFTWARE.
 
 from conan import ConanFile
-from conan.errors import ConanInvalidConfiguration
+from conan.errors import ConanException, ConanInvalidConfiguration
 from conan.tools.apple import fix_apple_shared_install_name
 from conan.tools.build import cross_building
 from conan.tools.cmake import CMake, CMakeToolchain, cmake_layout
@@ -39,6 +46,7 @@ from conan.tools.files import copy, get, rmdir
 from conan.tools.microsoft import is_msvc_static_runtime, is_msvc
 from conan.tools.scm import Version
 import os
+import re
 
 
 required_conan_version = ">=2.1"
@@ -99,6 +107,7 @@ class OpenblasConan(ConanFile):
     homepage = "https://www.openblas.net"
     topics = ("blas", "lapack")
     package_type = "library"
+    exports = ["msvc_complex_helpers.c"]
     settings = "os", "arch", "compiler", "build_type"
     options = {
         "shared": [True, False],
@@ -176,6 +185,47 @@ class OpenblasConan(ConanFile):
 
     def source(self):
         get(self, **self.conan_data["sources"][self.version], strip_root=True)
+        self._fix_msvc_complex_helpers()
+
+    def _fix_msvc_complex_helpers(self):
+        # OpenBLAS PR 6286, see the top of this file.  Only _MSC_VER branches
+        # change, so builds with other compilers get the same code as before.
+        # Text mode: a Windows checkout may have given the file CRLF endings.
+        with open(os.path.join(self.recipe_folder, "msvc_complex_helpers.c")) as f:
+            parts = re.split(r"^//// (\w+)\n", f.read(), flags=re.M)
+        fixed = {parts[i]: parts[i + 1] for i in range(1, len(parts), 2)}
+
+        def msvc_branch(helper):
+            if helper.endswith("pow_ui"):
+                result = "_Fcomplex" if helper[0] == "c" else "_Dcomplex"
+                return re.compile(r"#ifdef _MSC_VER\nstatic " + result + " " + helper
+                                  + r"\(.*?\n#else\n", re.S)
+            t = "complex" if helper[0] == "c" else "doublecomplex"
+            return re.compile(r"static inline void " + helper + r"\(" + t + r" \*z, integer \*n_, "
+                              + t + r" \*x, integer \*incx_, " + t + r" \*y, integer \*incy_\) \{\n"
+                              r"\tinteger n = \*n_, incx = \*incx_, incy = \*incy_, i;\n"
+                              r"#ifdef _MSC_VER\n.*?\n#else\n", re.S)
+
+        patterns = {helper: msvc_branch(helper) for helper in fixed}
+        found = 0
+        for sub in ("SRC", "INSTALL"):
+            folder = os.path.join(self.source_folder, "lapack-netlib", sub)
+            for name in sorted(os.listdir(folder)):
+                if not name.endswith(".c"):
+                    continue
+                path = os.path.join(folder, name)
+                with open(path, encoding="latin-1", newline="") as f:
+                    text = f.read()
+                new = text
+                for helper, pattern in patterns.items():
+                    new, n = pattern.subn(lambda m, h=helper: fixed[h], new)
+                    found += n
+                if new != text:
+                    with open(path, "w", encoding="latin-1", newline="") as f:
+                        f.write(new)
+        if len(fixed) != 6 or found == 0:
+            raise ConanException("OpenBLAS: the MSVC complex helpers of the C LAPACK were not found")
+        self.output.info(f"replaced {found} MSVC complex helpers in the C LAPACK (OpenBLAS PR 6286)")
 
     def layout(self):
         cmake_layout(self, src_folder="src")

@@ -88,9 +88,9 @@ class NiedoidaConan(ConanFile):
         self.requires("boost/1.86.0")
         self.requires("eigen/3.4.0")
         # On Windows OpenBLAS's LAPACK is its C translation, whose complex
-        # routines are wrong up to 0.3.30 when built with an MSVC-compatible
-        # compiler; ConanCenter stops at 0.3.30, so 0.3.34 comes from
-        # conan/recipes/openblas (`conan export` it first)
+        # routines are wrong when built with an MSVC-compatible compiler, up
+        # to 0.3.34 at least; conan/recipes/openblas (`conan export` it
+        # first) is 0.3.34 with the upstream fix, ConanCenter stops at 0.3.30
         if self.settings.os == "Windows":
             self.requires("openblas/0.3.34")
         else:

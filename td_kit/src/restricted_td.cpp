@@ -5,7 +5,9 @@
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
 #include "td_kit/cis.hpp"
 
+#include "gto_kit/os1_integral_engine.hpp"
 #include "io_kit/log.hpp"
+#include "misc_kit/blackbox.hpp"
 #include "misc_kit/dispatcher.hpp"
 
 #include <cmath>
@@ -220,6 +222,89 @@ namespace niedoida {
                     sigma_v(i, n) = sigma[n](i / env, i % env);
 
             return sigma_v;
+        }
+
+        Eigen::MatrixXd RestrictedTD::initial_guess(
+            std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)> a_small,
+            unsigned no_frozen,
+            unsigned no_deleted,
+            unsigned no_roots) const
+        {
+            // one iteration: the lowest eigenvectors of A in the span of the
+            // unit vectors of the lowest orbital energy differences
+            Eigen::VectorXd energies;
+            Eigen::MatrixXd coefficients;
+            misc::davidson_liu_diagonalize(a_small,
+                                           m_ig_delta_eps,
+                                           m_ig_v_0,
+                                           no_roots,
+                                           no_roots,
+                                           energies,
+                                           coefficients,
+                                           1,
+                                           1000);
+
+            return embed_initial_guess(coefficients, no_frozen, no_deleted);
+        }
+
+        Eigen::MatrixXd RestrictedTD::embed_initial_guess(
+            const Eigen::MatrixXd& v,
+            unsigned no_frozen,
+            unsigned no_deleted) const
+        {
+            const unsigned eff_no_virt = m_no_virt - no_deleted;
+
+            Eigen::MatrixXd v_0 = Eigen::MatrixXd::Zero(
+                (m_no_occ - no_frozen) * eff_no_virt, v.cols());
+
+            for (unsigned i = 0; i < m_small_part_occ; ++i)
+                for (unsigned a = 0; a < m_small_part_virt; ++a)
+                    v_0.row((i + m_ig_no_frozen - no_frozen) * eff_no_virt + a) =
+                        v.row(i * m_small_part_virt + a);
+
+            io::Log::instance().write(io::Logger::DEBUG, "v_0", v_0);
+
+            return v_0;
+        }
+
+        Eigen::MatrixXd RestrictedTD::transition_dipoles(
+            const core::System& system,
+            const Eigen::MatrixXd& mo_coeffs,
+            unsigned no_frozen,
+            unsigned no_deleted,
+            const Eigen::MatrixXd& amplitudes) const
+        {
+            const Eigen::Index eff_no_occ = m_no_occ - no_frozen;
+            const Eigen::Index eff_no_virt = m_no_virt - no_deleted;
+
+            const Eigen::MatrixXd C_occ =
+                mo_coeffs.middleCols(no_frozen, eff_no_occ);
+            const Eigen::MatrixXd C_virt =
+                mo_coeffs.middleCols(m_no_occ, eff_no_virt);
+
+            gto::OS1MultipoleIntegralEngine mie(system);
+            const Eigen::MatrixXd d[3] = {mie.dipole_matrices()[0],
+                                          mie.dipole_matrices()[1],
+                                          mie.dipole_matrices()[2]};
+
+            typedef Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic,
+                                  Eigen::RowMajor> RowMajorMatrix;
+
+            Eigen::MatrixXd dipoles =
+                Eigen::MatrixXd::Zero(amplitudes.cols(), 3);
+
+            for (Eigen::Index k = 0; k < amplitudes.cols(); ++k) {
+                const Eigen::VectorXd t = amplitudes.col(k);
+                const Eigen::Map<const RowMajorMatrix> T_mo(
+                    t.data(), eff_no_occ, eff_no_virt);
+                const Eigen::MatrixXd T =
+                    std::sqrt(2.0) * C_occ * T_mo * C_virt.transpose();
+
+                for (unsigned l = 0; l < 3; ++l)
+                    dipoles(k, l) = T.cwiseProduct(d[l]).sum();
+            }
+
+            return dipoles;
         }
     }
 }

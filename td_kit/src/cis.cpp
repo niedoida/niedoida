@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "td_kit/cis.hpp"
+#include "td_kit/response_builder.hpp"
 
 #include "core_kit/dFock.hpp"
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
@@ -20,65 +21,6 @@ namespace la = niedoida::la;
 
 namespace niedoida {
     namespace td {
-
-        RCIS::MultiSigma::MultiSigma(
-            std::shared_ptr<const core::System> system,
-            const Eigen::MatrixXd& mo_coeffs,
-            const Eigen::VectorXd& eps,
-            std::size_t no_frozen,
-            std::size_t no_deleted,
-            Multiplicity mult,
-            core::PseudoFockMultiMatrixGenerator& fm_gen) :
-            Base::MultiSigma(
-                system, mo_coeffs, eps, no_frozen, no_deleted, mult, 1.0),
-            m_fock_matrix_generator(&fm_gen)
-        {
-        }
-
-        std::vector<Eigen::MatrixXd>
-        RCIS::MultiSigma::calc(const std::vector<Eigen::MatrixXd>& ci_coeffs) const
-        {
-            const std::size_t no_vectors = ci_coeffs.size();
-
-            std::vector<la::Tensor3> P(2);
-
-            P[core::SPIN_ALPHA].resize(
-                m_mo_coeffs.rows(), m_mo_coeffs.rows(), la::idx(no_vectors));
-            P[core::SPIN_BETA].resize(
-                m_mo_coeffs.rows(), m_mo_coeffs.rows(), la::idx(no_vectors));
-
-            for (std::size_t n = 0; n < no_vectors; ++n) {
-                la::slice(P[core::SPIN_ALPHA], n) =
-                    core::pseudo_density_matrix(m_mo_coeffs, ci_coeffs[n]);
-            }
-
-            P[core::SPIN_BETA] = P[core::SPIN_ALPHA];
-
-            m_fock_matrix_generator->set_density_matrix(P);
-
-            std::vector<Eigen::MatrixXd> multi_sigma;
-
-            for (std::size_t n = 0; n < no_vectors; ++n) {
-                const Eigen::MatrixXd J = m_fock_matrix_generator->coulomb_matrix(n);
-
-                const Eigen::MatrixXd K = m_fock_matrix_generator->exchange_matrix(
-                    n, core::SPIN_ALPHA);
-
-                const Eigen::MatrixXd F_ao = (m_mult == SINGLET) ? J + K : K;
-
-                // transform the pseudo-fock matrix to the MO basis
-                const Eigen::MatrixXd A = F_ao * m_mo_coeffs_virt;
-                const Eigen::MatrixXd F_mo_ov = m_mo_coeffs_occ.transpose() * A;
-
-                // form the final result, including both diagonal and
-                // nondiagonal terms
-                const Eigen::MatrixXd sigma = ci_coeffs[n].cwiseProduct(m_delta_eps) + F_mo_ov;
-
-                multi_sigma.push_back(sigma);
-            }
-
-            return multi_sigma;
-        }
 
         RCIS::RCIS(Multiplicity multiplicity,
                    std::shared_ptr<const core::System> system,
@@ -101,43 +43,27 @@ namespace niedoida {
                    system->no_electrons(core::SPIN_BETA));
             io::Log::Section cis_section("restricted cis");
 
-            // starting vectors for true CIS problem
-            Eigen::MatrixXd v_0 = Eigen::MatrixXd::Zero(m_n, no_roots);
-
             if (no_roots > m_n)
                 no_roots = m_n;
 
-            MultiSigma ig_sigma(system,
-                                mo_coeffs,
-                                eps,
-                                m_ig_no_frozen,
-                                m_ig_no_deleted,
-                                multiplicity,
-                                m_fm_gen);
+            // starting vectors for the true CIS problem
+            const ResponseBuilder ig_builder(system,
+                                             mo_coeffs,
+                                             eps,
+                                             m_ig_no_frozen,
+                                             m_ig_no_deleted,
+                                             multiplicity,
+                                             m_fm_gen,
+                                             nullptr,
+                                             1.0);
 
-            std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)> igs =
-                std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)>(std::ref(ig_sigma));
+            const std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)>
+                ig_a = [&ig_builder](const Eigen::MatrixXd& b) {
+                    return ig_builder.a(b);
+                };
 
-            misc::davidson_liu_diagonalize(igs,
-                                           m_ig_delta_eps,
-                                           m_ig_v_0,
-                                           no_roots,
-                                           no_roots,
-                                           m_energies,
-                                           m_coefficients,
-                                           1,
-                                           1000);
-
-            // fill in starting vectors
-            for (unsigned i = 0; i < m_small_part_occ; ++i)
-                for (unsigned a = 0; a < m_small_part_virt; ++a)
-                    for (unsigned k = 0; k < no_roots; ++k)
-                        v_0((i + m_ig_no_frozen - no_frozen) *
-                                    (m_no_virt - no_deleted) +
-                                a,
-                            k) = m_coefficients(i * m_small_part_virt + a, k);
-
-            io::Log::instance().write(io::Logger::DEBUG, "v_0", v_0);
+            const Eigen::MatrixXd v_0 =
+                initial_guess(ig_a, no_frozen, no_deleted, no_roots);
 
             io::Log::Section main_section("full hamiltonian diagonalization");
 
@@ -145,29 +71,22 @@ namespace niedoida {
             core::PseudoFockMultiMatrixGenerator fmm_gen(
                 system, ie_factory, integral_threshold);
 
-            MultiSigma multi_sigma(system,
-                                   mo_coeffs,
-                                   eps,
-                                   no_frozen,
-                                   no_deleted,
-                                   multiplicity,
-                                   fmm_gen);
+            const ResponseBuilder builder(system,
+                                          mo_coeffs,
+                                          eps,
+                                          no_frozen,
+                                          no_deleted,
+                                          multiplicity,
+                                          fmm_gen,
+                                          nullptr,
+                                          1.0);
 
-            Eigen::VectorXd delta_eps = Eigen::VectorXd::Zero(m_n);
-            for (unsigned i = 0; i < m_no_occ - no_frozen; ++i)
-                for (unsigned a = m_no_occ;
-                     a < m_no_occ + m_no_virt - no_deleted;
-                     ++a)
-                    delta_eps(i * (m_no_virt - no_deleted) + a - m_no_occ) =
-                        eps(a) - eps(i + no_frozen);
-
-            std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)> ms =
-                std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)>(
-                    std::ref(multi_sigma));
+            const std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)> a =
+                [&builder](const Eigen::MatrixXd& b) { return builder.a(b); };
 
             m_no_states_converged =
-                misc::davidson_liu_diagonalize(ms,
-                                               delta_eps,
+                misc::davidson_liu_diagonalize(a,
+                                               builder.delta_eps(),
                                                v_0,
                                                no_states,
                                                no_roots,
@@ -178,34 +97,13 @@ namespace niedoida {
 
             m_transition_dipoles = Eigen::MatrixXd::Zero(no_states, 3);
 
-            if (multiplicity == SINGLET) {
-                Eigen::MatrixXd C_occ = mo_coeffs.middleCols(no_frozen, (m_no_occ - 1) - no_frozen + 1);
-
-                Eigen::MatrixXd C_virt = mo_coeffs.middleCols(m_no_occ, (m_no_occ + m_no_virt - no_deleted - 1) - m_no_occ + 1);
-
-                gto::OS1MultipoleIntegralEngine mie(*system);
-
-                Eigen::MatrixXd d[3];
-                d[0] = mie.dipole_matrices()[0];
-                d[1] = mie.dipole_matrices()[1];
-                d[2] = mie.dipole_matrices()[2];
-
-                for (unsigned k = 0; k < no_states; ++k) {
-
-                    Eigen::MatrixXd k_coeffs = m_coefficients.col(k);
-                    k_coeffs = k_coeffs.reshaped(m_no_virt - no_deleted, m_no_occ - no_frozen).eval();
-
-                    Eigen::MatrixXd T_matrix = std::sqrt(2.0) * C_occ *
-                                         k_coeffs.transpose() * C_virt.transpose();
-
-                    for (unsigned l = 0; l < 3; ++l) {
-                        for (unsigned p = 0; p < mo_coeffs.rows(); ++p)
-                            for (unsigned q = 0; q < mo_coeffs.rows(); ++q)
-                                m_transition_dipoles(k, l) +=
-                                    T_matrix(p, q) * d[l](p, q);
-                    }
-                }
-            }
+            if (multiplicity == SINGLET)
+                m_transition_dipoles =
+                    transition_dipoles(*system,
+                                       mo_coeffs,
+                                       no_frozen,
+                                       no_deleted,
+                                       m_coefficients.leftCols(no_states));
         }
 
         Eigen::MatrixXd RCIS::gradient(const std::vector<unsigned>& atoms,

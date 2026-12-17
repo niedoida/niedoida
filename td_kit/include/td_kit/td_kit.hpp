@@ -8,6 +8,7 @@
 #include "td_kit/cis.hpp"
 #include "td_kit/tdks_tda.hpp"
 #include "td_kit/tdks_rpa.hpp"
+#include "td_kit/response_builder.hpp"
 #include "mo_integral.hpp"
 
 #endif

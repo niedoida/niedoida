@@ -1,0 +1,305 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+# Builds the binary packages of niedoida for Linux, macOS and Windows, each
+# in two variants: with the built-in integrals and xc functionals, and with
+# libint and libxc.  Each package is tested by running the smoke tests with
+# the binary of the unpacked archive (and, on Linux, of the installed Debian
+# package), which also checks that the package carries everything it needs.
+#
+# A version tag (vYY.MM.S) also attaches the packages, a source archive and
+# their checksums to a draft GitHub release, to be reviewed and published
+# by hand.  Otherwise run it from Actions > Packages > Run workflow; the
+# packages are then kept as workflow artifacts.
+#
+# The Conan packages of the dependencies are cached per runner and variant,
+# as in ci.yml.  Building them from scratch takes about an hour per job, and
+# libint (thousands of generated sources) up to a few more.
+
+name: Packages
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: ${{ matrix.platform }}, ${{ matrix.variant }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux, macos, windows]
+        variant: [builtin, libint-libxc]
+        include:
+          - platform: linux
+            runner: ubuntu-24.04
+          - platform: macos
+            runner: macos-15
+          - platform: windows
+            runner: windows-2022
+          - variant: builtin
+            conan-options: -o with_libint=False -o with_libxc=False
+          - variant: libint-libxc
+            conan-options: -o with_libint=True -o with_libxc=True
+    env:
+      # tests that already fail on every platform (see ci.yml)
+      KNOWN_FAILURES: '^(gto_d1_kit_test)$'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system packages (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gfortran libopenmpi-dev openmpi-bin pkg-config ninja-build
+
+      - name: Install system packages (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install open-mpi gcc ninja
+          # DL-FIND is Fortran: gfortran from Homebrew's gcc, C and C++
+          # from Apple Clang
+          echo "FC=$(brew --prefix)/bin/gfortran" >> "$GITHUB_ENV"
+
+      - name: Install MS-MPI (Windows)
+        if: runner.os == 'Windows'
+        uses: mpi4py/setup-mpi@v1
+        with:
+          mpi: msmpi
+
+      - name: Set up MSVC (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Intel Fortran (Windows)
+        if: runner.os == 'Windows'
+        uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: intel
+          version: "2025.0"
+
+      - name: Use MSVC for C and C++ (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          # setup-fortran points CC and CXX at Intel's compilers
+          { echo "CC=cl"; echo "CXX=cl"; echo "FC=ifx"; } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Conan, Sphinx and cclib
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "conan>=2.8,<3" ninja -r docs/user/requirements.txt \
+            "cclib @ git+https://github.com/grzegorzmazur/cclib.git@niedoida"
+          python -c "from cclib.parser import Niedoida"
+          conan --version
+
+      - name: Configure Conan
+        id: conan
+        run: |
+          conan profile detect --force
+          profile=$(conan profile path default)
+          python - "$profile" <<'EOF'
+          import re, sys
+          path = sys.argv[1]
+          text = open(path).read()
+          # the same standard in the build context, so the yacas built by
+          # `conan create` is the one `conan install` uses as a tool
+          text = re.sub(r"(?m)^compiler\.cppstd=.*$", "compiler.cppstd=23", text)
+          text += "\n[conf]\ntools.cmake.cmaketoolchain:generator=Ninja\n"
+          open(path, "w").write(text)
+          EOF
+          # the old center.conan.io is frozen and lacks openblas/0.3.30
+          conan remote update conancenter --url https://center2.conan.io
+          conan profile show
+          compiler=$(sed -n 's/^compiler=//p' "$profile")-$(sed -n 's/^compiler\.version=//p' "$profile")
+          echo "compiler=$compiler" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Conan packages
+        id: conan-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.conan2/p
+          key: conan-${{ matrix.runner }}-${{ steps.conan.outputs.compiler }}-${{ matrix.variant }}-${{ hashFiles('conanfile.py', 'conan/recipes/**') }}
+          restore-keys: |
+            conan-${{ matrix.runner }}-${{ steps.conan.outputs.compiler }}-${{ matrix.variant }}-
+            conan-${{ matrix.runner }}-${{ steps.conan.outputs.compiler }}-
+            conan-${{ matrix.runner }}-
+
+      - name: Build dependencies
+        run: |
+          conan create conan/recipes/yacas --version 1.8.0 --build=missing -s compiler.cppstd=23
+          conan create conan/recipes/libdlfind --version 0.0.3 --build=missing -s compiler.cppstd=23
+          if [[ "${{ matrix.variant }}" == libint-libxc ]]; then
+            conan create conan/recipes/libint --version 2.12.0 --build=missing -s compiler.cppstd=23
+            conan create conan/recipes/libxc --version 7.2.1 --build=missing
+          fi
+          conan install . --build=missing -s build_type=Release -s compiler.cppstd=23 \
+            ${{ matrix.conan-options }}
+          conan cache clean "*" --source --build --download --temp
+
+      # Saved right away, so that a failing build does not lose the
+      # dependency builds.
+      - name: Save Conan packages
+        if: steps.conan-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.conan2/p
+          key: ${{ steps.conan-cache.outputs.cache-primary-key }}
+
+      - name: Configure
+        run: |
+          cmake --preset conan-release \
+            -DNIEDOIDA_ENABLE_USER_DOCS=ON \
+            -DNIEDOIDA_ENABLE_REGRESSION_TESTS=OFF
+
+      - name: Build
+        run: cmake --build --preset conan-release --parallel
+
+      - name: Unit tests
+        run: |
+          ctest --preset conan-release --output-on-failure --parallel 4 \
+            --exclude-regex "$KNOWN_FAILURES"
+
+      - name: Package
+        id: package
+        working-directory: build/Release
+        run: |
+          # not Chocolatey's cpack, which comes first on PATH on Windows
+          cpack="$(dirname "$(command -v cmake)")/cpack"
+          "$cpack" -C Release
+          ls -l niedoida*
+          archive=$(ls niedoida*.tar.gz niedoida*.zip 2>/dev/null | head -n 1)
+          echo "archive=$PWD/$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Show the shared libraries of the package
+        run: |
+          dir="$RUNNER_TEMP/package"
+          mkdir -p "$dir"
+          case "${{ steps.package.outputs.archive }}" in
+            *.zip) python -m zipfile -e "${{ steps.package.outputs.archive }}" "$dir" ;;
+            *) tar -xzf "${{ steps.package.outputs.archive }}" -C "$dir" ;;
+          esac
+          root=$(ls -d "$dir"/niedoida*)
+          echo "NIEDOIDA_PACKAGE_ROOT=$root" >> "$GITHUB_ENV"
+          find "$root" -maxdepth 3 -type f \( -path '*/bin/*' -o -path '*/lib/*' \) | sort
+          case "$RUNNER_OS" in
+            Linux) ldd "$root/bin/niedoida"; readelf -d "$root/bin/niedoida" | grep -E 'RPATH|RUNPATH' ;;
+            macOS) otool -L "$root/bin/niedoida" "$root"/lib/niedoida/*; otool -l "$root/bin/niedoida" | grep -A2 LC_RPATH ;;
+            Windows) dumpbin //dependents "$root/bin/niedoida.exe" ;;
+          esac
+
+      - name: Test the package
+        run: |
+          # the regression tests from the package, with the package's own
+          # configuration (share/niedoida/niedoida.cfg) instead of the one
+          # for the source tree
+          work="$RUNNER_TEMP/tests"
+          cp -r "$NIEDOIDA_PACKAGE_ROOT/share/niedoida/tests/niedoida" "$work"
+          rm "$work/niedoida.cfg"
+          cd "$work"
+          exe="$NIEDOIDA_PACKAGE_ROOT/bin/niedoida"
+          [[ "$RUNNER_OS" == Windows ]] && exe="$exe.exe"
+          export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+          python run_tests.py "$exe" -k smoke
+
+      - name: Test the Debian package
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./build/Release/niedoida*.deb
+          dpkg-deb --info build/Release/niedoida*.deb
+          work="$RUNNER_TEMP/deb-tests"
+          cp -r /usr/share/niedoida/tests/niedoida "$work"
+          rm "$work/niedoida.cfg"
+          cd "$work"
+          export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+          python run_tests.py /usr/bin/niedoida -k smoke -g methods -t rhf
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: niedoida-${{ matrix.platform }}-${{ matrix.variant }}
+          if-no-files-found: error
+          path: |
+            build/Release/niedoida*.tar.gz
+            build/Release/niedoida*.zip
+            build/Release/niedoida*.deb
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Source archive
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          git archive --format=tar --prefix="niedoida-$version/" "$GITHUB_REF_NAME" \
+            | xz -9 > "dist/niedoida-$version.tar.xz"
+          cd dist
+          sha256sum niedoida* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Release notes
+        run: |
+          # the section of CHANGELOG.rst for this version, in Markdown
+          python3 - "${GITHUB_REF_NAME#v}" > notes.md <<'EOF'
+          import re, sys
+          version = sys.argv[1]
+          lines = open("CHANGELOG.rst", encoding="utf-8").read().splitlines()
+          start = lines.index(f"niedoida {version}") + 2
+          end = next((i for i in range(start, len(lines) - 1)
+                      if lines[i].startswith("niedoida ") and set(lines[i + 1]) == {"-"}),
+                     len(lines))
+          out = []
+          for i in range(start, end):
+              line = lines[i]
+              if i + 1 < end and lines[i + 1] and set(lines[i + 1]) == {"~"}:
+                  out.append("### " + line)
+                  continue
+              if line and set(line) == {"~"}:
+                  continue
+              out.append(line.replace("``", "`"))
+          print("\n".join(out).strip())
+          EOF
+          cat notes.md
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" --draft \
+              --title "niedoida $version" --notes-file notes.md dist/*
+          fi

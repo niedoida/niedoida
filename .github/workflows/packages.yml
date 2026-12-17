@@ -269,7 +269,14 @@ jobs:
           rm -f "$work/niedoida.cfg"
           cd "$work"
           exe="$NIEDOIDA_PACKAGE_ROOT/bin/niedoida"
-          [[ "$RUNNER_OS" == Windows ]] && exe="$exe.exe"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            exe="$exe.exe"
+            # PATH without the build tools (Intel oneAPI, Visual Studio), so
+            # that the tests fail if the package lacks a DLL they provide;
+            # system32 still has the Visual C++ runtime on the runner
+            py=$(dirname "$(command -v python)")
+            export PATH="/usr/bin:/c/Windows/system32:/c/Windows:/c/Program Files/Microsoft MPI/Bin:$py"
+          fi
           export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
           python run_tests.py "$exe" -k smoke
 

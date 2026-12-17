@@ -54,11 +54,17 @@ jobs:
             runner: windows-2022
           - variant: builtin
             conan-options: -o with_libint=False -o with_libxc=False
+            # tests that already failed when the workflow was set up (see
+            # ci.yml): gto_d1_kit_test has bad reference data
+            known-failures: '^(gto_d1_kit_test)$'
           - variant: libint-libxc
             conan-options: -o with_libint=True -o with_libxc=True
+            # also xc_kit_test, whose reference values come from the
+            # built-in functionals; libxc's differ from them by about 1e-6
+            # (xc_kit_libxc_test checks the libxc functionals)
+            known-failures: '^(gto_d1_kit_test|xc_kit_test)$'
     env:
-      # tests that already fail on every platform (see ci.yml)
-      KNOWN_FAILURES: '^(gto_d1_kit_test)$'
+      KNOWN_FAILURES: ${{ matrix.known-failures }}
 
     steps:
       - uses: actions/checkout@v4
@@ -126,6 +132,12 @@ jobs:
           # `conan create` is the one `conan install` uses as a tool
           text = re.sub(r"(?m)^compiler\.cppstd=.*$", "compiler.cppstd=23", text)
           text += "\n[conf]\ntools.cmake.cmaketoolchain:generator=Ninja\n"
+          if sys.platform == "win32":
+              # OpenBLAS compiles some kernels as ASM with cl, for which CMake
+              # has no table of runtime library flags, so it rejects the
+              # CMAKE_MSVC_RUNTIME_LIBRARY that Conan's toolchain sets
+              text += ("openblas/*:tools.cmake.cmaketoolchain:extra_variables="
+                       "{'CMAKE_ASM_COMPILE_OPTIONS_MSVC_RUNTIME_LIBRARY_MultiThreadedDLL': '-MD'}\n")
           open(path, "w").write(text)
           EOF
           # the old center.conan.io is frozen and lacks openblas/0.3.30
@@ -187,9 +199,10 @@ jobs:
           # not Chocolatey's cpack, which comes first on PATH on Windows
           cpack="$(dirname "$(command -v cmake)")/cpack"
           "$cpack" -C Release
-          ls -l niedoida*
-          archive=$(ls niedoida*.tar.gz niedoida*.zip 2>/dev/null | head -n 1)
-          echo "archive=$PWD/$archive" >> "$GITHUB_OUTPUT"
+          shopt -s nullglob
+          archives=(niedoida*.tar.gz niedoida*.zip)
+          ls -l niedoida*.*
+          echo "archive=$PWD/${archives[0]}" >> "$GITHUB_OUTPUT"
 
       - name: Show the shared libraries of the package
         run: |

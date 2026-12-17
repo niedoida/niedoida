@@ -15,8 +15,10 @@ class NiedoidaSmokeCaseGradientOptCis(NiedoidaTestCase):
         cls.data = cls.run_calculations("smoke-gradient-opt-cis")
 
     def test_converged(self):
-        # the gradient norm of the last step is below the target (cclib's
-        # optdone does not recognize niedoida's "status: converged")
+        # cclib reads niedoida's "status: converged" since df04fc47 of its
+        # niedoida branch
+        self.assertTrue(self.data.optdone)
+        self.assertTrue(self.data.optstatus[-1] & self.data.OPT_DONE)
         self.assertLess(self.data.geovalues[-1][0], self.data.geotargets[0])
 
     def test_energy(self):

@@ -397,9 +397,9 @@ is shared. Dressed TDA stays TDA-only.
     at the final geometry is below 2.5e-5.
 - Smoke tests: smoke-gradient-cis, -tdhf-triplet, -pbe-tda, -b3lyp-rpa
   (energy and gradient at step 0, from cclib's `scfenergies` and `grads`)
-  and -opt-cis (the optimization; its convergence is checked by
-  `geovalues` against `geotargets`, because cclib's `optdone` does not
-  recognize niedoida's `status: converged`).
+  and -opt-cis (the optimization, converged by cclib's `optdone`, which
+  reads niedoida's `status: converged` since grzegorzmazur/cclib
+  df04fc47).
 - Not covered: unrestricted references, frozen or deleted orbitals,
   dressed methods, DFT triplets (they need the spin-flip kernel's third
   derivatives) and the grid-weight derivatives (also missing from the

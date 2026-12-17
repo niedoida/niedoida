@@ -6,14 +6,14 @@ from niedoida_test_case import NiedoidaTestCase
 # radical. The excitation energies, oscillator strengths, <S^2> and
 # de-excitation weights agree with PySCF 2.15 (TDDFT on UKS, grid level
 # 5) within 5e-5 eV, 4e-7, 2e-6 and 2e-7.
-# cclib reads the SCF but not the excited states of an unrestricted
-# reference, so they are read from the log directly.
+# cclib has no attribute for the ground-state <S^2> and the
+# de-excitation weights, so they are read from the log directly.
 class NiedoidaSmokeCaseMethodsUrpapbe(NiedoidaTestCase):
 
     @classmethod
     def setUpClass(cls):
         cls.data = cls.run_calculations("smoke-methods-urpapbe")
-        cls.td = cls.read_excited_states("smoke-methods-urpapbe.log")
+        cls.td = cls.read_unrestricted_td_extras("smoke-methods-urpapbe.log")
 
     def check(self, got, expected, places):
         self.assertEqual(len(got), len(expected))
@@ -33,7 +33,7 @@ class NiedoidaSmokeCaseMethodsUrpapbe(NiedoidaTestCase):
                     7.46040866,
                     8.25239926,
                     8.52935498]
-        self.check(self.td['energies (eV)'], expected, 4)
+        self.check(self.excitation_energies_ev(self.data), expected, 4)
 
     def test_oscillator_strengths(self):
         expected = [0.00463961,
@@ -41,7 +41,7 @@ class NiedoidaSmokeCaseMethodsUrpapbe(NiedoidaTestCase):
                     0.00385078,
                     0.00812893,
                     0.10133793]
-        self.check(self.td['oscillator_strength'], expected, 5)
+        self.check(self.data.etoscs, expected, 5)
 
     def test_s2(self):
         expected = [0.75254234,
@@ -49,7 +49,7 @@ class NiedoidaSmokeCaseMethodsUrpapbe(NiedoidaTestCase):
                     2.66583449,
                     0.75120563,
                     0.83651074]
-        self.check(self.td['S^2'], expected, 5)
+        self.check_spin_labels(expected)
 
     def test_deexcitation_weights(self):
         # |Y|^2 of each state, with |X|^2 - |Y|^2 = 1
@@ -61,7 +61,8 @@ class NiedoidaSmokeCaseMethodsUrpapbe(NiedoidaTestCase):
         self.check(self.td['deexcitation weights'], expected, 5)
 
     def test_symmetry(self):
-        self.assertEqual(self.td['symmetry'], ['A1', 'B1', 'B2', 'A1', 'B2'])
+        self.assertEqual(self.irreps(self.data),
+                         ['A1', 'B1', 'B2', 'A1', 'B2'])
 
 
 if __name__ == '__main__':

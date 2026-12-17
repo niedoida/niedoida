@@ -1,4 +1,5 @@
 import unittest
+from cclib.parser import utils
 from niedoida_test_case import NiedoidaTestCase
 
 
@@ -13,16 +14,18 @@ class NiedoidaSmokeCaseGradientPbeTda(NiedoidaTestCase):
     @classmethod
     def setUpClass(cls):
         cls.data = cls.run_calculations("smoke-gradient-pbe-tda")
-        cls.steps = cls.read_geometry_steps("smoke-gradient-pbe-tda.log")
 
     def test_energy(self):
-        self.assertAlmostEqual(self.steps[0]['energy'], -76.02493063, 6)
+        # the energy of the excited state at step 0: cclib's
+        # scfenergies are the energies of the optimization steps
+        energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
+        self.assertAlmostEqual(energy, -76.02493063, 6)
 
     def test_gradient(self):
         expected = [[0.0, 0.0, -0.12645857],
                     [0.0, -0.09499886, 0.06321726],
                     [0.0, 0.09499886, 0.06321726]]
-        got = self.steps[0]['gradient']
+        got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):
             for x, y in zip(row, ref):

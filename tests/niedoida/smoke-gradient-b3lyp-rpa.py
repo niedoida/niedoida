@@ -1,4 +1,5 @@
 import unittest
+from cclib.parser import utils
 from niedoida_test_case import NiedoidaTestCase
 
 
@@ -13,16 +14,18 @@ class NiedoidaSmokeCaseGradientB3lypRpa(NiedoidaTestCase):
     @classmethod
     def setUpClass(cls):
         cls.data = cls.run_calculations("smoke-gradient-b3lyp-rpa")
-        cls.steps = cls.read_geometry_steps("smoke-gradient-b3lyp-rpa.log")
 
     def test_energy(self):
-        self.assertAlmostEqual(self.steps[0]['energy'], -76.03008777, 6)
+        # the energy of the excited state at step 0: cclib's
+        # scfenergies are the energies of the optimization steps
+        energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
+        self.assertAlmostEqual(energy, -76.03008777, 6)
 
     def test_gradient(self):
         expected = [[0.0, 0.0, 0.01902399],
                     [0.0, -0.10144426, -0.00952155],
                     [0.0, 0.10144426, -0.00952155]]
-        got = self.steps[0]['gradient']
+        got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):
             for x, y in zip(row, ref):

@@ -315,14 +315,17 @@ is shared. Dressed TDA stays TDA-only.
   to ≤ 4e-5. Closed-shell water with UHF, UKS (B3LYP) and frozen/deleted
   orbitals gives exactly the restricted singlets and triplets.
 - Smoke tests: smoke-methods-ucis, -utdhf, -utdasvwn, -urpapbe and
-  -urpab3lyp. They read the excited states from the log
-  (`NiedoidaTestCase.read_excited_states`), because cclib skips the
-  `excited states` section; cclib still reads the SCF of these logs.
+  -urpab3lyp. They read the excited states through cclib (its niedoida
+  parser reads the unrestricted section since 95841a2d; ⟨S²⟩ comes as the
+  spin label √(1 + 4⟨S²⟩) of `etsyms`). Only the ground-state ⟨S²⟩ and
+  the de-excitation weights, which cclib has no attribute for, are read
+  from the log (`NiedoidaTestCase.read_unrestricted_td_extras`).
 - There is no `td_kit/test` with a finite-difference kernel test (Phase 0
   used PySCF references instead), so the polarized kernels are checked
   through the UKS excitation energies.
-- Follow-up: the cclib niedoida parser could read the unrestricted section
-  (`etenergies`, `etoscs`, `etsecs` with both spins).
+- The cclib niedoida parser reads the unrestricted section (`etenergies`,
+  `etoscs`, `etsyms`, `etsecs` with both spins) since grzegorzmazur/cclib
+  95841a2d.
 
 ### Phase 5 — Excited-state gradients (L)
 - TDA-TDKS gradient first:
@@ -393,8 +396,10 @@ is shared. Dressed TDA stays TDA-only.
     pyramidal start to a planar structure in 14 steps; PySCF's gradient
     at the final geometry is below 2.5e-5.
 - Smoke tests: smoke-gradient-cis, -tdhf-triplet, -pbe-tda, -b3lyp-rpa
-  (energy and gradient at step 0, read by
-  `NiedoidaTestCase.read_geometry_steps`) and -opt-cis (the optimization).
+  (energy and gradient at step 0, from cclib's `scfenergies` and `grads`)
+  and -opt-cis (the optimization; its convergence is checked by
+  `geovalues` against `geotargets`, because cclib's `optdone` does not
+  recognize niedoida's `status: converged`).
 - Not covered: unrestricted references, frozen or deleted orbitals,
   dressed methods, DFT triplets (they need the spin-flip kernel's third
   derivatives) and the grid-weight derivatives (also missing from the

@@ -5,14 +5,14 @@ from niedoida_test_case import NiedoidaTestCase
 # Unrestricted TDHF of triplet methylene. The excitation energies,
 # oscillator strengths, <S^2> and de-excitation weights agree with PySCF
 # 2.15 (TDHF on UHF) within 2e-6 eV, 1e-8, 1e-7 and 1e-8.
-# cclib reads the SCF but not the excited states of an unrestricted
-# reference, so they are read from the log directly.
+# cclib has no attribute for the ground-state <S^2> and the
+# de-excitation weights, so they are read from the log directly.
 class NiedoidaSmokeCaseMethodsUtdhf(NiedoidaTestCase):
 
     @classmethod
     def setUpClass(cls):
         cls.data = cls.run_calculations("smoke-methods-utdhf")
-        cls.td = cls.read_excited_states("smoke-methods-utdhf.log")
+        cls.td = cls.read_unrestricted_td_extras("smoke-methods-utdhf.log")
 
     def check(self, got, expected, places):
         self.assertEqual(len(got), len(expected))
@@ -32,7 +32,7 @@ class NiedoidaSmokeCaseMethodsUtdhf(NiedoidaTestCase):
                     9.10916198,
                     9.68412634,
                     10.78391075]
-        self.check(self.td['energies (eV)'], expected, 4)
+        self.check(self.excitation_energies_ev(self.data), expected, 4)
 
     def test_oscillator_strengths(self):
         expected = [9.109e-05,
@@ -40,7 +40,7 @@ class NiedoidaSmokeCaseMethodsUtdhf(NiedoidaTestCase):
                     0.01247108,
                     0.0,
                     3.54e-06]
-        self.check(self.td['oscillator_strength'], expected, 5)
+        self.check(self.data.etoscs, expected, 5)
 
     def test_s2(self):
         expected = [2.05842185,
@@ -48,7 +48,7 @@ class NiedoidaSmokeCaseMethodsUtdhf(NiedoidaTestCase):
                     2.01229668,
                     2.00775124,
                     3.32065422]
-        self.check(self.td['S^2'], expected, 5)
+        self.check_spin_labels(expected)
 
     def test_deexcitation_weights(self):
         # |Y|^2 of each state, with |X|^2 - |Y|^2 = 1
@@ -60,7 +60,8 @@ class NiedoidaSmokeCaseMethodsUtdhf(NiedoidaTestCase):
         self.check(self.td['deexcitation weights'], expected, 5)
 
     def test_symmetry(self):
-        self.assertEqual(self.td['symmetry'], ['A2', 'B2', 'A1', 'B2', 'B1'])
+        self.assertEqual(self.irreps(self.data),
+                         ['A2', 'B2', 'A1', 'B2', 'B1'])
 
 
 if __name__ == '__main__':

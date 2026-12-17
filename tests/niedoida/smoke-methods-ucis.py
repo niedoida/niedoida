@@ -6,14 +6,14 @@ from niedoida_test_case import NiedoidaTestCase
 # energies, oscillator strengths and <S^2> agree with PySCF 2.15 (TDA on
 # UHF) within 2e-6 eV, 1e-7 and 1e-6, and <S^2> with a determinant
 # expansion of the states.
-# cclib reads the SCF but not the excited states of an unrestricted
-# reference, so they are read from the log directly.
+# cclib has no attribute for the ground-state <S^2>, so it is read from
+# the log directly.
 class NiedoidaSmokeCaseMethodsUcis(NiedoidaTestCase):
 
     @classmethod
     def setUpClass(cls):
         cls.data = cls.run_calculations("smoke-methods-ucis")
-        cls.td = cls.read_excited_states("smoke-methods-ucis.log")
+        cls.td = cls.read_unrestricted_td_extras("smoke-methods-ucis.log")
 
     def check(self, got, expected, places):
         self.assertEqual(len(got), len(expected))
@@ -33,7 +33,7 @@ class NiedoidaSmokeCaseMethodsUcis(NiedoidaTestCase):
                     8.94776554,
                     10.06646775,
                     10.17305138]
-        self.check(self.td['energies (eV)'], expected, 4)
+        self.check(self.excitation_energies_ev(self.data), expected, 4)
 
     def test_oscillator_strengths(self):
         expected = [0.00476046,
@@ -41,7 +41,7 @@ class NiedoidaSmokeCaseMethodsUcis(NiedoidaTestCase):
                     0.01090224,
                     0.00881089,
                     0.01148725]
-        self.check(self.td['oscillator_strength'], expected, 5)
+        self.check(self.data.etoscs, expected, 5)
 
     def test_s2(self):
         expected = [0.75839956,
@@ -49,13 +49,14 @@ class NiedoidaSmokeCaseMethodsUcis(NiedoidaTestCase):
                     2.56407576,
                     0.75581077,
                     2.63042315]
-        self.check(self.td['S^2'], expected, 5)
+        self.check_spin_labels(expected)
 
     def test_no_deexcitation_weights(self):
         self.assertNotIn('deexcitation weights', self.td)
 
     def test_symmetry(self):
-        self.assertEqual(self.td['symmetry'], ['A1', 'B1', 'B2', 'A1', 'A2'])
+        self.assertEqual(self.irreps(self.data),
+                         ['A1', 'B1', 'B2', 'A1', 'A2'])
 
 
 if __name__ == '__main__':

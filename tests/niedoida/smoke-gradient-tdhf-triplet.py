@@ -1,4 +1,5 @@
 import unittest
+from cclib.parser import utils
 from niedoida_test_case import NiedoidaTestCase
 
 
@@ -12,16 +13,18 @@ class NiedoidaSmokeCaseGradientTdhfTriplet(NiedoidaTestCase):
     @classmethod
     def setUpClass(cls):
         cls.data = cls.run_calculations("smoke-gradient-tdhf-triplet")
-        cls.steps = cls.read_geometry_steps("smoke-gradient-tdhf-triplet.log")
 
     def test_energy(self):
-        self.assertAlmostEqual(self.steps[0]['energy'], -75.68274064, 7)
+        # the energy of the excited state at step 0: cclib's
+        # scfenergies are the energies of the optimization steps
+        energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
+        self.assertAlmostEqual(energy, -75.68274064, 7)
 
     def test_gradient(self):
         expected = [[0.0, 0.0, -0.11226688],
                     [0.0, -0.09881994, 0.05613344],
                     [0.0, 0.09881994, 0.05613344]]
-        got = self.steps[0]['gradient']
+        got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):
             for x, y in zip(row, ref):

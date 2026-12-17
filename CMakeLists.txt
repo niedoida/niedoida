@@ -4,7 +4,7 @@
 
 cmake_minimum_required (VERSION 3.23)
 
-project (NIEDOIDA VERSION 18.10 DESCRIPTION "General-purpose quantum-chemical and microelectrostatic package" HOMEPAGE_URL http://niedoida.org LANGUAGES CXX)
+project (NIEDOIDA VERSION 26.12.0 DESCRIPTION "General-purpose quantum-chemical and microelectrostatic package" HOMEPAGE_URL http://niedoida.org LANGUAGES CXX)
 
 option (NIEDOIDA_ENABLE_USER_DOCS "generate user documentation" OFF)
 option (NIEDOIDA_ENABLE_DEV_DOCS "generate developer documentation" OFF)

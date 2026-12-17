@@ -12,7 +12,7 @@ See http://www.niedoida.org for details.
 License
 -------
 
-Copyright © 2005-2018 Jagiellonian University
+Copyright © 2005-2026 Jagiellonian University
 
 Niedoida is subject to the terms of the Mozilla Public License, v. 2.0. If a
 copy of the MPL was not distributed with this file, you can obtain one at
@@ -24,7 +24,7 @@ Citation
 When you publish results that were obtained using niedoida, you are required to
 include references to the program
 
-  niedoida 18.10, http://www.niedoida.org
+  niedoida 26.12.0, http://www.niedoida.org
 
 and the following publication:
 

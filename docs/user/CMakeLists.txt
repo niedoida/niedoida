@@ -30,6 +30,8 @@ add_custom_target(user_docs ALL
         -q -b singlehtml
         -c "${BINARY_BUILD_DIR}"
         -d "${SPHINX_CACHE_DIR}"
+        -D "release=${PROJECT_VERSION}"
+        -D "version=${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
         "${CMAKE_CURRENT_SOURCE_DIR}"
         "${SPHINX_SINGLEHTML_DIR}"
     COMMENT "Building HTML documentation with Sphinx")

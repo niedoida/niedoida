@@ -28,14 +28,17 @@ Typical use:
     cmake --build --preset conan-release
 """
 
+import os
+import re
+
 from conan import ConanFile
 from conan.tools.build import check_min_cppstd
 from conan.tools.cmake import CMake, CMakeDeps, CMakeToolchain, cmake_layout
+from conan.tools.files import load
 
 
 class NiedoidaConan(ConanFile):
     name = "niedoida"
-    version = "18.10"
     license = "MPL-2.0"
     url = "https://github.com/grzegorzmazur/niedoida"
     homepage = "http://www.niedoida.org"
@@ -62,6 +65,15 @@ class NiedoidaConan(ConanFile):
         "openblas/*:use_thread": False,
         "openblas/*:dynamic_arch": True,
     }
+
+    def set_version(self):
+        # The version is written once, in the project() call of
+        # CMakeLists.txt (YY.MM.S: year, month, serial number in the month).
+        if self.version:
+            return
+        cmakelists = load(self, os.path.join(self.recipe_folder, "CMakeLists.txt"))
+        m = re.search(r"project\s*\(\s*NIEDOIDA\s+VERSION\s+([0-9.]+)", cmakelists)
+        self.version = m.group(1)
 
     def validate(self):
         # niedoida is C++23; building the dependencies with the same standard

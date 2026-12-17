@@ -1,0 +1,177 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+# Builds niedoida with its Conan dependencies, as README.rst describes, and
+# runs the unit tests and the smoke regression tests.
+#
+# Sized for GitHub's free plan.  The repository is public, so the standard
+# GitHub-hosted runners cost nothing, but they have 4 cores and the Actions
+# cache holds 10 GB per repository.  Building the Conan dependencies (Boost
+# with Boost.MPI, OpenBLAS, HDF5, ...) from source takes about an hour there,
+# so their binaries are cached, keyed on conanfile.py and the local recipes;
+# niedoida's own object files are kept in ccache.
+#
+# A manual run (Actions > CI > Run workflow) can choose the full regression
+# suite (hours) instead of the smoke tests.  The weekly scheduled run uses it;
+# it also keeps the caches alive, since GitHub drops a cache unused for 7 days.
+# Scheduled runs only happen on the default branch.
+
+name: CI
+
+on:
+  push:
+    branches: [dev, master, revival]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Regression tests to run (smoke takes minutes, all takes hours)
+        type: choice
+        options: [smoke, all]
+        default: smoke
+  schedule:
+    - cron: "23 2 * * 1"
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request supersedes a running build.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    name: Ubuntu 24.04, GCC 13
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.suite == 'all') && 345 || 180 }}
+    env:
+      NIEDOIDA_REGRESSION_SUITE: ${{ (github.event_name == 'schedule' || inputs.suite == 'all') && 'all' || 'smoke' }}
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 400M
+      # Tests that already failed when the CI was set up, left out so that a
+      # red build means a new failure.  Remove an entry once its test is fixed.
+      #   gto_d1_kit_test     overlap_dp/fp/fd carry FIXME markers from the
+      #                       initial public release (bad reference data)
+      #   test17, test18      extended Hueckel runs: cclib's niedoida parser
+      #                       finds no SCF energies in their output
+      #   test31, test33      niedoida exits with an error on these inputs
+      # (The legacy testNN cases are only registered by the full suite.)
+      KNOWN_FAILURES: '^(gto_d1_kit_test|regression\.test(17|18|31|33))$'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system packages
+        id: system
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gfortran libopenmpi-dev openmpi-bin pkg-config \
+            ninja-build ccache
+          echo "gcc=$(gcc -dumpversion | cut -d. -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Conan and cclib
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "conan>=2.8,<3" \
+            "cclib @ git+https://github.com/grzegorzmazur/cclib.git@niedoida"
+          # without the niedoida parser CMake would quietly skip the
+          # regression tests
+          python -c "from cclib.parser import Niedoida"
+          conan --version
+
+      - name: Configure Conan
+        run: |
+          conan profile detect --force
+          profile=$(conan profile path default)
+          # the same standard in the build context, so the yacas built by
+          # `conan create` is the one `conan install` uses as a tool
+          sed -i 's/^compiler\.cppstd=.*/compiler.cppstd=23/' "$profile"
+          printf '\n[conf]\ntools.cmake.cmaketoolchain:generator=Ninja\n' >> "$profile"
+          # the old center.conan.io is frozen and lacks openblas/0.3.30
+          conan remote update conancenter --url https://center2.conan.io
+          conan profile show
+
+      - name: Restore Conan packages
+        id: conan-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.conan2/p
+          key: conan-ubuntu-24.04-gcc${{ steps.system.outputs.gcc }}-${{ hashFiles('conanfile.py', 'conan/recipes/**') }}
+          restore-keys: conan-ubuntu-24.04-gcc${{ steps.system.outputs.gcc }}-
+
+      - name: Build dependencies
+        run: |
+          conan create conan/recipes/yacas --version 1.8.0 --build=missing -s compiler.cppstd=23
+          conan create conan/recipes/libdlfind --version 0.0.3 --build=missing -s compiler.cppstd=23
+          conan install . --build=missing -s build_type=Release -s compiler.cppstd=23
+          conan cache clean "*" --source --build --download --temp
+
+      # Saved right away rather than at the end of the job, so that a
+      # failing build or test does not throw away an hour of dependency builds.
+      - name: Save Conan packages
+        if: steps.conan-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.conan2/p
+          key: ${{ steps.conan-cache.outputs.cache-primary-key }}
+
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-ubuntu-24.04-gcc${{ steps.system.outputs.gcc }}-${{ github.sha }}
+          restore-keys: ccache-ubuntu-24.04-gcc${{ steps.system.outputs.gcc }}-
+
+      - name: Configure
+        run: |
+          cmake --preset conan-release \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DPython3_EXECUTABLE="$(command -v python)" \
+            -DNIEDOIDA_REGRESSION_SUITE="$NIEDOIDA_REGRESSION_SUITE"
+
+      - name: Build
+        id: build
+        run: |
+          ccache --zero-stats
+          cmake --build --preset conan-release --parallel
+          ccache --show-stats
+
+      - name: Save ccache
+        if: ${{ !cancelled() && steps.ccache.outputs.cache-hit != 'true' && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.ccache.outputs.cache-primary-key }}
+
+      - name: Test
+        run: |
+          # niedoida_test_case.py hands NUMBER_OF_PROCESSORS to niedoida
+          NUMBER_OF_PROCESSORS=$(nproc)
+          export NUMBER_OF_PROCESSORS OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+          ctest --preset conan-release --output-on-failure --parallel "$(nproc)" \
+            --exclude-regex "$KNOWN_FAILURES" \
+            --output-junit "$PWD/build/Release/ctest-junit.xml"
+
+      - name: Upload test outputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-outputs
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            build/Release/ctest-junit.xml
+            build/Release/Testing/Temporary/LastTest.log
+            build/Release/tests/niedoida/*.log

@@ -19,6 +19,23 @@ Results that change
   one) and the forces on the atoms sum to zero. Geometry optimizations end at
   the minimum of the grid energy and, with coarse grids, take fewer steps.
   ``grid: weights_gradient: false`` gives the previous fixed-grid gradient.
+* **B88 exchange far from the nuclei.** The built-in GGA functionals set their
+  derivatives with respect to gamma_aa, gamma_ab and gamma_bb to zero wherever
+  that gamma was below machine epsilon, i.e. where the density gradient is
+  below 1.5e-8, far from the nuclei. The derivatives do not vanish there, and
+  those of B88 exchange grow like 1/|grad rho|, so the exchange-correlation
+  potential of B88, BLYP, B3LYP, B3LYP5, mB3LYP, B2PLYP and B3PW91 lacked part
+  of its slowly decaying tail, and was about 2e-7 relative short of the
+  derivative of the XC energy. Diffuse virtual orbitals and the excited states
+  made of them were affected: for water with B3LYP/aug-cc-pVDZ, virtual
+  orbital energies were too high by up to 1.4e-3 hartree and TDA excitation
+  energies by up to 0.03 eV. Total energies and occupied orbital energies
+  change by less than 1e-6 hartree. The other GGA functionals had the same
+  defect with smaller effects: virtual orbital energies move by up to 4e-6
+  hartree with mPW91, 8e-7 with PW91 and 3e-8 with PBE. A gradient now counts
+  as zero only below machine epsilon (gamma below its square), and orbital
+  and TDA excitation energies agree with those of the libxc back end to all
+  printed digits.
 
 New features
 ~~~~~~~~~~~~

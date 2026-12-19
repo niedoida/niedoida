@@ -21,6 +21,14 @@ namespace niedoida {
             unsigned n)
         {
             const double eps = std::numeric_limits<double>::epsilon();
+            // gamma_aa, gamma_ab and gamma_bb are products of two density
+            // gradients, so they count as zero below eps^2, where the
+            // gradients are below eps, as the densities are in the guards
+            // by eps.  Far from the nuclei gamma drops below eps while the
+            // derivatives with respect to it stay large (those of B88 grow
+            // like 1/|grad rho|): guarding them by eps left the potential
+            // short of the derivative of the energy.
+            const double eps_gamma = eps * eps;
             const double Pi = 3.1415926535897932384626433832795028842;
 
             XCFunctionalData result;
@@ -321,7 +329,7 @@ namespace niedoida {
 
             // First derivatives with respect to density gradient
 
-            if (gammaaa >= eps) {
+            if (gammaaa >= eps_gamma) {
         const double C371 = 2 * rhoa;
         const double C372 = 4 * gammaaa;
         const double C373 = 1. / 3.;
@@ -370,12 +378,12 @@ namespace niedoida {
                 result.de_dgaa =  - ( 4. * C411 * ( C414 + ( C413 * 4 * C376)  / C397 - ( C392 * -0.1508 * C407 * 400 * C376)  / C397)  * C384 - ( C403 + C413 * C392 + 1)  * C384 * 4. * Pi * ( C414 + ( 0.032 * std::pow(C388, 3))  / C387) )  / std::pow(4. * C411, 2);
             }
 
-            if (std::abs(gammaab) >= eps) {
+            if (std::abs(gammaab) >= eps_gamma) {
 
                 result.de_dgab = 0;
             }
 
-            if (gammabb >= eps) {
+            if (gammabb >= eps_gamma) {
         const double C417 = 2 * rhob;
         const double C418 = 4. * Pi;
         const double C419 = 4 * gammabb;
@@ -919,7 +927,7 @@ namespace niedoida {
 
             // Second derivatives with respect to density gradient
 
-            if (gammaaa > eps) {
+            if (gammaaa >= eps_gamma) {
         const double C371 = 2 * rhoa;
         const double C372 = 4 * gammaaa;
         const double C373 = 1. / 3.;
@@ -1018,7 +1026,7 @@ namespace niedoida {
                 result.d2e_dgaagaa =  - ( std::pow(C784, 2) * ( 4. * ( C411 * ( C829 + ( 2. * C390 * ( ( 8 * C413)  / C376 - ( 4 * C376 * C805)  / C397)  - ( C800 * C795)  / C376)  / C792 - ( 2. * C390 * ( C392 * -0.1508 * ( ( 800 * C407)  / C376 - ( 400 * C376 * C799)  / C397)  + ( -0.1508 * C799 * C782)  / C397)  - ( C812 * C795)  / C376)  / C792)  * C384 + C817 * C825)  - ( C813 * 4. * Pi * ( C829 + ( ( C387 * 0.192 * C392)  / C387 - ( 0.032 * C791 * C783)  / C376)  / std::pow(C387, 2))  + C825 * C820) )  - ( 4. * C411 * C825 - C813 * C820)  * 8. * C817 * C784)  / std::pow(C784, 4);
             }
 
-            if (gammaaa >= eps && std::abs(gammaab) >= eps) {
+            if (gammaaa >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
         const double C371 = 2 * rhoa;
         const double C372 = 4 * gammaaa;
         const double C373 = 1. / 3.;
@@ -1067,7 +1075,7 @@ namespace niedoida {
                 result.d2e_dgaagab = 0;
             }
 
-            if (gammaaa >= eps && gammabb >= eps) {
+            if (gammaaa >= eps_gamma && gammabb >= eps_gamma) {
         const double C371 = 2 * rhoa;
         const double C372 = 4 * gammaaa;
         const double C373 = 1. / 3.;
@@ -1160,12 +1168,12 @@ namespace niedoida {
                 result.d2e_dgaagbb = 0;
             }
 
-            if (std::abs(gammaab) >= eps) {
+            if (std::abs(gammaab) >= eps_gamma) {
 
                 result.d2e_dgabgab = 0;
             }
 
-            if (gammabb >= eps && std::abs(gammaab) >= eps) {
+            if (gammabb >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
         const double C417 = 2 * rhob;
         const double C418 = 4. * Pi;
         const double C419 = 4 * gammabb;
@@ -1214,7 +1222,7 @@ namespace niedoida {
                 result.d2e_dgbbgab = 0;
             }
 
-            if (gammabb >= eps) {
+            if (gammabb >= eps_gamma) {
         const double C417 = 2 * rhob;
         const double C418 = 4. * Pi;
         const double C419 = 4 * gammabb;
@@ -1313,7 +1321,7 @@ namespace niedoida {
 
             // Mixed second derivatives
 
-            if (rhoa >= eps && gammaaa >= eps) {
+            if (rhoa >= eps && gammaaa >= eps_gamma) {
         const double C126 = 2 * rhoa;
         const double C127 = 2 * rhob;
         const double C128 = 4 * gammaaa;
@@ -1514,7 +1522,7 @@ namespace niedoida {
                 result.d2e_dragaa =  - ( std::pow(C637, 2) * ( 4. * ( C187 * ( C695 * C677 + ( C701 / C168 + ( C188 * C629 - ( -4. * C194 * C660)  / C662)  / C177 - ( C156 * -0.1508 * ( C180 * -1600. * C192 - ( -400. * C194 * C652)  / C662)  + ( -0.1508 * C651 * C636)  / C662)  / C177)  * C173)  + C693 * C698)  - ( C643 * 4. * Pi * ( C701 + 0.004 * ( ( C645 * C629)  / C134 + ( -4 * C196 * 6 * C156)  / C642) )  + C695 * C173 * C688)  / C168)  - ( 4. * C187 * C698 - ( C643 * C688)  / C168)  * 8. * C693 * C637)  / std::pow(C637, 4);
             }
 
-            if (rhoa >= eps && std::abs(gammaab) >= eps) {
+            if (rhoa >= eps && std::abs(gammaab) >= eps_gamma) {
         const double C126 = 2 * rhoa;
         const double C127 = 2 * rhob;
         const double C128 = 4 * gammaaa;
@@ -1597,7 +1605,7 @@ namespace niedoida {
                 result.d2e_dragab = 0;
             }
 
-            if (rhoa >= eps && gammabb >= eps) {
+            if (rhoa >= eps && gammabb >= eps_gamma) {
         const double C126 = 2 * rhoa;
         const double C127 = 2 * rhob;
         const double C128 = 4 * gammaaa;
@@ -1724,7 +1732,7 @@ namespace niedoida {
                 result.d2e_dragbb = 0;
             }
 
-            if (rhob >= eps && gammaaa >= eps) {
+            if (rhob >= eps && gammaaa >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;
@@ -1850,7 +1858,7 @@ namespace niedoida {
                 result.d2e_drbgaa = 0;
             }
 
-            if (rhob >= eps && std::abs(gammaab) >= eps) {
+            if (rhob >= eps && std::abs(gammaab) >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;
@@ -1932,7 +1940,7 @@ namespace niedoida {
                 result.d2e_drbgab = 0;
             }
 
-            if (rhob >= eps && gammabb >= eps) {
+            if (rhob >= eps && gammabb >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;
@@ -3190,7 +3198,7 @@ namespace niedoida {
 
             // Third derivatives with respect to density gradient
 
-            if (gammaaa > eps) {
+            if (gammaaa >= eps_gamma) {
         const double C371 = 2 * rhoa;
         const double C372 = 4 * gammaaa;
         const double C373 = 1. / 3.;
@@ -3422,7 +3430,7 @@ namespace niedoida {
                 result.d3e_dgaagaagaa =  - ( std::pow(C784, 4) * ( C2123 * ( 4. * ( C411 * ( C2222 + ( C792 * ( 2. * ( C390 * ( ( ( C376 * 1.2064 * C799)  / C397 - ( 16 * C413)  / C376)  / C372 - ( 2. * C390 * 4 * ( C376 * C2172 + ( -0.3016 * C799)  / C376)  - ( 4 * C2107 * C795)  / C376)  / C792)  + ( C2164 * C2094)  / C376)  - ( C376 * C2164 * C795 - ( 2 * C2112)  / C376)  / C372)  - ( C2191 * C2148)  / C376)  / C2121 - ( C792 * ( 2. * ( C390 * ( C392 * -0.1508 * ( ( ( C376 * -800 * C799)  / C397 - ( 1600 * C407)  / C376)  / C372 - ( 2. * C390 * 400 * ( C376 * C2165 + ( 2 * C799)  / C376)  - ( 400 * C2106 * C795)  / C376)  / C792)  + ( -0.1508 * C2174)  / C397 + ( 2. * C390 * -0.1508 * ( ( 8 * C799)  / C376 + C2174)  - ( -0.1508 * C2111 * C795)  / C376)  / C792)  + ( C2190 * C2094)  / C376)  - ( C376 * C2190 * C795 - ( 2 * C2113)  / C376)  / C372)  - ( C2204 * C2148)  / C376)  / C2121)  * C384 + C2215 + C2215 + C2189 * C825)  - ( C813 * 4. * Pi * ( C2222 + ( C2120 * ( ( C387 * ( ( C387 * 0.768 * C376)  / C397 + ( 0.192 * C392 * C783)  / C376)  - ( C2135 * C783)  / C376)  / C2120 - ( ( C376 * 0.128 * C385 * 6 * C392)  / C387 - ( 0.064 * C2110)  / C376)  / C372)  - ( C2166 * C387 * 8. * C385)  / C376)  / std::pow(C387, 4))  + C2199 + C2199 + C2211 * C820) )  + 8. * C2115 * C2221 - ( C2153 * 8. * ( 4. * std::pow(C817, 2) + C2189 * C784)  + C2221 * C2131) )  - ( C2123 * C2221 - C2153 * C2131)  * 16. * C817 * std::pow(C784, 3))  / std::pow(C784, 8);
             }
 
-            if (gammaaa >= eps && std::abs(gammaab) >= eps) {
+            if (gammaaa >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
         const double C371 = 2 * rhoa;
         const double C372 = 4 * gammaaa;
         const double C373 = 1. / 3.;
@@ -3530,7 +3538,7 @@ namespace niedoida {
                 result.d3e_dgaagabgab = 0;
             }
 
-            if (gammaaa >= eps && gammabb >= eps) {
+            if (gammaaa >= eps_gamma && gammabb >= eps_gamma) {
         const double C371 = 2 * rhoa;
         const double C372 = 4 * gammaaa;
         const double C373 = 1. / 3.;
@@ -3730,7 +3738,7 @@ namespace niedoida {
                 result.d3e_dgaagbbgbb = 0;
             }
 
-            if (gammaaa >= eps && std::abs(gammaab) >= eps && gammabb >= eps) {
+            if (gammaaa >= eps_gamma && std::abs(gammaab) >= eps_gamma && gammabb >= eps_gamma) {
         const double C371 = 2 * rhoa;
         const double C372 = 4 * gammaaa;
         const double C373 = 1. / 3.;
@@ -3823,12 +3831,12 @@ namespace niedoida {
                 result.d3e_dgaagabgbb = 0;
             }
 
-            if (std::abs(gammaab) >= eps) {
+            if (std::abs(gammaab) >= eps_gamma) {
 
                 result.d3e_dgabgabgab = 0;
             }
 
-            if (gammabb >= eps && std::abs(gammaab) >= eps) {
+            if (gammabb >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
         const double C417 = 2 * rhob;
         const double C418 = 4. * Pi;
         const double C419 = 4 * gammabb;
@@ -3926,7 +3934,7 @@ namespace niedoida {
                 result.d3e_dgabgbbgbb = 0;
             }
 
-            if (gammabb >= eps) {
+            if (gammabb >= eps_gamma) {
         const double C417 = 2 * rhob;
         const double C418 = 4. * Pi;
         const double C419 = 4 * gammabb;
@@ -4157,7 +4165,7 @@ namespace niedoida {
 
             // Mixed third derivatives
 
-            if (rhoa >= eps && gammaaa >= eps) {
+            if (rhoa >= eps && gammaaa >= eps_gamma) {
         const double C126 = 2 * rhoa;
         const double C127 = 2 * rhob;
         const double C128 = 4 * gammaaa;
@@ -4866,7 +4874,7 @@ namespace niedoida {
                 result.d3e_dragaagaa =  - ( std::pow(C637, 4) * ( C1744 * ( 4. * ( C187 * ( C1876 * C677 + ( C1882 / C168 + (  - ( ( -16. * C1727)  / C662 + ( 2. * C649 * -4. * ( C194 * C1815 + 4 * C1727)  - ( -4. * C1729 * C1758)  / C134)  / C1747) )  / C177 - ( C156 * 0.1508 * ( ( -1600. * C1726)  / C662 + ( 2. * C649 * -400. * ( C194 * C1807 + 4 * C1726)  - ( -400. * C1728 * C1758)  / C134)  / C1747)  + ( -0.1508 * C1817)  / C662 + ( 2. * C649 * -0.1508 * ( ( 8 * C651)  / C134 + C1817)  - ( -0.1508 * C1734 * C1758)  / C134)  / C1747)  / C177)  * C173)  + C1875 + C1875 + C1868 * C698)  - ( C643 * 4. * Pi * ( C1882 + 0.004 * ( ( ( C134 * -16. * C192 * C1715)  / C642 - ( 2 * C1732)  / C134)  / C128 + ( C642 * -4 * ( ( C196 * 24 * C134)  / C662 + ( 6 * C156 * 4. * C192)  / C134)  - ( -4 * C1765 * C1714)  / C134)  / C1745) )  + C1856 + C1856 + C1876 * C173 * C688)  / C168)  + 8. * C1737 * C1881 - ( C1788 * 8. * ( 4. * std::pow(C693, 2) + C1868 * C637)  + C1881 * C1757) )  - ( C1744 * C1881 - C1788 * C1757)  * 16. * C693 * std::pow(C637, 3))  / std::pow(C637, 8);
             }
 
-            if (rhoa >= eps && gammaaa >= eps && std::abs(gammaab) >= eps) {
+            if (rhoa >= eps && gammaaa >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
         const double C126 = 2 * rhoa;
         const double C127 = 2 * rhob;
         const double C128 = 4 * gammaaa;
@@ -5078,7 +5086,7 @@ namespace niedoida {
                 result.d3e_dragaagab =  - ( std::pow(C637, 2) * ( ( 4. * C187 * C173 * C1894)  / C1886 - ( C643 * 4. * Pi * C1894)  / C1886) )  / std::pow(C637, 4);
             }
 
-            if (rhoa >= eps && gammaaa >= eps && gammabb >= eps) {
+            if (rhoa >= eps && gammaaa >= eps_gamma && gammabb >= eps_gamma) {
         const double C126 = 2 * rhoa;
         const double C127 = 2 * rhob;
         const double C128 = 4 * gammaaa;
@@ -5334,7 +5342,7 @@ namespace niedoida {
                 result.d3e_dragaagbb =  - ( std::pow(C637, 2) * ( ( 4. * C187 * C173 * C1906)  / C1898 - ( C643 * 4. * Pi * C1906)  / C1898) )  / std::pow(C637, 4);
             }
 
-            if (rhoa >= eps && rhob >= eps && gammaaa >= eps) {
+            if (rhoa >= eps && rhob >= eps && gammaaa >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;
@@ -5612,7 +5620,7 @@ namespace niedoida {
                 result.d3e_drarbgaa = 0;
             }
 
-            if (rhoa >= eps && rhob >= eps && std::abs(gammaab) >= eps) {
+            if (rhoa >= eps && rhob >= eps && std::abs(gammaab) >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;
@@ -5772,7 +5780,7 @@ namespace niedoida {
                 result.d3e_drarbgab = 0;
             }
 
-            if (rhoa >= eps && rhob >= eps && gammabb >= eps) {
+            if (rhoa >= eps && rhob >= eps && gammabb >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;
@@ -6048,7 +6056,7 @@ namespace niedoida {
                 result.d3e_drarbgbb = 0;
             }
 
-            if (rhoa >= eps && std::abs(gammaab) >= eps) {
+            if (rhoa >= eps && std::abs(gammaab) >= eps_gamma) {
         const double C126 = 2 * rhoa;
         const double C127 = 2 * rhob;
         const double C128 = 4 * gammaaa;
@@ -6217,7 +6225,7 @@ namespace niedoida {
                 result.d3e_dragabgab = 0;
             }
 
-            if (rhoa >= eps && gammabb >= eps) {
+            if (rhoa >= eps && gammabb >= eps_gamma) {
         const double C126 = 2 * rhoa;
         const double C127 = 2 * rhob;
         const double C128 = 4 * gammaaa;
@@ -6478,7 +6486,7 @@ namespace niedoida {
                 result.d3e_dragbbgbb = 0;
             }
 
-            if (rhob >= eps && gammaaa >= eps) {
+            if (rhob >= eps && gammaaa >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;
@@ -6739,7 +6747,7 @@ namespace niedoida {
                 result.d3e_drbgaagaa = 0;
             }
 
-            if (rhob >= eps && std::abs(gammaab) >= eps) {
+            if (rhob >= eps && std::abs(gammaab) >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;
@@ -6906,7 +6914,7 @@ namespace niedoida {
                 result.d3e_drbgabgab = 0;
             }
 
-            if (rhob >= eps && gammabb >= eps) {
+            if (rhob >= eps && gammabb >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;
@@ -7605,7 +7613,7 @@ namespace niedoida {
                 result.d3e_drbgbbgbb = ( std::pow(C228, 4) * ( C1953 * ( ( C755 * C2082 * C216 + C2052 + C2052 + ( C2088 + 0.004 * ( ( ( C98 * -16. * C234 * C1924)  / C721 - ( 2 * C1938)  / C98)  / C92 + ( C721 * -4 * ( ( C239 * 24 * C98)  / C742 + ( 6 * C120 * 4. * C234)  / C98)  - ( -4 * C1972 * C1923)  / C98)  / C1954) )  * C720)  / C727 - ( C228 * ( C2082 * C757 + ( C2088 / C211 + (  - ( ( -16. * C1934)  / C742 + ( 2. * C728 * -4. * ( C236 * C2024 + 4 * C1934)  - ( -4. * C1936 * C1966)  / C98)  / C1956) )  / C220 - ( C120 * 0.1508 * ( ( -1600. * C1933)  / C742 + ( 2. * C728 * -400. * ( C236 * C2016 + 4 * C1933)  - ( -400. * C1935 * C1966)  / C98)  / C1956)  + ( -0.1508 * C2025)  / C742 + ( 2. * C728 * -0.1508 * ( ( 8 * C730)  / C98 + C2025)  - ( -0.1508 * C1940 * C1966)  / C98)  / C1956)  / C220)  * C216)  + C2081 + C2081 + C2073 * C775)  / C418)  + 2 * C1944 * C2087 - ( C1998 * 2 * ( std::pow(C767, 2) + C2073 * C228)  + C2087 * C1963) )  - ( C1953 * C2087 - C1998 * C1963)  * 4 * C767 * std::pow(C228, 3))  / std::pow(C228, 8);
             }
 
-            if (rhob >= eps && gammaaa >= eps && std::abs(gammaab) >= eps) {
+            if (rhob >= eps && gammaaa >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;
@@ -7731,7 +7739,7 @@ namespace niedoida {
                 result.d3e_drbgaagab = 0;
             }
 
-            if (rhob >= eps && gammaaa >= eps && gammabb >= eps) {
+            if (rhob >= eps && gammaaa >= eps_gamma && gammabb >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;
@@ -7973,7 +7981,7 @@ namespace niedoida {
                 result.d3e_drbgaagbb = 0;
             }
 
-            if (rhob >= eps && std::abs(gammaab) >= eps && gammabb >= eps) {
+            if (rhob >= eps && std::abs(gammaab) >= eps_gamma && gammabb >= eps_gamma) {
         const double C89 = 2 * rhoa;
         const double C90 = 2 * rhob;
         const double C91 = 4 * gammaaa;

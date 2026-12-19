@@ -257,10 +257,10 @@ is shared. Dressed TDA stays TDA-only.
   contributions to ≤ 2.4e-6. CIS/TDA logs are unchanged; RPA logs change
   only in the NTO block. smoke-methods-rpahf checks |Y|² and the leading
   NTO contributions, reading the log directly, since cclib reads neither.
-- The cclib parser needs no change for the new blocks. Two additions were
-  prepared but are not committed to the cclib fork: `restricted tdhf` →
+- The cclib parser needs no change for the new blocks. Since
+  grzegorzmazur/cclib c432a598 it also reads `restricted tdhf` as
   `excited_states_method = "RPA"` (the cclib name for TDHF), and the
-  transition dipoles → `etdips`.
+  transition dipoles as `etdips`.
 - The velocity gauge and rotatory strengths are not done. niedoida has no ∇
   or r×∇ integrals, and the overlap derivatives of gto_d1_kit, from which ∇
   could be built, fail their own finite-difference test (gto_d1_kit_test,

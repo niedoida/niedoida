@@ -148,6 +148,35 @@ PySCF-validated regression tests and its own commit(s).
     ERIs. Check the full matrix, including the vo block, because Phase 2 needs
     K[P]ᵀ.
 
+**Finite-difference tests done (2026-12-19).** `td_kit/test` (ctest
+`td_kit_test`, about 8 s) checks the XC code of `XCMultiKernelGenerator`
+against central finite differences of the SCF's XC matrices V_α and V_β
+(`gto::XCIntegralEngine`) on the same grid, for SVWN, PBE and B3LYP on water
+with d functions:
+- V itself, as the derivative of the XC energy;
+- the closed-shell f_aa + f_ab and f_aa − f_ab;
+- the spin-resolved response potentials, for open-shell and closed-shell
+  ground states;
+- `excitation_potential`, against differences of the singlet kernel along
+  the transition density;
+- `excitation_gradient`, against differences in the nuclear coordinates,
+  with the grid fixed in space (no grid response, as in the analytic
+  gradient).
+
+The ground-state densities occupy every virtual orbital by 0.02, so that
+every perturbation density is bounded by a multiple of the ground-state
+density. With idempotent densities, perturbations reaching beyond the
+occupied orbitals gave finite-difference errors up to 1e-3.
+
+The relative errors are below 1e-8 for SVWN and PBE (8e-8 for
+`excitation_potential`, whose third derivatives are themselves differences)
+and 2e-7 to 6e-7 for B3LYP. That floor is B88 exchange: its potential
+differs from the derivative of its energy by 2e-7 relative, whatever the
+step; Slater, VWN3, VWN5 and LYP agree to 1e-8.
+
+The pseudo-Fock test is not done; J and K are checked through the agreement
+of TDHF with PySCF.
+
 ### Phase 1 — Make the existing TDA-TDKS correct (S, do first)
 1. Fill the ββ block for unpolarized densities (alias αα). Then build
    `fxc_s = faa + fab` and `fxc_t = faa - fab` explicitly in `TDKS_TDA`,
@@ -320,9 +349,9 @@ is shared. Dressed TDA stays TDA-only.
   spin label √(1 + 4⟨S²⟩) of `etsyms`). Only the ground-state ⟨S²⟩ and
   the de-excitation weights, which cclib has no attribute for, are read
   from the log (`NiedoidaTestCase.read_unrestricted_td_extras`).
-- There is no `td_kit/test` with a finite-difference kernel test (Phase 0
-  used PySCF references instead), so the polarized kernels are checked
-  through the UKS excitation energies.
+- The polarized kernels are checked through the UKS excitation energies,
+  and since 2026-12-19 against finite differences of the UKS XC potential
+  by `td_kit_test` (see Phase 0).
 - The cclib niedoida parser reads the unrestricted section (`etenergies`,
   `etoscs`, `etsyms`, `etsecs` with both spins) since grzegorzmazur/cclib
   95841a2d.

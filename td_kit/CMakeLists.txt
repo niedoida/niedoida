@@ -44,3 +44,6 @@ add_library (td_kit ${SRCS} ${HDRS})
 
 target_include_directories (td_kit PUBLIC include)
 target_link_libraries (td_kit gto_kit core_kit misc_kit io_kit)
+
+enable_testing ()
+add_subdirectory (test)

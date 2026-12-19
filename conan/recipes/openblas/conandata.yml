@@ -1,0 +1,22 @@
+sources:
+  0.3.34:
+    sha256: cd7e129868320cc2d033afa920e31202dfe0b8066a5b66661900ccc0f197dfed
+    url: https://github.com/OpenMathLib/OpenBLAS/archive/v0.3.34.tar.gz
+patches:
+  0.3.34:
+    - patch_file: "patches/0.3.34/0001-dgemm-skylakex-buffer.patch"
+      patch_description: "AVX-512 DGEMM kernel used with LLVM on Windows: stack buffer too small for K > 341 (wrong results, crashes)"
+      patch_type: "bugfix"
+      patch_source: "https://github.com/OpenMathLib/OpenBLAS/pull/6234"
+    - patch_file: "patches/0.3.34/0002-sgemm-skylakex-buffer.patch"
+      patch_description: "the same for the AVX-512 SGEMM kernel"
+      patch_type: "bugfix"
+      patch_source: "https://github.com/OpenMathLib/OpenBLAS/pull/6236"
+    - patch_file: "patches/0.3.34/0003-zen-blocking-override.patch"
+      patch_description: "apply the larger GEMM blocking for AMD Zen 4/5 servers only to the AVX-512 kernels (stack overflow in the Haswell/Zen DGEMM kernels)"
+      patch_type: "bugfix"
+      patch_source: "https://github.com/OpenMathLib/OpenBLAS/pull/6014, https://github.com/OpenMathLib/OpenBLAS/pull/6027, https://github.com/OpenMathLib/OpenBLAS/commit/b364c65579"
+    - patch_file: "patches/0.3.34/0004-nrm2-x87-precision.patch"
+      patch_description: "nrm2/znrm2 x87 kernels: force 64-bit precision (53 bits in MSVC-built callers made LAPACK's SVDs fail)"
+      patch_type: "bugfix"
+      patch_source: "https://github.com/OpenMathLib/OpenBLAS/commit/69b5a23766"

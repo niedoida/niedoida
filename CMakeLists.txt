@@ -43,7 +43,9 @@ if (${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL
         add_definitions (-DBOOST_STACKTRACE_GNU_SOURCE_NOT_REQUIRED)
     endif ()
 elseif (${MSVC})
-    set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /bigobj /fp:fast /wd4068 /wd4244 /wd4267 /EHs")
+    # /Zc:__cplusplus: without it __cplusplus is 199711L, and libint's
+    # headers refuse to compile ("requires C++11 support")
+    set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /bigobj /fp:fast /Zc:__cplusplus /wd4068 /wd4244 /wd4267 /EHs")
     add_definitions (-DNIEDOIDA_RESTRICT=__restrict -D_USE_MATH_DEFINES -D_SCL_SECURE_NO_WARNINGS -DBOOST_ALL_NO_LIB)
 endif ()
 

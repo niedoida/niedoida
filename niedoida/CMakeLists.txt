@@ -91,22 +91,30 @@ if (WIN32)
     # The DLLs niedoida needs, other than Windows's own: those of the
     # dependencies that Conan built shared (collected in NIEDOIDA_BUNDLE_DIR,
     # see conanfile.py), and the ones these need in turn, such as the
-    # Fortran runtime of DL-FIND, found on PATH.  MS-MPI's msmpi.dll lives in
-    # system32 and comes with the MS-MPI runtime.
+    # Fortran runtime of DL-FIND (libifcoremd.dll etc. from Intel Fortran),
+    # found on PATH at install time: GET_RUNTIME_DEPENDENCIES itself looks
+    # only next to the binary, in system32, in the Windows directory and in
+    # DIRECTORIES.  Anything found in the Windows directory is left out;
+    # MS-MPI's msmpi.dll lives in system32 and comes with the MS-MPI
+    # runtime.
     install (CODE "set (_niedoida_bundle_bin \"${NIEDOIDA_BUNDLE_DIR}/bin\")")
     install (CODE [[
+        file (TO_CMAKE_PATH "$ENV{PATH}" _niedoida_path)
         file (GET_RUNTIME_DEPENDENCIES
             EXECUTABLES
                 "$<TARGET_FILE:niedoida>"
             DIRECTORIES
-                "${_niedoida_bundle_bin}"
+                "${_niedoida_bundle_bin}" ${_niedoida_path}
             PRE_EXCLUDE_REGEXES
                 "^api-ms-" "^ext-ms-"
+            # Windows's own DLLs: neither installed nor followed
+            POST_EXCLUDE_REGEXES
+                "[\\/][Ww][Ii][Nn][Dd][Oo][Ww][Ss][\\/]"
             RESOLVED_DEPENDENCIES_VAR _r_deps
             UNRESOLVED_DEPENDENCIES_VAR _u_deps
         )
         if (_u_deps)
-            message (STATUS "niedoida: DLLs not found (not installed): ${_u_deps}")
+            message (WARNING "niedoida: DLLs not found (not installed): ${_u_deps}")
         endif ()
         foreach (_file ${_r_deps})
             string (TOLOWER ${_file} _file_lower)
@@ -120,4 +128,11 @@ if (WIN32)
             endif ()
         endforeach ()
     ]] )
+    # The Visual C++ runtime (msvcp140.dll, vcruntime140.dll, ...), which
+    # the loop above leaves out as the build machine has it in system32:
+    # installed next to niedoida.exe (application-local deployment, which
+    # its license allows), the package runs without the Visual C++
+    # Redistributable.
+    set (CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION bin)
+    include (InstallRequiredSystemLibraries)
 endif ()

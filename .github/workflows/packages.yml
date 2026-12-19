@@ -73,6 +73,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Describe the machine
+        # hosted runners of one label differ in CPU, and OpenBLAS picks its
+        # kernels by CPU at run time (OPENBLAS_VERBOSE=2 in the test steps
+        # makes each process print the one it uses)
+        run: |
+          case "$RUNNER_OS" in
+            Linux) lscpu | grep -E '^(Model name|CPU\(s\)):' ;;
+            macOS) sysctl -n machdep.cpu.brand_string hw.ncpu ;;
+            Windows) powershell -NoProfile -Command \
+                       "Get-CimInstance Win32_Processor | Format-List Name,NumberOfLogicalProcessors" ;;
+          esac
+
       - name: Install system packages (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -193,6 +205,9 @@ jobs:
 
       - name: Build dependencies
         run: |
+          # ConanCenter stops at OpenBLAS 0.3.30; Windows uses 0.3.34
+          # (see conan/recipes/openblas)
+          conan export conan/recipes/openblas --version 0.3.34
           conan create conan/recipes/yacas --version 1.8.0 --build=missing -s compiler.cppstd=23
           conan create conan/recipes/libdlfind --version 0.0.3 --build=missing -s compiler.cppstd=23
           if [[ "${{ matrix.variant }}" == libint-libxc ]]; then
@@ -223,6 +238,8 @@ jobs:
         run: cmake --build --preset conan-release --parallel -- -k 0
 
       - name: Unit tests
+        env:
+          OPENBLAS_VERBOSE: 2
         run: |
           ctest --preset conan-release --output-on-failure --parallel 4 \
             --exclude-regex "$KNOWN_FAILURES"
@@ -257,6 +274,8 @@ jobs:
           esac
 
       - name: Test the package
+        env:
+          OPENBLAS_VERBOSE: 2
         run: |
           # the regression tests from the package, with the package's own
           # configuration (share/niedoida/niedoida.cfg) instead of the one
@@ -266,7 +285,14 @@ jobs:
           rm -f "$work/niedoida.cfg"
           cd "$work"
           exe="$NIEDOIDA_PACKAGE_ROOT/bin/niedoida"
-          [[ "$RUNNER_OS" == Windows ]] && exe="$exe.exe"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            exe="$exe.exe"
+            # PATH without the build tools (Intel oneAPI, Visual Studio), so
+            # that the tests fail if the package lacks a DLL they provide;
+            # system32 still has the Visual C++ runtime on the runner
+            py=$(dirname "$(command -v python)")
+            export PATH="/usr/bin:/c/Windows/system32:/c/Windows:/c/Program Files/Microsoft MPI/Bin:$py"
+          fi
           export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
           python run_tests.py "$exe" -k smoke
 
@@ -294,7 +320,11 @@ jobs:
 
   release:
     name: Draft release
-    if: startsWith(github.ref, 'refs/tags/v')
+    # also when some package jobs failed or never got a runner (macOS arm64
+    # runners are often short): a job uploads its package only after the
+    # package's tests pass, so the draft gets the packages that passed, and
+    # re-running a missing job later adds its package to the draft
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
     needs: package
     runs-on: ubuntu-24.04
     permissions:

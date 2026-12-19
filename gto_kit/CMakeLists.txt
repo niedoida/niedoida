@@ -229,17 +229,30 @@ if (NIEDOIDA_USE_LIBINT)
     # libint stays private: its headers are only included by gto_kit's
     # own sources.
     target_link_libraries (gto_kit PRIVATE ${NIEDOIDA_LIBINT_TARGET})
-    if (NOT MSVC)
-        # The whole code base is built with -ffast-math; libint's
-        # header-only engine code (Boys function evaluation and the
-        # like) is compiled into these sources, so keep IEEE semantics
-        # there, as in libint's own build.
-        set_source_files_properties (
-            src/libint_basis.cpp
-            src/libint_integral_engine.cpp
-            src/libint_integral_engine_factory.cpp
-            PROPERTIES COMPILE_OPTIONS "-fno-fast-math")
+    # The whole code base is built with -ffast-math (/fp:fast with MSVC);
+    # libint's header-only engine code (Boys function evaluation and the
+    # like) is compiled into these sources, so keep IEEE semantics there,
+    # as in libint's own build.  MSVC also needs its standard-conforming
+    # preprocessor for libint's Boost.Preprocessor constructs (engine.h),
+    # which its traditional one expands wrongly, and with it the
+    # Boost.Preprocessor of the Boost niedoida uses: the old copy bundled
+    # with libint (the libint package uses it, see its recipe) takes every
+    # MSVC for one with the traditional preprocessor, and libint's
+    # config.h leaves this switch to the consumer.
+    if (MSVC)
+        set (_niedoida_libint_options /fp:precise /Zc:preprocessor)
+        set (_niedoida_libint_definitions
+            LIBINT_HAS_SYSTEM_BOOST_PREPROCESSOR_VARIADICS=1)
+    else ()
+        set (_niedoida_libint_options -fno-fast-math)
+        set (_niedoida_libint_definitions "")
     endif ()
+    set_source_files_properties (
+        src/libint_basis.cpp
+        src/libint_integral_engine.cpp
+        src/libint_integral_engine_factory.cpp
+        PROPERTIES COMPILE_OPTIONS "${_niedoida_libint_options}"
+                   COMPILE_DEFINITIONS "${_niedoida_libint_definitions}")
 endif ()
 
 add_subdirectory (test)

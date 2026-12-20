@@ -5,12 +5,13 @@ from niedoida_test_case import NiedoidaTestCase
 
 # The analytic gradient of the S1 state of water, TDA-PBE/6-31G, at step 0
 # of a geometry optimization (the standard frame, hartree/bohr). The
-# ground-state part includes the derivatives of the grid weights, the
-# excitation part does not; with grid: weights_gradient: false the gradient
-# changes by up to 1.2e-5 and agrees with PySCF 2.15 (grid level 6, no grid
-# response) within 2.4e-5, mostly the difference of the grids in the ground
-# state. With a fine grid (100 radial points) the excitation part of the
-# gradient agrees with PySCF within 4e-7.
+# ground-state and the excitation parts include the grid response, the
+# derivatives of the positions and weights of the grid points, so the forces
+# sum to zero; the gradient agrees with PySCF 2.15 (grid level 9) within
+# 1.2e-5. With grid: weights_gradient: false it changes by up to 1.2e-5 and
+# agrees with PySCF (grid level 6, no grid response) within 2.4e-5, mostly
+# the difference of the grids in the ground state; with a fine grid (100
+# radial points) its excitation part agrees with PySCF within 4e-7.
 class NiedoidaSmokeCaseGradientPbeTda(NiedoidaTestCase):
 
     @classmethod
@@ -24,9 +25,9 @@ class NiedoidaSmokeCaseGradientPbeTda(NiedoidaTestCase):
         self.assertAlmostEqual(energy, -76.02493066, 6)
 
     def test_gradient(self):
-        expected = [[0.0, 0.0, -0.12645374],
-                    [0.0, -0.09500514, 0.06322948],
-                    [0.0, 0.09500514, 0.06322948]]
+        expected = [[0.0, 0.0, -0.12644635],
+                    [0.0, -0.09499727, 0.06322318],
+                    [0.0, 0.09499727, 0.06322318]]
         got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):

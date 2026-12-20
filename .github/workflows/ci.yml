@@ -9,8 +9,9 @@
 # GitHub-hosted runners cost nothing, but they have 4 cores and the Actions
 # cache holds 10 GB per repository.  Building the Conan dependencies (Boost
 # with Boost.MPI, OpenBLAS, HDF5, ...) from source takes about an hour there,
-# so their binaries are cached, keyed on conanfile.py and the local recipes;
-# niedoida's own object files are kept in ccache.
+# so their binaries are cached, keyed on conanfile.py, the local recipes and
+# this file (which sets the Conan profile); niedoida's own object files are
+# kept in ccache.
 #
 # A manual run (Actions > CI > Run workflow) can choose the full regression
 # suite (hours) instead of the smoke tests.  The weekly scheduled run uses it;
@@ -98,6 +99,13 @@ jobs:
           # `conan create` is the one `conan install` uses as a tool
           sed -i 's/^compiler\.cppstd=.*/compiler.cppstd=23/' "$profile"
           printf '\n[conf]\ntools.cmake.cmaketoolchain:generator=Ninja\n' >> "$profile"
+          # OpenBLAS picks its kernels for the CPU at run time (dynamic_arch),
+          # but without a TARGET it compiles them as the build machine
+          # allows: built on a runner with AVX-512, its ZEN kernels, which it
+          # also picks on Zen 1-3 (no AVX-512), get -march=znver4, and every
+          # test using BLAS stopped with SIGILL on runners with such a CPU.
+          # As in packages.yml, the oldest CPU to support:
+          printf '\n[options]\nopenblas/*:target=PRESCOTT\n' >> "$profile"
           # the old center.conan.io is frozen and lacks openblas/0.3.30
           conan remote update conancenter --url https://center2.conan.io
           conan profile show
@@ -107,7 +115,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.conan2/p
-          key: conan-ubuntu-24.04-gcc${{ steps.system.outputs.gcc }}-${{ hashFiles('conanfile.py', 'conan/recipes/**') }}
+          key: conan-ubuntu-24.04-gcc${{ steps.system.outputs.gcc }}-${{ hashFiles('conanfile.py', 'conan/recipes/**', '.github/workflows/ci.yml') }}
           restore-keys: conan-ubuntu-24.04-gcc${{ steps.system.outputs.gcc }}-
 
       - name: Build dependencies

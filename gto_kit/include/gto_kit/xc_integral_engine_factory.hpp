@@ -19,13 +19,15 @@ namespace niedoida {
                 std::shared_ptr<const grid::GridFactory> grid_factory,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 xc::LocalXCFunctional,
-                std::size_t cache_size);
+                std::size_t cache_size,
+                bool grid_response = true);
 
             XCIntegralEngineFactory(
                 std::shared_ptr<const grid::GridFactory> grid_factory,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 xc::GGAXCFunctional, 
-                std::size_t cache_size);
+                std::size_t cache_size,
+                bool grid_response = true);
 
             Product make(std::shared_ptr<const core::System>) const;
 
@@ -35,6 +37,7 @@ namespace niedoida {
             xc::LocalXCFunctional _lda;
             xc::GGAXCFunctional _gga;
             std::size_t _cache_size;
+            bool _grid_response;
         };
     }
 }

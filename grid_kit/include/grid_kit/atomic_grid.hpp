@@ -22,6 +22,13 @@ namespace niedoida {
             std::size_t no_blocks() const override;
             std::shared_ptr<const Block> get_block(std::size_t block) const override;
 
+            bool has_weight_gradient() const override { return true; }
+
+            void add_weight_gradient(
+                const Block& block,
+                const double* f,
+                Eigen::Ref<Eigen::MatrixXd> g) const override;
+
         protected:
             virtual std::vector<std::shared_ptr<Block> > make_atomic_grid(std::size_t a, const PartitionFunction&) const = 0;
 

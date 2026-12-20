@@ -11,13 +11,15 @@ Excited states beyond TDA: full TDHF and TDDFT, unrestricted references, and
 analytic gradients for excited-state geometry optimization. A fix of the
 TDA-TDDFT exchange-correlation kernel changes every TDA excitation energy
 computed with a functional, and a fix of the built-in GGA functionals changes
-diffuse virtual orbitals and the excited states made of them.
+diffuse virtual orbitals and the excited states made of them. DFT gradients
+include the derivatives of the grid weights.
 
 Results that change
 ~~~~~~~~~~~~~~~~~~~
 
 Results of the calculations below differ from those of 26.12.0. The new values
-were checked against PySCF or the libxc back end, as noted.
+were checked against PySCF, the libxc back end or finite differences, as
+noted.
 
 * **TDA-TDDFT exchange-correlation kernel.** The beta-beta block of the kernel
   was never computed for a closed-shell density, so the singlet and triplet
@@ -46,6 +48,15 @@ were checked against PySCF or the libxc back end, as noted.
   as zero only below machine epsilon (gamma below its square), and orbital
   and TDA excitation energies agree with those of the libxc back end to all
   printed digits.
+* **DFT gradients include the derivatives of the grid weights.** The grid
+  points move with their atoms and the Becke/Stratmann-Scuseria-Frisch
+  partition weights depend on the positions of all the atoms; the analytic
+  gradient now includes both, so it is the exact derivative of the DFT energy
+  computed on the grid. It agrees with finite differences to about 1e-7
+  hartree/bohr (previously 3e-5 with the default grid and 4e-4 with a coarse
+  one) and the forces on the atoms sum to zero. Geometry optimizations end at
+  the minimum of the grid energy and, with coarse grids, take fewer steps.
+  ``grid: weights_gradient: false`` gives the previous fixed-grid gradient.
 
 New features
 ~~~~~~~~~~~~
@@ -86,6 +97,8 @@ New features
   transition orbitals come from the transition density X + Y, normalized so
   that the contributions add up to 1, and the NTO blocks number the states
   from 1, like the rest of the excited-state output (they counted from 0).
+* ``weights_gradient`` in the ``grid`` section switches the derivatives of
+  the grid weights in the DFT gradient on (the default) and off.
 
 Other fixes
 ~~~~~~~~~~~
@@ -117,6 +130,8 @@ Other fixes
   respect to the gammas were wrong there too, and two of them, with respect
   to (rho_a, gamma_ab, gamma_bb) and (gamma_ab, gamma_bb, gamma_bb), were
   zero everywhere. No calculation uses them yet.
+* With more than one MPI process, the exchange-correlation part of the DFT
+  gradient was summed only over the grid blocks integrated by each process.
 
 Known issues
 ~~~~~~~~~~~~
@@ -129,6 +144,9 @@ Known issues
 * Excited states cannot be computed from an ROHF reference.
   Excited-state geometry optimization needs an RHF reference with all
   orbitals active, and with DFT it is available for singlets only.
+* The exchange-correlation part of the excitation-energy gradient (TDA and
+  TDDFT) does not include the derivatives of the grid weights, which the
+  ground-state DFT gradient now does.
 * Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) crashes in
   the first dressing iteration.
 

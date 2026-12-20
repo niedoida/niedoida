@@ -1,0 +1,23 @@
+title: water ccsd(t) cc-pVDZ, frozen core
+
+run_type: single_point
+basis_set: cc-pvdz
+
+units:
+  length: angstrom
+  energy: hartree
+
+scf:
+  energy_threshold: 1e-10
+  density_threshold: 1e-10
+
+coupled_cluster:
+  method: ccsd(t)
+  no_frozen: 1
+  energy_threshold: 1e-10
+  amplitude_threshold: 1e-8
+
+atoms:
+-  O   0.0000000   0.0000000   0.1173000
+-  H   0.0000000   0.7572000  -0.4692000
+-  H   0.0000000  -0.7572000  -0.4692000

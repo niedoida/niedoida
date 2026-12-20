@@ -417,6 +417,73 @@ Møller-Plesset
 
       Cutoff for prescreening small contributions. Default *value* is *1e-8*.
 
+Coupled cluster
+^^^^^^^^^^^^^^^
+
+.. yml:section:: coupled_cluster:
+
+   This section requests a coupled-cluster calculation after the SCF:
+   closed-shell CCSD, optionally with the perturbative triples correction
+   (CCSD(T)). The reference must be a canonical closed-shell Hartree-Fock
+   determinant (*theory* *hf*, *scf* *method* *rhf*, *multiplicity* *1*,
+   without *aux_basis_set*), and only single-point runs are supported.
+
+   This is a first, in-core implementation: the two-electron integrals over
+   the correlated orbitals, the block with four virtual indices included,
+   are kept in memory. The memory grows as the fourth power of the number
+   of correlated virtual orbitals (about 0.6 GB for 100 of them), so it is
+   meant for small molecules. The work is spread over the threads of a
+   process (*-n*); MPI processes all repeat the same calculation.
+
+   The log's ``coupled cluster`` section gives the MP2 correlation energy
+   of the first-order amplitudes (``mp2_energy_correction``, with the same
+   frozen and deleted orbitals), the CCSD iterations, ``ccsd converged``,
+   ``ccsd_energy_correction`` and ``total_ccsd_energy``, the T1 diagnostic
+   and the largest amplitudes, and for CCSD(T)
+   ``triples_energy_correction`` and ``total_ccsd(t)_energy``. The AO
+   integrals are screened with *threshold* of the
+   :yml:section:`integration_params` section.
+
+   .. yml:item:: method:name
+
+      The coupled-cluster method. Possible *name* values are:
+
+      * *none* (default) - no coupled-cluster calculation
+      * *ccsd* - coupled cluster with single and double excitations
+      * *ccsd(t)* - CCSD with the perturbative triples correction of
+        Raghavachari et al.
+
+   .. yml:item:: no_frozen:value
+
+      Number of lowest occupied orbitals left out of the correlation
+      treatment (frozen core). Default *value* is *0*.
+
+   .. yml:item:: no_deleted:value
+
+      Number of highest virtual orbitals left out of the correlation
+      treatment. Default *value* is *0*.
+
+   .. yml:item:: max_no_iterations:value
+
+      Maximal number of CCSD iterations. Default *value* is *100*. If the
+      equations do not converge, no CCSD or CCSD(T) energy is reported.
+
+   .. yml:item:: energy_threshold:value
+
+      The CCSD equations count as converged when the correlation energy
+      changes by less than *value* between iterations and the amplitudes by
+      less than :yml:item:`amplitude_threshold`. Default *value* is *1e-8*.
+
+   .. yml:item:: amplitude_threshold:value
+
+      Convergence threshold for the norm of the change of the singles and
+      doubles amplitudes in one iteration. Default *value* is *1e-7*.
+
+   .. yml:item:: diis_size:value
+
+      Number of amplitude vectors kept for the DIIS extrapolation. Default
+      *value* is *8*; *0* or *1* switches DIIS off.
+
 Excited states
 ^^^^^^^^^^^^^^
 

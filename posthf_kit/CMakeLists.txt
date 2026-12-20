@@ -4,6 +4,7 @@
 
 set (HDRS
     include/posthf_kit/canonical_mp2.hpp
+    include/posthf_kit/coupled_cluster.hpp
     include/posthf_kit/localization.hpp
     include/posthf_kit/lt_cd_df_mp2.hpp
     include/posthf_kit/lt_cd_df_poisson_mp2.hpp
@@ -16,6 +17,11 @@ set (HDRS
     include/posthf_kit/posthf_kit.hpp)
 
 set (SRCS
+    src/cc_integrals.cpp
+    src/cc_integrals.hpp
+    src/cc_tensor.cpp
+    src/cc_tensor.hpp
+    src/coupled_cluster.cpp
     src/df_rhf_mp2.cpp
     src/localization.cpp
     # src/lt_ao_mp2_2eintegrals.cpp
@@ -42,3 +48,6 @@ add_library (posthf_kit ${SRCS} ${HDRS})
 
 target_include_directories (posthf_kit PUBLIC include)
 target_link_libraries (posthf_kit scf_kit core_kit misc_kit io_kit gto_kit)
+
+enable_testing ()
+add_subdirectory (test)

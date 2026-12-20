@@ -33,6 +33,7 @@ set (SRCS
     src/do_el_stat_prop.cpp
     src/do_td.cpp
     src/do_posthf.cpp
+    src/do_coupled_cluster.cpp
     src/misc.cpp
     src/niedoida.cpp
     src/orthonormalize_basis.cpp

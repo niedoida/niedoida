@@ -1,0 +1,24 @@
+title: ammonia ccsd 6-31G**, three highest virtual orbitals deleted
+
+run_type: single_point
+basis_set: 6-31g**
+
+units:
+  length: angstrom
+  energy: hartree
+
+scf:
+  energy_threshold: 1e-10
+  density_threshold: 1e-10
+
+coupled_cluster:
+  method: ccsd
+  no_deleted: 3
+  energy_threshold: 1e-10
+  amplitude_threshold: 1e-8
+
+atoms:
+-  N   0.0000000000   0.0000000000   0.1128000000
+-  H   0.0000000000   0.9377000000  -0.2633000000
+-  H   0.8120720211  -0.4688500000  -0.2633000000
+-  H  -0.8120720211  -0.4688500000  -0.2633000000

@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Sun Dec 20 14:01:46 2026
+ * File generation date: Sun Dec 20 20:17:18 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -202,6 +202,20 @@ namespace niedoida {
             unsigned no_points=10; // fill-strategy: optional-scalar, yaml-key: "no_points"
             double eps=1e-8; // fill-strategy: optional-scalar, yaml-key: "eps"
         };
+        struct CoupledClusterParams {
+            enum Method {
+                CC_NONE,
+                CCSD,
+                CCSD_T
+            };
+            Method method=CoupledClusterParams::CC_NONE; // fill-strategy: optional-scalar, yaml-key: "method"
+            unsigned no_frozen=0; // fill-strategy: optional-scalar, yaml-key: "no_frozen"
+            unsigned no_deleted=0; // fill-strategy: optional-scalar, yaml-key: "no_deleted"
+            unsigned max_no_iterations=100; // fill-strategy: optional-scalar, yaml-key: "max_no_iterations"
+            double energy_threshold=1e-8; // fill-strategy: optional-scalar, yaml-key: "energy_threshold"
+            double amplitude_threshold=1e-7; // fill-strategy: optional-scalar, yaml-key: "amplitude_threshold"
+            unsigned diis_size=8; // fill-strategy: optional-scalar, yaml-key: "diis_size"
+        };
         struct TDParams {
             enum Type {
                 TD_NONE,
@@ -335,6 +349,7 @@ namespace niedoida {
         Theory theory=THEORY_HF; // fill-strategy: optional-scalar, yaml-key: "theory"
         DispersionCorrection dispersion_correction=DISPERSION_CORRECTION_NONE; // fill-strategy: optional-scalar, yaml-key: "dispersion"
         MollerPlessetParams moller_plesset_params; // fill-strategy: delegated, yaml-key: "moller_plesset"
+        CoupledClusterParams coupled_cluster_params; // fill-strategy: delegated, yaml-key: "coupled_cluster"
         TDParams td_params; // fill-strategy: delegated, yaml-key: "td"
         Properties properties; // fill-strategy: delegated, yaml-key: "properties"
         ExtraOutput extra_output; // fill-strategy: delegated, yaml-key: "output"

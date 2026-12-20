@@ -101,6 +101,27 @@ Other fixes
   these tails, PBE and PW91 correlation, epsilon_c + H, is a cancellation of
   two terms of opposite sign, which still costs their first derivatives up
   to 7e-7 (1e-4 before). Elsewhere results change only by rounding.
+* **GGA functionals at low densities.** B88, PW91, mPW91, PBE and revPBE
+  exchange and PBE and PW91 correlation added 1e-16 to the denominators of
+  their reduced density gradients (rho_s^(4/3), kF rho or phi ks rho),
+  which changed them where the density is small: s by 6e-7 relative where
+  a spin density is 1e-8 and by 3e-4 where it is 1e-10. Where the spin
+  densities were between 1e-11 and 1e-8, PW91, PBE and revPBE exchange were
+  off by up to 1e-3 relative in the energy and 1.5e-2 in the derivatives
+  with respect to gamma, B88 and mPW91 exchange by up to 4e-5, and PBE and
+  PW91 correlation by up to 7e-5 and 3e-4; below 1e-11, by up to 0.5 %
+  (B88, mPW91) and 24 % (the others). The reduced gradients no longer
+  include it, and the term of each spin in the exchange functionals is
+  zero where its density is below machine epsilon. In these tails the
+  functionals now agree with libxc as closely as at higher densities: to
+  5e-15 relative in the energy and 2e-14 in the first derivatives (mPW91
+  to 1.5e-8 and 6e-6, as everywhere, its constants differing slightly from
+  those of libxc). The third derivatives of PBE and PW91 correlation and of
+  PW91 and mPW91 exchange were inf or NaN where the reduced gradient
+  exceeded about 1e8, and those of PW91 correlation also at some of the
+  lowest densities; they are now finite for reduced gradients up to 1e12.
+  No calculation uses them yet. The exchange-correlation energies of the
+  hydrogen-like densities of H and He change by less than 1e-13 hartree.
 
 Build and dependencies
 ~~~~~~~~~~~~~~~~~~~~~~

@@ -84,7 +84,16 @@ Function("XC'DAG'D", {x, v})
         k := Association'Get(XC'DAG'Defs, x);
         If(k = Undefined, 0, [
             r := Association'Get(XC'DAG'Derivs, {x, v});
-            If(r = Undefined, [
+            If(r = Undefined, If(k[1] = Atom("XC'IfDensity"), [
+                // XC'IfDensity(rho, y) (xc.ys) is y, or 0 where rho is
+                // below eps, and so is its derivative, rather than the
+                // derivative of y times 1 or 0: y and its derivatives are
+                // often infinite or NaN where rho is 0
+                da := XC'DAG'D(k[3], v);
+                r := If(da = 0, 0, XC'IfDensity(k[2], da));
+                r := XC'DAG'Add(r);
+                Association'Set(XC'DAG'Derivs, {x, v}, r);
+            ], [
                 as := {};
                 ForEach(a, Tail(k))
                     If(IsAtom(a) And Not IsNumber(a) And Not Contains(as, a),
@@ -100,7 +109,7 @@ Function("XC'DAG'D", {x, v})
 
                 r := XC'DAG'Add(r);
                 Association'Set(XC'DAG'Derivs, {x, v}, r);
-            ]);
+            ]));
             r;
         ]);
     ]);

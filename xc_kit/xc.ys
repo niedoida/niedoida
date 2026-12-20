@@ -4,7 +4,7 @@ XC'Tiny := 1e-16;
 
 XC'Ax := N(3./2.*(3./(4.*Pi))^(1./3.));
 
-XC'x(rho,gamma) := Sqrt(gamma)/(rho+XC'Tiny)^(4./3.) ;
+XC'x(rho,gamma) := Sqrt(gamma)/rho^(4./3.) ;
 
 XC'Gc(r,A,a1,b1,b2,b3,b4) := 
    -2*A*(1+a1*r)*XC'Log1p(1./(2*A*(b1*r^(1./2.)+b2*r+b3*r^(3./2.)+b4*r^2)));
@@ -13,7 +13,7 @@ XC'kF(rho) := (3. * Pi^2 * rho)^(1./3.);
 
 XC'eX(rho) := -3./4. * XC'kF(rho) / Pi;
 
-XC'S(rho,gamma) := 1./2. * Sqrt(gamma) / (XC'kF(rho) * rho + XC'Tiny);
+XC'S(rho,gamma) := 1./2. * Sqrt(gamma) / (XC'kF(rho) * rho);
 
 // ln(1 + x) and exp(x) - 1 are XC'Log1p(x) and XC'Expm1(x), functions left
 // unevaluated, with the derivatives below, and written in C++ as std::log1p
@@ -42,6 +42,28 @@ UnProtect(Deriv);
 2 # (Deriv(_var)XC'1pcz(_a, _b, _c)) <-- 2 * c * (b * (Deriv(var)a) - a * (Deriv(var)b)) / (a + b)^2;
 Protect(Deriv);
 
+// XC'IfDensity(rho, x) is x where the spin density rho is at least eps,
+// and 0 below: (rho >= eps ? x : 0.) in C++, differentiated by xc_dag.ys as
+// XC'IfDensity(rho, x').  It guards the term of each spin in the GGA
+// exchange functionals, whose reduced gradients divide by the spin
+// density.  They, and t in PBE and PW91 correlation, used to add 1e-16 to
+// their denominators (rho^(4/3) in x, kF rho in s, phi ks rho in t), which
+// changed the functionals where the density is small: s by 6e-7 relative
+// where a spin density is 1e-8, and by 3e-4 where it is 1e-10.
+// Correlation divides by the total density, which is at least 2 eps, and
+// needs no guard.
+//
+// Quotients whose denominator b grows or shrinks without bound far from the
+// nuclei are written as a * b^(-1).  yacas differentiates a/b by the
+// quotient rule, so the third derivatives divide by b^8, which overflows or
+// underflows once |b| is beyond 1e38 or below 1e-38; those of b^(-1)
+// divide by b^4 at most.  This concerns t^2 (in PW91 correlation, t^2/kF^2
+// had the denominator 4 kF^2 (phi ks rho)^2, 1e-43 where the density is
+// 1e-15) and the rational functions of s in PW91 and mPW91 exchange and of
+// t^2 in H of PBE and PW91 correlation, whose denominators grow like s^4
+// and (A t^2)^2: their third derivatives were inf or NaN beyond s or t of
+// about 1e8.
+
 // 1 + c zeta and 1 - zeta^4, for z = XC'Zeta(rho_a, rho_b)
 XC'1pz(z, c) := XC'1pcz(z[1], z[2], c);
 XC'1mz4(z) := XC'1pz(z, 1) * XC'1pz(z, -1) * (1 + z^2);
@@ -64,14 +86,14 @@ XC'phi(z) := 1./2.*XC'1pz(z, 1.-XC'Tiny)^(2./3.)+1./2.*XC'1pz(z, -(1.-XC'Tiny))^
 
 XC'ks(rho) := 2. * Sqrt(XC'kF(rho)/Pi);
 
-XC'T(rho,gamma,z) := 1./2. * Sqrt(gamma) / (XC'phi(z)*XC'ks(rho)*rho + XC'Tiny);
+XC'T(rho,gamma,z) := 1./2. * Sqrt(gamma) / (XC'phi(z)*XC'ks(rho)*rho);
 
 // T^2, without the square root: the PBE and PW91 correlation energies
 // depend on T only through T^2, which is linear in the total gamma.
 // Through Sqrt(gamma) their derivatives with respect to the spin gammas
 // were 0/0 where the total gamma vanishes while the spin gammas do not,
 // i.e. where grad rho_a = -grad rho_b.
-XC'T2(rho,gamma,z) := 1./4. * gamma / (XC'phi(z)*XC'ks(rho)*rho + XC'Tiny)^2;
+XC'T2(rho,gamma,z) := 1./4. * gamma * (XC'phi(z)*XC'ks(rho)*rho)^(-2);
 
 // eXchange, LDA
 
@@ -91,27 +113,27 @@ XC'XBecke88(rhoa, rhob, gammaaa, gammaab, gammabb) := [
     Local(g, xa, xb, beta);
     g(x, b) := XC'XBecke88'g(x, b);
     beta := 0.0042;
-    xa := Sqrt(gammaaa)/(rhoa + XC'Tiny)^(4./3.);
-    xb := Sqrt(gammabb)/(rhob + XC'Tiny)^(4./3.);
-    rhoa^(4./3.) * g(xa, beta) + rhob^(4./3.) * g(xb, beta);
+    xa := Sqrt(gammaaa)/rhoa^(4./3.);
+    xb := Sqrt(gammabb)/rhob^(4./3.);
+    XC'IfDensity(rhoa, rhoa^(4./3.) * g(xa, beta)) + XC'IfDensity(rhob, rhob^(4./3.) * g(xb, beta));
 ];
 
 XC'XPW91'FX(s) := 
-   (1+0.19645*s*ArcSinh(7.7956*s)+(0.2743-0.1508*Exp(-100*s^2))*s^2) / 
-   (1+0.19645*s*ArcSinh(7.7956*s)+0.004*s^4);
+   (1+0.19645*s*ArcSinh(7.7956*s)+(0.2743-0.1508*Exp(-100*s^2))*s^2) *
+   (1+0.19645*s*ArcSinh(7.7956*s)+0.004*s^4)^(-1);
 
 XC'XPW91(rhoa, rhob, gammaaa, gammaab, gammabb) :=
-   rhoa*XC'eX(2*rhoa)*XC'XPW91'FX(XC'S(2*rhoa,4*gammaaa)) + 
-   rhob*XC'eX(2*rhob)*XC'XPW91'FX(XC'S(2*rhob,4*gammabb));
+   XC'IfDensity(rhoa, rhoa*XC'eX(2*rhoa)*XC'XPW91'FX(XC'S(2*rhoa,4*gammaaa))) + 
+   XC'IfDensity(rhob, rhob*XC'eX(2*rhob)*XC'XPW91'FX(XC'S(2*rhob,4*gammabb)));
 
 XC'XmPW91'FX(x) :=
-   (0.00426*x^2-(0.00426-5.*(36.*Pi)^(-5./3.))*x^2*Exp(-1.6455*x^2)-0.000001*x^3.72) /
-   (1+6*0.00426*x*ArcSinh(x)+0.000001*x^3.72*2.*(4*Pi)^(1./3.)/(3.^(4./3.)));
+   (0.00426*x^2-(0.00426-5.*(36.*Pi)^(-5./3.))*x^2*Exp(-1.6455*x^2)-0.000001*x^3.72) *
+   (1+6*0.00426*x*ArcSinh(x)+0.000001*x^3.72*2.*(4*Pi)^(1./3.)/(3.^(4./3.)))^(-1);
 
 XC'XmPW91(rhoa, rhob, gammaaa, gammaab, gammabb) :=
    XC'XSlater(rhoa, rhob)-
-   rhoa^(4./3.)*XC'XmPW91'FX(XC'x(rhoa,gammaaa))-
-   rhob^(4./3.)*XC'XmPW91'FX(XC'x(rhob,gammabb));
+   XC'IfDensity(rhoa, rhoa^(4./3.)*XC'XmPW91'FX(XC'x(rhoa,gammaaa)))-
+   XC'IfDensity(rhob, rhob^(4./3.)*XC'XmPW91'FX(XC'x(rhob,gammabb)));
 
 XC'XPBE'mu := 0.2195149727645171;
 
@@ -120,8 +142,8 @@ XC'XPBE'FX(s, kp) := 1 + kp - kp / (1 + (XC'XPBE'mu*s^2)/kp);
 XC'XPBE(rhoa, rhob, gammaaa, gammaab, gammabb) := [
    Local(kp);
    kp := 0.804;
-   rhoa*XC'eX(2*rhoa)*XC'XPBE'FX(XC'S(2*rhoa,4*gammaaa),kp) + 
-   rhob*XC'eX(2*rhob)*XC'XPBE'FX(XC'S(2*rhob,4*gammabb),kp);
+   XC'IfDensity(rhoa, rhoa*XC'eX(2*rhoa)*XC'XPBE'FX(XC'S(2*rhoa,4*gammaaa),kp)) + 
+   XC'IfDensity(rhob, rhob*XC'eX(2*rhob)*XC'XPBE'FX(XC'S(2*rhob,4*gammabb),kp));
 ];
 
 XC'XmPBE'FX(s) := [
@@ -134,14 +156,14 @@ XC'XmPBE'FX(s) := [
 ];
 
 XC'XmPBE(rhoa, rhob, gammaaa, gammaab, gammabb) :=
-   rhoa*XC'eX(2*rhoa)*XC'XmPBE'FX(XC'S(2*rhoa,4*gammaaa)) + 
-   rhob*XC'eX(2*rhob)*XC'XmPBE'FX(XC'S(2*rhob,4*gammabb));
+   XC'IfDensity(rhoa, rhoa*XC'eX(2*rhoa)*XC'XmPBE'FX(XC'S(2*rhoa,4*gammaaa))) + 
+   XC'IfDensity(rhob, rhob*XC'eX(2*rhob)*XC'XmPBE'FX(XC'S(2*rhob,4*gammabb)));
 
 XC'XrevPBE(rhoa, rhob, gammaaa, gammaab, gammabb) := [
    Local(kp);
    kp := 1.245;
-   rhoa*XC'eX(2*rhoa)*XC'XPBE'FX(XC'S(2*rhoa,4*gammaaa),kp) + 
-   rhob*XC'eX(2*rhob)*XC'XPBE'FX(XC'S(2*rhob,4*gammabb),kp);
+   XC'IfDensity(rhoa, rhoa*XC'eX(2*rhoa)*XC'XPBE'FX(XC'S(2*rhoa,4*gammaaa),kp)) + 
+   XC'IfDensity(rhob, rhob*XC'eX(2*rhob)*XC'XPBE'FX(XC'S(2*rhob,4*gammabb),kp));
 ];
 
 XC'XRPBE'FX(s):= [
@@ -152,8 +174,8 @@ XC'XRPBE'FX(s):= [
 ];
 
 XC'XRPBE(rhoa, rhob, gammaaa, gammaab, gammabb) :=
-   rhoa*XC'eX(2*rhoa)*XC'XRPBE'FX(XC'S(2*rhoa,4*gammaaa)) + 
-   rhob*XC'eX(2*rhob)*XC'XRPBE'FX(XC'S(2*rhob,4*gammabb));
+   XC'IfDensity(rhoa, rhoa*XC'eX(2*rhoa)*XC'XRPBE'FX(XC'S(2*rhoa,4*gammaaa))) + 
+   XC'IfDensity(rhob, rhob*XC'eX(2*rhob)*XC'XRPBE'FX(XC'S(2*rhob,4*gammabb)));
 
 XC'XOPTX'x(rho,gamma) := [
    Sqrt(gamma) / (rho^(4.0/3.0));
@@ -367,7 +389,7 @@ XC'CPW91'H0(rho,gamma,z) := [
    A := XC'CPW91'A(rho,z);
 
    1./2.*phi3*XC'CPW91'beta^2*
-   XC'Log1p((2*XC'CPW91'alpha*T2*(1+A*T2))/(XC'CPW91'beta*(1+A*T2+(A*T2)^2))) / 
+   XC'Log1p((2*XC'CPW91'alpha*T2*(1+A*T2))*(XC'CPW91'beta*(1+A*T2+(A*T2)^2))^(-1)) / 
    XC'CPW91'alpha;
 ];
    
@@ -414,7 +436,7 @@ XC'CPBE'H(rho,gamma,z) := [
    phi3 := XC'phi(z)^3;
    T2 := XC'T2(rho,gamma,z);
    A := XC'CPBE'A(rho,z);
-   XC'CPBE'gamma * phi3 * XC'Log1p((XC'CPBE'beta*T2*(1+A*T2)) / (XC'CPBE'gamma*(1 + A*T2+(A*T2)^2)));
+   XC'CPBE'gamma * phi3 * XC'Log1p((XC'CPBE'beta*T2*(1+A*T2)) * (XC'CPBE'gamma*(1 + A*T2+(A*T2)^2))^(-1));
 ];
    
 XC'CPBE(rhoa, rhob, gammaaa, gammaab, gammabb) := [

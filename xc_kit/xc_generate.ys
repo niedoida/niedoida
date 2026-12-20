@@ -7,6 +7,8 @@ Use("xc_dag.ys");
 50 # CppForm(XC'1pcz(_a, _b, _c), _p) <-- CppForm(XC'1pcz'Explicit(a, b, c), p);
 50 # CppForm(XC'Log1p(_x), _p) <-- ConcatStrings("std::log1p(", CppForm(x, CppFormMaxPrec()), ")");
 50 # CppForm(XC'Expm1(_x), _p) <-- ConcatStrings("std::expm1(", CppForm(x, CppFormMaxPrec()), ")");
+50 # CppForm(XC'IfDensity(_r, _x), _p) <--
+    ConcatStrings("(", CppForm(r, CppFormMaxPrec()), " >= eps ? ", CppForm(x, CppFormMaxPrec()), " : 0.)");
 
 // The functionals and their derivatives are generated as one graph
 // (xc_dag.ys).  They used to be generated one derivative at a time, each

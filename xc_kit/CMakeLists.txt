@@ -38,10 +38,16 @@ elseif (NIEDOIDA_GENERATE_XC_FUNCTIONALS)
         set (YACAS_SCRIPTS_PATH "${CMAKE_CURRENT_SOURCE_DIR}:${YACAS_SCRIPTS_PATH}")
     endif ()
     
+    # the generator scripts the functionals load
+    set (XC_GENERATOR xc.ys xc_generate.ys xc_dag.ys deriv.ys cpp_form.ys
+        c++_lda_skeleton.ey c++_gga_skeleton.ey)
+    list (TRANSFORM XC_GENERATOR PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
+
     foreach (_fn ${fnames})
         add_custom_command (OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${_fn}.cpp
             COMMAND ${YACAS} --rootdir ${YACAS_SCRIPTS_PATH} -pc --patchload ${CMAKE_CURRENT_SOURCE_DIR}/src/${_fn}.ey > ${CMAKE_CURRENT_BINARY_DIR}/${_fn}.cpp
-            MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/src/${_fn}.ey)
+            MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/src/${_fn}.ey
+            DEPENDS ${XC_GENERATOR})
     endforeach ()
 else ()
     list (TRANSFORM fnames PREPEND src/ OUTPUT_VARIABLE SRCS)

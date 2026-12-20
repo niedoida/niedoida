@@ -102,9 +102,6 @@ namespace niedoida {
                                         const SphericalGrid& sg) const
         {
             if (r <= std::numeric_limits<double>::epsilon())
-                std::cout << "argh" << std::endl;
-
-            if (r <= std::numeric_limits<double>::epsilon())
                 return 0;
 
             const core::Atom& atom = *_system->atoms[a];

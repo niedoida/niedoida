@@ -30,6 +30,9 @@ namespace niedoida {
             double* NIEDOIDA_RESTRICT ds);
 
 
+        // sum_ij P_ij v_i v_j over the n contractions with global indices
+        // contractions[i], from the packed products of calc_overlap (or
+        // their derivatives, calc_overlap_derivs); P is symmetric.
         double density(
             const Eigen::MatrixXd& P,
             std::size_t no_significant_contractions,
@@ -102,6 +105,9 @@ namespace niedoida {
         };
 
 
+        // The products v_i v_j of the n values v at a point, packed row by
+        // row as the lower triangle (s[i (i + 1) / 2 + j] = v_i v_j, j <= i),
+        // the layout density() reads.
         inline
         void calc_overlap(
             const std::size_t n,
@@ -109,10 +115,16 @@ namespace niedoida {
             double* NIEDOIDA_RESTRICT s)
         {
             for (std::size_t i = 0; i < n; ++i) {
+                const double v_i = v[i];
+                for (std::size_t j = 0; j <= i; ++j)
+                    s[j] = v_i * v[j];
                 s += i + 1;
             }
         }
 
+        // The derivatives d(v_i v_j) = d_i v_j + v_i d_j of the products of
+        // calc_overlap, with d the derivatives of the values v along one
+        // direction; packed in the same way.
         inline
         void calc_overlap_derivs(
             const std::size_t n,
@@ -120,16 +132,12 @@ namespace niedoida {
             const double* NIEDOIDA_RESTRICT const d,
             double* NIEDOIDA_RESTRICT ds)
         {
-            double* t = ds;
-
             for (std::size_t i = 0; i < n; ++i) {
-                t += i + 1;
-            }
-
-            t = ds;
-
-            for (std::size_t i = 0; i < n; ++i) {
-                t += i + 1;
+                const double v_i = v[i];
+                const double d_i = d[i];
+                for (std::size_t j = 0; j <= i; ++j)
+                    ds[j] = d_i * v[j] + v_i * d[j];
+                ds += i + 1;
             }
         }
     }

@@ -63,12 +63,6 @@ namespace niedoida {
                                               const PartitionFunction& pf,
                                               const SphericalGrid& sg) const
         {
-            //    if (r <= std::numeric_limits<double>::epsilon())
-            //        return 1;
-
-            if (r <= std::numeric_limits<double>::epsilon())
-                std::cout << "argh" << std::endl;
-
             const double r2 = r * r;
 
             double prev_rho = 0;

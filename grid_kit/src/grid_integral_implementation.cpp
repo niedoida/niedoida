@@ -88,13 +88,18 @@ namespace niedoida {
                     la::slice(m_ao_derivs2_buf, p).data();
                 PointAOData& point_ao_data = d->point_ao_data[p];
 
-                point_ao_data.max_value = 0;
-                point_ao_data.max_value = std::abs(
-                    *std::max_element(values,
-                                      values + no_point_contractions[p],
-                                      misc::abs_less<double>()));
+                // a point without significant shells has no values to
+                // take the maximum of
+                const bool has_contractions = no_point_contractions[p] != 0;
 
-                if (derivs_order == 0) {
+                point_ao_data.max_value = 0;
+                if (has_contractions)
+                    point_ao_data.max_value = std::abs(
+                        *std::max_element(values,
+                                          values + no_point_contractions[p],
+                                          misc::abs_less<double>()));
+
+                if (derivs_order == 0 || !has_contractions) {
                     point_ao_data.max_deriv = 0;
                 } else {
                     point_ao_data.max_deriv = std::abs(
@@ -103,7 +108,7 @@ namespace niedoida {
                                           misc::abs_less<double>()));
                 }
 
-                if (derivs_order < 2) {
+                if (derivs_order < 2 || !has_contractions) {
                     point_ao_data.max_deriv2 = 0;
                 } else {
                     point_ao_data.max_deriv2 = std::abs(*std::max_element(
@@ -322,7 +327,8 @@ namespace niedoida {
 
             for (std::size_t i = 0; i < no_significant_contractions; ++i) {
                 const std::size_t c1 = contractions[i];
-                const double* NIEDOIDA_RESTRICT P_a = &P(c1, 0);
+                // column c1 of the column-major P: P_a[c2] = P(c2, c1)
+                const double* NIEDOIDA_RESTRICT P_a = &P(0, c1);
                 for (std::size_t j = 0; j < i; ++j) {
                     const double value = *overlap++;
                     const std::size_t c2 = contractions[j];
@@ -347,10 +353,11 @@ namespace niedoida {
 
             for (std::size_t i = 0; i < no_significant_contractions; ++i) {
                 const std::size_t c1 = contractions[i];
+                // columns c1 of the column-major P: P_a[c2] = P(c2, c1)
                 const double* NIEDOIDA_RESTRICT P_a =
-                    &P[core::SPIN_ALPHA](c1, 0);
+                    &P[core::SPIN_ALPHA](0, c1);
                 const double* NIEDOIDA_RESTRICT P_b =
-                    &P[core::SPIN_BETA](c1, 0);
+                    &P[core::SPIN_BETA](0, c1);
                 for (std::size_t j = 0; j < i; ++j) {
                     const double value = *overlap++;
                     const std::size_t c2 = contractions[j];

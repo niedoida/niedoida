@@ -17,6 +17,7 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/HF_dFock_core.cpp
     src/DFT_LDA_dFock_core.cpp
     src/core_test_utils.cpp
+    src/ssf_test.cpp
     src/test_systems.cpp
     src/test_Fock_Matrices.cpp
     src/HF_cphf_test.cpp

@@ -4,6 +4,8 @@
 
 #include "grid_kit/vxc0_adaptive_grid.hpp"
 
+#include <iostream>
+
 #include "core_kit/promolecule.hpp"
 
 #include <limits>

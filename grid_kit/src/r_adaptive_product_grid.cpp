@@ -4,6 +4,8 @@
 
 #include "grid_kit/r_adaptive_product_grid.hpp"
 
+#include <iostream>
+
 #include <numbers>
 #include <tuple>
 #include <functional>

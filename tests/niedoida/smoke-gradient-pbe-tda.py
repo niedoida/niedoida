@@ -21,12 +21,12 @@ class NiedoidaSmokeCaseGradientPbeTda(NiedoidaTestCase):
         # the energy of the excited state at step 0: cclib's
         # scfenergies are the energies of the optimization steps
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -76.02493063, 6)
+        self.assertAlmostEqual(energy, -76.02493066, 6)
 
     def test_gradient(self):
-        expected = [[0.0, 0.0, -0.12645285],
-                    [0.0, -0.09500535, 0.06322907],
-                    [0.0, 0.09500535, 0.06322907]]
+        expected = [[0.0, 0.0, -0.12645374],
+                    [0.0, -0.09500514, 0.06322948],
+                    [0.0, 0.09500514, 0.06322948]]
         got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):

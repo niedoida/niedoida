@@ -4,8 +4,9 @@
 
 #include "grid_kit/gl_spherical_grid.hpp"
 
-#include <numbers>
+#include <cmath>
 #include <functional>
+#include <numbers>
 
 namespace {
     inline double diff_norm(const double* p, const double* q)
@@ -95,14 +96,22 @@ namespace niedoida {
                 _prev_threshold = threshold;
             }
 
-            const double r2 = r * r;
-
             std::size_t point = 0;
 
             for (std::size_t j = 0; j < theta_g.size(); ++j) {
                 const double theta = theta_g[j].first;
+                const double sin_theta = std::sin(theta);
+                const double cos_theta = std::cos(theta);
 
-                // find all significant shells for this circle
+                // find all significant shells for this circle: the points
+                // of the circle lie in the plane z = z_A + r cos(theta), at
+                // the distance r sin(theta) from the z axis through the
+                // atom, so the circle comes closer to the centre of a
+                // shell than the shell's range if
+                //   (rho_q - r sin(theta))^2 + (z_q - r cos(theta))^2
+                // is below the square of the range, where rho_q and z_q are
+                // the cylindrical coordinates of the centre relative to the
+                // atom
                 std::vector<std::size_t> significant_circle_shells;
                 significant_circle_shells.reserve(
                     _significant_sphere_shells.size());
@@ -110,14 +119,20 @@ namespace niedoida {
                      ++qi) {
                     const std::size_t q = _significant_sphere_shells[qi];
                     const double srq = _shell_ranges[q];
-                    if (diff_norm(atom_coords, &(_shell_coords[q](0))) <
-                        std::sqrt(r2 + srq * srq))
+                    const double dx = _shell_coords[q](0) - atom_coords[0];
+                    const double dy = _shell_coords[q](1) - atom_coords[1];
+                    const double dz = _shell_coords[q](2) - atom_coords[2];
+                    const double drho =
+                        std::sqrt(dx * dx + dy * dy) - r * sin_theta;
+                    const double dzc = dz - r * cos_theta;
+                    // with a little slack for the rounding: the test of
+                    // the points below decides
+                    if (drho * drho + dzc * dzc < srq * srq * (1 + 1e-10))
                         significant_circle_shells.push_back(q);
                 }
 
                 for (std::size_t k = 0; k < phi_g.size(); ++k) {
                     const double phi = phi_g[k].first;
-                    const double sin_theta = std::sin(theta);
 
                     Eigen::Vector3d coords{{
                         atom_coords[0] + r * sin_theta * std::cos(phi),

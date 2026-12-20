@@ -9,8 +9,8 @@
 #include "misc_kit/threadpool.hpp"
 #include "symmetry_kit/symmetry_utils.hpp"
 
-#include <boost/multi_array.hpp>
-
+#include <algorithm>
+#include <cassert>
 #include <set>
 
 namespace {
@@ -43,6 +43,7 @@ namespace {
 
         std::shared_ptr<core::Grid::Block> diet_block(
             new core::Grid::Block(diet_block_size));
+        diet_block->atom = block->atom;
         std::size_t k = 0;
         for (std::size_t j = 0; j < block->size; ++j) {
             if (block->weights[j] > threshold &&
@@ -77,11 +78,11 @@ namespace {
                 max_no_points = n;
         }
 
-        boost::multi_array<bool, 2> taken(
-            boost::extents[no_blocks][max_no_points]);
+        // taken[b * max_no_points + p]: point p of block b is in a batch
+        std::vector<char> taken(no_blocks * max_no_points, 0);
 
         for (std::size_t b = 0; b < no_blocks; ++b) {
-            bool* taken_b = &(taken[b][0]);
+            char* taken_b = &taken[b * max_no_points];
             const std::size_t no_points_b = no_points[b];
             for (std::size_t p = 0; p < no_points_b; ++p) {
 
@@ -92,6 +93,7 @@ namespace {
 
                 std::shared_ptr<core::Grid::Block> block(
                     new core::Grid::Block(chunk_size));
+                block->atom = ag[b]->atom;
 
                 block->coords.col(0) = ag[b]->coords.col(p);
                 block->weights[0] = ag[b]->weights[p];
@@ -103,6 +105,7 @@ namespace {
 
                     double min_d = std::numeric_limits<double>::max();
 
+                    bool found = false;
                     std::size_t min_b = 0;
                     std::size_t min_p = 0;
 
@@ -110,7 +113,7 @@ namespace {
 
                     for (std::size_t bb = b; bb < no_blocks; ++bb) {
                         const std::size_t no_points_bb = no_points[bb];
-                        bool* taken_bb = &(taken[bb][0]);
+                        const char* taken_bb = &taken[bb * max_no_points];
                         for (std::size_t pp = 0; pp < no_points_bb; ++pp) {
                             if (taken_bb[pp])
                                 continue;
@@ -127,17 +130,19 @@ namespace {
                                 min_d = d;
                                 min_b = bb;
                                 min_p = pp;
+                                found = true;
                             }
                         }
                     }
 
                 done:
 
-                    if (min_b == 0 && min_p == 0) {
+                    if (!found) {
+                        // every point is in a batch: drop the unused end
                         trim(block, std::numeric_limits<double>::epsilon());
                         break;
                     } else {
-                        taken[min_b][min_p] = true;
+                        taken[min_b * max_no_points + min_p] = true;
 
                         block->coords.col(i) = ag[min_b]->coords.col(min_p);
                         block->weights[i] = ag[min_b]->weights[min_p];
@@ -213,6 +218,10 @@ namespace niedoida {
                 std::vector<std::shared_ptr<Block>> atomic_grid =
                     make_atomic_grid(a, *_pf);
 
+                // trim and rebatch carry the atom over to their blocks
+                for (const std::shared_ptr<Block>& block : atomic_grid)
+                    block->atom = a;
+
                 {
                     io::Log::Section section("partitioning");
 
@@ -261,9 +270,16 @@ namespace niedoida {
                 {
                     io::Log::Section section("rebatching");
 
+                    // radial shells per subgrid; every atom with points
+                    // left gets at least one subgrid, also when fewer
+                    // than subgrid_size of its shells survived the
+                    // trimming
                     const std::size_t subgrid_size = 10;
                     const std::size_t no_subgrids =
-                        atomic_grid.size() / subgrid_size;
+                        atomic_grid.empty()
+                            ? 0
+                            : std::max<std::size_t>(
+                                  1, atomic_grid.size() / subgrid_size);
 
                     std::vector<std::vector<std::shared_ptr<Block>>>
                         atomic_subgrids(no_subgrids);
@@ -312,7 +328,7 @@ namespace niedoida {
 
                 for (std::size_t b = 0; b < m; ++b) {
                     std::shared_ptr<Block> block = rebatched_atomic_grid[b];
-                    block->atom = a;
+                    assert(block->atom == a);
                     _blocks->push_back(block);
 
                     no_blocks += 1;
@@ -327,12 +343,14 @@ namespace niedoida {
                     io::Logger::VERBOSE, "no_points", no_points);
                 io::Log::instance().write(
                     io::Logger::VERBOSE, "no_blocks", no_blocks);
-                io::Log::instance().write(io::Logger::VERBOSE,
-                                          "average_shells_per_point",
-                                          no_point_shells / no_points);
-                io::Log::instance().write(io::Logger::VERBOSE,
-                                          "average_shells_per_block",
-                                          no_block_shells / no_blocks);
+                if (no_points != 0) {
+                    io::Log::instance().write(io::Logger::VERBOSE,
+                                              "average_shells_per_point",
+                                              no_point_shells / no_points);
+                    io::Log::instance().write(io::Logger::VERBOSE,
+                                              "average_shells_per_block",
+                                              no_block_shells / no_blocks);
+                }
             }
 
             double nss = 0;
@@ -350,11 +368,13 @@ namespace niedoida {
             io::Log::instance().write(io::Logger::TERSE, "no_points", np);
             io::Log::instance().write(
                 io::Logger::TERSE, "no_blocks", _blocks->size());
-            io::Log::instance().write(
-                io::Logger::TERSE, "average_shells_per_point", nss / np);
-            io::Log::instance().write(io::Logger::TERSE,
-                                      "average_shells_per_block",
-                                      nssb / _blocks->size());
+            if (np != 0) {
+                io::Log::instance().write(
+                    io::Logger::TERSE, "average_shells_per_point", nss / np);
+                io::Log::instance().write(io::Logger::TERSE,
+                                          "average_shells_per_block",
+                                          nssb / _blocks->size());
+            }
         }
     }
 }

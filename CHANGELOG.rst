@@ -57,6 +57,16 @@ noted.
   one) and the forces on the atoms sum to zero. Geometry optimizations end at
   the minimum of the grid energy and, with coarse grids, take fewer steps.
   ``grid: weights_gradient: false`` gives the previous fixed-grid gradient.
+* **Grids other than the default.** The ``angular_s_adaptive``,
+  ``angular_vxc0_adaptive`` and ``full_rho0_adaptive`` grids chose the
+  angular grid of every radial shell from uninitialized memory: the products
+  of basis functions whose integrals they compare were never computed. They
+  now adapt to the overlap matrix, the exchange-correlation energy and the
+  promolecular density, as documented. With ``angular: gauss_legendre`` the
+  points lost basis functions that reach them, and with
+  ``max_no_radial_points`` of 12 or less every hydrogen atom got no grid
+  points at all. Energies with the default grid do not change; those of the
+  regression suite agree to all printed digits.
 
 New features
 ~~~~~~~~~~~~
@@ -132,6 +142,11 @@ Other fixes
   zero everywhere. No calculation uses them yet.
 * With more than one MPI process, the exchange-correlation part of the DFT
   gradient was summed only over the grid blocks integrated by each process.
+* Grid construction no longer reads past the end of an empty range for a
+  point without basis functions, no longer prints "argh" to standard
+  output, and logs the largest angular grid used instead of NaN averages
+  for an atom without points. The atomic SCFs of the promolecule use the
+  pruned grid.
 * **Third derivatives of PBE and PW91 correlation in density tails.** Those
   with respect to the densities overflowed to inf or NaN where the spin
   densities were below about 1e-11, and were wrong by orders of magnitude

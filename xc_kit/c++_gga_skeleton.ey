@@ -845,6 +845,36 @@ namespace niedoida {
                 result.d3e_dragbbgbb = <? WriteString(CppForm(d3edragbbgbb)); ?>;
             }
 
+            if (rhoa >= eps && std::abs(gammaab) >= eps_gamma && gammabb >= eps_gamma) {
+<?
+                ForEach(d, Reverse(alebcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(adedracsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(adedgabcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(adedgbbcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(ad2edragabcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(ad2edragbbcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(ad2edgbbgabcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(ad3edragabgbbcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+?>
+                result.d3e_dragabgbb = <? WriteString(CppForm(d3edragabgbb)); ?>;
+            }
+
             if (rhob >= eps && gammaaa >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 

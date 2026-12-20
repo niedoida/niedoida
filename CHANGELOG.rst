@@ -31,6 +31,26 @@ agree with those of the libxc back end.
   and TDA excitation energies agree with those of the libxc back end to all
   printed digits.
 
+Other fixes
+~~~~~~~~~~~
+
+* **PBE and PW91 correlation where the density gradient is small.** Where
+  grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
+  total density gradient vanishes while the spin gradients do not. There the
+  built-in PBE and PW91 correlation returned NaN for the derivatives with
+  respect to gamma_aa, gamma_ab and gamma_bb, and NaN for the energy as well
+  where rounding made the total gamma slightly negative. They now give finite
+  values, the limits of the derivatives. Wherever the reduced density
+  gradient is small, their second derivatives with respect to the gammas,
+  which the TD kernels use, had also lost digits: up to 1e-6 relative for PBE
+  (3e-5 in density tails) and 1e-7 for PW91. They now agree with a 60-digit
+  evaluation to about 1e-14. TDA excitation energies of water with
+  PBE/aug-cc-pVDZ do not change in the 8 printed decimals. Energies and
+  first derivatives change only by rounding. The third derivatives with
+  respect to the gammas were wrong there too, and two of them, with respect
+  to (rho_a, gamma_ab, gamma_bb) and (gamma_ab, gamma_bb, gamma_bb), were
+  zero everywhere. No calculation uses them yet.
+
 niedoida 26.12.0
 ----------------
 

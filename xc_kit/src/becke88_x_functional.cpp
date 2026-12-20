@@ -2343,6 +2343,47 @@ namespace niedoida {
                 result.d3e_dragbbgbb = 0;
             }
 
+            if (rhoa >= eps && std::abs(gammaab) >= eps_gamma && gammabb >= eps_gamma) {
+        const double C84 = 4. * Pi;
+        const double C85 = rhoa + 1e-16;
+        const double C86 = rhob + 1e-16;
+        const double C87 = 1. / 3.;
+        const double C88 = 4. / 3.;
+        const double C89 = std::sqrt(gammaaa);
+        const double C90 = std::sqrt(gammabb);
+        const double C91 = 3. / C84;
+        const double C92 = std::pow(C85, C88);
+        const double C93 = std::pow(C86, C88);
+        const double C94 = C89 / C92;
+        const double C95 = C90 / C93;
+        const double C96 = std::pow(C91, C87);
+        const double C97 = 3. * C96;
+        const double C98 = C97 / 2.;
+        const double C100 = 0.0252 * C89;
+        const double C101 = 8. / 3.;
+        const double C102 = std::asinh(C94);
+        const double C103 = std::pow(C85, C87);
+        const double C104 = std::pow(C94, 2);
+        const double C105 = C102 * C100;
+        const double C106 = C103 * gammaaa;
+        const double C107 = std::pow(C85, C101);
+        const double C108 = C105 / C92;
+        const double C109 = C108 + 1.;
+        const double C169 = rhob + 1e-16;
+        const double C170 = 4. / 3.;
+        const double C171 = std::sqrt(gammabb);
+        const double C172 = 0.0252 * C171;
+        const double C173 = std::pow(C169, C170);
+        const double C174 = C171 / C173;
+        const double C175 = std::asinh(C174);
+        const double C176 = std::pow(C174, 2);
+        const double C177 = C175 * C172;
+        const double C178 = C177 / C173;
+        const double C179 = C178 + 1.;
+
+                result.d3e_dragabgbb = 0;
+            }
+
             if (rhob >= eps && gammaaa >= eps_gamma) {
         const double C68 = 4. * Pi;
         const double C69 = rhoa + 1e-16;

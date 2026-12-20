@@ -35,28 +35,28 @@ namespace niedoida {
 
             // Value of the functional itself
 
-<? XC'DAG'Write(XC'GGA'Outputs0, "            "); ?>
+<? XC'DAG'Write(XC'Outputs0, "            "); ?>
 
             if (n < 1)
                 return result;
 
             // First derivatives
 
-<? XC'DAG'Write(XC'GGA'Outputs1, "            "); ?>
+<? XC'DAG'Write(XC'Outputs1, "            "); ?>
 
             if (n < 2)
                 return result;
 
             // Second derivatives
 
-<? XC'DAG'Write(XC'GGA'Outputs2, "            "); ?>
+<? XC'DAG'Write(XC'Outputs2, "            "); ?>
 
             if (n < 3)
                 return result;
 
             // Third derivatives
 
-<? XC'DAG'Write(XC'GGA'Outputs3, "            "); ?>
+<? XC'DAG'Write(XC'Outputs3, "            "); ?>
 
             return result;
         }

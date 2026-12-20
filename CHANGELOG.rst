@@ -74,12 +74,12 @@ Other fixes
 Build and dependencies
 ~~~~~~~~~~~~~~~~~~~~~~
 
-* The built-in GGA functionals are generated as a graph of their
-  subexpressions, shared by the energy and all its derivatives, so that
-  generating PBE and PW91 correlation (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``)
-  takes 2 seconds instead of over an hour, and their code is 30 times
-  smaller. The generated functionals are rebuilt when the generator scripts
-  change.
+* The built-in functionals are generated as a graph of their
+  subexpressions, shared by the energy and all its derivatives. Generating
+  each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes at most 2
+  seconds instead of up to 1 h 40 min (PW91 correlation), and the code of
+  the correlation functionals is 10 to 30 times smaller. The generated
+  functionals are rebuilt when the generator scripts change.
 
 niedoida 26.12.0
 ----------------

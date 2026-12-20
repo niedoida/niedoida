@@ -17,9 +17,9 @@
 // common subexpressions in each of them, grew so fast that generating PBE
 // and PW91 correlation took over an hour.
 //
-// XC'DAG'Prepare and XC'DAG'Write write the graph as C++: a node used
-// more than once becomes a variable, the others are written inline, in the
-// expressions of the nodes that use them.
+// XC'DAG'Prepare, XC'DAG'Write and XC'DAG'WriteBlock write the graph as
+// C++: a node used more than once becomes a variable, the others are
+// written inline, in the expressions of the nodes that use them.
 
 XC'DAG'Init() := [
     XC'DAG'Keys := Association'Create();    // XC'DAG'Key(definition) -> tag
@@ -116,6 +116,7 @@ Function("XC'DAG'Prepare", {outputs})
     XC'DAG'Seen := Association'Create();
     XC'DAG'Names := Association'Create();
     XC'DAG'Written := Association'Create();
+    XC'DAG'Block := Undefined;
     XC'DAG'NVars := 0;
 
     ForEach(x, outputs)
@@ -172,6 +173,7 @@ Function("XC'DAG'WriteVariables", {x, indent})
     k := Association'Get(XC'DAG'Defs, x);
     If(k != Undefined And Not Association'Contains(XC'DAG'Written, x), [
         Association'Set(XC'DAG'Written, x, True);
+        If(XC'DAG'Block != Undefined, DestructiveAppend(XC'DAG'Block, x));
         ForEach(a, Tail(k))
             XC'DAG'WriteVariables(a, indent);
         If(Association'Get(XC'DAG'Uses, x) > 1, [
@@ -197,5 +199,27 @@ Function("XC'DAG'Write", {outputs, indent})
            WriteString(indent : "if (" : o[3] : ")" : Nl() : indent : "    "),
            WriteString(indent));
         WriteString(o[1] : " = " : CppForm(XC'DAG'Expr(o[2])) : ";" : Nl());
+    ]);
+];
+
+// Write output o, {lhs, x, guard}, as a block: "if (guard) {", the
+// variables x needs that are not written yet, "lhs = x;" and "}".  The
+// variables of the block are local to it, and are written again where they
+// are needed after it.
+Function("XC'DAG'WriteBlock", {o, indent})
+[
+    Local(x);
+
+    If(o[2] != 0, [
+        WriteString(indent : "if (" : o[3] : ") {" : Nl());
+        XC'DAG'Block := {};
+        XC'DAG'WriteVariables(o[2], indent : "    ");
+        WriteString(indent : "    " : o[1] : " = " : CppForm(XC'DAG'Expr(o[2])) : ";" : Nl());
+        ForEach(x, XC'DAG'Block) [
+            Association'Drop(XC'DAG'Written, x);
+            If(Association'Contains(XC'DAG'Names, x), Association'Drop(XC'DAG'Names, x));
+        ];
+        XC'DAG'Block := Undefined;
+        WriteString(indent : "}" : Nl());
     ]);
 ];

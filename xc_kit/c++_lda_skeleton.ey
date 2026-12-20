@@ -6,7 +6,7 @@
 namespace niedoida {
     namespace xc {
         XCFunctionalData <? WriteString(fname); ?>(
-            double rhoa, double rhob, 
+            double rhoa, double rhob,
             unsigned n)
         {
             const double eps = std::numeric_limits<double>::epsilon();
@@ -17,190 +17,41 @@ namespace niedoida {
             if (rhoa + rhob < 2 * eps)
                 return result;
 
-            // Value of the functional itself
+            // The derivatives share their subexpressions, so the variables
+            // of each order serve the higher orders too.  They are computed
+            // whatever the guards on the derivatives: those keep only the
+            // derivatives with respect to a density below eps zero, and the
+            // variables only they need may come out infinite or NaN, unused.
 
-            if (rhoa >= eps && rhob >= eps) {
+            // Value of the functional itself, and its limits where one of
+            // the densities is below eps
+
 <?
-                ForEach(d, Reverse(aecsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl());
-                ];
+    XC'DAG'Write(XC'Outputs0, "            ");
+    ForEach(o, XC'LDA'Limits)
+        XC'DAG'WriteBlock(o, "            ");
 ?>
-                result.e = <? WriteString(CppForm(e)); ?>;
-            } else if (rhoa < eps) {
-<?
-                ForEach(d, Reverse(aleacsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-?>
-                result.e = <? WriteString(CppForm(lea)); ?>;
-            } else if (rhob < eps) {
-<?
-                ForEach(d, Reverse(alebcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-?>
-                result.e = <? WriteString(CppForm(leb)); ?>;
-            }
 
             if (n < 1)
                 return result;
 
-            // First derivatives with respect to density
+            // First derivatives
 
-            if (rhoa >= eps) {
-<?
-                ForEach(d, Reverse(alebcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(adedracsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-?>
-                result.de_dra = <? WriteString(CppForm(dedra)); ?>;
-            }
-
-            if (rhob >= eps) {
-<?
-                ForEach(d, Reverse(aleacsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(adedrbcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-?>
-                result.de_drb = <? WriteString(CppForm(dedrb)); ?>;
-            }
+<? XC'DAG'Write(XC'Outputs1, "            "); ?>
 
             if (n < 2)
                 return result;
 
-            // Second derivatives with respect to density
+            // Second derivatives
 
-            if (rhoa >= eps) {
-<?
-                ForEach(d, Reverse(alebcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(adedracsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad2edraracsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-?>
-                result.d2e_drara = <? WriteString(CppForm(d2edrara)); ?>;
-            }
-
-            if (rhoa >= eps && rhob >= eps) {
-<? 
-                ForEach(d, Reverse(alebcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(aleacsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(adedracsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(adedrbcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad2edrarbcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-?>
-                result.d2e_drarb = <? WriteString(CppForm(d2edrarb)); ?>;
-            }
-
-            if (rhob >= eps) {
-<?
-                ForEach(d, Reverse(aleacsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(adedrbcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad2edrbrbcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-?>
-                result.d2e_drbrb = <? WriteString(CppForm(d2edrbrb)); ?>;
-            }
+<? XC'DAG'Write(XC'Outputs2, "            "); ?>
 
             if (n < 3)
                 return result;
 
-            // Third derivatives with respect to density
+            // Third derivatives
 
-            if (rhoa >= eps) {
-<?
-                ForEach(d, Reverse(alebcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(adedracsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad2edraracsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad3edrararacsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-?>
-                result.d3e_drarara = <? WriteString(CppForm(d3edrarara)); ?>;
-            }
-
-            if (rhoa >= eps && rhob >= eps) {
-<? 
-                ForEach(d, Reverse(alebcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(aleacsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(adedracsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(adedrbcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad2edraracsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad2edrarbcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad2edrbrbcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad3edrararbcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad3edrarbrbcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-?>
-                result.d3e_drararb = <? WriteString(CppForm(d3edrararb)); ?>;
-                result.d3e_drarbrb = <? WriteString(CppForm(d3edrarbrb)); ?>;
-            }
-
-            if (rhob >= eps) {
-<?
-                ForEach(d, Reverse(aleacsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(adedrbcsl)) [ 
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad2edrbrbcsl)) [
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-                ForEach(d, Reverse(ad3edrbrbrbcsl)) [
-                    WriteString("                const double " : CppForm(d) : ";" : Nl()); 
-                ];
-?>
-                result.d3e_drbrbrb = <? WriteString(CppForm(d3edrbrbrb)); ?>;
-            }
+<? XC'DAG'Write(XC'Outputs3, "            "); ?>
 
             return result;
         }

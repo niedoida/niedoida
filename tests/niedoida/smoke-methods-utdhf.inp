@@ -1,0 +1,18 @@
+title: triplet methylene, unrestricted TDHF
+
+basis_set: def2-svp
+theory: hf
+multiplicity: 3
+scf:
+  method: uhf
+td:
+  type: rpa
+  no_states: 5
+  diagonalization_threshold: 1e-6
+units:
+  length: angstrom
+  energy: hartree
+atoms:
+ - c  0.000000     0.000000    -0.020583
+ - h -0.828840     0.707900     0.010292
+ - h  0.828840     0.707900     0.010292

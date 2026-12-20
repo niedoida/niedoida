@@ -7,6 +7,8 @@
 
 #include "core_kit/system.hpp"
 
+#include <array>
+
 namespace niedoida {
     namespace core {
         Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> mo_degeneracy(const core::System& system,
@@ -24,6 +26,25 @@ namespace niedoida {
                                    const Eigen::VectorXd& occ,
                                    const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& degeneracy,
                                    const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& mo_symmetry);
+
+        /*
+         * The symmetry of a configuration built from separate alpha and
+         * beta orbitals (an unrestricted reference): occ[s] are the
+         * occupations (0 or 1) of the MOs of spin s, which have the
+         * degeneracies degeneracy[s] and the irreps mo_symmetry[s].
+         * The singly occupied MOs of partly filled levels are multiplied
+         * together; a filled degenerate level of one spin counts as totally
+         * symmetric when paired with a filled level of the same irrep (of
+         * either spin). Returns -1 when an MO's irrep is not known, a
+         * filled degenerate level has no such partner, or the product is not
+         * one irrep.
+         */
+        std::size_t state_symmetry(
+            const Eigen::MatrixXd& rct,
+            const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
+            const std::array<Eigen::VectorXd, 2>& occ,
+            const std::array<Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>, 2>& degeneracy,
+            const std::array<Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>, 2>& mo_symmetry);
     }
 }
 

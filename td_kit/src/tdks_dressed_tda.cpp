@@ -232,13 +232,5 @@ namespace niedoida {
                 }
             }
         }
-
-        Eigen::MatrixXd TDKS_DressedTDA::gradient(const std::vector<unsigned>&,
-                                            unsigned)
-        {
-            Eigen::MatrixXd grad;
-
-            return grad;
-        }
     }
 }

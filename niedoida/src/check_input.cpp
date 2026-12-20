@@ -62,6 +62,74 @@ namespace {
         return id.multiplicity == 1 ? 0 : &wrong;
     }
 
+    const ErrorInfo* check_td(const niedoida::InputData& id,
+                              const niedoida::Config&)
+    {
+        static const ErrorInfo rpa_dress = {
+            true,
+            "dressing (max_no_dressing_iterations) needs td type tda"};
+        static const ErrorInfo rohf = {
+            true,
+            "excited states need an rhf or uhf reference, not rohf"};
+        static const ErrorInfo uhf_dress = {
+            true,
+            "dressing (max_no_dressing_iterations) needs an rhf reference"};
+        // excited-state gradients (td_kit/excited_state_gradient) exist
+        // for closed-shell states with all orbitals active: CIS and TDHF,
+        // and TDA and TDDFT for singlets (the XC terms of triplets need
+        // the spin-polarized XC energy gradient)
+        static const ErrorInfo td_optimization_dft_triplet = {
+            true,
+            "excited-state geometry optimization with dft is available "
+            "only for singlets (td multiplicity 1 or 3)"};
+        static const ErrorInfo td_optimization_uhf = {
+            true,
+            "excited-state geometry optimization needs an rhf reference"};
+        static const ErrorInfo td_optimization_window = {
+            true,
+            "excited-state geometry optimization needs no_frozen and "
+            "no_deleted 0"};
+        static const ErrorInfo td_optimization_dress = {
+            true,
+            "excited-state geometry optimization is not available with "
+            "dressing"};
+
+        const niedoida::InputData::TDParams& td = id.td_params;
+
+        if (td.type == niedoida::InputData::TDParams::TD_NONE)
+            return 0;
+
+        if (td.type == niedoida::InputData::TDParams::RPA &&
+            td.dress_no_iterations > 0)
+            return &rpa_dress;
+
+        // rhf with an open shell is rejected by check_rhf
+        if (id.scf_params.method ==
+            niedoida::InputData::SCFParams::METHOD_ROHF)
+            return &rohf;
+
+        if (id.scf_params.method ==
+                niedoida::InputData::SCFParams::METHOD_UHF &&
+            td.dress_no_iterations > 0)
+            return &uhf_dress;
+
+        if (id.run_type ==
+            niedoida::InputData::RUN_TYPE_GEOMETRY_OPTIMIZATION) {
+            if (id.scf_params.method ==
+                niedoida::InputData::SCFParams::METHOD_UHF)
+                return &td_optimization_uhf;
+            if (id.theory != niedoida::InputData::THEORY_HF &&
+                !(td.multiplicity & 1))
+                return &td_optimization_dft_triplet;
+            if (td.no_frozen != 0 || td.no_deleted != 0)
+                return &td_optimization_window;
+            if (td.dress_no_iterations > 0)
+                return &td_optimization_dress;
+        }
+
+        return 0;
+    }
+
     const ErrorInfo* check_basis_set(const niedoida::InputData& id,
                                      const niedoida::Config& cfg)
     {
@@ -122,6 +190,7 @@ namespace {
         &check_excessive_charge,
         &check_multiplicity,
         &check_rhf,
+        &check_td,
         &check_basis_set,
         &check_thresholds,
         //&check_initial_guess,

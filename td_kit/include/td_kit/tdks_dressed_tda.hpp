@@ -39,8 +39,6 @@ namespace niedoida {
                 Eigen::MatrixXd v_0,
                 double hf_exchange_contribution = 0.0);
 
-            Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned) override;
-
         private:
             class MultiSigma: public Base::MultiSigma {
             public:

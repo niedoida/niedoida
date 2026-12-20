@@ -1,0 +1,28 @@
+# excited-state geometry optimization: the S1 (n -> pi*) state of
+# formaldehyde, CIS/6-31G, from a slightly pyramidal start (Cs)
+title: formaldehyde CIS S1 optimization
+
+run_type: geometry_optimization
+basis_set: 6-31g
+theory: hf
+
+scf:
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+td:
+  type: tda
+  multiplicity: 1
+  no_states: 3
+  state_of_interest: 0
+  diagonalization_threshold: 1e-7
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C  0.0000  0.0000  0.0000
+ - O  0.0000  0.0000  1.2100
+ - H  0.1000  0.9400 -0.5900
+ - H  0.1000 -0.9400 -0.5900

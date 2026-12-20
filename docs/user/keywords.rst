@@ -430,7 +430,23 @@ Excited states
 
       * *none* (default)
       * *tda* - Tamm-Dancoff approximation (in HF calculations results in CIS method)
-      * *rpa* - random phase approximation 
+      * *rpa* - random phase approximation, i.e. full linear response
+        (Casida's equations): TDDFT, or time-dependent Hartree-Fock (TDHF)
+        in HF calculations. Dressing
+        (:yml:item:`max_no_dressing_iterations`) needs *tda*. If the
+        reference is unstable (A + B or A - B not positive definite) the RPA
+        has no real excitation energies and the calculation stops with an
+        error.
+
+      Excited states need an *rhf* reference with multiplicity *1* or a
+      *uhf* reference (UHF or UKS) of any multiplicity; *rohf* is not
+      supported. With a *uhf* reference the states are not spin-adapted:
+      one set of states of mixed spin is computed (a closed-shell *uhf*
+      reference gives its singlets and the :math:`M_S = 0` components of
+      its triplets together), :yml:item:`multiplicity` is ignored, the
+      output reports :math:`\langle S^2 \rangle` of every state and
+      lists the alpha and beta amplitudes separately, and dressing is not
+      available.
 
       .. .. todo:: jest default *none* a nie ma mozliwosci zdefiniowania takiej wartosci w inpucie
 
@@ -439,7 +455,7 @@ Excited states
 
       If *value* is set to *1* performs calculations only for singlets, *2* results in calculation only for triplets, *3* results
       in calculations for singlets and triplets.
-      Default *value* is *3*.
+      Default *value* is *3*. Ignored with a *uhf* reference.
 
 
    .. yml:item:: no_frozen:value
@@ -462,12 +478,16 @@ Excited states
 
       Maximum number of Davidson diagonalization iterations. Default *value* is *50*.
 
-   .. yml:item:: dress_davidson_threshold:value
+   .. yml:item:: diagonalization_threshold:value
 
-      Davidson diagonalization threshold. Despite its name, this keyword sets the
-      threshold of the Davidson diagonalization itself, not of the dressing
-      iterations (see :yml:item:`dress_diagonalization_threshold`). Default
-      *value* is *1e-4* (Hartree).
+      Davidson diagonalization threshold: a state is converged when the norm
+      of its residual vector is below *value*. For *rpa* the residual is
+      :math:`\sqrt{(|R_+|^2 + |R_-|^2)/2}` with
+      :math:`R_\pm = (A \pm B)(X \pm Y) - \omega (X \mp Y)`, which is the
+      TDA residual when *B* vanishes. Default *value* is *1e-4* (Hartree).
+      The deprecated spelling *dress_davidson_threshold* is still accepted;
+      despite its name it sets this threshold, not that of the dressing
+      iterations (see :yml:item:`dress_diagonalization_threshold`).
 
    .. yml:item:: integral_threshold:value
 
@@ -501,10 +521,22 @@ Excited states
       section is not *none*. *value* is the index of the excited state whose
       energy is minimized, counted from *0* (the lowest excited state).
       Singlet states are used if *multiplicity* in this section includes
-      singlets, triplet states otherwise, and the states are always
-      computed in the Tamm-Dancoff approximation. At every step of the
-      optimization the state is followed by the overlap of its excitation
-      coefficients with those of the previous step. Default *value* is *0*.
+      singlets, triplet states otherwise, and the states are computed with
+      the *type* of this section: CIS or TDA (*tda*), TDHF or TDDFT
+      (*rpa*). At every step of the optimization the state is followed by
+      the overlap of its excitation amplitudes with those of the previous
+      step. Default *value* is *0*.
+
+      The analytic gradient of the excited state comes from the Lagrangian
+      of Furche and Ahlrichs :cite:`furche2002:td_gradients`, with the
+      relaxed density from a Z-vector equation. It needs an *rhf*
+      reference, :yml:item:`no_frozen` and :yml:item:`no_deleted` *0* and
+      no dressing; with DFT, only singlet states can be optimized. The
+      exchange-correlation terms are integrated point by point on the
+      grid; the third derivatives of the functional they need are central
+      differences of its second derivatives in the density and its gradient
+      at each point. Like the ground-state DFT gradient, the gradient lacks
+      the derivatives of the grid weights.
 
 Properties
 ^^^^^^^^^^

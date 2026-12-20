@@ -16,6 +16,7 @@ set (HDRS
 set (SRCS
 	src/linear_algebra.cpp
 	src/davidson_diagonalize.cpp
+	src/davidson_rpa.cpp
 	src/boys.cpp
 	src/gauss_chebyshev_0_quadrature.cpp
 	src/gauss_legendre_quadrature.cpp
@@ -36,3 +37,5 @@ add_library (misc_kit ${SRCS} ${HDRS})
 
 target_include_directories (misc_kit PUBLIC include)
 target_link_libraries (misc_kit io_kit)
+enable_testing ()
+add_subdirectory (test)

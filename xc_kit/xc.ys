@@ -29,6 +29,13 @@ XC'ks(rho) := 2. * Sqrt(XC'kF(rho)/Pi);
 
 XC'T(rho,gamma,z) := 1./2. * Sqrt(gamma) / (XC'phi(z)*XC'ks(rho)*rho + XC'Tiny);
 
+// T^2, without the square root: the PBE and PW91 correlation energies
+// depend on T only through T^2, which is linear in the total gamma.
+// Through Sqrt(gamma) their derivatives with respect to the spin gammas
+// were 0/0 where the total gamma vanishes while the spin gammas do not,
+// i.e. where grad rho_a = -grad rho_b.
+XC'T2(rho,gamma,z) := 1./4. * gamma / (XC'phi(z)*XC'ks(rho)*rho + XC'Tiny)^2;
+
 // eXchange, LDA
 
 XC'XSlater(rhoa, rhob) := [
@@ -314,7 +321,7 @@ XC'CPW91'Cc(rho) := [
 XC'CPW91'H0(rho,gamma,z) := [
    Local(phi3,T2,A);
    phi3 := XC'phi(z)^3;
-   T2 := XC'T(rho,gamma,z)^2;
+   T2 := XC'T2(rho,gamma,z);
    A := XC'CPW91'A(rho,z);
 
    1./2.*phi3*XC'CPW91'beta^2*
@@ -326,7 +333,7 @@ XC'CPW91'H1(rho,gamma,z) := [
    Local(phi3,phi4,T2);
    phi3 := XC'phi(z)^3;
    phi4 := XC'phi(z)^4;
-   T2 := XC'T(rho,gamma,z)^2;
+   T2 := XC'T2(rho,gamma,z);
 
    XC'CPW91'nu*(XC'CPW91'Cc(rho)-XC'CPW91'Cc0-3./7.*XC'CPW91'Cx)*
    phi3*T2*
@@ -363,7 +370,7 @@ XC'CPBE'A(rho,z) := XC'CPBE'beta/(XC'CPBE'gamma*(Exp(-XC'CPBE'Ec(rho,z)/(XC'CPBE
 XC'CPBE'H(rho,gamma,z) := [
    Local(phi3,T2,A);
    phi3 := XC'phi(z)^3;
-   T2 := XC'T(rho,gamma,z)^2;
+   T2 := XC'T2(rho,gamma,z);
    A := XC'CPBE'A(rho,z);
    XC'CPBE'gamma * phi3 * Ln(1 + (XC'CPBE'beta*T2*(1+A*T2)) / (XC'CPBE'gamma*(1 + A*T2+(A*T2)^2)));
 ];

@@ -32,31 +32,9 @@ namespace niedoida {
                 double diagonalization_threshold,
                 double integral_threshold);
 
-            Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned state) override;
-            
         private:
-            std::shared_ptr<const core::System> m_system;
-            const Eigen::MatrixXd m_C;
-            const Eigen::VectorXd m_eps;
-            std::shared_ptr<const core::TwoElectronIntegralEngineFactory> m_2eie_factory;
-        
             core::PseudoFockMultiMatrixGenerator m_fm_gen;
             
-            class MultiSigma: public Base::MultiSigma {
-            public:
-                MultiSigma(
-                    std::shared_ptr<const core::System> system,
-                    const Eigen::MatrixXd& mo_coeffs,
-                    const Eigen::VectorXd& eps,
-                    std::size_t no_frozen,
-                    std::size_t no_deleted,
-                    Multiplicity mult,
-                    core::PseudoFockMultiMatrixGenerator& fm);
-
-            protected:
-                std::vector<Eigen::MatrixXd> calc(const std::vector<Eigen::MatrixXd>&) const;
-                core::PseudoFockMultiMatrixGenerator* m_fock_matrix_generator;
-            };
         };
     }
 }

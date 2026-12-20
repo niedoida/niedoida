@@ -1,0 +1,17 @@
+title: formaldehyde, TDDFT (RPA) singlet and triplet excited states with a hybrid functional and d functions
+
+basis_set: def2-svp
+theory: b3lyp
+td:
+  type: rpa
+  no_states: 5
+  multiplicity: 3
+  diagonalization_threshold: 1e-6
+units:
+  length: angstrom
+  energy: hartree
+atoms:
+ - c  0.0000000   0.0000000  -0.5296000
+ - o  0.0000000   0.0000000   0.6754000
+ - h  0.0000000   0.9349000  -1.1173000
+ - h  0.0000000  -0.9349000  -1.1173000

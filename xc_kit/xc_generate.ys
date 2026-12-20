@@ -1,5 +1,53 @@
 Use("cpp_form.ys");
 Use("deriv.ys");
+Use("cse.rep/cse.ys");
+
+// yacas's CSE, except that the test for a simple subexpression (one whose
+// arguments are all atoms) does without MapSingle.  yacas 1.8.0 leaks
+// memory in its number arithmetic (BigNumber calls unique_ptr::release()
+// where it means reset()), and through MapSingle this test leaked about
+// 36 MB per pass over a second derivative of LYP.  With yacas's CSE,
+// generating PBE and PW91 correlation needed more than 64 GB; with this
+// one, stock yacas 1.8.0 generates PBE correlation in 50 GB, but PW91
+// correlation still needs about 64 GB.  A yacas with the leak fixed
+// generates the same code in under 1 GB.
+Function("XC'CSE'FindSimpleSubexpressions", {e, ss})
+[
+    If(Not IsAtom(e), [
+        Local(p, l, simple);
+        l := Listify(e);
+        simple := True;
+        ForEach(p, l)
+            If(Not IsAtom(p), simple := False);
+
+        If(simple And Not Head(l) = List, [
+            Association'Set(ss, l, If (Association'Contains(ss, l), Association'Get(ss, l), 0) + 1);
+        ], [
+            ForEach(p, Tail(l))
+                ss := XC'CSE'FindSimpleSubexpressions(p, ss);
+        ]);
+    ]);
+    ss;
+];
+
+Function("XC'CSE", {e})
+[
+    Local(re, csl, t, i);
+
+    re := e;
+    csl := {};
+    t := {};
+
+    Until(Length(t) = 0) [
+        t := CSE'TagSubexpressions(CSE'RemoveSporadicSubexpressions(XC'CSE'FindSimpleSubexpressions(re, Association'Create())));
+        ForEach(i, t) [
+            re := Subst(i[2], i[1]) re;
+            DestructiveAppend(csl, i);
+        ];
+    ];
+
+    { re, csl };
+];
 
 Function("SubstituteTaggedSubexpressions", {sl, e})
 [
@@ -56,19 +104,19 @@ LDAGenerate(language, fname, e, ra, rb) := [
     d3edrbrbrb := Deriv(rb)d2edrbrb;
 
     // eliminate common subexpressions in e, lea, leb
-    {e, ecsl} := CSE(e);
-    {lea, leacsl} := CSE(lea);
-    {leb, lebcsl} := CSE(leb);
+    {e, ecsl} := XC'CSE(e);
+    {lea, leacsl} := XC'CSE(lea);
+    {leb, lebcsl} := XC'CSE(leb);
 
     // first derivatives:
     // eliminate common subexpressions already found in lea / leb
     dedra := SubstituteTaggedSubexpressions(lebcsl, dedra);
     dedrb := SubstituteTaggedSubexpressions(leacsl, dedrb);
     // eliminate new common subexpressions  
-    {dedra, dedracsl} := CSE(dedra);
-    {dedrb, dedrbcsl} := CSE(dedrb);
-    {dedrb'a0, dedrb'a0csl} := CSE(dedrb'a0);
-    {dedra'b0, dedra'b0csl} := CSE(dedra'b0);
+    {dedra, dedracsl} := XC'CSE(dedra);
+    {dedrb, dedrbcsl} := XC'CSE(dedrb);
+    {dedrb'a0, dedrb'a0csl} := XC'CSE(dedrb'a0);
+    {dedra'b0, dedra'b0csl} := XC'CSE(dedra'b0);
 
     // second derivatives:
     // eliminate common subexpressions already found in lea / leb 
@@ -84,9 +132,9 @@ LDAGenerate(language, fname, e, ra, rb) := [
     d2edrbrb := SubstituteTaggedSubexpressions(leacsl, d2edrbrb);
     d2edrbrb := SubstituteTaggedSubexpressions(dedrbcsl,d2edrbrb);
     // eliminate new common subexpressions
-    {d2edrara, d2edraracsl} := CSE(d2edrara);
-    {d2edrarb, d2edrarbcsl} := CSE(d2edrarb);
-    {d2edrbrb, d2edrbrbcsl} := CSE(d2edrbrb);
+    {d2edrara, d2edraracsl} := XC'CSE(d2edrara);
+    {d2edrarb, d2edrarbcsl} := XC'CSE(d2edrarb);
+    {d2edrbrb, d2edrbrbcsl} := XC'CSE(d2edrbrb);
 
     // third derivatives
     // eliminate common subexpressions already found in lea / leb,
@@ -115,10 +163,10 @@ LDAGenerate(language, fname, e, ra, rb) := [
 
 
     // eliminate new common subexpressions
-    {d3edrarara, d3edrararacsl} := CSE(d3edrarara);
-    {d3edrararb, d3edrararbcsl} := CSE(d3edrararb);
-    {d3edrarbrb, d3edrarbrbcsl} := CSE(d3edrarbrb);
-    {d3edrbrbrb, d3edrbrbrbcsl} := CSE(d3edrbrbrb);
+    {d3edrarara, d3edrararacsl} := XC'CSE(d3edrarara);
+    {d3edrararb, d3edrararbcsl} := XC'CSE(d3edrararb);
+    {d3edrarbrb, d3edrarbrbcsl} := XC'CSE(d3edrarbrb);
+    {d3edrbrbrb, d3edrbrbrbcsl} := XC'CSE(d3edrbrbrb);
 
 
     aecsl :=  GenerateAssignments(ecsl);
@@ -201,26 +249,26 @@ GGAGenerate(language, fname, e, ra, rb, gaa, gab, gbb) := [
     d3edgaagbbgbb := Deriv(gbb)d2edgaagbb;
     d3edgabgabgab := Deriv(gab)d2edgabgab;
     d3edgabgabgbb := Deriv(gbb)d2edgabgab;
-    d3edgabgbbgbb := Deriv(gbb)d2edgabgbb;
+    d3edgabgbbgbb := Deriv(gbb)d2edgbbgab;
     d3edgbbgbbgbb := Deriv(gbb)d2edgbbgbb;
 
     // eliminate common subexpressions in e, lea, leb
-    {e, ecsl} := CSE(e);
-    {lea, leacsl} := CSE(lea);
-    {leb, lebcsl} := CSE(leb);
+    {e, ecsl} := XC'CSE(e);
+    {lea, leacsl} := XC'CSE(lea);
+    {leb, lebcsl} := XC'CSE(leb);
 
     // first derivatives:
     // eliminate common subexpressions already found in lea / leb
     dedra := SubstituteTaggedSubexpressions(lebcsl, dedra);
     dedrb := SubstituteTaggedSubexpressions(leacsl, dedrb);
     // eliminate new common subexpressions  
-    {dedra, dedracsl} := CSE(dedra);
-    {dedrb, dedrbcsl} := CSE(dedrb);
-    {dedrb'a0, dedrb'a0csl} := CSE(dedrb'a0);
-    {dedra'b0, dedra'b0csl} := CSE(dedra'b0);
-    {dedgaa, dedgaacsl} := CSE(dedgaa);
-    {dedgab, dedgabcsl} := CSE(dedgab);
-    {dedgbb, dedgbbcsl} := CSE(dedgbb);
+    {dedra, dedracsl} := XC'CSE(dedra);
+    {dedrb, dedrbcsl} := XC'CSE(dedrb);
+    {dedrb'a0, dedrb'a0csl} := XC'CSE(dedrb'a0);
+    {dedra'b0, dedra'b0csl} := XC'CSE(dedra'b0);
+    {dedgaa, dedgaacsl} := XC'CSE(dedgaa);
+    {dedgab, dedgabcsl} := XC'CSE(dedgab);
+    {dedgbb, dedgbbcsl} := XC'CSE(dedgbb);
 
     // second derivatives:
     // eliminate common subexpressions already found in lea / leb 
@@ -279,21 +327,21 @@ GGAGenerate(language, fname, e, ra, rb, gaa, gab, gbb) := [
     d2edgabgab := SubstituteTaggedSubexpressions(dedgabcsl, d2edgabgab);
 
     // eliminate new common subexpressions 
-    {d2edrara, d2edraracsl} := CSE(d2edrara);
-    {d2edrarb, d2edrarbcsl} := CSE(d2edrarb);
-    {d2edrbrb, d2edrbrbcsl} := CSE(d2edrbrb);
-    {d2edragaa, d2edragaacsl} := CSE(d2edragaa);
-    {d2edragab, d2edragabcsl} := CSE(d2edragab);
-    {d2edragbb, d2edragbbcsl} := CSE(d2edragbb);
-    {d2edrbgaa, d2edrbgaacsl} := CSE(d2edrbgaa);
-    {d2edrbgab, d2edrbgabcsl} := CSE(d2edrbgab);
-    {d2edrbgbb, d2edrbgbbcsl} := CSE(d2edrbgbb);
-    {d2edgaagaa, d2edgaagaacsl} := CSE(d2edgaagaa);
-    {d2edgaagab, d2edgaagabcsl} := CSE(d2edgaagab);
-    {d2edgaagbb, d2edgaagbbcsl} := CSE(d2edgaagbb);
-    {d2edgbbgab, d2edgbbgabcsl} := CSE(d2edgbbgab);
-    {d2edgbbgbb, d2edgbbgbbcsl} := CSE(d2edgbbgbb);
-    {d2edgabgab, d2edgabgabcsl} := CSE(d2edgabgab);
+    {d2edrara, d2edraracsl} := XC'CSE(d2edrara);
+    {d2edrarb, d2edrarbcsl} := XC'CSE(d2edrarb);
+    {d2edrbrb, d2edrbrbcsl} := XC'CSE(d2edrbrb);
+    {d2edragaa, d2edragaacsl} := XC'CSE(d2edragaa);
+    {d2edragab, d2edragabcsl} := XC'CSE(d2edragab);
+    {d2edragbb, d2edragbbcsl} := XC'CSE(d2edragbb);
+    {d2edrbgaa, d2edrbgaacsl} := XC'CSE(d2edrbgaa);
+    {d2edrbgab, d2edrbgabcsl} := XC'CSE(d2edrbgab);
+    {d2edrbgbb, d2edrbgbbcsl} := XC'CSE(d2edrbgbb);
+    {d2edgaagaa, d2edgaagaacsl} := XC'CSE(d2edgaagaa);
+    {d2edgaagab, d2edgaagabcsl} := XC'CSE(d2edgaagab);
+    {d2edgaagbb, d2edgaagbbcsl} := XC'CSE(d2edgaagbb);
+    {d2edgbbgab, d2edgbbgabcsl} := XC'CSE(d2edgbbgab);
+    {d2edgbbgbb, d2edgbbgbbcsl} := XC'CSE(d2edgbbgbb);
+    {d2edgabgab, d2edgabgabcsl} := XC'CSE(d2edgabgab);
  
     // third derivatives
     // eliminate common subexpressions already found in lea / leb,
@@ -512,44 +560,44 @@ GGAGenerate(language, fname, e, ra, rb, gaa, gab, gbb) := [
     d3edgbbgbbgbb := SubstituteTaggedSubexpressions(d2edgbbgbbcsl, d3edgbbgbbgbb);
 
     // eliminate new common subexpressions
-    {d3edrarara, d3edrararacsl} := CSE(d3edrarara);
-    {d3edrararb, d3edrararbcsl} := CSE(d3edrararb);
-    {d3edrarbrb, d3edrarbrbcsl} := CSE(d3edrarbrb);
-    {d3edrbrbrb, d3edrbrbrbcsl} := CSE(d3edrbrbrb);
+    {d3edrarara, d3edrararacsl} := XC'CSE(d3edrarara);
+    {d3edrararb, d3edrararbcsl} := XC'CSE(d3edrararb);
+    {d3edrarbrb, d3edrarbrbcsl} := XC'CSE(d3edrarbrb);
+    {d3edrbrbrb, d3edrbrbrbcsl} := XC'CSE(d3edrbrbrb);
 
-    {d3edraragaa, d3edraragaacsl} := CSE(d3edraragaa); 
-    {d3edraragab, d3edraragabcsl} := CSE(d3edraragab);
-    {d3edraragbb, d3edraragbbcsl} := CSE(d3edraragbb);
-    {d3edrarbgaa, d3edrarbgaacsl} := CSE(d3edrarbgaa);
-    {d3edrarbgab, d3edrarbgabcsl} := CSE(d3edrarbgab);
-    {d3edrarbgbb, d3edrarbgbbcsl} := CSE(d3edrarbgbb);
-    {d3edrbrbgaa, d3edrbrbgaacsl} := CSE(d3edrbrbgaa);
-    {d3edrbrbgab, d3edrbrbgabcsl} := CSE(d3edrbrbgab);
-    {d3edrbrbgbb, d3edrbrbgbbcsl} := CSE(d3edrbrbgbb);
+    {d3edraragaa, d3edraragaacsl} := XC'CSE(d3edraragaa); 
+    {d3edraragab, d3edraragabcsl} := XC'CSE(d3edraragab);
+    {d3edraragbb, d3edraragbbcsl} := XC'CSE(d3edraragbb);
+    {d3edrarbgaa, d3edrarbgaacsl} := XC'CSE(d3edrarbgaa);
+    {d3edrarbgab, d3edrarbgabcsl} := XC'CSE(d3edrarbgab);
+    {d3edrarbgbb, d3edrarbgbbcsl} := XC'CSE(d3edrarbgbb);
+    {d3edrbrbgaa, d3edrbrbgaacsl} := XC'CSE(d3edrbrbgaa);
+    {d3edrbrbgab, d3edrbrbgabcsl} := XC'CSE(d3edrbrbgab);
+    {d3edrbrbgbb, d3edrbrbgbbcsl} := XC'CSE(d3edrbrbgbb);
 
-    {d3edragaagaa, d3edragaagaacsl} := CSE(d3edragaagaa);
-    {d3edragaagab, d3edragaagabcsl} := CSE(d3edragaagab);
-    {d3edragaagbb, d3edragaagbbcsl} := CSE(d3edragaagbb);
-    {d3edragabgab, d3edragabgabcsl} := CSE(d3edragabgab);
-    {d3edragabgbb, d3edragabgbbcsl} := CSE(d3edragabgbb);
-    {d3edragbbgbb, d3edragbbgbbcsl} := CSE(d3edragbbgbb);
-    {d3edrbgaagaa, d3edrbgaagaacsl} := CSE(d3edrbgaagaa);
-    {d3edrbgaagab, d3edrbgaagabcsl} := CSE(d3edrbgaagab);
-    {d3edrbgaagbb, d3edrbgaagbbcsl} := CSE(d3edrbgaagbb);
-    {d3edrbgabgab, d3edrbgabgabcsl} := CSE(d3edrbgabgab);
-    {d3edrbgabgbb, d3edrbgabgbbcsl} := CSE(d3edrbgabgbb);
-    {d3edrbgbbgbb, d3edrbgbbgbbcsl} := CSE(d3edrbgbbgbb);
+    {d3edragaagaa, d3edragaagaacsl} := XC'CSE(d3edragaagaa);
+    {d3edragaagab, d3edragaagabcsl} := XC'CSE(d3edragaagab);
+    {d3edragaagbb, d3edragaagbbcsl} := XC'CSE(d3edragaagbb);
+    {d3edragabgab, d3edragabgabcsl} := XC'CSE(d3edragabgab);
+    {d3edragabgbb, d3edragabgbbcsl} := XC'CSE(d3edragabgbb);
+    {d3edragbbgbb, d3edragbbgbbcsl} := XC'CSE(d3edragbbgbb);
+    {d3edrbgaagaa, d3edrbgaagaacsl} := XC'CSE(d3edrbgaagaa);
+    {d3edrbgaagab, d3edrbgaagabcsl} := XC'CSE(d3edrbgaagab);
+    {d3edrbgaagbb, d3edrbgaagbbcsl} := XC'CSE(d3edrbgaagbb);
+    {d3edrbgabgab, d3edrbgabgabcsl} := XC'CSE(d3edrbgabgab);
+    {d3edrbgabgbb, d3edrbgabgbbcsl} := XC'CSE(d3edrbgabgbb);
+    {d3edrbgbbgbb, d3edrbgbbgbbcsl} := XC'CSE(d3edrbgbbgbb);
 
-    {d3edgaagaagaa, d3edgaagaagaacsl} := CSE(d3edgaagaagaa);
-    {d3edgaagaagab, d3edgaagaagabcsl} := CSE(d3edgaagaagab);
-    {d3edgaagaagbb, d3edgaagaagbbcsl} := CSE(d3edgaagaagbb);
-    {d3edgaagabgab, d3edgaagabgabcsl} := CSE(d3edgaagabgab);
-    {d3edgaagabgbb, d3edgaagabgbbcsl} := CSE(d3edgaagabgbb);
-    {d3edgaagbbgbb, d3edgaagbbgbbcsl} := CSE(d3edgaagbbgbb);
-    {d3edgabgabgab, d3edgabgabgabcsl} := CSE(d3edgabgabgab);
-    {d3edgabgabgbb, d3edgabgabgbbcsl} := CSE(d3edgabgabgbb);
-    {d3edgabgbbgbb, d3edgabgbbgbbcsl} := CSE(d3edgabgbbgbb);
-    {d3edgbbgbbgbb, d3edgbbgbbgbbcsl} := CSE(d3edgbbgbbgbb);
+    {d3edgaagaagaa, d3edgaagaagaacsl} := XC'CSE(d3edgaagaagaa);
+    {d3edgaagaagab, d3edgaagaagabcsl} := XC'CSE(d3edgaagaagab);
+    {d3edgaagaagbb, d3edgaagaagbbcsl} := XC'CSE(d3edgaagaagbb);
+    {d3edgaagabgab, d3edgaagabgabcsl} := XC'CSE(d3edgaagabgab);
+    {d3edgaagabgbb, d3edgaagabgbbcsl} := XC'CSE(d3edgaagabgbb);
+    {d3edgaagbbgbb, d3edgaagbbgbbcsl} := XC'CSE(d3edgaagbbgbb);
+    {d3edgabgabgab, d3edgabgabgabcsl} := XC'CSE(d3edgabgabgab);
+    {d3edgabgabgbb, d3edgabgabgbbcsl} := XC'CSE(d3edgabgabgbb);
+    {d3edgabgbbgbb, d3edgabgbbgbbcsl} := XC'CSE(d3edgabgbbgbb);
+    {d3edgbbgbbgbb, d3edgbbgbbgbbcsl} := XC'CSE(d3edgbbgbbgbb);
 
     aecsl :=  GenerateAssignments(ecsl);
     aleacsl :=  GenerateAssignments(leacsl);
@@ -648,24 +696,24 @@ MetaGGAGenerate(language, fname, e, ra, rb, gaa, gab, gbb, ta, tb) := [
     d2edgabgab := Deriv(gab)dedgab;
 
     // eliminate common subexpressions in e, lea, leb
-    {e, ecsl} := CSE(e);
-    {lea, leacsl} := CSE(lea);
-    {leb, lebcsl} := CSE(leb);
+    {e, ecsl} := XC'CSE(e);
+    {lea, leacsl} := XC'CSE(lea);
+    {leb, lebcsl} := XC'CSE(leb);
 
     // first derivatives:
     // eliminate common subexpressions already found in lea / leb
     dedra := SubstituteTaggedSubexpressions(lebcsl, dedra);
     dedrb := SubstituteTaggedSubexpressions(leacsl, dedrb);
     // eliminate new common subexpressions  
-    {dedra, dedracsl} := CSE(dedra);
-    {dedrb, dedrbcsl} := CSE(dedrb);
-    {dedrb'a0, dedrb'a0csl} := CSE(dedrb'a0);
-    {dedra'b0, dedra'b0csl} := CSE(dedra'b0);
-    {dedgaa, dedgaacsl} := CSE(dedgaa);
-    {dedgab, dedgabcsl} := CSE(dedgab);
-    {dedgbb, dedgbbcsl} := CSE(dedgbb);
-    {dedta, dedtacsl} := CSE(dedta);
-    {dedtb, dedtbcsl} := CSE(dedtb);
+    {dedra, dedracsl} := XC'CSE(dedra);
+    {dedrb, dedrbcsl} := XC'CSE(dedrb);
+    {dedrb'a0, dedrb'a0csl} := XC'CSE(dedrb'a0);
+    {dedra'b0, dedra'b0csl} := XC'CSE(dedra'b0);
+    {dedgaa, dedgaacsl} := XC'CSE(dedgaa);
+    {dedgab, dedgabcsl} := XC'CSE(dedgab);
+    {dedgbb, dedgbbcsl} := XC'CSE(dedgbb);
+    {dedta, dedtacsl} := XC'CSE(dedta);
+    {dedtb, dedtbcsl} := XC'CSE(dedtb);
 
     // second derivatives:
     // eliminate common subexpressions already found in lea / leb 
@@ -724,21 +772,21 @@ MetaGGAGenerate(language, fname, e, ra, rb, gaa, gab, gbb, ta, tb) := [
     d2edgabgab := SubstituteTaggedSubexpressions(dedgabcsl, d2edgabgab);
 
     // eliminate new common subexpressions 
-    {d2edrara, d2edraracsl} := CSE(d2edrara);
-    {d2edrarb, d2edrarbcsl} := CSE(d2edrarb);
-    {d2edrbrb, d2edrbrbcsl} := CSE(d2edrbrb);
-    {d2edragaa, d2edragaacsl} := CSE(d2edragaa);
-    {d2edragab, d2edragabcsl} := CSE(d2edragab);
-    {d2edragbb, d2edragbbcsl} := CSE(d2edragbb);
-    {d2edrbgaa, d2edrbgaacsl} := CSE(d2edrbgaa);
-    {d2edrbgab, d2edrbgabcsl} := CSE(d2edrbgab);
-    {d2edrbgbb, d2edrbgbbcsl} := CSE(d2edrbgbb);
-    {d2edgaagaa, d2edgaagaacsl} := CSE(d2edgaagaa);
-    {d2edgaagab, d2edgaagabcsl} := CSE(d2edgaagab);
-    {d2edgaagbb, d2edgaagbbcsl} := CSE(d2edgaagbb);
-    {d2edgbbgab, d2edgbbgabcsl} := CSE(d2edgbbgab);
-    {d2edgbbgbb, d2edgbbgbbcsl} := CSE(d2edgbbgbb);
-    {d2edgabgab, d2edgabgabcsl} := CSE(d2edgabgab);
+    {d2edrara, d2edraracsl} := XC'CSE(d2edrara);
+    {d2edrarb, d2edrarbcsl} := XC'CSE(d2edrarb);
+    {d2edrbrb, d2edrbrbcsl} := XC'CSE(d2edrbrb);
+    {d2edragaa, d2edragaacsl} := XC'CSE(d2edragaa);
+    {d2edragab, d2edragabcsl} := XC'CSE(d2edragab);
+    {d2edragbb, d2edragbbcsl} := XC'CSE(d2edragbb);
+    {d2edrbgaa, d2edrbgaacsl} := XC'CSE(d2edrbgaa);
+    {d2edrbgab, d2edrbgabcsl} := XC'CSE(d2edrbgab);
+    {d2edrbgbb, d2edrbgbbcsl} := XC'CSE(d2edrbgbb);
+    {d2edgaagaa, d2edgaagaacsl} := XC'CSE(d2edgaagaa);
+    {d2edgaagab, d2edgaagabcsl} := XC'CSE(d2edgaagab);
+    {d2edgaagbb, d2edgaagbbcsl} := XC'CSE(d2edgaagbb);
+    {d2edgbbgab, d2edgbbgabcsl} := XC'CSE(d2edgbbgab);
+    {d2edgbbgbb, d2edgbbgbbcsl} := XC'CSE(d2edgbbgbb);
+    {d2edgabgab, d2edgabgabcsl} := XC'CSE(d2edgabgab);
  
     aecsl :=  CSE'GenerateAssignments(ecsl);
     aleacsl :=  CSE'GenerateAssignments(leacsl);

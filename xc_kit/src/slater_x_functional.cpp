@@ -16,7 +16,7 @@
 namespace niedoida {
     namespace xc {
         XCFunctionalData slater_x_functional(
-            double rhoa, double rhob, 
+            double rhoa, double rhob,
             unsigned n)
         {
             const double eps = std::numeric_limits<double>::epsilon();
@@ -27,85 +27,64 @@ namespace niedoida {
             if (rhoa + rhob < 2 * eps)
                 return result;
 
-            // Value of the functional itself
+            // The derivatives share their subexpressions, so the variables
+            // of each order serve the higher orders too.  They are computed
+            // whatever the guards on the derivatives: those keep only the
+            // derivatives with respect to a density below eps zero, and the
+            // variables only they need may come out infinite or NaN, unused.
 
-            if (rhoa >= eps && rhob >= eps) {
-                const double C47 = 4. / 3.;
+            // Value of the functional itself, and its limits where one of
+            // the densities is below eps
 
-                result.e =  - ( ( std::pow(rhoa, C47) + std::pow(rhob, C47))  * 3. * std::pow(6. / Pi, 1. / 3.))  / 4.;
-            } else if (rhoa < eps) {
-
-                result.e =  - ( std::pow(rhob, 4. / 3.) * 3. * std::pow(6. / Pi, 1. / 3.))  / 4.;
-            } else if (rhob < eps) {
-
-                result.e =  - ( std::pow(rhoa, 4. / 3.) * 3. * std::pow(6. / Pi, 1. / 3.))  / 4.;
+            const double c1 = 4. / 3.;
+            const double c2 = std::pow(rhoa, c1);
+            const double c3 = std::pow(rhob, c1);
+            const double c4 = 3. * std::pow(6. / Pi, 1. / 3.);
+            if (rhoa >= eps && rhob >= eps)
+                result.e =  - ( ( c2 + c3)  * c4)  / 4.;
+            if (rhoa < eps) {
+                result.e =  - ( c3 * c4)  / 4.;
             }
+            if (rhob < eps) {
+                result.e =  - ( c2 * c4)  / 4.;
+            }
+
 
             if (n < 1)
                 return result;
 
-            // First derivatives with respect to density
+            // First derivatives
 
-            if (rhoa >= eps) {
-                const double C54 = 1. / 3.;
+            const double c5 = c1 - 1;
+            if (rhoa >= eps)
+                result.de_dra =  - ( c4 * c1 * std::pow(rhoa, c5))  / 4.;
+            if (rhob >= eps)
+                result.de_drb =  - ( c4 * c1 * std::pow(rhob, c5))  / 4.;
 
-                result.de_dra =  - ( 3. * std::pow(6. / Pi, C54) * 4. * std::pow(rhoa, C54))  / 12.;
-            }
-
-            if (rhob >= eps) {
-                const double C56 = 1. / 3.;
-
-                result.de_drb =  - ( 3. * std::pow(6. / Pi, C56) * 4. * std::pow(rhob, C56))  / 12.;
-            }
 
             if (n < 2)
                 return result;
 
-            // Second derivatives with respect to density
+            // Second derivatives
 
-            if (rhoa >= eps) {
-                const double C54 = 1. / 3.;
+            const double c6 = c5 - 1;
+            if (rhoa >= eps)
+                result.d2e_drara =  - ( c4 * c1 * c5 * std::pow(rhoa, c6))  / 4.;
+            if (rhob >= eps)
+                result.d2e_drbrb =  - ( c4 * c1 * c5 * std::pow(rhob, c6))  / 4.;
 
-                result.d2e_drara =  - ( 3. * std::pow(6. / Pi, C54) * 4. * std::pow(rhoa, -2. / 3.))  / 36.;
-            }
-
-            if (rhoa >= eps && rhob >= eps) {
-                const double C54 = 1. / 3.;
-                const double C56 = 1. / 3.;
-
-                result.d2e_drarb = 0;
-            }
-
-            if (rhob >= eps) {
-                const double C56 = 1. / 3.;
-
-                result.d2e_drbrb =  - ( 3. * std::pow(6. / Pi, C56) * 4. * std::pow(rhob, -2. / 3.))  / 36.;
-            }
 
             if (n < 3)
                 return result;
 
-            // Third derivatives with respect to density
+            // Third derivatives
 
-            if (rhoa >= eps) {
-                const double C54 = 1. / 3.;
+            const double c7 = c6 - 1;
+            if (rhoa >= eps)
+                result.d3e_drarara =  - ( c4 * c1 * c5 * c6 * std::pow(rhoa, c7))  / 4.;
+            if (rhob >= eps)
+                result.d3e_drbrbrb =  - ( c4 * c1 * c5 * c6 * std::pow(rhob, c7))  / 4.;
 
-                result.d3e_drarara =  - ( 3. * std::pow(6. / Pi, C54) * -8. * std::pow(rhoa, -5. / 3.))  / 108.;
-            }
-
-            if (rhoa >= eps && rhob >= eps) {
-                const double C54 = 1. / 3.;
-                const double C56 = 1. / 3.;
-
-                result.d3e_drararb = 0;
-                result.d3e_drarbrb = 0;
-            }
-
-            if (rhob >= eps) {
-                const double C56 = 1. / 3.;
-
-                result.d3e_drbrbrb =  - ( 3. * std::pow(6. / Pi, C56) * -8. * std::pow(rhob, -5. / 3.))  / 108.;
-            }
 
             return result;
         }

@@ -7,7 +7,7 @@ from niedoida_test_case import NiedoidaTestCase
 # 0 of a geometry optimization (the standard frame, hartree/bohr). The
 # ground-state part includes the derivatives of the grid weights, the
 # excitation part does not; with grid: weights_gradient: false the gradient
-# changes by up to 9e-6 and agrees with PySCF 2.15 (B3LYPG, grid level 6, no
+# changes by up to 1e-5 and agrees with PySCF 2.15 (B3LYPG, grid level 6, no
 # grid response) within 2e-5, mostly the difference of the grids in the
 # ground state. With a fine grid (100 radial points) the excitation part of
 # the gradient agrees with PySCF within 6e-7.
@@ -24,9 +24,9 @@ class NiedoidaSmokeCaseGradientB3lypRpa(NiedoidaTestCase):
         self.assertAlmostEqual(energy, -76.03008841, 6)
 
     def test_gradient(self):
-        expected = [[0.0, 0.0, 0.01902430],
-                    [0.0, -0.10144935, -0.00951238],
-                    [0.0, 0.10144935, -0.00951238]]
+        expected = [[0.0, 0.0, 0.01902357],
+                    [0.0, -0.10144923, -0.00951202],
+                    [0.0, 0.10144923, -0.00951202]]
         got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):

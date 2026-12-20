@@ -25,13 +25,15 @@ namespace niedoida {
                 grid_factory,
                 ao_value_engine_factory,
                 std::get<xc::LocalXCFunctional>(xc_functional),
-                ao_cache_size));
+                ao_cache_size,
+                input_data.grid_params.weights_gradient));
         } else if (std::get_if<xc::GGAXCFunctional>(&xc_functional)) {
             xc_ie_factory.reset(new gto::XCIntegralEngineFactory(
                 grid_factory,
                 ao_value_engine_factory,
                 std::get<xc::GGAXCFunctional>(xc_functional),
-                ao_cache_size));
+                ao_cache_size,
+                input_data.grid_params.weights_gradient));
         }
 
         return xc_ie_factory;

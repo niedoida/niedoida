@@ -4,6 +4,34 @@ Release notes
 Version numbers have the form YY.MM.S: the year and the month of the release,
 and S, the number of the release within that month, counted from 0.
 
+Unreleased
+----------
+
+Results that change
+~~~~~~~~~~~~~~~~~~~
+
+* **DFT gradients include the derivatives of the grid weights.** The grid
+  points move with their atoms and the Becke/Stratmann-Scuseria-Frisch
+  partition weights depend on the positions of all the atoms; the analytic
+  gradient now includes both, so it is the exact derivative of the DFT energy
+  computed on the grid. It agrees with finite differences to about 1e-7
+  hartree/bohr (previously 3e-5 with the default grid and 4e-4 with a coarse
+  one) and the forces on the atoms sum to zero. Geometry optimizations end at
+  the minimum of the grid energy and, with coarse grids, take fewer steps.
+  ``grid: weights_gradient: false`` gives the previous fixed-grid gradient.
+
+New features
+~~~~~~~~~~~~
+
+* ``weights_gradient`` in the ``grid`` section switches the derivatives of
+  the grid weights in the DFT gradient on (the default) and off.
+
+Other fixes
+~~~~~~~~~~~
+
+* With more than one MPI process, the exchange-correlation part of the DFT
+  gradient was summed only over the grid blocks integrated by each process.
+
 niedoida 26.12.0
 ----------------
 

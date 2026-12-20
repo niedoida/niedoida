@@ -31,14 +31,16 @@ namespace niedoida {
                 std::unique_ptr<core::Grid> grid,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 xc::LocalXCFunctional xc_functional,
-                std::size_t max_cache_size);
+                std::size_t max_cache_size,
+                bool grid_response = true);
 
             XCIntegralEngine(
                 std::shared_ptr<const core::System> system,
                 std::unique_ptr<core::Grid> grid,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 xc::GGAXCFunctional xc_functional,
-                std::size_t max_cache_size);
+                std::size_t max_cache_size,
+                bool grid_response = true);
 
             void set_density_matrix(
                 const Eigen::MatrixXd&,
@@ -56,6 +58,13 @@ namespace niedoida {
             const Eigen::MatrixXd& integrals_dC(core::Spin) const;
             double energy() const;
 
+            // Derivatives of the exchange-correlation energy with respect to
+            // the coordinates of atoms (3 x atoms.size()) at a fixed density
+            // matrix (set by set_density_matrix(), which must be spin
+            // unpolarized).  With grid_response, the grid points move with
+            // their atoms and the derivatives of their weights are
+            // included, which makes the gradient consistent with the energy
+            // computed on the grid; otherwise the grid is fixed in space.
             Eigen::MatrixXd energy_gradient(const std::vector<unsigned>& atoms) ;
             const std::vector<la::Tensor3>& matrix_core_gradient() const;
              
@@ -91,6 +100,7 @@ namespace niedoida {
                 Eigen::MatrixXd xc_ints_dC[2];
                 double energy;
                 double density_integral;
+                // 3 x the number of atoms of the system
                 Eigen::MatrixXd energy_gradient;
                 std::vector<la::Tensor3> ks_matrix_core_gradient;
             };
@@ -110,6 +120,7 @@ namespace niedoida {
             Eigen::MatrixXd m_P[2];
             Eigen::MatrixXd m_P_for_CPHF[2];
             bool m_polarized;
+            bool m_grid_response;
 
             
             struct BlockData {
@@ -136,7 +147,8 @@ namespace niedoida {
                     Cache& cache,
                     Queue& queue,
                     Result& result,
-                    const core::BasisSetInfo& bs_info):
+                    const core::BasisSetInfo& bs_info,
+                    bool grid_response):
                     grid::GridIntegralImplementation(system, std::move(ao_value_engine)),
                     _grid(grid),
                     _lda_functional(lda_functional),
@@ -146,13 +158,23 @@ namespace niedoida {
                     _queue(queue),
                     _result(result),
                     _bs_info(bs_info),
-                    _cycle(0) {}
+                    _contraction_atoms(bs_info.m_no_contractions),
+                    _grid_response(grid_response),
+                    _cycle(0)
+                {
+                    for (std::size_t a = 0; a < bs_info.m_no_atoms; ++a)
+                        std::fill_n(
+                            _contraction_atoms.begin() +
+                                bs_info.m_first_contraction_in_atom[a],
+                            bs_info.m_no_contractions_in_atom[a],
+                            a);
+                }
 
                 void reset(const Eigen::MatrixXd* const P, bool polarized);
                 void reset(const Eigen::MatrixXd* const P, const Eigen::MatrixXd* const P_for_CPHF, bool polarized);
                 void run();
                 void run_dC();
-                void energy_gradient(const std::vector<unsigned>& atoms);
+                void energy_gradient();
                 void matrix_core_gradient(const std::vector<unsigned>& atoms);
 
             private:
@@ -161,9 +183,7 @@ namespace niedoida {
                 
                 void update_block_unpolarized_dC(std::size_t b);
 
-                void gradient_update_block_polarized(const std::vector<unsigned>& atoms, std::size_t b);
-                void gradient_update_block_unpolarized_lda(const std::vector<unsigned>& atoms, std::size_t b);
-                void gradient_update_block_unpolarized_gga(const std::vector<unsigned>& atoms, std::size_t b);
+                void gradient_update_block_unpolarized(std::size_t b);
                 
                 void ks_matrix_core_gradient_update_block_polarized(const std::vector<unsigned>& atoms, std::size_t b);
                 void ks_matrix_core_gradient_update_block_unpolarized(const std::vector<unsigned>& atoms, std::size_t b);
@@ -182,6 +202,9 @@ namespace niedoida {
                 Queue& _queue;
                 Result& _result;
                 core::BasisSetInfo _bs_info;
+                // the atom of each contraction
+                std::vector<std::size_t> _contraction_atoms;
+                bool _grid_response;
 
                 const Eigen::MatrixXd* _P;
                 const Eigen::MatrixXd* _P_for_CPHF;

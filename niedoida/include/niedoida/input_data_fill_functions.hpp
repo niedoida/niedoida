@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Wed Dec 16 13:51:28 2026
+ * File generation date: Sun Dec 20 08:39:06 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -285,8 +285,9 @@ namespace niedoida {
         filler.target(instance.max_no_radial_points).fill_optional_scalar(std::forward<Ts>(keys)..., "max_no_radial_points");
         filler.target(instance.max_no_angular_points).fill_optional_scalar(std::forward<Ts>(keys)..., "max_no_angular_points");
         filler.target(instance.cache_size).fill_optional_scalar(std::forward<Ts>(keys)..., "cache_size");
+        filler.target(instance.weights_gradient).fill_optional_scalar(std::forward<Ts>(keys)..., "weights_gradient");
         {  // check-stray-fields block
-            std::set<std::string> correct_fields = {"type", "angular", "radial_mapping", "accuracy", "max_no_radial_points", "max_no_angular_points", "cache_size"};
+            std::set<std::string> correct_fields = {"type", "angular", "radial_mapping", "accuracy", "max_no_radial_points", "max_no_angular_points", "cache_size", "weights_gradient"};
             filler.check_stray_fields(correct_fields, std::forward<Ts>(keys)...);
         } // end of check-stray-fields block
     } // end of fill function

@@ -859,6 +859,18 @@ Grid
 
       Cache size used for storing function values on grid. Default *value* is *64*.
 
+   .. yml:item:: weights_gradient:logical_value
+
+      If *true*, the DFT energy gradient (used in geometry optimizations)
+      includes the response of the grid to the movement of the atoms: the
+      points of every atomic grid move together with their atom, and the
+      weights of the points, which depend on the positions of all atoms,
+      change. The gradient is then the exact derivative of the energy
+      computed on the grid, and the forces on the atoms sum to zero. If
+      *false*, the grid is kept fixed in space, as in earlier versions, and
+      the gradient is only approximately the derivative of the energy.
+      Default *logical_value* is *true*.
+
 .. .. todo:: co to jest tol_dist (default = 5e-3)
 
 .. .. todo:: czy pola secondary_scf:basis_set oraz scf:mo_transpose_alpha scf:mo_transpose_beta sa uzywane czy nie

@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <stdexcept>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
@@ -30,10 +31,13 @@ namespace niedoida {
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
             xc::LocalXCFunctional lda_functional,
-            std::size_t max_cache_size) :
+            std::size_t max_cache_size,
+            bool grid_response) :
             m_system(system),
             m_bs_info(system->basis_set),
             m_grid(std::move(grid)),
+            m_polarized(false),
+            m_grid_response(grid_response),
             m_cache(max_cache_size)
         {
             m_result.xc_ints[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
@@ -54,7 +58,8 @@ namespace niedoida {
                                    m_cache,
                                    m_queue,
                                    m_result,
-                                   m_bs_info);
+                                   m_bs_info,
+                                   m_grid_response);
             }
         }
 
@@ -64,10 +69,13 @@ namespace niedoida {
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
             xc::GGAXCFunctional gga_functional,
-            std::size_t max_cache_size) :
+            std::size_t max_cache_size,
+            bool grid_response) :
             m_system(system),
             m_bs_info(system->basis_set),
             m_grid(std::move(grid)),
+            m_polarized(false),
+            m_grid_response(grid_response),
             m_cache(max_cache_size)
         {
             m_result.xc_ints[core::SPIN_ALPHA] =
@@ -90,7 +98,8 @@ namespace niedoida {
                                    m_cache,
                                    m_queue,
                                    m_result,
-                                   m_bs_info);
+                                   m_bs_info,
+                                   m_grid_response);
             }
         }
 
@@ -438,8 +447,7 @@ namespace niedoida {
             }
         }
 
-        void XCIntegralEngine::Integrator::energy_gradient(
-            const std::vector<unsigned>& atoms)
+        void XCIntegralEngine::Integrator::energy_gradient()
         {
             for (;;) {
                 std::size_t b;
@@ -452,12 +460,7 @@ namespace niedoida {
                     _queue.blocks.pop();
                 }
 
-                if (_polarized)
-                    gradient_update_block_polarized(atoms, b);
-                else if (_lda_functional)
-                    gradient_update_block_unpolarized_lda(atoms, b);
-                else
-                    gradient_update_block_unpolarized_gga(atoms, b);
+                gradient_update_block_unpolarized(b);
             }
         }
 
@@ -1104,19 +1107,48 @@ namespace niedoida {
             return data;
         }
 
-        void
-        XCIntegralEngine::Integrator::gradient_update_block_unpolarized_lda(
-            const std::vector<unsigned>& atoms, std::size_t b)
+        // The exchange-correlation energy of a closed-shell density
+        // rho = 2 rho_a, rho_a = sum_kl P_kl phi_k phi_l, is
+        //
+        //   E = sum_p w_p e(rho_a(r_p), rho_a(r_p), gamma(r_p), ...),
+        //
+        // with gamma = |grad rho_a|^2.  Moving the atom b at fixed density
+        // matrix moves the contractions phi_k centred on it, k in b, so at
+        // fixed grid
+        //
+        //   dE/dR_b = sum_p w_p (2 de/drho_a drho_a/dR_b
+        //                        + (2 de/dgamma_aa + de/dgamma_ab)
+        //                          dgamma/dR_b),
+        //   drho_a/dR_b = -2 sum_{k in b} G_pk grad phi_k,
+        //   dgamma/dR_b = -4 sum_{k in b} (G_pk hess phi_k grad rho_a
+        //                                  + grad phi_k (grad rho_a . H_pk)),
+        //
+        // where G = C P and H_j = D_j P with C_pk = phi_k(r_p) and D_j,pk
+        // = d_j phi_k(r_p).
+        //
+        // The points of an atomic grid, however, move with their atom A and
+        // their weights depend on the positions of all atoms.  Since
+        // translating the whole molecule changes nothing, the contribution
+        // of the points of A to dE/dR_A is minus the sum of their
+        // contributions to the other atoms, which accounts for the movement
+        // of the points (Johnson, Gill and Pople, J. Chem. Phys. 98, 5612
+        // (1993)), and the derivatives of the weights add
+        // sum_p e_p dw_p/dR_b.
+        void XCIntegralEngine::Integrator::gradient_update_block_unpolarized(
+            std::size_t b)
         {
             // initialize block-specific data
             std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
 
+            const bool gga = static_cast<bool>(_gga_functional);
+
             // retrieve AO data
             std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
-                data = get_block_data(b, block, 1);
+                data = get_block_data(b, block, gga ? 2 : 1);
 
-            std::size_t no_block_contractions =
-                data->no_contractions / block->size;
+            const std::size_t no_points = block->size;
+            const std::size_t no_block_contractions =
+                data->no_contractions / no_points;
 
             if (!no_block_contractions)
                 return;
@@ -1125,7 +1157,7 @@ namespace niedoida {
                 _block_data.b2g_map[c] = data->indices[c];
 
             _block_data.P[core::SPIN_ALPHA].resize(no_block_contractions,
-                                                     no_block_contractions);
+                                                   no_block_contractions);
 
             for (std::size_t i = 0; i < no_block_contractions; ++i)
                 for (std::size_t j = 0; j <= i; ++j)
@@ -1136,343 +1168,149 @@ namespace niedoida {
             _block_data.P[core::SPIN_ALPHA] =
                 la::symmatl(_block_data.P[core::SPIN_ALPHA]);
 
-            _block_data.xc_ints[core::SPIN_ALPHA].setZero(no_block_contractions,
-                                                        no_block_contractions);
+            const Eigen::MatrixXd& P = _block_data.P[core::SPIN_ALPHA];
 
-            // values
-            Eigen::MatrixXd C = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            for (std::size_t p = 0; p < block->size; ++p)
-                for (std::size_t i = 0; i < no_block_contractions; ++i)
-                    C(p, i) = data->values[p * no_block_contractions + i];
+            // the AO data are stored point by point: rows of these
+            // row-major maps are points, columns contractions
+            typedef Eigen::Map<const Eigen::Matrix<double,
+                                                   Eigen::Dynamic,
+                                                   Eigen::Dynamic,
+                                                   Eigen::RowMajor>>
+                AOMatrix;
 
-            // derivs
-            Eigen::MatrixXd DX = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            Eigen::MatrixXd DY = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            Eigen::MatrixXd DZ = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            for (std::size_t p = 0; p < block->size; ++p)
-                for (std::size_t i = 0; i < no_block_contractions; ++i) {
-                    DX(p, i) = data->derivs_x[p * no_block_contractions + i];
-                    DY(p, i) = data->derivs_y[p * no_block_contractions + i];
-                    DZ(p, i) = data->derivs_z[p * no_block_contractions + i];
+            auto ao_matrix = [&](const std::unique_ptr<double[]>& v) {
+                return AOMatrix(v.get(), no_points, no_block_contractions);
+            };
+
+            const AOMatrix C = ao_matrix(data->values);
+            const AOMatrix D[3] = {ao_matrix(data->derivs_x),
+                                   ao_matrix(data->derivs_y),
+                                   ao_matrix(data->derivs_z)};
+
+            const Eigen::MatrixXd G = C * P;
+
+            // density and its gradient
+            Eigen::VectorXd rho = Eigen::VectorXd::Zero(no_points);
+            Eigen::MatrixXd grad_rho;
+
+            for (std::size_t p = 0; p < no_points; ++p)
+                rho(p) = G.row(p).dot(C.row(p));
+
+            if (gga) {
+                grad_rho.resize(no_points, 3);
+                for (int j = 0; j < 3; ++j)
+                    grad_rho.col(j) = 2 * G.cwiseProduct(D[j]).rowwise().sum();
+            }
+
+            // functional
+            Eigen::VectorXd e(no_points);
+            Eigen::VectorXd v_rho(no_points);
+            Eigen::VectorXd v_gamma;
+            if (gga)
+                v_gamma.resize(no_points);
+
+            for (std::size_t p = 0; p < no_points; ++p) {
+                const double rho_p = std::max(rho(p), 0.0);
+                const double w = block->weights[p];
+
+                if (gga) {
+                    const double gamma = grad_rho.row(p).squaredNorm();
+                    const xc::XCFunctionalData functional =
+                        _gga_functional(rho_p, rho_p, gamma, gamma, gamma, 1);
+                    e(p) = functional.e;
+                    v_rho(p) = 2 * functional.de_dra * w;
+                    v_gamma(p) =
+                        (2 * functional.de_dgaa + functional.de_dgab) * w;
+                } else {
+                    const xc::XCFunctionalData functional =
+                        _lda_functional(rho_p, rho_p, 1);
+                    e(p) = functional.e;
+                    v_rho(p) = 2 * functional.de_dra * w;
                 }
+            }
 
-            const Eigen::MatrixXd G = C * _block_data.P[core::SPIN_ALPHA];
+            // derivatives of the energy with respect to the centres of the
+            // contractions, 3 x no_block_contractions
+            Eigen::MatrixXd dc(3, no_block_contractions);
 
-            // density
-            Eigen::VectorXd d = Eigen::VectorXd::Zero(block->size);
-            for (std::size_t p = 0; p < block->size; ++p)
-                d(p) = G.row(p).dot(C.row(p));
+            {
+                const Eigen::MatrixXd vG = v_rho.asDiagonal() * G;
+                for (int x = 0; x < 3; ++x)
+                    dc.row(x) = -2 * vG.cwiseProduct(D[x]).colwise().sum();
+            }
 
-            const std::size_t no_atoms = atoms.size();
+            if (gga) {
+                const AOMatrix D2[6] = {ao_matrix(data->derivs_xx),
+                                        ao_matrix(data->derivs_xy),
+                                        ao_matrix(data->derivs_xz),
+                                        ao_matrix(data->derivs_yy),
+                                        ao_matrix(data->derivs_yz),
+                                        ao_matrix(data->derivs_zz)};
+
+                // index of d_x d_y phi in D2
+                static const int xy[3][3] = {{0, 1, 2}, {1, 3, 4}, {2, 4, 5}};
+
+                // grad rho_a . H_pk
+                Eigen::MatrixXd t =
+                    Eigen::MatrixXd::Zero(no_points, no_block_contractions);
+                for (int j = 0; j < 3; ++j)
+                    t += grad_rho.col(j).asDiagonal() * (D[j] * P);
+
+                const Eigen::MatrixXd vG = v_gamma.asDiagonal() * G;
+                const Eigen::MatrixXd vt = v_gamma.asDiagonal() * t;
+
+                for (int x = 0; x < 3; ++x) {
+                    // hess phi_k grad rho_a
+                    Eigen::MatrixXd h =
+                        Eigen::MatrixXd::Zero(no_points, no_block_contractions);
+                    for (int j = 0; j < 3; ++j)
+                        h += grad_rho.col(j).asDiagonal() * D2[xy[x][j]];
+
+                    dc.row(x) -= 4 * (vG.cwiseProduct(h).colwise().sum() +
+                                      vt.cwiseProduct(D[x]).colwise().sum());
+                }
+            }
+
+            // all atoms of the system; set up by
+            // XCIntegralEngine::energy_gradient before the integrators run
+            const Eigen::Index no_atoms = _result.energy_gradient.cols();
 
             Eigen::MatrixXd de = Eigen::MatrixXd::Zero(3, no_atoms);
 
-            for (std::size_t p = 0; p < block->size; ++p) {
+            for (std::size_t k = 0; k < no_block_contractions; ++k)
+                de.col(_contraction_atoms[_block_data.b2g_map[k]]) += dc.col(k);
 
-                const double rho = std::max(d(p), 0.0);
-                const xc::XCFunctionalData functional =
-                    _lda_functional(rho, rho, 1);
+            if (_grid_response && _grid.has_weight_gradient() &&
+                block->atom != core::Grid::NO_ATOM) {
+                // movement of the points
+                const Eigen::Vector3d total = de.rowwise().sum();
+                de.col(block->atom) -= total;
 
-                Eigen::MatrixXd rho_deriv = Eigen::MatrixXd::Zero(3, no_atoms);
-
-                for (std::size_t a = 0; a < no_atoms; ++a) {
-                    const std::size_t atom = atoms[a];
-                    std::size_t fc =
-                        m_bs_info.m_first_contraction_in_atom[atom];
-                    std::size_t lc =
-                        fc + m_bs_info.m_no_contractions_in_atom[atom];
-
-                    for (std::size_t k = 0; k < no_block_contractions; ++k) {
-                        std::size_t gk = _block_data.b2g_map[k];
-
-                        const double Cpk = C(p, k);
-
-                        for (std::size_t l = 0; l < no_block_contractions;
-                             ++l) {
-                            std::size_t gl = _block_data.b2g_map[l];
-
-                            const double Cpl = C(p, l);
-
-                            const double Pkl =
-                                _block_data.P[core::SPIN_ALPHA](k, l);
-
-                            if (gk >= fc && gk < lc) {
-                                rho_deriv(0, a) -= Pkl * Cpl * DX(p, k);
-                                rho_deriv(1, a) -= Pkl * Cpl * DY(p, k);
-                                rho_deriv(2, a) -= Pkl * Cpl * DZ(p, k);
-                            }
-
-                            if (gl >= fc && gl < lc) {
-                                rho_deriv(0, a) -= Pkl * Cpk * DX(p, l);
-                                rho_deriv(1, a) -= Pkl * Cpk * DY(p, l);
-                                rho_deriv(2, a) -= Pkl * Cpk * DZ(p, l);
-                            }
-                        }
-                    }
-                }
-
-                de += 2 * functional.de_dra * rho_deriv * block->weights[p];
+                // derivatives of the weights
+                _grid.add_weight_gradient(*block, e.data(), de);
             }
 
             // propagate the block integrals to global matrices
             std::lock_guard<std::mutex> lock(_result.mutex);
 
             _result.energy_gradient += de;
-        }
-
-        void
-        XCIntegralEngine::Integrator::gradient_update_block_unpolarized_gga(
-            const std::vector<unsigned>& atoms, std::size_t b)
-        {
-            // initialize block-specific data
-            std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
-
-            // retrieve AO data
-            std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
-                data = get_block_data(b, block, 2);
-
-            std::size_t no_block_contractions =
-                data->no_contractions / block->size;
-
-            if (!no_block_contractions)
-                return;
-
-            for (std::size_t c = 0; c < no_block_contractions; ++c)
-                _block_data.b2g_map[c] = data->indices[c];
-
-            _block_data.P[core::SPIN_ALPHA].resize(no_block_contractions,
-                                                     no_block_contractions);
-
-            for (std::size_t i = 0; i < no_block_contractions; ++i)
-                for (std::size_t j = 0; j <= i; ++j)
-                    _block_data.P[core::SPIN_ALPHA](i, j) =
-                        _P[core::SPIN_ALPHA](_block_data.b2g_map[i],
-                                             _block_data.b2g_map[j]);
-
-            _block_data.P[core::SPIN_ALPHA] =
-                la::symmatl(_block_data.P[core::SPIN_ALPHA]);
-
-            _block_data.xc_ints[core::SPIN_ALPHA].setZero(no_block_contractions,
-                                                        no_block_contractions);
-
-            // values
-            Eigen::MatrixXd C = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            for (std::size_t p = 0; p < block->size; ++p)
-                for (std::size_t i = 0; i < no_block_contractions; ++i)
-                    C(p, i) = data->values[p * no_block_contractions + i];
-
-            // derivs
-            Eigen::MatrixXd DX = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            Eigen::MatrixXd DY = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            Eigen::MatrixXd DZ = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            for (std::size_t p = 0; p < block->size; ++p)
-                for (std::size_t i = 0; i < no_block_contractions; ++i) {
-                    DX(p, i) = data->derivs_x[p * no_block_contractions + i];
-                    DY(p, i) = data->derivs_y[p * no_block_contractions + i];
-                    DZ(p, i) = data->derivs_z[p * no_block_contractions + i];
-                }
-
-            // second derivs
-            Eigen::MatrixXd DXX = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            Eigen::MatrixXd DXY = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            Eigen::MatrixXd DXZ = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            Eigen::MatrixXd DYY = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            Eigen::MatrixXd DYZ = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            Eigen::MatrixXd DZZ = Eigen::MatrixXd::Zero(block->size, no_block_contractions);
-            for (std::size_t p = 0; p < block->size; ++p)
-                for (std::size_t i = 0; i < no_block_contractions; ++i) {
-                    DXX(p, i) = data->derivs_xx[p * no_block_contractions + i];
-                    DXY(p, i) = data->derivs_xy[p * no_block_contractions + i];
-                    DXZ(p, i) = data->derivs_xz[p * no_block_contractions + i];
-                    DYY(p, i) = data->derivs_yy[p * no_block_contractions + i];
-                    DYZ(p, i) = data->derivs_yz[p * no_block_contractions + i];
-                    DZZ(p, i) = data->derivs_zz[p * no_block_contractions + i];
-                }
-
-            const Eigen::MatrixXd G = C * _block_data.P[core::SPIN_ALPHA];
-
-            // density
-            Eigen::VectorXd d = Eigen::VectorXd::Zero(block->size);
-            for (std::size_t p = 0; p < block->size; ++p)
-                d(p) = G.row(p).dot(C.row(p));
-
-            // density gradient
-            Eigen::VectorXd dx = Eigen::VectorXd::Zero(block->size);
-            Eigen::VectorXd dy = Eigen::VectorXd::Zero(block->size);
-            Eigen::VectorXd dz = Eigen::VectorXd::Zero(block->size);
-
-            for (std::size_t p = 0; p < block->size; ++p) {
-                dx(p) = 2 * G.row(p).dot(DX.row(p));
-                dy(p) = 2 * G.row(p).dot(DY.row(p));
-                dz(p) = 2 * G.row(p).dot(DZ.row(p));
-            }
-
-            const std::size_t no_atoms = atoms.size();
-
-            Eigen::MatrixXd de = Eigen::MatrixXd::Zero(3, no_atoms);
-
-            for (std::size_t p = 0; p < block->size; ++p) {
-
-                const double rho = std::max(d(p), 0.0);
-                const double gamma =
-                    dx(p) * dx(p) + dy(p) * dy(p) + dz(p) * dz(p);
-                const xc::XCFunctionalData functional =
-                    _gga_functional(rho, rho, gamma, gamma, gamma, 1);
-
-                Eigen::MatrixXd rho_deriv = Eigen::MatrixXd::Zero(3, no_atoms);
-
-                for (std::size_t a = 0; a < no_atoms; ++a) {
-                    const std::size_t atom = atoms[a];
-                    std::size_t fc =
-                        m_bs_info.m_first_contraction_in_atom[atom];
-                    std::size_t lc =
-                        fc + m_bs_info.m_no_contractions_in_atom[atom];
-
-                    for (std::size_t k = 0; k < no_block_contractions; ++k) {
-                        std::size_t gk = _block_data.b2g_map[k];
-
-                        const double Cpk = C(p, k);
-
-                        for (std::size_t l = 0; l < no_block_contractions;
-                             ++l) {
-                            std::size_t gl = _block_data.b2g_map[l];
-
-                            const double Cpl = C(p, l);
-
-                            const double Pkl =
-                                _block_data.P[core::SPIN_ALPHA](k, l);
-
-                            if (gk >= fc && gk < lc) {
-                                rho_deriv(0, a) -= Pkl * Cpl * DX(p, k);
-                                rho_deriv(1, a) -= Pkl * Cpl * DY(p, k);
-                                rho_deriv(2, a) -= Pkl * Cpl * DZ(p, k);
-                            }
-
-                            if (gl >= fc && gl < lc) {
-                                rho_deriv(0, a) -= Pkl * Cpk * DX(p, l);
-                                rho_deriv(1, a) -= Pkl * Cpk * DY(p, l);
-                                rho_deriv(2, a) -= Pkl * Cpk * DZ(p, l);
-                            }
-                        }
-                    }
-                }
-
-                Eigen::MatrixXd gamma_deriv = Eigen::MatrixXd::Zero(3, no_atoms);
-
-                for (std::size_t a = 0; a < no_atoms; ++a) {
-                    const std::size_t atom = atoms[a];
-                    std::size_t fc =
-                        m_bs_info.m_first_contraction_in_atom[atom];
-                    std::size_t lc =
-                        fc + m_bs_info.m_no_contractions_in_atom[atom];
-
-                    for (std::size_t k = 0; k < no_block_contractions; ++k) {
-                        std::size_t gk = _block_data.b2g_map[k];
-
-                        const double Cpk = C(p, k);
-
-                        for (std::size_t l = 0; l < no_block_contractions;
-                             ++l) {
-                            std::size_t gl = _block_data.b2g_map[l];
-
-                            const double Cpl = C(p, l);
-
-                            const double Pkl =
-                                _block_data.P[core::SPIN_ALPHA](k, l);
-
-                            if (gk >= fc && gk < lc) {
-                                gamma_deriv(0, a) -= 2 * dx(p) *
-                                                     (Pkl * DXX(p, k) * Cpl +
-                                                      Pkl * DX(p, k) * DX(p, l));
-                                gamma_deriv(0, a) -= 2 * dy(p) *
-                                                     (Pkl * DXY(p, k) * Cpl +
-                                                      Pkl * DX(p, k) * DY(p, l));
-                                gamma_deriv(0, a) -= 2 * dz(p) *
-                                                     (Pkl * DXZ(p, k) * Cpl +
-                                                      Pkl * DX(p, k) * DZ(p, l));
-
-                                gamma_deriv(1, a) -= 2 * dx(p) *
-                                                     (Pkl * DXY(p, k) * Cpl +
-                                                      Pkl * DY(p, k) * DX(p, l));
-                                gamma_deriv(1, a) -= 2 * dy(p) *
-                                                     (Pkl * DYY(p, k) * Cpl +
-                                                      Pkl * DY(p, k) * DY(p, l));
-                                gamma_deriv(1, a) -= 2 * dz(p) *
-                                                     (Pkl * DYZ(p, k) * Cpl +
-                                                      Pkl * DY(p, k) * DZ(p, l));
-
-                                gamma_deriv(2, a) -= 2 * dx(p) *
-                                                     (Pkl * DXZ(p, k) * Cpl +
-                                                      Pkl * DZ(p, k) * DX(p, l));
-                                gamma_deriv(2, a) -= 2 * dy(p) *
-                                                     (Pkl * DYZ(p, k) * Cpl +
-                                                      Pkl * DZ(p, k) * DY(p, l));
-                                gamma_deriv(2, a) -= 2 * dz(p) *
-                                                     (Pkl * DZZ(p, k) * Cpl +
-                                                      Pkl * DZ(p, k) * DZ(p, l));
-                            }
-
-                            if (gl >= fc && gl < lc) {
-                                gamma_deriv(0, a) -= 2 * dx(p) *
-                                                     (Pkl * DXX(p, l) * Cpk +
-                                                      Pkl * DX(p, l) * DX(p, k));
-                                gamma_deriv(0, a) -= 2 * dy(p) *
-                                                     (Pkl * DXY(p, l) * Cpk +
-                                                      Pkl * DX(p, l) * DY(p, k));
-                                gamma_deriv(0, a) -= 2 * dz(p) *
-                                                     (Pkl * DXZ(p, l) * Cpk +
-                                                      Pkl * DX(p, l) * DZ(p, k));
-
-                                gamma_deriv(1, a) -= 2 * dx(p) *
-                                                     (Pkl * DXY(p, l) * Cpk +
-                                                      Pkl * DY(p, l) * DX(p, k));
-                                gamma_deriv(1, a) -= 2 * dy(p) *
-                                                     (Pkl * DYY(p, l) * Cpk +
-                                                      Pkl * DY(p, l) * DY(p, k));
-                                gamma_deriv(1, a) -= 2 * dz(p) *
-                                                     (Pkl * DYZ(p, l) * Cpk +
-                                                      Pkl * DY(p, l) * DZ(p, k));
-
-                                gamma_deriv(2, a) -= 2 * dx(p) *
-                                                     (Pkl * DXZ(p, l) * Cpk +
-                                                      Pkl * DZ(p, l) * DX(p, k));
-                                gamma_deriv(2, a) -= 2 * dy(p) *
-                                                     (Pkl * DYZ(p, l) * Cpk +
-                                                      Pkl * DZ(p, l) * DY(p, k));
-                                gamma_deriv(2, a) -= 2 * dz(p) *
-                                                     (Pkl * DZZ(p, l) * Cpk +
-                                                      Pkl * DZ(p, l) * DZ(p, k));
-                            }
-                        }
-                    }
-                }
-
-                de += (2 * functional.de_dra * rho_deriv +
-                       (2 * functional.de_dgaa + functional.de_dgab) *
-                           gamma_deriv) *
-                      block->weights[p];
-            }
-
-            // propagate the block integrals to global matrices
-            std::lock_guard<std::mutex> lock(_result.mutex);
-
-            _result.energy_gradient += de;
-        }
-
-        void XCIntegralEngine::Integrator::gradient_update_block_polarized(
-            const std::vector<unsigned>& atoms, std::size_t b)
-        {
         }
 
         Eigen::MatrixXd
         XCIntegralEngine::energy_gradient(const std::vector<unsigned>& atoms)
         {
-            m_result.energy_gradient = Eigen::MatrixXd::Zero(3, atoms.size());
-            m_result.density_integral = 0;
-            m_result.energy = 0;
+            if (m_polarized)
+                throw std::logic_error(
+                    "exchange-correlation energy gradient of a spin-polarized "
+                    "density not implemented");
+
+            const std::size_t no_atoms = m_system->atoms.size();
+
+            m_result.energy_gradient = Eigen::MatrixXd::Zero(3, no_atoms);
+
+            boost::mpi::communicator comm;
 
             {
-                boost::mpi::communicator comm;
                 std::unique_ptr<misc::Dispatcher> d(
                     misc::dispatcher(comm, m_grid->no_blocks()));
 
@@ -1492,7 +1330,7 @@ namespace niedoida {
                     // integrators already running.
                     for (Integrator& w : m_integrators) {
                         misc::ThreadPool::Task t(
-                            std::bind(&Integrator::energy_gradient, &w, atoms));
+                            std::bind(&Integrator::energy_gradient, &w));
                         misc::GlobalThreadPool::instance().schedule(t);
                     }
 
@@ -1500,7 +1338,19 @@ namespace niedoida {
                 }
             }
 
-            return m_result.energy_gradient;
+            // the blocks are distributed among the processes
+            const Eigen::MatrixXd partial_gradient = m_result.energy_gradient;
+            boost::mpi::all_reduce(comm,
+                                   partial_gradient.data(),
+                                   static_cast<int>(partial_gradient.size()),
+                                   m_result.energy_gradient.data(),
+                                   std::plus<double>());
+
+            Eigen::MatrixXd gradient(3, atoms.size());
+            for (std::size_t a = 0; a < atoms.size(); ++a)
+                gradient.col(a) = m_result.energy_gradient.col(atoms[a]);
+
+            return gradient;
         }
     }
 }

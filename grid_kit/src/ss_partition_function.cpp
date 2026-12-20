@@ -22,6 +22,14 @@ namespace {
         return mu_ * (35.0 - mu_2 * (35.0 - mu_2 * (21.0 - 5.0 * mu_2))) / 16.0;
     }
 
+    // dz/dmu
+    inline double dz(const double mu)
+    {
+        const double mu_ = mu / a;
+        const double t = 1.0 - mu_ * mu_;
+        return 35.0 / (16.0 * a) * t * t * t;
+    }
+
     inline double diff_norm(const double* NIEDOIDA_RESTRICT const p,
                             const double* NIEDOIDA_RESTRICT const q)
     {
@@ -148,6 +156,199 @@ namespace niedoida {
 
                 coords += 3;
                 weights += 1;
+            }
+        }
+
+        double SSPartitionFunction::w(const std::size_t k,
+                                      const double* rg,
+                                      const std::size_t atom,
+                                      const double rag,
+                                      double& rkg,
+                                      std::vector<Factor>& factors) const
+        {
+            rkg = diff_norm(rg, _coords.get() + 3 * k);
+
+            const boost::numeric::ublas::permutation_matrix<>& pivot =
+                _neighbours[k];
+
+            if (k != atom)
+                if ((rkg - rag) * _inv_distances[k * _n + atom] >= a)
+                    return 0;
+
+            if (rkg * _inv_distances[k * _n + pivot(0)] < 0.5 * (1 - a))
+                return 1;
+
+            double result = 1;
+            for (std::size_t j = 0; j + 1 < _n; ++j) {
+
+                const std::size_t i = pivot(j);
+
+                const double rig = diff_norm(rg, _coords.get() + 3 * i);
+
+                const double mu = (rkg - rig) * _inv_distances[k * _n + i];
+
+                if (mu >= a)
+                    return 0;
+
+                if (mu > -a) {
+                    const double s = 0.5 * (1 - z(mu));
+                    result *= s;
+                    // s == 0 makes the cell function 0, and then the factors
+                    // are not used
+                    factors.push_back(
+                        {i, mu, rig, s != 0 ? -0.5 * dz(mu) / s : 0});
+                }
+            }
+
+            return result;
+        }
+
+        // The weight of point p of atom A is w_p = w0_p P_A(r_p), where w0_p
+        // is the weight of the atomic quadrature, r_p = R_A + const the
+        // position of the point, and P_A = w_A / Z, Z = sum_k w_k, the
+        // Becke partition function with the cell functions
+        //
+        //   w_k(r) = prod_{i != k} s(mu_ki),
+        //   mu_ki = (|r - R_k| - |r - R_i|) / |R_k - R_i|
+        //
+        // of Stratmann, Scuseria and Frisch, Chem. Phys. Lett. 257, 213
+        // (1996).  For b != A, at fixed r,
+        //
+        //   dw_p/dR_b = w_p (d ln w_A/dR_b - d ln Z/dR_b),
+        //
+        // and, since the weights do not change if the molecule is
+        // translated as a whole,
+        //
+        //   dw_p/dR_A = -sum_{b != A} dw_p/dR_b
+        //
+        // (Johnson, Gill and Pople, J. Chem. Phys. 98, 5612 (1993)).  The
+        // logarithmic derivatives are sums over the factors s(mu_ki) of the
+        // cell functions with |mu_ki| < a, the only ones that depend on the
+        // geometry:
+        //
+        //   dw_k/dR_b = w_k sum_i s'(mu_ki)/s(mu_ki) dmu_ki/dR_b,
+        //   dmu_ki/dR_k = -(u_k + mu_ki e_ki) / R_ki,
+        //   dmu_ki/dR_i = (u_i + mu_ki e_ki) / R_ki,
+        //
+        // where u_k = (r - R_k)/|r - R_k| and e_ki = (R_k - R_i)/R_ki.
+        void
+        SSPartitionFunction::add_gradient(std::size_t atom,
+                                          std::size_t n,
+                                          const double* coords,
+                                          const double* weights,
+                                          const double* f,
+                                          Eigen::Ref<Eigen::MatrixXd> g) const
+        {
+            if (_n == 1)
+                return;
+
+            const double* const R = _coords.get();
+
+            const boost::numeric::ublas::permutation_matrix<>& pivot =
+                _neighbours[atom];
+
+            // the cell functions of the atoms whose cell functions are
+            // not 0 at the point, with their factors that depend on the
+            // geometry, factors[first_factor[c], first_factor[c + 1])
+            std::vector<std::size_t> cells;
+            std::vector<double> cell_w;
+            std::vector<double> cell_r;
+            std::vector<std::size_t> first_factor;
+            std::vector<Factor> factors;
+
+            for (std::size_t p = 0; p < n; ++p, coords += 3) {
+                const double fw = f[p] * weights[p];
+
+                if (fw == 0)
+                    continue;
+
+                const double ratom = diff_norm(coords, R + 3 * atom);
+
+                // P_A = 1 in a neighbourhood of the point
+                if (ratom * _inv_distances[atom * _n + pivot(0)] <
+                    0.5 * (1 - a))
+                    continue;
+
+                cells.clear();
+                cell_w.clear();
+                cell_r.clear();
+                first_factor.clear();
+                factors.clear();
+
+                double norm = 0;
+                for (std::size_t j = 0; j < _n; ++j) {
+                    // the atom itself first, as in operator()
+                    const std::size_t k = j == 0 ? atom : pivot(j - 1);
+                    const std::size_t no_factors = factors.size();
+                    double rk;
+                    const double wk = w(k, coords, atom, ratom, rk, factors);
+                    if (wk == 0) {
+                        factors.resize(no_factors);
+                        continue;
+                    }
+                    cells.push_back(k);
+                    cell_w.push_back(wk);
+                    cell_r.push_back(rk);
+                    first_factor.push_back(no_factors);
+                    norm += wk;
+                }
+                first_factor.push_back(factors.size());
+
+                // operator() leaves only points with w_A > 0, so cells[0]
+                // is atom
+                if (cells.empty() || cells[0] != atom)
+                    continue;
+
+                for (std::size_t c = 0; c < cells.size(); ++c) {
+                    const std::size_t k = cells[c];
+                    const double* const Rk = R + 3 * k;
+                    const double rk = cell_r[c];
+
+                    // d ln w_A - d ln Z = sum over the factors of
+                    // (delta_kA - w_k / Z) s'/s dmu
+                    const double cell_coef =
+                        (k == atom ? 1.0 : 0.0) - cell_w[c] / norm;
+
+                    for (std::size_t q = first_factor[c];
+                         q < first_factor[c + 1];
+                         ++q) {
+                        const Factor& factor = factors[q];
+                        const std::size_t i = factor.i;
+                        const double* const Ri = R + 3 * i;
+                        const double inv_Rki = _inv_distances[k * _n + i];
+                        const double coef =
+                            fw * cell_coef * factor.ds_over_s * inv_Rki;
+
+                        if (coef == 0)
+                            continue;
+
+                        for (int x = 0; x < 3; ++x) {
+                            const double uk =
+                                rk > 0 ? (coords[x] - Rk[x]) / rk : 0;
+                            const double ui =
+                                factor.r_i > 0
+                                    ? (coords[x] - Ri[x]) / factor.r_i
+                                    : 0;
+                            const double eki = (Rk[x] - Ri[x]) * inv_Rki;
+
+                            // at fixed point; the derivative with respect
+                            // to atom follows from the translational
+                            // invariance
+                            const double dk = -coef * (uk + factor.mu * eki);
+                            const double di = coef * (ui + factor.mu * eki);
+
+                            if (k != atom) {
+                                g(x, k) += dk;
+                                g(x, atom) -= dk;
+                            }
+
+                            if (i != atom) {
+                                g(x, i) += di;
+                                g(x, atom) -= di;
+                            }
+                        }
+                    }
+                }
             }
         }
     }

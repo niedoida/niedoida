@@ -182,6 +182,22 @@ namespace niedoida {
             return (*_blocks)[block];
         }
 
+        void
+        AtomicGrid::add_weight_gradient(const Block& block,
+                                        const double* f,
+                                        Eigen::Ref<Eigen::MatrixXd> g) const
+        {
+            if (block.atom == NO_ATOM)
+                throw std::logic_error("grid block without an atom");
+
+            _pf->add_gradient(block.atom,
+                              block.size,
+                              block.coords.data(),
+                              block.weights.data(),
+                              f,
+                              g);
+        }
+
         void AtomicGrid::create_grid() const
         {
             io::Log::Section section("molecular grid construction");
@@ -296,6 +312,7 @@ namespace niedoida {
 
                 for (std::size_t b = 0; b < m; ++b) {
                     std::shared_ptr<Block> block = rebatched_atomic_grid[b];
+                    block->atom = a;
                     _blocks->push_back(block);
 
                     no_blocks += 1;

@@ -36,6 +36,19 @@ namespace {
             return _g->get_block(block);
         }
 
+        inline bool has_weight_gradient() const override
+        {
+            return _g->has_weight_gradient();
+        }
+
+        inline void
+        add_weight_gradient(const Block& block,
+                            const double* f,
+                            Eigen::Ref<Eigen::MatrixXd> g) const override
+        {
+            _g->add_weight_gradient(block, f, g);
+        }
+
     private:
         std::shared_ptr<core::Grid> _g;
     };

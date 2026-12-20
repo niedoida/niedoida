@@ -4,6 +4,53 @@ Release notes
 Version numbers have the form YY.MM.S: the year and the month of the release,
 and S, the number of the release within that month, counted from 0.
 
+Unreleased
+----------
+
+Results that change
+~~~~~~~~~~~~~~~~~~~
+
+Results of the calculations below differ from those of 26.12.0. The new values
+agree with those of the libxc back end.
+
+* **B88 exchange far from the nuclei.** The built-in GGA functionals set their
+  derivatives with respect to gamma_aa, gamma_ab and gamma_bb to zero wherever
+  that gamma was below machine epsilon, i.e. where the density gradient is
+  below 1.5e-8, far from the nuclei. The derivatives do not vanish there, and
+  those of B88 exchange grow like 1/|grad rho|, so the exchange-correlation
+  potential of B88, BLYP, B3LYP, B3LYP5, mB3LYP, B2PLYP and B3PW91 lacked part
+  of its slowly decaying tail, and was about 2e-7 relative short of the
+  derivative of the XC energy. Diffuse virtual orbitals and the excited states
+  made of them were affected: for water with B3LYP/aug-cc-pVDZ, virtual
+  orbital energies were too high by up to 1.4e-3 hartree and TDA excitation
+  energies by up to 0.03 eV. Total energies and occupied orbital energies
+  change by less than 1e-6 hartree. The other GGA functionals had the same
+  defect with smaller effects: virtual orbital energies move by up to 4e-6
+  hartree with mPW91, 8e-7 with PW91 and 3e-8 with PBE. A gradient now counts
+  as zero only below machine epsilon (gamma below its square), and orbital
+  and TDA excitation energies agree with those of the libxc back end to all
+  printed digits.
+
+Other fixes
+~~~~~~~~~~~
+
+* **PBE and PW91 correlation where the density gradient is small.** Where
+  grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
+  total density gradient vanishes while the spin gradients do not. There the
+  built-in PBE and PW91 correlation returned NaN for the derivatives with
+  respect to gamma_aa, gamma_ab and gamma_bb, and NaN for the energy as well
+  where rounding made the total gamma slightly negative. They now give finite
+  values, the limits of the derivatives. Wherever the reduced density
+  gradient is small, their second derivatives with respect to the gammas,
+  which the TD kernels use, had also lost digits: up to 1e-6 relative for PBE
+  (3e-5 in density tails) and 1e-7 for PW91. They now agree with a 60-digit
+  evaluation to about 1e-14. TDA excitation energies of water with
+  PBE/aug-cc-pVDZ do not change in the 8 printed decimals. Energies and
+  first derivatives change only by rounding. The third derivatives with
+  respect to the gammas were wrong there too, and two of them, with respect
+  to (rho_a, gamma_ab, gamma_bb) and (gamma_ab, gamma_bb, gamma_bb), were
+  zero everywhere. No calculation uses them yet.
+
 niedoida 26.12.0
 ----------------
 

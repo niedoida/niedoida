@@ -11,6 +11,14 @@ namespace niedoida {
             unsigned n)
         {
             const double eps = std::numeric_limits<double>::epsilon();
+            // gamma_aa, gamma_ab and gamma_bb are products of two density
+            // gradients, so they count as zero below eps^2, where the
+            // gradients are below eps, as the densities are in the guards
+            // by eps.  Far from the nuclei gamma drops below eps while the
+            // derivatives with respect to it stay large (those of B88 grow
+            // like 1/|grad rho|): guarding them by eps left the potential
+            // short of the derivative of the energy.
+            const double eps_gamma = eps * eps;
             const double Pi = <? WriteString(CppForm(N(Pi, 32))); ?>;
 
             XCFunctionalData result;
@@ -74,7 +82,7 @@ namespace niedoida {
 
             // First derivatives with respect to density gradient
 
-            if (gammaaa >= eps) {
+            if (gammaaa >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgaacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -83,7 +91,7 @@ namespace niedoida {
                 result.de_dgaa = <? WriteString(CppForm(dedgaa)); ?>;
             }
 
-            if (std::abs(gammaab) >= eps) {
+            if (std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgabcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -92,7 +100,7 @@ namespace niedoida {
                 result.de_dgab = <? WriteString(CppForm(dedgab)); ?>;
             }
 
-            if (gammabb >= eps) {
+            if (gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgbbcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -159,7 +167,7 @@ namespace niedoida {
 
             // Second derivatives with respect to density gradient
 
-            if (gammaaa > eps) {
+            if (gammaaa >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgaacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -171,7 +179,7 @@ namespace niedoida {
                 result.d2e_dgaagaa = <? WriteString(CppForm(d2edgaagaa)); ?>;
             }
 
-            if (gammaaa >= eps && std::abs(gammaab) >= eps) {
+            if (gammaaa >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgaacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -186,7 +194,7 @@ namespace niedoida {
                 result.d2e_dgaagab = <? WriteString(CppForm(d2edgaagab)); ?>;
             }
 
-            if (gammaaa >= eps && gammabb >= eps) {
+            if (gammaaa >= eps_gamma && gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgaacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -201,7 +209,7 @@ namespace niedoida {
                 result.d2e_dgaagbb = <? WriteString(CppForm(d2edgaagbb)); ?>;
             }
 
-            if (std::abs(gammaab) >= eps) {
+            if (std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgabcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -213,7 +221,7 @@ namespace niedoida {
                 result.d2e_dgabgab = <? WriteString(CppForm(d2edgabgab)); ?>;
             }
 
-            if (gammabb >= eps && std::abs(gammaab) >= eps) {
+            if (gammabb >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgabcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -228,7 +236,7 @@ namespace niedoida {
                 result.d2e_dgbbgab = <? WriteString(CppForm(d2edgbbgab)); ?>;
             }
 
-            if (gammabb >= eps) {
+            if (gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgbbcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -242,7 +250,7 @@ namespace niedoida {
 
             // Mixed second derivatives
 
-            if (rhoa >= eps && gammaaa >= eps) {
+            if (rhoa >= eps && gammaaa >= eps_gamma) {
 <?
                 ForEach(d, Reverse(alebcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -260,7 +268,7 @@ namespace niedoida {
                 result.d2e_dragaa = <? WriteString(CppForm(d2edragaa)); ?>;
             }
 
-            if (rhoa >= eps && std::abs(gammaab) >= eps) {
+            if (rhoa >= eps && std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(alebcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -278,7 +286,7 @@ namespace niedoida {
                 result.d2e_dragab = <? WriteString(CppForm(d2edragab)); ?>;
             }
 
-            if (rhoa >= eps && gammabb >= eps) {
+            if (rhoa >= eps && gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(alebcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -296,7 +304,7 @@ namespace niedoida {
                 result.d2e_dragbb = <? WriteString(CppForm(d2edragbb)); ?>;
             }
 
-            if (rhob >= eps && gammaaa >= eps) {
+            if (rhob >= eps && gammaaa >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -314,7 +322,7 @@ namespace niedoida {
                 result.d2e_drbgaa = <? WriteString(CppForm(d2edrbgaa)); ?>;
             }
 
-            if (rhob >= eps && std::abs(gammaab) >= eps) {
+            if (rhob >= eps && std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -332,7 +340,7 @@ namespace niedoida {
                 result.d2e_drbgab = <? WriteString(CppForm(d2edrbgab)); ?>;
             }
 
-            if (rhob >= eps && gammabb >= eps) {
+            if (rhob >= eps && gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -427,7 +435,7 @@ namespace niedoida {
 
             // Third derivatives with respect to density gradient
 
-            if (gammaaa > eps) {
+            if (gammaaa >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgaacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -442,7 +450,7 @@ namespace niedoida {
                 result.d3e_dgaagaagaa = <? WriteString(CppForm(d3edgaagaagaa)); ?>;
             }
 
-            if (gammaaa >= eps && std::abs(gammaab) >= eps) {
+            if (gammaaa >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgaacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -470,7 +478,7 @@ namespace niedoida {
                 result.d3e_dgaagabgab = <? WriteString(CppForm(d3edgaagabgab)); ?>;
             }
 
-            if (gammaaa >= eps && gammabb >= eps) {
+            if (gammaaa >= eps_gamma && gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgaacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -498,7 +506,7 @@ namespace niedoida {
                 result.d3e_dgaagbbgbb = <? WriteString(CppForm(d3edgaagbbgbb)); ?>;
             }
 
-            if (gammaaa >= eps && std::abs(gammaab) >= eps && gammabb >= eps) {
+            if (gammaaa >= eps_gamma && std::abs(gammaab) >= eps_gamma && gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgaacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -525,7 +533,7 @@ namespace niedoida {
                 result.d3e_dgaagabgbb = <? WriteString(CppForm(d3edgaagabgbb)); ?>;
             }
 
-            if (std::abs(gammaab) >= eps) {
+            if (std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgabcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -540,7 +548,7 @@ namespace niedoida {
                 result.d3e_dgabgabgab = <? WriteString(CppForm(d3edgabgabgab)); ?>;
             }
 
-            if (gammabb >= eps && std::abs(gammaab) >= eps) {
+            if (gammabb >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgabcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -568,7 +576,7 @@ namespace niedoida {
                 result.d3e_dgabgbbgbb = <? WriteString(CppForm(d3edgabgbbgbb)); ?>;
             }
 
-            if (gammabb >= eps) {
+            if (gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(adedgbbcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -585,7 +593,7 @@ namespace niedoida {
 
             // Mixed third derivatives
 
-            if (rhoa >= eps && gammaaa >= eps) {
+            if (rhoa >= eps && gammaaa >= eps_gamma) {
 <?
                 ForEach(d, Reverse(alebcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -616,7 +624,7 @@ namespace niedoida {
                 result.d3e_dragaagaa = <? WriteString(CppForm(d3edragaagaa)); ?>;
             }
 
-            if (rhoa >= eps && gammaaa >= eps && std::abs(gammaab) >= eps) {
+            if (rhoa >= eps && gammaaa >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(alebcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -646,7 +654,7 @@ namespace niedoida {
                 result.d3e_dragaagab = <? WriteString(CppForm(d3edragaagab)); ?>;
             }
 
-            if (rhoa >= eps && gammaaa >= eps && gammabb >= eps) {
+            if (rhoa >= eps && gammaaa >= eps_gamma && gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(alebcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -676,7 +684,7 @@ namespace niedoida {
                 result.d3e_dragaagbb = <? WriteString(CppForm(d3edragaagbb)); ?>;
             }
 
-            if (rhoa >= eps && rhob >= eps && gammaaa >= eps) {
+            if (rhoa >= eps && rhob >= eps && gammaaa >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -709,7 +717,7 @@ namespace niedoida {
                 result.d3e_drarbgaa = <? WriteString(CppForm(d3edrarbgaa)); ?>;
             }
 
-            if (rhoa >= eps && rhob >= eps && std::abs(gammaab) >= eps) {
+            if (rhoa >= eps && rhob >= eps && std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -742,7 +750,7 @@ namespace niedoida {
                 result.d3e_drarbgab = <? WriteString(CppForm(d3edrarbgab)); ?>;
             }
 
-            if (rhoa >= eps && rhob >= eps && gammabb >= eps) {
+            if (rhoa >= eps && rhob >= eps && gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -775,7 +783,7 @@ namespace niedoida {
                 result.d3e_drarbgbb = <? WriteString(CppForm(d3edrarbgbb)); ?>;
             }
 
-            if (rhoa >= eps && std::abs(gammaab) >= eps) {
+            if (rhoa >= eps && std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(alebcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -806,7 +814,7 @@ namespace niedoida {
                 result.d3e_dragabgab = <? WriteString(CppForm(d3edragabgab)); ?>;
             }
 
-            if (rhoa >= eps && gammabb >= eps) {
+            if (rhoa >= eps && gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(alebcsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -837,7 +845,37 @@ namespace niedoida {
                 result.d3e_dragbbgbb = <? WriteString(CppForm(d3edragbbgbb)); ?>;
             }
 
-            if (rhob >= eps && gammaaa >= eps) {
+            if (rhoa >= eps && std::abs(gammaab) >= eps_gamma && gammabb >= eps_gamma) {
+<?
+                ForEach(d, Reverse(alebcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(adedracsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(adedgabcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(adedgbbcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(ad2edragabcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(ad2edragbbcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(ad2edgbbgabcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+                ForEach(d, Reverse(ad3edragabgbbcsl)) [
+                    WriteString("        const double " : CppForm(d) : ";" : Nl());
+                ];
+?>
+                result.d3e_dragabgbb = <? WriteString(CppForm(d3edragabgbb)); ?>;
+            }
+
+            if (rhob >= eps && gammaaa >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -868,7 +906,7 @@ namespace niedoida {
                 result.d3e_drbgaagaa = <? WriteString(CppForm(d3edrbgaagaa)); ?>;
             }
 
-            if (rhob >= eps && std::abs(gammaab) >= eps) {
+            if (rhob >= eps && std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -899,7 +937,7 @@ namespace niedoida {
                 result.d3e_drbgabgab = <? WriteString(CppForm(d3edrbgabgab)); ?>;
             }
 
-            if (rhob >= eps && gammabb >= eps) {
+            if (rhob >= eps && gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -930,7 +968,7 @@ namespace niedoida {
                 result.d3e_drbgbbgbb = <? WriteString(CppForm(d3edrbgbbgbb)); ?>;
             }
 
-            if (rhob >= eps && gammaaa >= eps && std::abs(gammaab) >= eps) {
+            if (rhob >= eps && gammaaa >= eps_gamma && std::abs(gammaab) >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -960,7 +998,7 @@ namespace niedoida {
                 result.d3e_drbgaagab = <? WriteString(CppForm(d3edrbgaagab)); ?>;
             }
 
-            if (rhob >= eps && gammaaa >= eps && gammabb >= eps) {
+            if (rhob >= eps && gammaaa >= eps_gamma && gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 
@@ -990,7 +1028,7 @@ namespace niedoida {
                 result.d3e_drbgaagbb = <? WriteString(CppForm(d3edrbgaagbb)); ?>;
             }
 
-            if (rhob >= eps && std::abs(gammaab) >= eps && gammabb >= eps) {
+            if (rhob >= eps && std::abs(gammaab) >= eps_gamma && gammabb >= eps_gamma) {
 <?
                 ForEach(d, Reverse(aleacsl)) [ 
                     WriteString("        const double " : CppForm(d) : ";" : Nl()); 

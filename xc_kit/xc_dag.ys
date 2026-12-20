@@ -1,0 +1,201 @@
+// An expression and its derivatives as one directed acyclic graph.
+//
+// Every distinct subexpression is a node, named by a tag and defined by its
+// operator and its arguments, which are atoms: numbers, variables, or the
+// tags of other nodes.  XC'DAG'Add finds the nodes of an expression in one
+// pass, looking each up by its definition (value numbering), so a
+// subexpression is a node only once however often it occurs, in one
+// expression or in several.
+//
+// XC'DAG'D differentiates the graph rather than an expression tree: the
+// derivative of a node is the sum, over its arguments, of the partial
+// derivative of its operator times the derivative of the argument, and it
+// is added to the graph as a node in its turn.  Each derivative of a node
+// is found once, and the derivatives of all orders share their
+// subexpressions with each other and with the expression itself.  The
+// expression trees of the higher derivatives, and the elimination of the
+// common subexpressions in each of them, grew so fast that generating PBE
+// and PW91 correlation took over an hour.
+//
+// XC'DAG'Prepare and XC'DAG'Write write the graph as C++: a node used
+// more than once becomes a variable, the others are written inline, in the
+// expressions of the nodes that use them.
+
+XC'DAG'Init() := [
+    XC'DAG'Keys := Association'Create();    // XC'DAG'Key(definition) -> tag
+    XC'DAG'Defs := Association'Create();    // tag -> definition
+    XC'DAG'Derivs := Association'Create();  // {tag, variable} -> derivative
+    XC'DAG'N := 0;
+];
+
+// the tag of (the node of) expression e, or e itself if it is an atom
+Function("XC'DAG'Add", {e})
+[
+    If(IsAtom(e), e, [
+        Local(l, k, p, t);
+
+        l := Listify(e);
+        k := {Head(l)};
+        ForEach(p, Tail(l))
+            DestructiveAppend(k, XC'DAG'Add(p));
+
+        // yacas keeps the ratios of integers, like (-2)/3 in the
+        // derivative of t^(1/3), exact, but in C++ they would be integer
+        // divisions
+        If(Length(k) = 3 And k[1] = Atom("/") And IsInteger(k[2]) And IsInteger(k[3]),
+           k := {k[1], Atom(String(k[2]) : "."), Atom(String(k[3]) : ".")});
+
+        t := Association'Get(XC'DAG'Keys, XC'DAG'Key(k));
+        If(t = Undefined, [
+            XC'DAG'N := XC'DAG'N + 1;
+            t := Atom("XC'DAG'T" : String(XC'DAG'N));
+            Association'Set(XC'DAG'Keys, XC'DAG'Key(k), t);
+            Association'Set(XC'DAG'Defs, t, k);
+        ]);
+        t;
+    ]);
+];
+
+// The key of definition k in XC'DAG'Keys: k with its numbers as strings,
+// as they are written in C++.  An association orders its keys by yacas's
+// StrictTotalOrder, which takes two numbers for neither less nor greater
+// than each other, nor equal, when they agree to the working precision but
+// are not the same, like 14.1189 and the 0.141189e2 that Deriv makes of it.
+// It then compares the next elements, so {*, 14.1189, t1} and
+// {*, 0.141189e2, t2} came out equivalent, and the derivative of a node
+// was the node itself.
+Function("XC'DAG'Key", {k})
+[
+    Local(r, a);
+
+    r := {};
+    ForEach(a, k)
+        DestructiveAppend(r, If(IsNumber(a), String(a), a));
+    r;
+];
+
+// the derivative of atom x (a number, a variable or a tag) with respect to
+// variable v, as an atom
+Function("XC'DAG'D", {x, v})
+[
+    If(x = v, 1, [
+        Local(k, r, a, as, da);
+
+        k := Association'Get(XC'DAG'Defs, x);
+        If(k = Undefined, 0, [
+            r := Association'Get(XC'DAG'Derivs, {x, v});
+            If(r = Undefined, [
+                as := {};
+                ForEach(a, Tail(k))
+                    If(IsAtom(a) And Not IsNumber(a) And Not Contains(as, a),
+                       DestructiveAppend(as, a));
+
+                r := 0;
+                ForEach(a, as) [
+                    da := XC'DAG'D(a, v);
+                    If(da != 0, r := r + (Deriv(a) UnList(k)) * da);
+                ];
+                If(Contains(FuncList(r), Deriv),
+                   Check(False, "XC'DAG'D: cannot differentiate " : ToString()Write(UnList(k))));
+
+                r := XC'DAG'Add(r);
+                Association'Set(XC'DAG'Derivs, {x, v}, r);
+            ]);
+            r;
+        ]);
+    ]);
+];
+
+// Count the uses of the nodes that outputs, a list of atoms, need, and
+// reset the state of XC'DAG'Write.
+Function("XC'DAG'Prepare", {outputs})
+[
+    Local(x);
+
+    XC'DAG'Uses := Association'Create();
+    XC'DAG'Seen := Association'Create();
+    XC'DAG'Names := Association'Create();
+    XC'DAG'Written := Association'Create();
+    XC'DAG'NVars := 0;
+
+    ForEach(x, outputs)
+        XC'DAG'CountUses(x);
+];
+
+Function("XC'DAG'Use", {x})
+    Association'Set(XC'DAG'Uses, x, If(Association'Contains(XC'DAG'Uses, x), Association'Get(XC'DAG'Uses, x), 0) + 1);
+
+Function("XC'DAG'CountUses", {x})
+[
+    Local(k, a);
+
+    k := Association'Get(XC'DAG'Defs, x);
+    If(k != Undefined, [
+        XC'DAG'Use(x);
+        If(Not Association'Contains(XC'DAG'Seen, x), [
+            Association'Set(XC'DAG'Seen, x, True);
+            ForEach(a, Tail(k))
+                XC'DAG'CountUses(a);
+        ]);
+    ]);
+];
+
+// x as an expression for C++: the name of a variable or, for a node used
+// once, its definition
+Function("XC'DAG'Expr", {x})
+[
+    Local(k, n);
+
+    n := Association'Get(XC'DAG'Names, x);
+    If(n != Undefined, n, [
+        k := Association'Get(XC'DAG'Defs, x);
+        If(k = Undefined, x, XC'DAG'Def(k));
+    ]);
+];
+
+Function("XC'DAG'Def", {k})
+[
+    Local(l, a);
+
+    l := {Head(k)};
+    ForEach(a, Tail(k))
+        DestructiveAppend(l, XC'DAG'Expr(a));
+    UnList(l);
+];
+
+// Write the variables needed by x, and not written yet, in an order in
+// which each follows the variables it needs.
+Function("XC'DAG'WriteVariables", {x, indent})
+[
+    Local(k, a, n);
+
+    k := Association'Get(XC'DAG'Defs, x);
+    If(k != Undefined And Not Association'Contains(XC'DAG'Written, x), [
+        Association'Set(XC'DAG'Written, x, True);
+        ForEach(a, Tail(k))
+            XC'DAG'WriteVariables(a, indent);
+        If(Association'Get(XC'DAG'Uses, x) > 1, [
+            XC'DAG'NVars := XC'DAG'NVars + 1;
+            n := Atom("c" : String(XC'DAG'NVars));
+            WriteString(indent : "const double " : String(n) : " = " : CppForm(XC'DAG'Def(k)) : ";" : Nl());
+            Association'Set(XC'DAG'Names, x, n);
+        ]);
+    ]);
+];
+
+// Write the assignments of outputs, a list of {lhs, x, guard}: the
+// variables they need and "if (guard) lhs = x;".
+Function("XC'DAG'Write", {outputs, indent})
+[
+    Local(o);
+
+    ForEach(o, outputs)
+        XC'DAG'WriteVariables(o[2], indent);
+
+    ForEach(o, outputs) If(o[2] != 0, [
+        If(o[3] != "",
+           WriteString(indent : "if (" : o[3] : ")" : Nl() : indent : "    "),
+           WriteString(indent));
+        WriteString(o[1] : " = " : CppForm(XC'DAG'Expr(o[2])) : ";" : Nl());
+    ]);
+];

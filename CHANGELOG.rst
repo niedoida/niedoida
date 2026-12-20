@@ -64,6 +64,22 @@ Other fixes
   respect to the gammas were wrong there too, and two of them, with respect
   to (rho_a, gamma_ab, gamma_bb) and (gamma_ab, gamma_bb, gamma_bb), were
   zero everywhere. No calculation uses them yet.
+* **Third derivatives of PBE and PW91 correlation in density tails.** Those
+  with respect to the densities overflowed to inf or NaN where the spin
+  densities were below about 1e-11, and were wrong by orders of magnitude
+  just above. They are now finite and accurate to a few 1e-6 relative
+  there. No calculation uses them yet. The other values change only by
+  rounding.
+
+Build and dependencies
+~~~~~~~~~~~~~~~~~~~~~~
+
+* The built-in GGA functionals are generated as a graph of their
+  subexpressions, shared by the energy and all its derivatives, so that
+  generating PBE and PW91 correlation (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``)
+  takes 2 seconds instead of over an hour, and their code is 30 times
+  smaller. The generated functionals are rebuilt when the generator scripts
+  change.
 
 niedoida 26.12.0
 ----------------

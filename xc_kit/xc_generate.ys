@@ -1,16 +1,18 @@
 Use("cpp_form.ys");
 Use("deriv.ys");
+Use("xc_dag.ys");
 Use("cse.rep/cse.ys");
 
-// yacas's CSE, except that the test for a simple subexpression (one whose
-// arguments are all atoms) does without MapSingle.  yacas 1.8.0 leaks
-// memory in its number arithmetic (BigNumber calls unique_ptr::release()
-// where it means reset()), and through MapSingle this test leaked about
-// 36 MB per pass over a second derivative of LYP.  With yacas's CSE,
-// generating PBE and PW91 correlation needed more than 64 GB; with this
-// one, stock yacas 1.8.0 generates PBE correlation in 50 GB, but PW91
-// correlation still needs about 64 GB.  A yacas with the leak fixed
-// generates the same code in under 1 GB.
+// yacas's CSE, for the LDA functionals, except that the test for a simple
+// subexpression (one whose arguments are all atoms) does without
+// MapSingle.  yacas 1.8.0 leaks memory in its number arithmetic (BigNumber
+// calls unique_ptr::release() where it means reset()), and through
+// MapSingle this test leaked about 36 MB per pass over a second derivative
+// of LYP.  The GGA functionals had their derivatives found and their
+// common subexpressions eliminated in the same way, one derivative at a
+// time, which took over an hour, and 50-64 GB with stock yacas 1.8.0, for
+// PBE and PW91 correlation; they are now generated as a graph
+// (xc_dag.ys).
 Function("XC'CSE'FindSimpleSubexpressions", {e, ss})
 [
     If(Not IsAtom(e), [
@@ -186,481 +188,62 @@ LDAGenerate(language, fname, e, ra, rb) := [
 ];
 
 
+// Function e of rho_a, rho_b, gamma_aa, gamma_ab and gamma_bb, and its
+// derivatives up to the third, as one graph (xc_dag.ys).
 GGAGenerate(language, fname, e, ra, rb, gaa, gab, gbb) := [
+    Local(vs, ns, gs, d0, d1, d2, d3, i, j, k, f);
 
-    lea := e;//WithValue(ra, 0, e);
-    //If(lea = Undefined,lea:=Limit(ra,0,Right)e);
-    leb := e;//WithValue(rb, 0, e);
-    //If(leb = Undefined,leb:=Limit(rb,0,Right)e);
+    vs := {ra, rb, gaa, gab, gbb};
+    ns := {"ra", "rb", "gaa", "gab", "gbb"};
+    // the guards on the derivatives with respect to each variable
+    gs := {"rhoa >= eps", "rhob >= eps", "gammaaa >= eps_gamma",
+           "std::abs(gammaab) >= eps_gamma", "gammabb >= eps_gamma"};
 
-    dedra := Deriv(ra)e;
-    dedra'b0 := Deriv(ra)leb;
-    dedrb := Deriv(rb)e;
-    dedrb'a0 := Deriv(rb)lea;   
-    dedgaa := Deriv(gaa)e;
-    dedgab := Deriv(gab)e;
-    dedgbb := Deriv(gbb)e;
-    d2edrara := Deriv(ra)dedra;
-    d2edrarb := Deriv(ra)dedrb;
-    d2edrbrb := Deriv(rb)dedrb;
-    d2edragaa := Deriv(gaa)dedra;
-    d2edragab := Deriv(gab)dedra;
-    d2edragbb := Deriv(gbb)dedra;
-    d2edrbgaa := Deriv(gaa)dedrb;
-    d2edrbgab := Deriv(gab)dedrb;
-    d2edrbgbb := Deriv(gbb)dedrb;
-    d2edgaagaa := Deriv(gaa)dedgaa;
-    d2edgaagab := Deriv(gab)dedgaa;
-    d2edgaagbb := Deriv(gbb)dedgaa;
-    d2edgbbgab := Deriv(gab)dedgbb;
-    d2edgbbgbb := Deriv(gbb)dedgbb;
-    d2edgabgab := Deriv(gab)dedgab;
+    XC'DAG'Init();
 
-    d3edrarara := Deriv(ra)d2edrara;
-    d3edrararb := Deriv(rb)d2edrara;
-    d3edrarbrb := Deriv(rb)d2edrarb;
-    d3edrbrbrb := Deriv(rb)d2edrbrb;
-    d3edraragaa := Deriv(gaa)d2edrara;
-    d3edraragab := Deriv(gab)d2edrara;
-    d3edraragbb := Deriv(gbb)d2edrara;
-    d3edrarbgaa := Deriv(gaa)d2edrarb;
-    d3edrarbgab := Deriv(gab)d2edrarb;
-    d3edrarbgbb := Deriv(gbb)d2edrarb;
-    d3edrbrbgaa := Deriv(gaa)d2edrbrb;
-    d3edrbrbgab := Deriv(gab)d2edrbrb;
-    d3edrbrbgbb := Deriv(gbb)d2edrbrb;
-    d3edragaagaa := Deriv(gaa)d2edragaa;
-    d3edragaagab := Deriv(gab)d2edragaa;
-    d3edragaagbb := Deriv(gbb)d2edragaa;
-    d3edragabgab := Deriv(gab)d2edragab;
-    d3edragabgbb := Deriv(gbb)d2edragab;
-    d3edragbbgbb := Deriv(gbb)d2edragbb;
-    d3edrbgaagaa := Deriv(gaa)d2edrbgaa;
-    d3edrbgaagab := Deriv(gab)d2edrbgaa;
-    d3edrbgaagbb := Deriv(gbb)d2edrbgaa;
-    d3edrbgabgab := Deriv(gab)d2edrbgab;
-    d3edrbgabgbb := Deriv(gbb)d2edrbgab;
-    d3edrbgbbgbb := Deriv(gbb)d2edrbgbb;
-    d3edgaagaagaa := Deriv(gaa)d2edgaagaa;
-    d3edgaagaagab := Deriv(gab)d2edgaagaa;
-    d3edgaagaagbb := Deriv(gbb)d2edgaagaa;
-    d3edgaagabgab := Deriv(gab)d2edgaagab;
-    d3edgaagabgbb := Deriv(gbb)d2edgaagab;
-    d3edgaagbbgbb := Deriv(gbb)d2edgaagbb;
-    d3edgabgabgab := Deriv(gab)d2edgabgab;
-    d3edgabgabgbb := Deriv(gbb)d2edgabgab;
-    d3edgabgbbgbb := Deriv(gbb)d2edgbbgab;
-    d3edgbbgbbgbb := Deriv(gbb)d2edgbbgbb;
+    XC'GGA'Outputs0 := {};
+    XC'GGA'Outputs1 := {};
+    XC'GGA'Outputs2 := {};
+    XC'GGA'Outputs3 := {};
 
-    // eliminate common subexpressions in e, lea, leb
-    {e, ecsl} := XC'CSE(e);
-    {lea, leacsl} := XC'CSE(lea);
-    {leb, lebcsl} := XC'CSE(leb);
+    d0 := XC'DAG'Add(e);
+    DestructiveAppend(XC'GGA'Outputs0, {"result.e", d0, ""});
 
-    // first derivatives:
-    // eliminate common subexpressions already found in lea / leb
-    dedra := SubstituteTaggedSubexpressions(lebcsl, dedra);
-    dedrb := SubstituteTaggedSubexpressions(leacsl, dedrb);
-    // eliminate new common subexpressions  
-    {dedra, dedracsl} := XC'CSE(dedra);
-    {dedrb, dedrbcsl} := XC'CSE(dedrb);
-    {dedrb'a0, dedrb'a0csl} := XC'CSE(dedrb'a0);
-    {dedra'b0, dedra'b0csl} := XC'CSE(dedra'b0);
-    {dedgaa, dedgaacsl} := XC'CSE(dedgaa);
-    {dedgab, dedgabcsl} := XC'CSE(dedgab);
-    {dedgbb, dedgbbcsl} := XC'CSE(dedgbb);
+    // derivatives with respect to v[i], v[j], v[k], i <= j <= k, taken in
+    // that order: each derivative of the second order is the derivative of
+    // one of the first, and so on
+    For(i := 1, i <= 5, i++) [
+        d1 := XC'DAG'D(d0, vs[i]);
+        DestructiveAppend(XC'GGA'Outputs1, {"result.de_d" : ns[i], d1, XC'GGA'Guard(gs, {i})});
+    ];
+    For(i := 1, i <= 5, i++) For(j := i, j <= 5, j++) [
+        d2 := XC'DAG'D(XC'GGA'Outputs1[i][2], vs[j]);
+        f := If(i = 4 And j = 5, "gbbgab", ns[i] : ns[j]);
+        DestructiveAppend(XC'GGA'Outputs2, {"result.d2e_d" : f, d2, XC'GGA'Guard(gs, {i, j})});
+    ];
+    For(i := 1, i <= 5, i++) For(j := i, j <= 5, j++) [
+        d2 := XC'GGA'D2(i, j);
+        For(k := j, k <= 5, k++) [
+            d3 := XC'DAG'D(d2, vs[k]);
+            DestructiveAppend(XC'GGA'Outputs3, {"result.d3e_d" : ns[i] : ns[j] : ns[k], d3, XC'GGA'Guard(gs, {i, j, k})});
+        ];
+    ];
 
-    // second derivatives:
-    // eliminate common subexpressions already found in lea / leb 
-    // and dedra / dedrb
-    d2edrara := SubstituteTaggedSubexpressions(lebcsl, d2edrara);
-    d2edrara := SubstituteTaggedSubexpressions(dedracsl,d2edrara);
-
-    d2edrarb := SubstituteTaggedSubexpressions(lebcsl, d2edrarb);
-    d2edrarb := SubstituteTaggedSubexpressions(leacsl, d2edrarb);
-    d2edrarb := SubstituteTaggedSubexpressions(dedracsl,d2edrarb);
-    d2edrarb := SubstituteTaggedSubexpressions(dedrbcsl,d2edrarb);
-
-    d2edrbrb := SubstituteTaggedSubexpressions(leacsl, d2edrbrb);
-    d2edrbrb := SubstituteTaggedSubexpressions(dedrbcsl,d2edrbrb);
-
-    // eliminate common subexpressions already found in dedra / dedrb 
-    // and dedgaa/ab/bb
-    d2edragaa := SubstituteTaggedSubexpressions(lebcsl, d2edragaa);
-    d2edragaa := SubstituteTaggedSubexpressions(dedracsl, d2edragaa);
-    d2edragaa := SubstituteTaggedSubexpressions(dedgaacsl, d2edragaa);
-
-    d2edragab := SubstituteTaggedSubexpressions(lebcsl, d2edragab);
-    d2edragab := SubstituteTaggedSubexpressions(dedracsl, d2edragab);
-    d2edragab := SubstituteTaggedSubexpressions(dedgabcsl, d2edragab);
-
-    d2edragbb := SubstituteTaggedSubexpressions(lebcsl, d2edragbb);
-    d2edragbb := SubstituteTaggedSubexpressions(dedracsl, d2edragbb);
-    d2edragbb := SubstituteTaggedSubexpressions(dedgbbcsl, d2edragbb);
-
-    d2edrbgaa := SubstituteTaggedSubexpressions(leacsl, d2edrbgaa);
-    d2edrbgaa := SubstituteTaggedSubexpressions(dedrbcsl, d2edrbgaa);
-    d2edrbgaa := SubstituteTaggedSubexpressions(dedgaacsl, d2edrbgaa);
-
-    d2edrbgab := SubstituteTaggedSubexpressions(leacsl, d2edrbgab);
-    d2edrbgab := SubstituteTaggedSubexpressions(dedrbcsl, d2edrbgab);
-    d2edrbgab := SubstituteTaggedSubexpressions(dedgabcsl, d2edrbgab);
-
-    d2edrbgbb := SubstituteTaggedSubexpressions(leacsl, d2edrbgbb);
-    d2edrbgbb := SubstituteTaggedSubexpressions(dedrbcsl, d2edrbgbb);
-    d2edrbgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d2edrbgbb);
-
-    // eliminate common subexpressions already found in dedgaa/ab/bb
-    d2edgaagaa := SubstituteTaggedSubexpressions(dedgaacsl, d2edgaagaa);
-
-    d2edgaagab := SubstituteTaggedSubexpressions(dedgaacsl, d2edgaagab);
-    d2edgaagab := SubstituteTaggedSubexpressions(dedgabcsl, d2edgaagab);
-
-    d2edgaagbb := SubstituteTaggedSubexpressions(dedgaacsl, d2edgaagbb);
-    d2edgaagbb := SubstituteTaggedSubexpressions(dedgbbcsl, d2edgaagbb);
-
-    d2edgbbgab := SubstituteTaggedSubexpressions(dedgbbcsl, d2edgbbgab);
-    d2edgbbgab := SubstituteTaggedSubexpressions(dedgabcsl, d2edgbbgab);
-
-    d2edgbbgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d2edgbbgbb);
-
-    d2edgabgab := SubstituteTaggedSubexpressions(dedgabcsl, d2edgabgab);
-
-    // eliminate new common subexpressions 
-    {d2edrara, d2edraracsl} := XC'CSE(d2edrara);
-    {d2edrarb, d2edrarbcsl} := XC'CSE(d2edrarb);
-    {d2edrbrb, d2edrbrbcsl} := XC'CSE(d2edrbrb);
-    {d2edragaa, d2edragaacsl} := XC'CSE(d2edragaa);
-    {d2edragab, d2edragabcsl} := XC'CSE(d2edragab);
-    {d2edragbb, d2edragbbcsl} := XC'CSE(d2edragbb);
-    {d2edrbgaa, d2edrbgaacsl} := XC'CSE(d2edrbgaa);
-    {d2edrbgab, d2edrbgabcsl} := XC'CSE(d2edrbgab);
-    {d2edrbgbb, d2edrbgbbcsl} := XC'CSE(d2edrbgbb);
-    {d2edgaagaa, d2edgaagaacsl} := XC'CSE(d2edgaagaa);
-    {d2edgaagab, d2edgaagabcsl} := XC'CSE(d2edgaagab);
-    {d2edgaagbb, d2edgaagbbcsl} := XC'CSE(d2edgaagbb);
-    {d2edgbbgab, d2edgbbgabcsl} := XC'CSE(d2edgbbgab);
-    {d2edgbbgbb, d2edgbbgbbcsl} := XC'CSE(d2edgbbgbb);
-    {d2edgabgab, d2edgabgabcsl} := XC'CSE(d2edgabgab);
- 
-    // third derivatives
-    // eliminate common subexpressions already found in lea / leb,
-    // dedra / dedrb and d2edrara / d2edrarb / d2edrbrb
-    d3edrarara := SubstituteTaggedSubexpressions(lebcsl, d3edrarara);
-    d3edrarara := SubstituteTaggedSubexpressions(dedracsl,d3edrarara);
-    d3edrarara := SubstituteTaggedSubexpressions(d2edraracsl,d3edrarara);
-
-    d3edrararb := SubstituteTaggedSubexpressions(lebcsl, d3edrararb);
-    d3edrararb := SubstituteTaggedSubexpressions(leacsl, d3edrararb);
-    d3edrararb := SubstituteTaggedSubexpressions(dedracsl,d3edrararb);
-    d3edrararb := SubstituteTaggedSubexpressions(dedrbcsl,d3edrararb);
-    d3edrararb := SubstituteTaggedSubexpressions(d2edraracsl,d3edrararb);
-    d3edrararb := SubstituteTaggedSubexpressions(d2edrarbcsl,d3edrararb);
-   
-    d3edrarbrb := SubstituteTaggedSubexpressions(lebcsl, d3edrarbrb);
-    d3edrarbrb := SubstituteTaggedSubexpressions(leacsl, d3edrarbrb);
-    d3edrarbrb := SubstituteTaggedSubexpressions(dedracsl,d3edrarbrb);
-    d3edrarbrb := SubstituteTaggedSubexpressions(dedrbcsl,d3edrarbrb);
-    d3edrarbrb := SubstituteTaggedSubexpressions(d2edrarbcsl,d3edrarbrb);
-    d3edrarbrb := SubstituteTaggedSubexpressions(d2edrbrbcsl,d3edrarbrb);
-
-    d3edrbrbrb := SubstituteTaggedSubexpressions(leacsl, d3edrbrbrb);
-    d3edrbrbrb := SubstituteTaggedSubexpressions(dedrbcsl,d3edrbrbrb);
-    d3edrbrbrb := SubstituteTaggedSubexpressions(d2edrbrbcsl,d3edrbrbrb);
-
-    d3edraragaa := SubstituteTaggedSubexpressions(lebcsl, d3edraragaa);
-    d3edraragaa := SubstituteTaggedSubexpressions(dedracsl, d3edraragaa);
-    d3edraragaa := SubstituteTaggedSubexpressions(dedgaacsl, d3edraragaa);
-    d3edraragaa := SubstituteTaggedSubexpressions(d2edraracsl, d3edraragaa);
-    d3edraragaa := SubstituteTaggedSubexpressions(d2edragaacsl, d3edraragaa);
-
-    d3edraragab := SubstituteTaggedSubexpressions(lebcsl, d3edraragab);
-    d3edraragab := SubstituteTaggedSubexpressions(dedracsl, d3edraragab);
-    d3edraragab := SubstituteTaggedSubexpressions(dedgabcsl, d3edraragab);
-    d3edraragab := SubstituteTaggedSubexpressions(d2edraracsl, d3edraragab);
-    d3edraragab := SubstituteTaggedSubexpressions(d2edragabcsl, d3edraragab);
-
-    d3edraragbb := SubstituteTaggedSubexpressions(lebcsl, d3edraragbb);
-    d3edraragbb := SubstituteTaggedSubexpressions(dedracsl, d3edraragbb);
-    d3edraragbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edraragbb);
-    d3edraragbb := SubstituteTaggedSubexpressions(d2edraracsl, d3edraragbb);
-    d3edraragbb := SubstituteTaggedSubexpressions(d2edragbbcsl, d3edraragbb);
-
-    d3edrarbgaa := SubstituteTaggedSubexpressions(lebcsl, d3edrarbgaa);
-    d3edrarbgaa := SubstituteTaggedSubexpressions(leacsl, d3edrarbgaa);
-    d3edrarbgaa := SubstituteTaggedSubexpressions(dedracsl, d3edrarbgaa);
-    d3edrarbgaa := SubstituteTaggedSubexpressions(dedrbcsl, d3edrarbgaa);
-    d3edrarbgaa := SubstituteTaggedSubexpressions(dedgaacsl, d3edrarbgaa);
-    d3edrarbgaa := SubstituteTaggedSubexpressions(d2edrarbcsl, d3edrarbgaa);
-    d3edrarbgaa := SubstituteTaggedSubexpressions(d2edragaacsl, d3edrarbgaa);
-    d3edrarbgaa := SubstituteTaggedSubexpressions(d2edrbgaacsl, d3edrarbgaa);
-
-    d3edrarbgab := SubstituteTaggedSubexpressions(lebcsl, d3edrarbgab);
-    d3edrarbgab := SubstituteTaggedSubexpressions(leacsl, d3edrarbgab);
-    d3edrarbgab := SubstituteTaggedSubexpressions(dedracsl, d3edrarbgab);
-    d3edrarbgab := SubstituteTaggedSubexpressions(dedrbcsl, d3edrarbgab);
-    d3edrarbgab := SubstituteTaggedSubexpressions(dedgabcsl, d3edrarbgab);
-    d3edrarbgab := SubstituteTaggedSubexpressions(d2edrarbcsl, d3edrarbgab);
-    d3edrarbgab := SubstituteTaggedSubexpressions(d2edragabcsl, d3edrarbgab);
-    d3edrarbgab := SubstituteTaggedSubexpressions(d2edrbgabcsl, d3edrarbgab);
-
-    d3edrarbgbb := SubstituteTaggedSubexpressions(lebcsl, d3edrarbgbb);
-    d3edrarbgbb := SubstituteTaggedSubexpressions(leacsl, d3edrarbgbb);
-    d3edrarbgbb := SubstituteTaggedSubexpressions(dedracsl, d3edrarbgbb);
-    d3edrarbgbb := SubstituteTaggedSubexpressions(dedrbcsl, d3edrarbgbb);
-    d3edrarbgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edrarbgbb);
-    d3edrarbgbb := SubstituteTaggedSubexpressions(d2edrarbcsl, d3edrarbgbb);
-    d3edrarbgbb := SubstituteTaggedSubexpressions(d2edragbbcsl, d3edrarbgbb);
-    d3edrarbgbb := SubstituteTaggedSubexpressions(d2edrbgbbcsl, d3edrarbgbb);
-
-    d3edrbrbgaa := SubstituteTaggedSubexpressions(leacsl, d3edrbrbgaa);
-    d3edrbrbgaa := SubstituteTaggedSubexpressions(dedrbcsl, d3edrbrbgaa);
-    d3edrbrbgaa := SubstituteTaggedSubexpressions(dedgaacsl, d3edrbrbgaa);
-    d3edrbrbgaa := SubstituteTaggedSubexpressions(d2edrbrbcsl, d3edrbrbgaa);
-    d3edrbrbgaa := SubstituteTaggedSubexpressions(d2edrbgaacsl, d3edrbrbgaa);
-
-    d3edrbrbgab := SubstituteTaggedSubexpressions(leacsl, d3edrbrbgab);
-    d3edrbrbgab := SubstituteTaggedSubexpressions(dedrbcsl, d3edrbrbgab);
-    d3edrbrbgab := SubstituteTaggedSubexpressions(dedgabcsl, d3edrbrbgab);
-    d3edrbrbgab := SubstituteTaggedSubexpressions(d2edrbrbcsl, d3edrbrbgab);
-    d3edrbrbgab := SubstituteTaggedSubexpressions(d2edrbgabcsl, d3edrbrbgab);
-
-    d3edrbrbgbb := SubstituteTaggedSubexpressions(leacsl, d3edrbrbgbb);
-    d3edrbrbgbb := SubstituteTaggedSubexpressions(dedrbcsl, d3edrbrbgbb);
-    d3edrbrbgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edrbrbgbb);
-    d3edrbrbgbb := SubstituteTaggedSubexpressions(d2edrbrbcsl, d3edrbrbgbb);
-    d3edrbrbgbb := SubstituteTaggedSubexpressions(d2edrbgbbcsl, d3edrbrbgbb);
-
-    d3edragaagaa := SubstituteTaggedSubexpressions(lebcsl, d3edragaagaa);
-    d3edragaagaa := SubstituteTaggedSubexpressions(dedracsl, d3edragaagaa);
-    d3edragaagaa := SubstituteTaggedSubexpressions(dedgaacsl, d3edragaagaa);
-    d3edragaagaa := SubstituteTaggedSubexpressions(d2edragaacsl, d3edragaagaa);
-    d3edragaagaa := SubstituteTaggedSubexpressions(d2edgaagaacsl, d3edragaagaa);
-
-    d3edragaagab := SubstituteTaggedSubexpressions(lebcsl, d3edragaagab);
-    d3edragaagab := SubstituteTaggedSubexpressions(dedracsl, d3edragaagab);
-    d3edragaagab := SubstituteTaggedSubexpressions(dedgaacsl, d3edragaagab);
-    d3edragaagab := SubstituteTaggedSubexpressions(dedgabcsl, d3edragaagab);
-    d3edragaagab := SubstituteTaggedSubexpressions(d2edragaacsl, d3edragaagab);
-    d3edragaagab := SubstituteTaggedSubexpressions(d2edragabcsl, d3edragaagab);
-    d3edragaagab := SubstituteTaggedSubexpressions(d2edgaagabcsl, d3edragaagab);
-
-    d3edragaagbb := SubstituteTaggedSubexpressions(lebcsl, d3edragaagbb);
-    d3edragaagbb := SubstituteTaggedSubexpressions(dedracsl, d3edragaagbb);
-    d3edragaagbb := SubstituteTaggedSubexpressions(dedgaacsl, d3edragaagbb);
-    d3edragaagbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edragaagbb);
-    d3edragaagbb := SubstituteTaggedSubexpressions(d2edragaacsl, d3edragaagbb);
-    d3edragaagbb := SubstituteTaggedSubexpressions(d2edragbbcsl, d3edragaagbb);
-    d3edragaagbb := SubstituteTaggedSubexpressions(d2edgaagbbcsl, d3edragaagbb);
-
-    d3edragabgab := SubstituteTaggedSubexpressions(lebcsl, d3edragabgab);
-    d3edragabgab := SubstituteTaggedSubexpressions(dedracsl, d3edragabgab);
-    d3edragabgab := SubstituteTaggedSubexpressions(dedgabcsl, d3edragabgab);
-    d3edragabgab := SubstituteTaggedSubexpressions(d2edragabcsl, d3edragabgab);
-    d3edragabgab := SubstituteTaggedSubexpressions(d2edgabgabcsl, d3edragabgab);
-
-    d3edragabgbb := SubstituteTaggedSubexpressions(lebcsl, d3edragabgbb);
-    d3edragabgbb := SubstituteTaggedSubexpressions(dedracsl, d3edragabgbb);
-    d3edragabgbb := SubstituteTaggedSubexpressions(dedgabcsl, d3edragabgbb);
-    d3edragabgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edragabgbb);
-    d3edragabgbb := SubstituteTaggedSubexpressions(d2edragabcsl, d3edragabgbb);
-    d3edragabgbb := SubstituteTaggedSubexpressions(d2edragbbcsl, d3edragabgbb);
-    d3edragabgbb := SubstituteTaggedSubexpressions(d2edgbbgabcsl, d3edragabgbb);
-
-    d3edragbbgbb := SubstituteTaggedSubexpressions(lebcsl, d3edragbbgbb);
-    d3edragbbgbb := SubstituteTaggedSubexpressions(dedracsl, d3edragbbgbb);
-    d3edragbbgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edragbbgbb);
-    d3edragbbgbb := SubstituteTaggedSubexpressions(d2edragbbcsl, d3edragbbgbb);
-    d3edragbbgbb := SubstituteTaggedSubexpressions(d2edgbbgbbcsl, d3edragbbgbb);
-
-    d3edrbgaagaa := SubstituteTaggedSubexpressions(leacsl, d3edrbgaagaa);
-    d3edrbgaagaa := SubstituteTaggedSubexpressions(dedrbcsl, d3edrbgaagaa);
-    d3edrbgaagaa := SubstituteTaggedSubexpressions(dedgaacsl, d3edrbgaagaa);
-    d3edrbgaagaa := SubstituteTaggedSubexpressions(d2edrbgaacsl, d3edrbgaagaa);
-    d3edrbgaagaa := SubstituteTaggedSubexpressions(d2edgaagaacsl, d3edrbgaagaa);
-
-    d3edrbgaagab := SubstituteTaggedSubexpressions(leacsl, d3edrbgaagab);
-    d3edrbgaagab := SubstituteTaggedSubexpressions(dedrbcsl, d3edrbgaagab);
-    d3edrbgaagab := SubstituteTaggedSubexpressions(dedgaacsl, d3edrbgaagab);
-    d3edrbgaagab := SubstituteTaggedSubexpressions(dedgabcsl, d3edrbgaagab);
-    d3edrbgaagab := SubstituteTaggedSubexpressions(d2edrbgaacsl, d3edrbgaagab);
-    d3edrbgaagab := SubstituteTaggedSubexpressions(d2edrbgabcsl, d3edrbgaagab);
-    d3edrbgaagab := SubstituteTaggedSubexpressions(d2edgaagabcsl, d3edrbgaagab);
-
-    d3edrbgaagbb := SubstituteTaggedSubexpressions(leacsl, d3edrbgaagbb);
-    d3edrbgaagbb := SubstituteTaggedSubexpressions(dedrbcsl, d3edrbgaagbb);
-    d3edrbgaagbb := SubstituteTaggedSubexpressions(dedgaacsl, d3edrbgaagbb);
-    d3edrbgaagbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edrbgaagbb);
-    d3edrbgaagbb := SubstituteTaggedSubexpressions(d2edrbgaacsl, d3edrbgaagbb);
-    d3edrbgaagbb := SubstituteTaggedSubexpressions(d2edrbgbbcsl, d3edrbgaagbb);
-    d3edrbgaagbb := SubstituteTaggedSubexpressions(d2edgaagbbcsl, d3edrbgaagbb);
-
-    d3edrbgabgab := SubstituteTaggedSubexpressions(leacsl, d3edrbgabgab);
-    d3edrbgabgab := SubstituteTaggedSubexpressions(dedrbcsl, d3edrbgabgab);
-    d3edrbgabgab := SubstituteTaggedSubexpressions(dedgabcsl, d3edrbgabgab);
-    d3edrbgabgab := SubstituteTaggedSubexpressions(d2edrbgabcsl, d3edrbgabgab);
-    d3edrbgabgab := SubstituteTaggedSubexpressions(d2edgabgabcsl, d3edrbgabgab);
-
-    d3edrbgabgbb := SubstituteTaggedSubexpressions(leacsl, d3edrbgabgbb);
-    d3edrbgabgbb := SubstituteTaggedSubexpressions(dedrbcsl, d3edrbgabgbb);
-    d3edrbgabgbb := SubstituteTaggedSubexpressions(dedgabcsl, d3edrbgabgbb);
-    d3edrbgabgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edrbgabgbb);
-    d3edrbgabgbb := SubstituteTaggedSubexpressions(d2edrbgabcsl, d3edrbgabgbb);
-    d3edrbgabgbb := SubstituteTaggedSubexpressions(d2edrbgbbcsl, d3edrbgabgbb);
-    d3edrbgabgbb := SubstituteTaggedSubexpressions(d2edgbbgabcsl, d3edrbgabgbb);
-
-    d3edrbgbbgbb := SubstituteTaggedSubexpressions(leacsl, d3edrbgbbgbb);
-    d3edrbgbbgbb := SubstituteTaggedSubexpressions(dedrbcsl, d3edrbgbbgbb);
-    d3edrbgbbgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edrbgbbgbb);
-    d3edrbgbbgbb := SubstituteTaggedSubexpressions(d2edrbgbbcsl, d3edrbgbbgbb);
-    d3edrbgbbgbb := SubstituteTaggedSubexpressions(d2edgbbgbbcsl, d3edrbgbbgbb);
-
-    d3edgaagaagaa := SubstituteTaggedSubexpressions(dedgaacsl, d3edgaagaagaa);
-    d3edgaagaagaa := SubstituteTaggedSubexpressions(d2edgaagaacsl, d3edgaagaagaa);
-    
-    d3edgaagaagab := SubstituteTaggedSubexpressions(dedgaacsl, d3edgaagaagab);
-    d3edgaagaagab := SubstituteTaggedSubexpressions(dedgabcsl, d3edgaagaagab);
-    d3edgaagaagab := SubstituteTaggedSubexpressions(d2edgaagabcsl, d3edgaagaagab);
-
-    d3edgaagaagbb := SubstituteTaggedSubexpressions(dedgaacsl, d3edgaagaagbb);
-    d3edgaagaagbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edgaagaagbb);
-    d3edgaagaagbb := SubstituteTaggedSubexpressions(d2edgaagbbcsl, d3edgaagaagbb);
-
-    d3edgaagabgab := SubstituteTaggedSubexpressions(dedgaacsl, d3edgaagabgab);
-    d3edgaagabgab := SubstituteTaggedSubexpressions(dedgabcsl, d3edgaagabgab);
-    d3edgaagabgab := SubstituteTaggedSubexpressions(d2edgaagabcsl, d3edgaagabgab);
-    d3edgaagabgab := SubstituteTaggedSubexpressions(d2edgabgabcsl, d3edgaagabgab);
-
-    d3edgaagabgbb := SubstituteTaggedSubexpressions(dedgaacsl, d3edgaagabgbb);
-    d3edgaagabgbb := SubstituteTaggedSubexpressions(dedgabcsl, d3edgaagabgbb);
-    d3edgaagabgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edgaagabgbb);
-    d3edgaagabgbb := SubstituteTaggedSubexpressions(d2edgaagabcsl, d3edgaagabgbb);
-    d3edgaagabgbb := SubstituteTaggedSubexpressions(d2edgaagbbcsl, d3edgaagabgbb);
-    d3edgaagabgbb := SubstituteTaggedSubexpressions(d2edgbbgabcsl, d3edgaagabgbb);
-
-    d3edgaagbbgbb := SubstituteTaggedSubexpressions(dedgaacsl, d3edgaagbbgbb);
-    d3edgaagbbgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edgaagbbgbb);
-    d3edgaagbbgbb := SubstituteTaggedSubexpressions(d2edgaagbbcsl, d3edgaagbbgbb);
-    d3edgaagbbgbb := SubstituteTaggedSubexpressions(d2edgbbgbbcsl, d3edgaagbbgbb);
-
-    d3edgabgabgab := SubstituteTaggedSubexpressions(dedgabcsl, d3edgabgabgab);
-    d3edgabgabgab := SubstituteTaggedSubexpressions(d2edgabgabcsl, d3edgabgabgab);
-
-    d3edgabgabgbb := SubstituteTaggedSubexpressions(dedgabcsl, d3edgabgabgbb);
-    d3edgabgabgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edgabgabgbb);
-    d3edgabgabgbb := SubstituteTaggedSubexpressions(d2edgabgabcsl, d3edgabgabgbb);
-    d3edgabgabgbb := SubstituteTaggedSubexpressions(d2edgbbgabcsl, d3edgabgabgbb);
-
-    d3edgabgbbgbb := SubstituteTaggedSubexpressions(dedgabcsl, d3edgabgbbgbb);
-    d3edgabgbbgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edgabgbbgbb);
-    d3edgabgbbgbb := SubstituteTaggedSubexpressions(d2edgbbgabcsl, d3edgabgbbgbb);
-    d3edgabgbbgbb := SubstituteTaggedSubexpressions(d2edgbbgbbcsl, d3edgabgbbgbb);
-
-    d3edgbbgbbgbb := SubstituteTaggedSubexpressions(dedgbbcsl, d3edgbbgbbgbb);
-    d3edgbbgbbgbb := SubstituteTaggedSubexpressions(d2edgbbgbbcsl, d3edgbbgbbgbb);
-
-    // eliminate new common subexpressions
-    {d3edrarara, d3edrararacsl} := XC'CSE(d3edrarara);
-    {d3edrararb, d3edrararbcsl} := XC'CSE(d3edrararb);
-    {d3edrarbrb, d3edrarbrbcsl} := XC'CSE(d3edrarbrb);
-    {d3edrbrbrb, d3edrbrbrbcsl} := XC'CSE(d3edrbrbrb);
-
-    {d3edraragaa, d3edraragaacsl} := XC'CSE(d3edraragaa); 
-    {d3edraragab, d3edraragabcsl} := XC'CSE(d3edraragab);
-    {d3edraragbb, d3edraragbbcsl} := XC'CSE(d3edraragbb);
-    {d3edrarbgaa, d3edrarbgaacsl} := XC'CSE(d3edrarbgaa);
-    {d3edrarbgab, d3edrarbgabcsl} := XC'CSE(d3edrarbgab);
-    {d3edrarbgbb, d3edrarbgbbcsl} := XC'CSE(d3edrarbgbb);
-    {d3edrbrbgaa, d3edrbrbgaacsl} := XC'CSE(d3edrbrbgaa);
-    {d3edrbrbgab, d3edrbrbgabcsl} := XC'CSE(d3edrbrbgab);
-    {d3edrbrbgbb, d3edrbrbgbbcsl} := XC'CSE(d3edrbrbgbb);
-
-    {d3edragaagaa, d3edragaagaacsl} := XC'CSE(d3edragaagaa);
-    {d3edragaagab, d3edragaagabcsl} := XC'CSE(d3edragaagab);
-    {d3edragaagbb, d3edragaagbbcsl} := XC'CSE(d3edragaagbb);
-    {d3edragabgab, d3edragabgabcsl} := XC'CSE(d3edragabgab);
-    {d3edragabgbb, d3edragabgbbcsl} := XC'CSE(d3edragabgbb);
-    {d3edragbbgbb, d3edragbbgbbcsl} := XC'CSE(d3edragbbgbb);
-    {d3edrbgaagaa, d3edrbgaagaacsl} := XC'CSE(d3edrbgaagaa);
-    {d3edrbgaagab, d3edrbgaagabcsl} := XC'CSE(d3edrbgaagab);
-    {d3edrbgaagbb, d3edrbgaagbbcsl} := XC'CSE(d3edrbgaagbb);
-    {d3edrbgabgab, d3edrbgabgabcsl} := XC'CSE(d3edrbgabgab);
-    {d3edrbgabgbb, d3edrbgabgbbcsl} := XC'CSE(d3edrbgabgbb);
-    {d3edrbgbbgbb, d3edrbgbbgbbcsl} := XC'CSE(d3edrbgbbgbb);
-
-    {d3edgaagaagaa, d3edgaagaagaacsl} := XC'CSE(d3edgaagaagaa);
-    {d3edgaagaagab, d3edgaagaagabcsl} := XC'CSE(d3edgaagaagab);
-    {d3edgaagaagbb, d3edgaagaagbbcsl} := XC'CSE(d3edgaagaagbb);
-    {d3edgaagabgab, d3edgaagabgabcsl} := XC'CSE(d3edgaagabgab);
-    {d3edgaagabgbb, d3edgaagabgbbcsl} := XC'CSE(d3edgaagabgbb);
-    {d3edgaagbbgbb, d3edgaagbbgbbcsl} := XC'CSE(d3edgaagbbgbb);
-    {d3edgabgabgab, d3edgabgabgabcsl} := XC'CSE(d3edgabgabgab);
-    {d3edgabgabgbb, d3edgabgabgbbcsl} := XC'CSE(d3edgabgabgbb);
-    {d3edgabgbbgbb, d3edgabgbbgbbcsl} := XC'CSE(d3edgabgbbgbb);
-    {d3edgbbgbbgbb, d3edgbbgbbgbbcsl} := XC'CSE(d3edgbbgbbgbb);
-
-    aecsl :=  GenerateAssignments(ecsl);
-    aleacsl :=  GenerateAssignments(leacsl);
-    alebcsl :=  GenerateAssignments(lebcsl);
-    adedracsl :=  GenerateAssignments(dedracsl);
-    adedrbcsl :=  GenerateAssignments(dedrbcsl);
-    adedra'b0csl := GenerateAssignments(dedra'b0csl);
-    adedrb'a0csl := GenerateAssignments(dedrb'a0csl);
-    adedgaacsl := GenerateAssignments(dedgaacsl);
-    adedgabcsl := GenerateAssignments(dedgabcsl);
-    adedgbbcsl := GenerateAssignments(dedgbbcsl);
-    ad2edraracsl := GenerateAssignments(d2edraracsl);
-    ad2edrarbcsl := GenerateAssignments(d2edrarbcsl);
-    ad2edrbrbcsl := GenerateAssignments(d2edrbrbcsl);
-    ad2edragaacsl := GenerateAssignments(d2edragaacsl);
-    ad2edragabcsl := GenerateAssignments(d2edragabcsl);
-    ad2edragbbcsl := GenerateAssignments(d2edragbbcsl);
-    ad2edrbgaacsl := GenerateAssignments(d2edrbgaacsl);
-    ad2edrbgabcsl := GenerateAssignments(d2edrbgabcsl);
-    ad2edrbgbbcsl := GenerateAssignments(d2edrbgbbcsl);
-    ad2edgaagaacsl := GenerateAssignments(d2edgaagaacsl);
-    ad2edgaagabcsl := GenerateAssignments(d2edgaagabcsl);
-    ad2edgaagbbcsl := GenerateAssignments(d2edgaagbbcsl);
-    ad2edgbbgabcsl := GenerateAssignments(d2edgbbgabcsl);
-    ad2edgbbgbbcsl := GenerateAssignments(d2edgbbgbbcsl);
-    ad2edgabgabcsl := GenerateAssignments(d2edgabgabcsl);
-    ad3edrararacsl :=  GenerateAssignments(d3edrararacsl);
-    ad3edrararbcsl :=  GenerateAssignments(d3edrararbcsl);
-    ad3edrarbrbcsl :=  GenerateAssignments(d3edrarbrbcsl);
-    ad3edrbrbrbcsl :=  GenerateAssignments(d3edrbrbrbcsl);
-    ad3edraragaacsl := GenerateAssignments(d3edraragaacsl);
-    ad3edraragabcsl := GenerateAssignments(d3edraragabcsl);
-    ad3edraragbbcsl := GenerateAssignments(d3edraragbbcsl);
-    ad3edrarbgaacsl := GenerateAssignments(d3edrarbgaacsl);
-    ad3edrarbgabcsl := GenerateAssignments(d3edrarbgabcsl);
-    ad3edrarbgbbcsl := GenerateAssignments(d3edrarbgbbcsl);
-    ad3edrbrbgaacsl := GenerateAssignments(d3edrbrbgaacsl);
-    ad3edrbrbgabcsl := GenerateAssignments(d3edrbrbgabcsl);
-    ad3edrbrbgbbcsl := GenerateAssignments(d3edrbrbgbbcsl);
-    ad3edragaagaacsl := GenerateAssignments(d3edragaagaacsl);
-    ad3edragaagabcsl := GenerateAssignments(d3edragaagabcsl);
-    ad3edragaagbbcsl := GenerateAssignments(d3edragaagbbcsl);
-    ad3edragabgabcsl := GenerateAssignments(d3edragabgabcsl);
-    ad3edragabgbbcsl := GenerateAssignments(d3edragabgbbcsl);
-    ad3edragbbgbbcsl := GenerateAssignments(d3edragbbgbbcsl);
-    ad3edrbgaagaacsl := GenerateAssignments(d3edrbgaagaacsl);
-    ad3edrbgaagabcsl := GenerateAssignments(d3edrbgaagabcsl);
-    ad3edrbgaagbbcsl := GenerateAssignments(d3edrbgaagbbcsl);
-    ad3edrbgabgabcsl := GenerateAssignments(d3edrbgabgabcsl);
-    ad3edrbgabgbbcsl := GenerateAssignments(d3edrbgabgbbcsl);
-    ad3edrbgbbgbbcsl := GenerateAssignments(d3edrbgbbgbbcsl);
-    ad3edgaagaagaacsl := GenerateAssignments(d3edgaagaagaacsl);
-    ad3edgaagaagabcsl := GenerateAssignments(d3edgaagaagabcsl);
-    ad3edgaagaagbbcsl := GenerateAssignments(d3edgaagaagbbcsl);
-    ad3edgaagabgabcsl := GenerateAssignments(d3edgaagabgabcsl);
-    ad3edgaagabgbbcsl := GenerateAssignments(d3edgaagabgbbcsl);
-    ad3edgaagbbgbbcsl := GenerateAssignments(d3edgaagbbgbbcsl);
-    ad3edgabgabgabcsl := GenerateAssignments(d3edgabgabgabcsl);
-    ad3edgabgabgbbcsl := GenerateAssignments(d3edgabgabgbbcsl);
-    ad3edgabgbbgbbcsl := GenerateAssignments(d3edgabgbbgbbcsl);
-    ad3edgbbgbbgbbcsl := GenerateAssignments(d3edgbbgbbgbbcsl);
+    XC'DAG'Prepare(MapSingle({{o}, o[2]}, Concat(XC'GGA'Outputs0, XC'GGA'Outputs1, XC'GGA'Outputs2, XC'GGA'Outputs3)));
 
     PatchLoad(language : "_gga_skeleton.ey");
+];
+
+// the second derivative with respect to v[i] and v[j], i <= j
+XC'GGA'D2(i, j) := XC'GGA'Outputs2[(i - 1) * (12 - i) / 2 + j - i + 1][2];
+
+// the conjunction of the guards gs[i], i in is
+XC'GGA'Guard(gs, is) := [
+    Local(r, i);
+    r := "";
+    ForEach(i, RemoveDuplicates(is))
+        r := If(r = "", gs[i], r : " && " : gs[i]);
+    r;
 ];
 
 MetaGGAGenerate(language, fname, e, ra, rb, gaa, gab, gbb, ta, tb) := [

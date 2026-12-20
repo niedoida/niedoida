@@ -5,7 +5,7 @@ from niedoida_test_case import NiedoidaTestCase
 # Unrestricted TDDFT with B3LYP of triplet methylene. The excitation
 # energies, oscillator strengths, <S^2> and de-excitation weights agree
 # with PySCF 2.15 (TDDFT on UKS with b3lypg, grid level 5) within
-# 7e-5 eV, 4e-7, 5e-7 and 2e-7.
+# 4e-5 eV, 1e-7, 5e-7 and 2e-7.
 # cclib has no attribute for the ground-state <S^2> and the
 # de-excitation weights, so they are read from the log directly.
 class NiedoidaSmokeCaseMethodsUrpab3lyp(NiedoidaTestCase):
@@ -28,19 +28,19 @@ class NiedoidaSmokeCaseMethodsUrpab3lyp(NiedoidaTestCase):
 
     def test_excitation_energies(self):
         # eV
-        expected = [4.61734562,
-                    6.38391949,
-                    7.51406843,
-                    8.41631359,
-                    9.81020156]
+        expected = [4.61734238,
+                    6.38391774,
+                    7.51400384,
+                    8.41625826,
+                    9.81013316]
         self.check(self.excitation_energies_ev(self.data), expected, 4)
 
     def test_oscillator_strengths(self):
-        expected = [0.00015643,
+        expected = [0.00015644,
                     0.0,
-                    0.00709065,
+                    0.00709031,
                     0.0,
-                    0.04323037]
+                    0.04323038]
         self.check(self.data.etoscs, expected, 5)
 
     def test_s2(self):
@@ -55,7 +55,7 @@ class NiedoidaSmokeCaseMethodsUrpab3lyp(NiedoidaTestCase):
         # |Y|^2 of each state, with |X|^2 - |Y|^2 = 1
         expected = [0.00235307,
                     0.00105169,
-                    0.00092296,
+                    0.00092297,
                     0.00045346,
                     0.00091557]
         self.check(self.td['deexcitation weights'], expected, 5)

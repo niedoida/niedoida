@@ -433,8 +433,11 @@ is shared. Dressed TDA stays TDA-only.
   df04fc47).
 - Not covered: unrestricted references, frozen or deleted orbitals,
   dressed methods, DFT triplets (they need the spin-flip kernel's third
-  derivatives) and the grid-weight derivatives (also missing from the
-  ground-state DFT gradient).
+  derivatives) and the grid-weight derivatives of the excitation part.
+  The ground-state DFT gradient has had them since niedoida/niedoida
+  PR 59, merged into tddft on 2026-12-20 (`grid: weights_gradient`,
+  default true), so the total excited-state DFT gradient now mixes a
+  ground state with grid response and an excitation part without.
 
 ### Phase 6 — Performance (M, optional)
 - DF-J (and, for hybrids, DF-K) in the response builder. The SCF already has

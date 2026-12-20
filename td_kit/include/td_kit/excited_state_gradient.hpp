@@ -62,8 +62,8 @@ namespace niedoida {
          *
          * The XC terms (singlets only; see
          * XCMultiKernelGenerator::excitation_gradient) lack the
-         * derivatives of the grid weights, like the ground-state DFT
-         * gradient.
+         * derivatives of the grid weights, which the ground-state DFT
+         * gradient includes unless grid: weights_gradient is false.
          *
          * @param kernel_generator the XC kernel; null for Hartree-Fock
          * @param hf_exchange_contribution c_x, 1 for Hartree-Fock

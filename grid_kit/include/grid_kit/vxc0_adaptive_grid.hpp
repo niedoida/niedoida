@@ -57,9 +57,6 @@ namespace niedoida {
 
             double _accuracy;
             std::size_t _max_spherical_grid_size;
-
-            mutable std::size_t _prev_atom;
-            mutable std::size_t _prev_grid_size;
         };
     }
 }

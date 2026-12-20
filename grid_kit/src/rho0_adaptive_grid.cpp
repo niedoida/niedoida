@@ -8,6 +8,7 @@
 
 #include "io_kit/logger.hpp"
 
+#include <cmath>
 #include <limits>
 
 namespace {
@@ -45,9 +46,6 @@ namespace niedoida {
             _density_matrix(
                 system->promolecule->average_density_matrix(core::SPIN_ALPHA) +
                 system->promolecule->average_density_matrix(core::SPIN_BETA)),
-            _overlap_buf(new double[(m_bs_info.m_no_contractions *
-                                     (m_bs_info.m_no_contractions + 1)) /
-                                    2]),
             _accuracy(accuracy),
             _max_spherical_grid_size(max_spherical_grid_size),
             _prev_atom(0),
@@ -63,94 +61,78 @@ namespace niedoida {
         {
             const double r2 = r * r;
 
-            double prev_rho = 0;
-            double next_rho = 0;
-
-            int start = 0;
-
+            // neighbouring shells of an atom need similar angular grids:
+            // start a few sizes below that of the previous shell
+            std::size_t start = 0;
             if (a != _prev_atom)
                 _prev_atom = a;
             else
-                start = std::max(0, int(_prev_grid_index) - 3);
+                start = _prev_grid_index > 3 ? _prev_grid_index - 3 : 0;
 
             const std::size_t n = adjust_angular_size(_max_spherical_grid_size,
                                                       sg.allowed_sizes());
 
-            double delta;
-
-            for (std::size_t i = start; i < n; ++i) {
+            // r^2 times the integral of the partitioned promolecular
+            // density over the sphere with angular grid i
+            auto shell_density = [&](std::size_t i) {
                 std::shared_ptr<Grid::Block> block =
                     sg(a, r, i, _accuracy / 1e3);
-                const std::size_t bs = block->size;
-
-                pf(a, bs, block->coords.data(), block->weights.data());
-
+                pf(a, block->size, block->coords.data(), block->weights.data());
                 block->weights *= r2;
+                return _density(*block);
+            };
 
-                next_rho = _density(*block);
-                delta = std::abs(next_rho - prev_rho);
-                prev_rho = next_rho;
-                if (delta < _accuracy) {
-                    // Log::instance().write("radius", r);
-                    // Log::instance().write("angular_size",
-                    // int(sg.allowed_sizes()[i - 1]));
-                    const std::size_t index = (i > 0 ? i - 1 : i);
-                    _prev_grid_index = index;
-                    return index;
-                    //             const int j = std::max(i, 3);
-                    //             _prev_grid_size = (j - 1) * (j - 1) * 2;
-                    //             return _prev_grid_size;
+            // The smallest size whose integral agrees within accuracy with
+            // those of the next smaller and the next larger size.  Two
+            // consecutive sizes alone can agree by chance before the
+            // integrals converge, which left single shells with far smaller
+            // angular grids than their neighbours.
+            std::size_t index = n;
+            double rho_2 = 0, rho_1 = 0;
+            for (std::size_t i = start; i <= n; ++i) {
+                const double rho = shell_density(i);
+                if (i >= start + 2 && std::abs(rho - rho_1) < _accuracy &&
+                    std::abs(rho_1 - rho_2) < _accuracy) {
+                    index = i - 1;
+                    break;
                 }
+                rho_2 = rho_1;
+                rho_1 = rho;
             }
 
-            //    _prev_grid_size = _max_spherical_grid_size;
-
-            //            Log::instance().write("clipping angular grid at
-            //            distance", r);
-            //            Log::instance().write("requested_accuracy",
-            //            -std::log10(_accuracy));
-            //            Log::instance().write("achieved_accuracy",
-            //            -std::log10(delta));
-
-            _prev_grid_index = n;
-            return n;
+            _prev_grid_index = index;
+            return index;
         }
 
         double Rho0AdaptiveGrid::_density(const Grid::Block& block) const
         {
-            double result = 0;
-
             std::shared_ptr<const BlockAOData> data =
                 block_ao_data(block, _accuracy / 1e3, 0);
 
-            std::size_t no_block_contractions =
-                data->no_contractions / block.size;
+            const Eigen::Index np = Eigen::Index(block.size);
+            const Eigen::Index nb =
+                Eigen::Index(data->no_contractions / block.size);
 
-            if (!no_block_contractions)
+            if (nb == 0)
                 return 0;
 
-            Eigen::MatrixXd _P = Eigen::MatrixXd::Zero(no_block_contractions, no_block_contractions);
-            for (std::size_t i = 0; i < no_block_contractions; ++i)
-                for (std::size_t j = 0; j < no_block_contractions; ++j)
-                    _P(i, j) =
-                        _density_matrix(data->indices[i], data->indices[j]);
+            Eigen::MatrixXd P(nb, nb);
+            for (Eigen::Index i = 0; i < nb; ++i)
+                for (Eigen::Index j = 0; j < nb; ++j)
+                    P(i, j) = _density_matrix(Eigen::Index(data->indices[i]),
+                                              Eigen::Index(data->indices[j]));
 
-            Eigen::MatrixXd C = Eigen::MatrixXd::Zero(block.size, no_block_contractions);
-            std::memcpy(&C(0, 0),
-                        data->values.get(),
-                        block.size * no_block_contractions * sizeof(double));
+            // the AO values are stored point by point: rows are points,
+            // columns contractions
+            const Eigen::Map<const Eigen::Matrix<double,
+                                                 Eigen::Dynamic,
+                                                 Eigen::Dynamic,
+                                                 Eigen::RowMajor>>
+                C(data->values.get(), np, nb);
 
-            Eigen::VectorXd d = Eigen::VectorXd::Zero(block.size);
+            const Eigen::VectorXd rho = (C * P).cwiseProduct(C).rowwise().sum();
 
-            Eigen::MatrixXd G = C * _P;
-
-            for (std::size_t p = 0; p < block.size; ++p)
-                d(p) += G.row(p).dot(C.row(p));
-
-            for (std::size_t p = 0; p < block.size; ++p)
-                result += block.weights[p] * d(p);
-
-            return result;
+            return rho.dot(block.weights);
         }
     }
 }

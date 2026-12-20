@@ -5,14 +5,16 @@
 #ifndef GRID_FACTORY_HPP
 #define GRID_FACTORY_HPP
 
-#include "core_kit/grid.hpp"
-#include "core_kit/factory.hpp"
 #include "core_kit/ao_value_engine_factory.hpp"
+#include "core_kit/factory.hpp"
+#include "core_kit/grid.hpp"
+#include "grid_kit/product_grid.hpp"
 #include "xc_kit/xc_functional.hpp"
 
+#include <deque>
 #include <functional>
-
 #include <map>
+#include <vector>
 
 namespace niedoida {
     namespace grid {
@@ -55,6 +57,8 @@ namespace niedoida {
             Product make(std::shared_ptr<const core::System>) const override;
 
         private:
+            static std::vector<double> layout_key(const core::System&);
+
             typedef std::map<
                 std::shared_ptr<const core::System>, 
                 std::shared_ptr<core::Grid> > SystemGridMap;
@@ -68,6 +72,15 @@ namespace niedoida {
             unsigned _max_no_radial_points;
             unsigned _max_no_angular_points;
             mutable SystemGridMap _sg_map;
+            // the systems of _sg_map, the oldest first
+            mutable std::deque<std::shared_ptr<const core::System>> _sg_order;
+
+            // The angular grids of the product grids, by layout_key(): those
+            // of the first geometry of a system, which the grids of its
+            // later geometries reuse.
+            mutable std::map<std::vector<double>,
+                             std::shared_ptr<AngularLayout>>
+                _layouts;
         };
     }
 }

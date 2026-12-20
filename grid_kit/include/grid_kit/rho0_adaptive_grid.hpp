@@ -33,7 +33,6 @@ namespace niedoida {
 
             const Eigen::MatrixXd _density_matrix;
 
-            std::unique_ptr<double[]> _overlap_buf;
             double _accuracy;
             std::size_t _max_spherical_grid_size;
 

@@ -7,7 +7,7 @@ XC'Ax := N(3./2.*(3./(4.*Pi))^(1./3.));
 XC'x(rho,gamma) := Sqrt(gamma)/(rho+XC'Tiny)^(4./3.) ;
 
 XC'Gc(r,A,a1,b1,b2,b3,b4) := 
-   -2*A*(1+a1*r)*Ln(1+1./(2*A*(b1*r^(1./2.)+b2*r+b3*r^(3./2.)+b4*r^2)));
+   -2*A*(1+a1*r)*XC'Log1p(1./(2*A*(b1*r^(1./2.)+b2*r+b3*r^(3./2.)+b4*r^2)));
 
 XC'kF(rho) := (3. * Pi^2 * rho)^(1./3.);
 
@@ -15,6 +15,12 @@ XC'eX(rho) := -3./4. * XC'kF(rho) / Pi;
 
 XC'S(rho,gamma) := 1./2. * Sqrt(gamma) / (XC'kF(rho) * rho + XC'Tiny);
 
+// ln(1 + x) and exp(x) - 1 are XC'Log1p(x) and XC'Expm1(x), functions left
+// unevaluated, with the derivatives below, and written in C++ as std::log1p
+// and std::expm1.  Where x is small, as it is in PW92 and VWN correlation
+// at low densities, 1 + x and exp(x) keep only the leading digits of x,
+// and the logarithm and the difference lost the others.
+//
 // The spin polarization zeta = (rho_a - rho_b) / rho, and 1 + c zeta, are
 // XC'Zeta(rho_a, rho_b) and XC'1pcz(rho_a, rho_b, c), functions left
 // unevaluated, with the derivatives below.  They are written in C++ in
@@ -30,6 +36,8 @@ XC'1pcz'Explicit(a, b, c) := ((1 + c) * a + (1 - c) * b) / (a + b);
 
 Use("deriv.ys");
 UnProtect(Deriv);
+2 # (Deriv(_var)XC'Log1p(_x)) <-- (Deriv(var)x) / (1 + x);
+2 # (Deriv(_var)XC'Expm1(_x)) <-- (Deriv(var)x) * Exp(x);
 2 # (Deriv(_var)XC'Zeta(_a, _b)) <-- 2 * (b * (Deriv(var)a) - a * (Deriv(var)b)) / (a + b)^2;
 2 # (Deriv(_var)XC'1pcz(_a, _b, _c)) <-- 2 * c * (b * (Deriv(var)a) - a * (Deriv(var)b)) / (a + b)^2;
 Protect(Deriv);
@@ -221,14 +229,19 @@ XC'TPSS (rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := [
 
 // Correlation, LDA
 
+// ln(x^2 / X(x)) and ln((x - x0)^2 / X(x)), with X(x) = x^2 + b x + c, are
+// -ln(1 + (b x + c) / x^2) and that plus 2 ln(1 - x0 / x), x0 < 0 < b, c:
+// at low densities x is large, the ratios are close to 1, and their
+// logarithms computed as such lost digits
 XC'CVWN'E(A,X0,B,C,x) := [
-    Local(XX, Q);
+    Local(XX, Q, L);
 
     XX(x,b,c) := x^2 + b*x + c;
     Q(b,c) := Sqrt(4 * c - b^2);
-    
-    A*(Ln(x^2 / XX(x,B,C)) + 2 * B * ArcTan(Q(B,C) / (2 * x + B)) / Q(B, C)
-            - B * X0 * (Ln((x - X0)^2/XX(x,B,C))
+    L := -XC'Log1p((B * x + C) / x^2);
+
+    A*(L + 2 * B * ArcTan(Q(B,C) / (2 * x + B)) / Q(B, C)
+            - B * X0 * (L + 2 * XC'Log1p(-X0 / x)
         + 2*(B + 2 * X0) * ArcTan(Q(B,C)/(2 * x + B)) / Q(B, C)) / XX(X0,B,C));
 ];
 
@@ -339,7 +352,7 @@ XC'CPW91'beta := XC'CPW91'nu * XC'CPW91'Cc0;
 XC'CPW91'A(rho,z) := 
    2 * XC'CPW91'alpha / 
    XC'CPW91'beta/
-   (Exp(-2*XC'CPW91'alpha*XC'CPW91'Ec(rho,z)/(XC'phi(z)^3*XC'CPW91'beta^2)) - 1);
+   XC'Expm1(-2*XC'CPW91'alpha*XC'CPW91'Ec(rho,z)/(XC'phi(z)^3*XC'CPW91'beta^2));
 
 XC'CPW91'Cc(rho) := [
    Local(r);
@@ -354,7 +367,7 @@ XC'CPW91'H0(rho,gamma,z) := [
    A := XC'CPW91'A(rho,z);
 
    1./2.*phi3*XC'CPW91'beta^2*
-   Ln(1+(2*XC'CPW91'alpha*T2*(1+A*T2))/(XC'CPW91'beta*(1+A*T2+(A*T2)^2))) / 
+   XC'Log1p((2*XC'CPW91'alpha*T2*(1+A*T2))/(XC'CPW91'beta*(1+A*T2+(A*T2)^2))) / 
    XC'CPW91'alpha;
 ];
    
@@ -394,14 +407,14 @@ XC'CPBE'Ec(rho,z) := [
    EcP - (Ac*XC'fz(z)*XC'1mz4(z))/XC'd2fz0+(EcF-EcP)*XC'fz(z)*z^4;
 ];
 
-XC'CPBE'A(rho,z) := XC'CPBE'beta/(XC'CPBE'gamma*(Exp(-XC'CPBE'Ec(rho,z)/(XC'CPBE'gamma*XC'phi(z)^3)) - 1));
+XC'CPBE'A(rho,z) := XC'CPBE'beta/(XC'CPBE'gamma*XC'Expm1(-XC'CPBE'Ec(rho,z)/(XC'CPBE'gamma*XC'phi(z)^3)));
 
 XC'CPBE'H(rho,gamma,z) := [
    Local(phi3,T2,A);
    phi3 := XC'phi(z)^3;
    T2 := XC'T2(rho,gamma,z);
    A := XC'CPBE'A(rho,z);
-   XC'CPBE'gamma * phi3 * Ln(1 + (XC'CPBE'beta*T2*(1+A*T2)) / (XC'CPBE'gamma*(1 + A*T2+(A*T2)^2)));
+   XC'CPBE'gamma * phi3 * XC'Log1p((XC'CPBE'beta*T2*(1+A*T2)) / (XC'CPBE'gamma*(1 + A*T2+(A*T2)^2)));
 ];
    
 XC'CPBE(rhoa, rhob, gammaaa, gammaab, gammabb) := [

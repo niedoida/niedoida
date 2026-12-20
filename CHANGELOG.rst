@@ -80,10 +80,27 @@ Other fixes
   by up to 8e-5. 1 + zeta and 1 - zeta are now computed as 2 rho_a / rho
   and 2 rho_b / rho, and the derivatives of zeta as 2 rho_b / rho^2 and
   -2 rho_a / rho^2; there the first and second derivatives now agree with a
-  128-bit evaluation to 1e-9 or better at moderate reduced gradients (2e-7
-  at a few points where the smaller density is below 1e-14). Energies, and
-  everything where the density is not almost fully polarized, change only
-  by rounding.
+  128-bit evaluation to 1e-10 or better at moderate reduced gradients.
+  Energies, and everything where the density is not almost fully
+  polarized, change only by rounding.
+* **Correlation at low densities.** PW92 correlation, and with it PBE and
+  PW91 correlation, computes ln(1 + x) where x is small at low densities
+  (about 5e-8 at a density of 1e-14), and PBE and PW91 correlation
+  exp(y) - 1 where y is; they were computed as the logarithm of 1 + x and as
+  the difference, which keep only the leading digits of x and y. Below
+  densities of 1e-10 the energy of PW92 was off by up to 8e-9 relative and
+  its second and third derivatives by up to 3e-4; below densities of 1e-4
+  and at moderate reduced gradients, the second derivatives of PBE and PW91
+  correlation by up to 1.2e-8. VWN correlation lost fewer digits, in
+  ln(x^2 / X(x)), a logarithm of a ratio close to 1. They are now computed
+  with log1p and expm1, and agree with a 128-bit evaluation: below densities
+  of 1e-10 PW92 to 5e-15 in the energy and its first derivatives and 5e-10
+  in the higher ones, VWN5 to 3e-9 instead of 5e-8; below 1e-4 and at
+  moderate reduced gradients, PBE and PW91 to 4e-11 in all their derivatives
+  up to the third. Where the reduced gradient is large (100 to 1000) in
+  these tails, PBE and PW91 correlation, epsilon_c + H, is a cancellation of
+  two terms of opposite sign, which still costs their first derivatives up
+  to 7e-7 (1e-4 before). Elsewhere results change only by rounding.
 
 Build and dependencies
 ~~~~~~~~~~~~~~~~~~~~~~

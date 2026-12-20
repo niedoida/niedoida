@@ -4,8 +4,6 @@
 
 #include "grid_kit/rho0_adaptive_grid.hpp"
 
-#include <iostream>
-
 #include "core_kit/promolecule.hpp"
 
 #include "io_kit/logger.hpp"

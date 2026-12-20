@@ -4,8 +4,6 @@
 
 #include "grid_kit/pruned_grid.hpp"
 
-#include <iostream>
-
 #include <limits>
 
 namespace {

@@ -4,8 +4,6 @@
 
 #include "grid_kit/s_adaptive_grid.hpp"
 
-#include <iostream>
-
 #include <limits>
 #include "misc_kit/linear_algebra.hpp"
 

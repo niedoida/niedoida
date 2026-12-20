@@ -60,17 +60,15 @@ namespace {
         double tolerance;
     };
 
-    // The errors are below 1e-8 for SVWN and PBE, except for
-    // excitation_potential, whose third derivatives are themselves finite
-    // differences (8e-8 with PBE). For B3LYP they are 2e-7 to 6e-7: the
-    // potential of B88 exchange differs from the derivative of its energy
-    // by 2e-7 relative, independently of the step.
+    // The errors are below 2e-8, except for excitation_potential, whose
+    // third derivatives are themselves finite differences (8e-8 with PBE,
+    // 1.3e-7 with B3LYP).
     std::vector<Functional> functionals()
     {
         return {
             {"SVWN", xc::LocalXCFunctional(&xc::svwn_xc_functional), 1e-6},
             {"PBE", xc::GGAXCFunctional(&xc::pbe_xc_functional), 1e-6},
-            {"B3LYP", xc::GGAXCFunctional(&xc::b3lyp_xc_functional), 1e-5}};
+            {"B3LYP", xc::GGAXCFunctional(&xc::b3lyp_xc_functional), 1e-6}};
     }
 
     // water (bohr), with no atom on a symmetry element; 3-21G with a d

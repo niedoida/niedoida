@@ -168,11 +168,13 @@ every perturbation density is bounded by a multiple of the ground-state
 density. With idempotent densities, perturbations reaching beyond the
 occupied orbitals gave finite-difference errors up to 1e-3.
 
-The relative errors are below 1e-8 for SVWN and PBE (8e-8 for
-`excitation_potential`, whose third derivatives are themselves differences)
-and 2e-7 to 6e-7 for B3LYP. That floor is B88 exchange: its potential
-differs from the derivative of its energy by 2e-7 relative, whatever the
-step; Slater, VWN3, VWN5 and LYP agree to 1e-8.
+The relative errors are below 2e-8 for all three functionals (8e-8 with
+PBE and 1.3e-7 with B3LYP for `excitation_potential`, whose third
+derivatives are themselves differences); the tolerance is 1e-6. B3LYP used
+to stop at 2e-7 to 6e-7 because of B88 exchange: the GGA code zeroed the
+gamma derivatives below machine epsilon, so the B88 potential differed from
+the derivative of its energy by 2e-7 relative, whatever the step. The fix
+(04e21bd) came with the merge of dev on 2026-12-20.
 
 The pseudo-Fock test is not done; J and K are checked through the agreement
 of TDHF with PySCF.

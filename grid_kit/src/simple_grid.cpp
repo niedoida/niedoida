@@ -43,16 +43,10 @@ namespace niedoida {
 
         std::size_t
         SimpleGrid::spherical_grid_size(std::size_t,
-                                        double r,
+                                        double,
                                         const PartitionFunction&,
                                         const SphericalGrid& sg) const
         {
-            // if (r <= std::numeric_limits<double>::epsilon())
-            //    return 0;
-
-            if (r <= std::numeric_limits<double>::epsilon())
-                std::cout << "argh" << std::endl;
-
             return adjust_angular_size(_spherical_grid_size,
                                        sg.allowed_sizes());
         }

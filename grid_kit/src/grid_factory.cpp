@@ -16,7 +16,10 @@
 #include "grid_kit/vxc0_adaptive_grid.hpp"
 
 #include "io_kit/log.hpp"
+
+#include <algorithm>
 #include <functional>
+#include <vector>
 
 namespace {
     using namespace niedoida;
@@ -137,10 +140,27 @@ namespace niedoida {
             io::Log::instance().write(io::Logger::NORMAL,
                                       "max_no_angular_points",
                                       _max_no_angular_points);
+
+            // the size max_no_angular_points comes to: the smallest
+            // angular grid with at least that many points, or the largest
+            // one (Lebedev grids stop at 974 points, below the default)
+            {
+                const std::vector<std::size_t> sizes =
+                    spherical_grid->allowed_sizes();
+                const auto i = std::lower_bound(
+                    sizes.begin(), sizes.end(), _max_no_angular_points);
+                io::Log::instance().write(io::Logger::NORMAL,
+                                          "largest angular grid",
+                                          i != sizes.end() ? *i : sizes.back());
+            }
+
             GridType grid_type = _grid_type;
 
+            // The grids that adapt to the promolecular density need one.
+            // A system without one is an atom of the promolecule itself,
+            // whose SCF gets a fixed pruned grid.
             if (!system->promolecule && grid_type > ANGULAR_S_ADAPTIVE_GRID)
-                grid_type = ANGULAR_S_ADAPTIVE_GRID;
+                grid_type = PRUNED_GRID;
 
             switch (grid_type) {
             case SIMPLE_GRID:

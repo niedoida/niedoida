@@ -14,12 +14,62 @@
 
 #include "misc_kit/phys_consts.hpp"
 #include "td_kit/tdks_dressed_tda.hpp"
+#include "td_kit/tdks_rpa.hpp"
 #include "td_kit/tdks_tda.hpp"
+#include "td_kit/unrestricted_td.hpp"
 
 #include "core_kit/mo_symmetry.hpp"
 
+#include <algorithm>
+#include <array>
+
 namespace {
     using namespace niedoida;
+
+    // the Y amplitudes of full linear response (TDHF, TDDFT); null for CIS
+    // and TDA, where Y = 0
+    const td::TDKS_RPA* full_response(const td::RestrictedTD& rtd)
+    {
+        return dynamic_cast<const td::TDKS_RPA*>(&rtd);
+    }
+
+    // the amplitudes t of one state above 0.05, labelled
+    // "<occupied><arrow><virtual>" with the MOs counted from 1
+    void write_amplitudes(const std::string& key,
+                          const Eigen::VectorXd& t,
+                          const std::string& arrow,
+                          unsigned no_occ,
+                          unsigned no_frozen,
+                          unsigned eff_no_occ,
+                          unsigned eff_no_virt,
+                          bool skip_if_none)
+    {
+        std::vector<std::string> labels;
+        std::vector<double> values;
+        for (unsigned i = 0; i < eff_no_occ; ++i)
+            for (unsigned a = 0; a < eff_no_virt; ++a) {
+                const double v = t(i * eff_no_virt + a);
+                if (std::abs(v) > 5e-2) {
+                    labels.push_back(std::to_string(i + no_frozen + 1) +
+                                     arrow +
+                                     std::to_string(a + no_occ + 1));
+                    values.push_back(v);
+                }
+            }
+
+        if (values.empty() && skip_if_none)
+            return;
+
+        io::Logger::VectorFormatInfo vfi = io::Logger::DEFAULT_VECTOR_FORMAT;
+        vfi.labels = labels;
+
+        io::Log::instance().write(
+            io::Logger::TERSE,
+            key,
+            Eigen::VectorXd(Eigen::Map<const Eigen::VectorXd>(
+                values.data(), Eigen::Index(values.size()))),
+            vfi);
+    }
 
     void print_excitation_info(const td::RestrictedTD& rtd,
                                unsigned no_occ,
@@ -38,92 +88,335 @@ namespace {
                                   "no_states_converged",
                                   std::size_t(rtd.energies().size()));
 
-        if (rtd.energies().size() > 0) {
+        if (rtd.energies().size() == 0)
+            return;
 
-            io::Log::instance().write(
-                io::Logger::NORMAL, "energies", rtd.energies());
+        const Eigen::VectorXd energies = rtd.energies();
+        const Eigen::MatrixXd x = rtd.coefficients();
+
+        // Y for full linear response, normalized with X, as
+        // X^T X - Y^T Y = 1
+        const td::TDKS_RPA* rpa = full_response(rtd);
+        const Eigen::MatrixXd y =
+            rpa ? rpa->y_coefficients() : Eigen::MatrixXd();
+
+        io::Log::instance().write(io::Logger::NORMAL, "energies", energies);
+        io::Log::instance().write(
+            io::Logger::NORMAL,
+            "energies (eV)",
+            Eigen::VectorXd(misc::hartree_to_ev * energies));
+
+        if (rpa)
             io::Log::instance().write(
                 io::Logger::NORMAL,
-                "energies (eV)",
-                Eigen::VectorXd(misc::hartree_to_ev * rtd.energies()));
+                "deexcitation weights",
+                Eigen::VectorXd(y.colwise().squaredNorm().transpose()));
 
-            for (std::size_t n = 0; n < rtd.coefficients().cols(); ++n) {
-                // dominant configuration of this state, used to assign its
-                // symmetry
-                std::size_t a_max = no_frozen;
-                std::size_t i_max = no_occ;
-                double max_v = 0;
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "state", n + 1);
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "energy (eV)",
-                                          misc::hartree_to_ev * rtd.energies()(n));
+        const Eigen::MatrixXd rct = fsg.real_character_table();
+        const std::vector<std::string>& rcl = fsg.real_character_labels();
 
-                std::vector<std::string> labels;
-                Eigen::VectorXd values = Eigen::VectorXd::Zero(rtd.coefficients().rows());
-                std::size_t k = 0;
-                for (std::size_t a = 0; a < eff_no_occ; ++a)
-                    for (std::size_t i = 0; i < eff_no_virt; ++i) {
-                        const double v =
-                            rtd.coefficients()(a * eff_no_virt + i, n);
-                        if (std::abs(v) > max_v) {
-                            max_v = std::abs(v);
-                            a_max = a + no_frozen;
-                            i_max = i + no_occ;
-                        }
-                        if (std::abs(v) > 5e-2) {
-                            const std::string sa =
-                                std::to_string(a + no_frozen + 1);
-                            const std::string si =
-                                std::to_string(i + no_occ + 1);
-                            const std::string label = sa + "->" + si;
-                            labels.push_back(label);
-                            values(k) = v;
-                            k += 1;
-                        }
-                    }
-
-                // occupations of all MOs (as mo_symmetry), a_max and
-                // i_max are absolute MO indices
-                Eigen::VectorXd occ = Eigen::VectorXd::Zero(no_occ + no_virt);
-
-                for (unsigned i = 0; i < no_occ; ++i)
-                    occ(i) = 2;
-                occ(a_max) -= 1;
-                occ(i_max) += 1;
-
-                const Eigen::MatrixXd rct = fsg.real_character_table();
-                const std::vector<std::string>& rcl =
-                    fsg.real_character_labels();
-
-                const std::size_t ss =
-                    core::state_symmetry(rct,
-                                         cc_sizes,
-                                         occ,
-                                         degeneracy,
-                                         mo_symmetry);
-
-                const std::string ss_label = (ss == std::size_t(-1))
-                    ? "?symmetry"
-                    : rcl[ss];
-
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "symmetry",
-                                          ss_label);
-
-                io::Logger::VectorFormatInfo vfi =
-                    io::Logger::DEFAULT_VECTOR_FORMAT;
-
-                vfi.labels = labels;
-
-                io::Log::instance().write(
-                    io::Logger::TERSE, "coefficients", values.head(k), vfi);
-            }
+        for (Eigen::Index n = 0; n < x.cols(); ++n) {
             io::Log::instance().write(
-                io::Logger::TERSE,
-                "ground state -> excited states transition dipole moments",
-                rtd.transition_dipoles());
+                io::Logger::NORMAL, "state", std::size_t(n + 1));
+            io::Log::instance().write(io::Logger::NORMAL,
+                                      "energy (eV)",
+                                      misc::hartree_to_ev * energies(n));
+
+            // the dominant configuration of this state gives its symmetry
+            Eigen::Index ia_max = 0;
+            x.col(n).cwiseAbs().maxCoeff(&ia_max);
+
+            // occupations of all MOs (as mo_symmetry)
+            Eigen::VectorXd occ = Eigen::VectorXd::Zero(no_occ + no_virt);
+            for (unsigned i = 0; i < no_occ; ++i)
+                occ(i) = 2;
+            occ(ia_max / eff_no_virt + no_frozen) -= 1;
+            occ(ia_max % eff_no_virt + no_occ) += 1;
+
+            const std::size_t ss = core::state_symmetry(
+                rct, cc_sizes, occ, degeneracy, mo_symmetry);
+
+            io::Log::instance().write(
+                io::Logger::NORMAL,
+                "symmetry",
+                ss == std::size_t(-1) ? std::string("?symmetry") : rcl[ss]);
+
+            write_amplitudes("coefficients",
+                             x.col(n),
+                             "->",
+                             no_occ,
+                             no_frozen,
+                             eff_no_occ,
+                             eff_no_virt,
+                             false);
+
+            if (rpa)
+                write_amplitudes("deexcitation coefficients",
+                                 y.col(n),
+                                 "<-",
+                                 no_occ,
+                                 no_frozen,
+                                 eff_no_occ,
+                                 eff_no_virt,
+                                 true);
         }
+
+        io::Log::instance().write(
+            io::Logger::TERSE,
+            "ground state -> excited states transition dipole moments",
+            rtd.transition_dipoles());
+    }
+
+    // oscillator strengths and natural transition orbitals of singlet
+    // states
+    void print_singlet_properties(const td::RestrictedTD& rtd,
+                                  unsigned eff_no_occ,
+                                  unsigned eff_no_virt)
+    {
+        const Eigen::VectorXd energies = rtd.energies();
+
+        if (energies.size() == 0)
+            return;
+
+        Eigen::VectorXd f = Eigen::VectorXd::Zero(energies.size());
+        for (Eigen::Index n = 0; n < energies.size(); ++n) {
+            const double m = rtd.transition_dipoles().row(n).norm();
+            f(n) = 2.0 / 3.0 * energies(n) * m * m;
+        }
+
+        io::Log::instance().write(io::Logger::NORMAL, "oscillator_strength", f);
+
+        // the NTOs diagonalize the transition density, X + Y (X for CIS
+        // and TDA), normalized so that the contributions add up to 1
+        Eigen::MatrixXd amplitudes = rtd.coefficients();
+        if (const td::TDKS_RPA* rpa = full_response(rtd))
+            amplitudes += rpa->y_coefficients();
+
+        io::Log::Section section("NTO");
+
+        for (Eigen::Index n = 0; n < amplitudes.cols(); ++n) {
+            io::Log::instance().write(
+                io::Logger::NORMAL, "state", std::size_t(n + 1));
+
+            Eigen::MatrixXd T = Eigen::MatrixXd::Zero(eff_no_occ, eff_no_virt);
+
+            for (std::size_t i = 0; i < eff_no_occ; ++i)
+                for (std::size_t a = 0; a < eff_no_virt; ++a)
+                    T(i, a) = amplitudes(i * eff_no_virt + a, n);
+
+            T /= T.norm();
+
+            td::NTO nto(T);
+
+            for (Eigen::Index i = 0;
+                 i < nto.coeffs().size() && nto.coeffs()(i) > 0.1;
+                 ++i) {
+                io::Log::instance().write(
+                    io::Logger::NORMAL, "contribution", nto.coeffs()(i));
+                io::Log::instance().write(io::Logger::NORMAL,
+                                          "h coeffs",
+                                          Eigen::VectorXd(nto.h_orbs().col(i)));
+                io::Log::instance().write(io::Logger::NORMAL,
+                                          "e coeffs",
+                                          Eigen::VectorXd(nto.e_orbs().col(i)));
+            }
+        }
+    }
+
+    // a (no_occ x no_virt) amplitude block as a vector, i * no_virt + a
+    Eigen::VectorXd flatten(const Eigen::MatrixXd& m)
+    {
+        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> r = m;
+        return Eigen::Map<const Eigen::VectorXd>(r.data(), r.size());
+    }
+
+    // Excited states of an unrestricted (UHF or UKS) reference: one set of
+    // states, not spin-adapted, with <S^2>.  The amplitudes of each spin
+    // are printed separately ("alpha coefficients", "beta coefficients"),
+    // labelled with that spin's MO numbers.
+    void do_td_unrestricted(
+        const InputData& input_data,
+        std::shared_ptr<const core::System> system,
+        const scf::SCF& scf,
+        std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
+            two_e_ie_factory,
+        std::shared_ptr<const core::AOValueEngineFactory>
+            ao_value_engine_factory,
+        std::shared_ptr<const grid::GridFactory> grid_factory,
+        std::shared_ptr<const DFTMethod> dft_method,
+        const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes)
+    {
+        const InputData::TDParams& tp = input_data.td_params;
+
+        const bool hf = input_data.theory == InputData::THEORY_HF;
+        const bool rpa = tp.type == InputData::TDParams::RPA;
+
+        const std::array<Eigen::MatrixXd, 2> C = {
+            scf.mo_coefficients(core::SPIN_ALPHA),
+            scf.mo_coefficients(core::SPIN_BETA)};
+        const std::array<Eigen::VectorXd, 2> eps = {
+            scf.mo_energies(core::SPIN_ALPHA), scf.mo_energies(core::SPIN_BETA)};
+
+        unsigned max_no_states = 0;
+        for (int s = 0; s < 2; ++s) {
+            const unsigned no_occ = system->no_electrons(core::Spin(s));
+            const unsigned no_mo = unsigned(C[s].cols());
+            if (no_occ >= tp.no_frozen && no_occ + tp.no_deleted <= no_mo)
+                max_no_states += (no_occ - tp.no_frozen) *
+                                 (no_mo - no_occ - tp.no_deleted);
+        }
+
+        const unsigned no_roots = std::min(tp.no_roots, max_no_states);
+        const unsigned no_states = std::min(tp.no_states, no_roots);
+
+        if (no_states < tp.no_states)
+            throw std::runtime_error(
+                "too many excited states requested, max allowed is " +
+                std::to_string(max_no_states));
+
+        std::shared_ptr<td::XCMultiKernelGenerator> xc_kernel_gen;
+        if (!hf)
+            xc_kernel_gen = std::make_shared<td::XCMultiKernelGenerator>(
+                system,
+                grid_factory->make(system),
+                ao_value_engine_factory,
+                dft_method->xc_functional,
+                1024);
+
+        io::Log::Section section("excited states");
+
+        const td::UnrestrictedTD utd(system,
+                                     C,
+                                     eps,
+                                     two_e_ie_factory,
+                                     tp.no_frozen,
+                                     tp.no_deleted,
+                                     no_states,
+                                     no_roots,
+                                     tp.no_iterations,
+                                     tp.diagonalization_threshold,
+                                     tp.integral_threshold,
+                                     xc_kernel_gen,
+                                     hf ? 1.0 : dft_method->fock_exchange_contrib,
+                                     rpa);
+
+        const Eigen::VectorXd& energies = utd.energies();
+
+        io::Log::instance().write(io::Logger::VERBOSE,
+                                  "no_states_converged",
+                                  std::size_t(energies.size()));
+
+        if (energies.size() == 0)
+            return;
+
+        io::Log::instance().write(io::Logger::NORMAL, "energies", energies);
+        io::Log::instance().write(
+            io::Logger::NORMAL,
+            "energies (eV)",
+            Eigen::VectorXd(misc::hartree_to_ev * energies));
+
+        if (rpa)
+            io::Log::instance().write(
+                io::Logger::NORMAL,
+                "deexcitation weights",
+                Eigen::VectorXd(utd.y().colwise().squaredNorm().transpose()));
+
+        io::Log::instance().write(
+            io::Logger::NORMAL, "ground state S^2", utd.ground_state_s2());
+        io::Log::instance().write(io::Logger::NORMAL, "S^2", utd.s2());
+
+        // the irreps of the MOs of each spin
+        std::array<Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>, 2> degeneracy;
+        std::array<Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>, 2> mo_symmetry;
+        for (int s = 0; s < 2; ++s) {
+            degeneracy[s] = core::mo_degeneracy(*system, eps[s]);
+            mo_symmetry[s] = core::mo_symmetry(
+                *system, core::symmetrize_mo(*system, eps[s], C[s]));
+        }
+
+        const symmetry::FiniteSymmetryGroup& fsg =
+            system->symmetry_info->finite_symmetry_group();
+        const Eigen::MatrixXd rct = fsg.real_character_table();
+        const std::vector<std::string>& rcl = fsg.real_character_labels();
+
+        const std::array<const char*, 2> spin_name = {"alpha", "beta"};
+
+        for (Eigen::Index n = 0; n < energies.size(); ++n) {
+            io::Log::instance().write(
+                io::Logger::NORMAL, "state", std::size_t(n + 1));
+            io::Log::instance().write(io::Logger::NORMAL,
+                                      "energy (eV)",
+                                      misc::hartree_to_ev * energies(n));
+
+            // the dominant configuration of this state gives its symmetry
+            int s_max = 0;
+            Eigen::Index i_max = 0, a_max = 0;
+            double v_max = -1;
+            for (int s = 0; s < 2; ++s) {
+                const Eigen::MatrixXd x = utd.block(utd.x(), n, core::Spin(s));
+                Eigen::Index i, a;
+                if (x.size() > 0 && x.cwiseAbs().maxCoeff(&i, &a) > v_max) {
+                    v_max = std::abs(x(i, a));
+                    s_max = s;
+                    i_max = i;
+                    a_max = a;
+                }
+            }
+
+            std::array<Eigen::VectorXd, 2> occ;
+            for (int s = 0; s < 2; ++s) {
+                occ[s] = Eigen::VectorXd::Zero(C[s].cols());
+                occ[s].head(system->no_electrons(core::Spin(s))).setOnes();
+            }
+            occ[s_max](utd.first_occ() + i_max) = 0;
+            occ[s_max](utd.first_virt(core::Spin(s_max)) + a_max) = 1;
+
+            const std::size_t ss = core::state_symmetry(
+                rct, cc_sizes, occ, degeneracy, mo_symmetry);
+
+            io::Log::instance().write(
+                io::Logger::NORMAL,
+                "symmetry",
+                ss == std::size_t(-1) ? std::string("?symmetry") : rcl[ss]);
+
+            for (int s = 0; s < 2; ++s) {
+                const core::Spin spin = core::Spin(s);
+                write_amplitudes(std::string(spin_name[s]) + " coefficients",
+                                 flatten(utd.block(utd.x(), n, spin)),
+                                 "->",
+                                 utd.first_virt(spin),
+                                 utd.first_occ(),
+                                 utd.no_occ(spin),
+                                 utd.no_virt(spin),
+                                 true);
+            }
+
+            if (rpa)
+                for (int s = 0; s < 2; ++s) {
+                    const core::Spin spin = core::Spin(s);
+                    write_amplitudes(std::string(spin_name[s]) +
+                                         " deexcitation coefficients",
+                                     flatten(utd.block(utd.y(), n, spin)),
+                                     "<-",
+                                     utd.first_virt(spin),
+                                     utd.first_occ(),
+                                     utd.no_occ(spin),
+                                     utd.no_virt(spin),
+                                     true);
+                }
+        }
+
+        io::Log::instance().write(
+            io::Logger::TERSE,
+            "ground state -> excited states transition dipole moments",
+            utd.transition_dipoles());
+
+        Eigen::VectorXd f(energies.size());
+        for (Eigen::Index n = 0; n < energies.size(); ++n)
+            f(n) = 2.0 / 3.0 * energies(n) *
+                   utd.transition_dipoles().row(n).squaredNorm();
+
+        io::Log::instance().write(io::Logger::NORMAL, "oscillator_strength", f);
     }
 }
 
@@ -144,10 +437,22 @@ namespace niedoida {
                const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
                const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& mo_symmetry)
     {
-        std::unique_ptr<td::RestrictedTD> rtd;
+        const InputData::TDParams& tp = input_data.td_params;
 
-        const unsigned no_frozen = input_data.td_params.no_frozen;
-        const unsigned no_deleted = input_data.td_params.no_deleted;
+        if (!scf->is_restricted()) {
+            do_td_unrestricted(input_data,
+                               system,
+                               *scf,
+                               two_e_ie_factory,
+                               ao_value_engine_factory,
+                               grid_factory,
+                               dft_method,
+                               cc_sizes);
+            return;
+        }
+
+        const unsigned no_frozen = tp.no_frozen;
+        const unsigned no_deleted = tp.no_deleted;
 
         const unsigned no_occ = system->no_electrons(core::SPIN_ALPHA);
         const unsigned no_virt = system->basis_set.real_size() - no_occ;
@@ -156,417 +461,240 @@ namespace niedoida {
         const unsigned eff_no_virt = no_virt - no_deleted;
 
         const unsigned no_roots =
-            std::min(input_data.td_params.no_roots, eff_no_occ * eff_no_virt);
-        const unsigned no_states =
-            std::min(input_data.td_params.no_states, no_roots);
+            std::min(tp.no_roots, eff_no_occ * eff_no_virt);
+        const unsigned no_states = std::min(tp.no_states, no_roots);
 
-        if (no_states < input_data.td_params.no_states)
+        if (no_states < tp.no_states)
             throw std::runtime_error(
                 "too many excited states requested, max allowed is " +
                 std::to_string(eff_no_occ * eff_no_virt));
 
-        const double energy_unit = (input_data.units.energy_unit ==
-                                    InputData::Units::ENERGY_UNIT_HARTREE)
-                                       ? 1
-                                       : misc::hartree_to_ev;
+        const double dress_delta_energy = tp.dress_double_config_energy_range;
 
-        double scf_total_energy =
-            (scf->electronic_energy() + scf::nuclear_repulsion(system->atoms)) *
-            energy_unit;
+        // {HF, DFT} x {TDA, RPA}: CIS, TDA-TDKS, TDHF and TDDFT
+        const bool hf = input_data.theory == InputData::THEORY_HF;
+        const bool rpa = tp.type == InputData::TDParams::RPA;
 
-        Eigen::VectorXd energies;
-        Eigen::MatrixXd coeffs;
-        //        unsigned no_states_converged;
+        if (tp.type != InputData::TDParams::TDA && !rpa)
+            throw std::logic_error("do_td: unknown td type");
 
-        const double dress_delta_energy =
-            input_data.td_params.dress_double_config_energy_range;
-
+        // the XC kernel generator serves both the singlet and the triplet
+        // states; the generator takes the functional variant as is (LDA or
+        // GGA)
         std::shared_ptr<td::XCMultiKernelGenerator> xc_kernel_gen;
+        if (!hf)
+            xc_kernel_gen = std::make_shared<td::XCMultiKernelGenerator>(
+                system,
+                grid_factory->make(system),
+                ao_value_engine_factory,
+                dft_method->xc_functional,
+                1024);
 
-        const symmetry::FiniteSymmetryGroup& fsg =
-            system->symmetry_info->finite_symmetry_group();
+        const double hf_exchange_contrib =
+            hf ? 1.0 : dft_method->fock_exchange_contrib;
 
-        if (input_data.td_params.multiplicity & (1 << 0)) {
-            io::Log::Section s_section("singlet states");
+        const Eigen::MatrixXd C = scf->mo_coefficients(core::SPIN_ALPHA);
+        const Eigen::VectorXd eps = scf->mo_energies(core::SPIN_ALPHA);
 
-            if (input_data.theory == InputData::THEORY_HF &&
-                input_data.td_params.type == InputData::TDParams::TDA) {
-
-                rtd.reset(
-                    new td::RCIS(td::RestrictedTD::SINGLET,
-                                 system,
-                                 scf->mo_coefficients(core::SPIN_ALPHA),
-                                 scf->mo_energies(core::SPIN_ALPHA),
-                                 two_e_ie_factory,
-                                 no_frozen,
-                                 no_deleted,
-                                 no_states,
-                                 no_roots,
-                                 input_data.td_params.no_iterations,
-                                 input_data.td_params.diagonalization_threshold,
-                                 input_data.td_params.integral_threshold));
-
-                if (input_data.td_params.dress_no_iterations > 0) {
-
-                    energies = rtd->energies();
-                    coeffs = rtd->coefficients();
-                    Eigen::MatrixXd full_coeffs = rtd->coefficients(true);
-                    Eigen::VectorXd full_energies = rtd->energies(true);
-
-                    print_excitation_info(*rtd, no_occ,
-                                          no_virt, no_frozen,
-                                          no_deleted, fsg,
-                                          degeneracy, cc_sizes,
-                                          mo_symmetry);
-
-                    std::shared_ptr<const td::MOOneEIntGenerator>
-                        mo_one_e_int_gen;
-                    std::shared_ptr<td::MOTwoEIntGenerator> mo_two_e_int_gen;
-
-                    mo_one_e_int_gen.reset(new td::MOOneEIntGenerator(
-                        one_e_ie_factory->make(system),
-                        scf->mo_coefficients(core::SPIN_ALPHA)));
-
-                    mo_two_e_int_gen.reset(new td::MOTwoEIntGenerator(
-                        system,
-                        two_e_ie_factory->make(system),
-                        scf->mo_coefficients(core::SPIN_ALPHA)));
-
-                    td::Dress dress(system,
-                                    coeffs,
-                                    energies,
-                                    scf->mo_coefficients(core::SPIN_ALPHA),
-                                    scf->mo_energies(core::SPIN_ALPHA),
-                                    energies.size() < no_states
-                                        ? energies.size()
-                                        : no_states,
-                                    mo_one_e_int_gen,
-                                    mo_two_e_int_gen,
-                                    two_e_ie_factory,
-                                    dress_delta_energy,
-                                    input_data.td_params.dress_state);
-
-                    for (unsigned k = 0;
-                         k < input_data.td_params.dress_no_iterations;
-                         ++k) {
-                        io::Log::instance().write(
-                            io::Logger::TERSE, "dress iteration", k);
-                        Eigen::VectorXd old_energies = energies;
-
-                        rtd.reset(new td::RDressedCIS(
-                            td::RestrictedTD::SINGLET,
-                            system,
-                            scf->mo_coefficients(core::SPIN_ALPHA),
-                            scf->mo_energies(core::SPIN_ALPHA),
-                            two_e_ie_factory,
-                            no_frozen,
-                            no_deleted,
-                            energies.size() < no_states ? energies.size()
-                                                        : no_states,
-                            input_data.td_params.dress_no_davidson_iterations,
-                            input_data.td_params
-                                .dress_diagonalization_threshold,
-                            dress.get_dress_matrix(),
-                            full_coeffs));
-
-                        energies = rtd->energies();
-                        coeffs = rtd->coefficients();
-                        full_coeffs = rtd->coefficients(true);
-                        full_energies = rtd->energies(true);
-
-                        print_excitation_info(*rtd, no_occ,
-                                              no_virt, no_frozen,
-                                              no_deleted, fsg,
-                                              degeneracy, cc_sizes,
-                                              mo_symmetry);
-
-                        double max_energy_change = 0.0;
-
-                        for (std::size_t i = 0;
-                             i < energies.size() && i < old_energies.size();
-                             ++i) {
-
-                            double current_change =
-                                std::abs(energies[i] - old_energies[i]);
-
-                            if (current_change > max_energy_change)
-                                max_energy_change = current_change;
-                        }
-
-                        io::Log::instance().write(io::Logger::NORMAL,
-                                                  "max energy change",
-                                                  max_energy_change);
-
-                        if (max_energy_change > 0.0001 ||
-                            energies.size() != old_energies.size()) {
-                            dress.update_dress(
-                                full_energies.head(no_states),
-                                full_coeffs.middleCols(0, (no_states - 1) + 1));
-                        } else {
-                            break;
-                        }
-                    }
-                }
-            } else if (input_data.td_params.type == InputData::TDParams::TDA) {
-
-                if (dft_method->xc_functional.index() == 0)
-                    xc_kernel_gen.reset(new td::XCMultiKernelGenerator(
-                        system,
-                        grid_factory->make(system),
-                        ao_value_engine_factory,
-                        std::get<xc::LocalXCFunctional>(
-                            dft_method->xc_functional),
-                        1024));
-                else
-                    xc_kernel_gen.reset(new td::XCMultiKernelGenerator(
-                        system,
-                        grid_factory->make(system),
-                        ao_value_engine_factory,
-                        std::get<xc::GGAXCFunctional>(
-                            dft_method->xc_functional),
-                        1024));
-
-                rtd.reset(new td::TDKS_TDA(
-                    td::RestrictedTD::SINGLET,
+        auto solve = [&](td::RestrictedTD::Multiplicity multiplicity)
+            -> std::unique_ptr<td::RestrictedTD> {
+            if (rpa && hf)
+                return std::make_unique<td::RTDHF>(multiplicity,
+                                                   system,
+                                                   C,
+                                                   eps,
+                                                   two_e_ie_factory,
+                                                   no_frozen,
+                                                   no_deleted,
+                                                   no_states,
+                                                   no_roots,
+                                                   tp.no_iterations,
+                                                   tp.diagonalization_threshold,
+                                                   tp.integral_threshold);
+            if (rpa)
+                return std::make_unique<td::TDKS_RPA>(
+                    multiplicity,
                     system,
-                    scf->mo_coefficients(core::SPIN_ALPHA),
-                    scf->mo_energies(core::SPIN_ALPHA),
+                    C,
+                    eps,
                     two_e_ie_factory,
                     no_frozen,
                     no_deleted,
                     no_states,
                     no_roots,
-                    input_data.td_params.no_iterations,
-                    input_data.td_params.diagonalization_threshold,
-                    input_data.td_params.integral_threshold,
+                    tp.no_iterations,
+                    tp.diagonalization_threshold,
+                    tp.integral_threshold,
                     xc_kernel_gen,
-                    dft_method->fock_exchange_contrib));
+                    hf_exchange_contrib);
+            if (hf)
+                return std::make_unique<td::RCIS>(multiplicity,
+                                                  system,
+                                                  C,
+                                                  eps,
+                                                  two_e_ie_factory,
+                                                  no_frozen,
+                                                  no_deleted,
+                                                  no_states,
+                                                  no_roots,
+                                                  tp.no_iterations,
+                                                  tp.diagonalization_threshold,
+                                                  tp.integral_threshold);
+            return std::make_unique<td::TDKS_TDA>(multiplicity,
+                                                  system,
+                                                  C,
+                                                  eps,
+                                                  two_e_ie_factory,
+                                                  no_frozen,
+                                                  no_deleted,
+                                                  no_states,
+                                                  no_roots,
+                                                  tp.no_iterations,
+                                                  tp.diagonalization_threshold,
+                                                  tp.integral_threshold,
+                                                  xc_kernel_gen,
+                                                  hf_exchange_contrib);
+        };
 
-                if (input_data.td_params.dress_no_iterations > 0) {
+        const symmetry::FiniteSymmetryGroup& fsg =
+            system->symmetry_info->finite_symmetry_group();
 
-                    energies = rtd->energies();
-                    coeffs = rtd->coefficients();
-                    Eigen::MatrixXd full_coeffs = rtd->coefficients(true);
-                    Eigen::VectorXd full_energies = rtd->energies(true);
-
-                    print_excitation_info(*rtd, no_occ,
-                                          no_virt, no_frozen,
-                                          no_deleted, fsg,
-                                          degeneracy, cc_sizes,
-                                          mo_symmetry);
-
-                    std::shared_ptr<const td::MOOneEIntGenerator>
-                        mo_one_e_int_gen;
-                    std::shared_ptr<td::MOTwoEIntGenerator> mo_two_e_int_gen;
-
-                    mo_one_e_int_gen.reset(new td::MOOneEIntGenerator(
-                        one_e_ie_factory->make(system),
-                        scf->mo_coefficients(core::SPIN_ALPHA)));
-
-                    mo_two_e_int_gen.reset(new td::MOTwoEIntGenerator(
-                        system,
-                        two_e_ie_factory->make(system),
-                        scf->mo_coefficients(core::SPIN_ALPHA)));
-
-                    td::Dress dress(system,
-                                    coeffs,
-                                    energies,
-                                    scf->mo_coefficients(core::SPIN_ALPHA),
-                                    scf->mo_energies(core::SPIN_ALPHA),
-                                    energies.size() < no_states
-                                        ? energies.size()
-                                        : no_states,
-                                    mo_one_e_int_gen,
-                                    mo_two_e_int_gen,
-                                    two_e_ie_factory,
-                                    dress_delta_energy,
-                                    input_data.td_params.dress_state);
-
-                    for (unsigned k = 0;
-                         k < input_data.td_params.dress_no_iterations;
-                         ++k) {
-                        io::Log::instance().write(
-                            io::Logger::TERSE, "dress iteration", k);
-                        Eigen::VectorXd old_energies = energies;
-
-                        rtd.reset(new td::TDKS_DressedTDA(
-                            td::RestrictedTD::SINGLET,
-                            system,
-                            scf->mo_coefficients(core::SPIN_ALPHA),
-                            scf->mo_energies(core::SPIN_ALPHA),
-                            two_e_ie_factory,
-                            no_frozen,
-                            no_deleted,
-                            energies.size() < no_states ? energies.size()
-                                                        : no_states,
-                            input_data.td_params.dress_no_davidson_iterations,
-                            input_data.td_params
-                                .dress_diagonalization_threshold,
-                            xc_kernel_gen,
-                            dress.get_dress_matrix(),
-                            full_coeffs,
-                            dft_method->fock_exchange_contrib));
-
-                        energies = rtd->energies();
-                        coeffs = rtd->coefficients();
-                        full_coeffs = rtd->coefficients(true);
-                        full_energies = rtd->energies(true);
-
-                        print_excitation_info(*rtd, no_occ,
-                                              no_virt, no_frozen,
-                                              no_deleted, fsg,
-                                              degeneracy, cc_sizes,
-                                              mo_symmetry);
-
-                        double max_energy_change = 0.0;
-
-                        for (std::size_t i = 0;
-                             i < energies.size() && i < old_energies.size();
-                             ++i) {
-
-                            double current_change =
-                                std::abs(energies[i] - old_energies[i]);
-
-                            if (current_change > max_energy_change)
-                                max_energy_change = current_change;
-                        }
-
-                        io::Log::instance().write(io::Logger::NORMAL,
-                                                  "max energy change",
-                                                  max_energy_change);
-
-                        if (max_energy_change > 0.0001 ||
-                            energies.size() != old_energies.size()) {
-                            dress.update_dress(
-                                full_energies.head(no_states),
-                                full_coeffs.middleCols(0, (no_states - 1) + 1));
-                        } else {
-                            break;
-                        }
-                    }
-                }
-            }
-
-            energies = rtd->energies();
-            coeffs = rtd->coefficients();
-
-            print_excitation_info(*rtd, no_occ,
-                                  no_virt, no_frozen,
-                                  no_deleted, fsg,
-                                  degeneracy, cc_sizes,
+        auto print_info = [&](const td::RestrictedTD& rtd) {
+            print_excitation_info(rtd,
+                                  no_occ,
+                                  no_virt,
+                                  no_frozen,
+                                  no_deleted,
+                                  fsg,
+                                  degeneracy,
+                                  cc_sizes,
                                   mo_symmetry);
+        };
 
-            if (energies.size() > 0) {
+        // dressed CIS / dressed TDA of the singlet states (TDA only;
+        // check_input rejects dressing with td type rpa)
+        auto dress = [&](std::unique_ptr<td::RestrictedTD>& rtd) {
+            Eigen::VectorXd energies = rtd->energies();
+            Eigen::MatrixXd coeffs = rtd->coefficients();
+            Eigen::MatrixXd full_coeffs = rtd->coefficients(true);
+            Eigen::VectorXd full_energies = rtd->energies(true);
 
-                Eigen::VectorXd f = Eigen::VectorXd::Zero(energies.size());
-                for (std::size_t n = 0; n < energies.size(); ++n) {
-                    const double m =
-                        rtd->transition_dipoles().row(n).norm();
-                    const double m2 = m * m;
-                    f(n) = 2.0 / 3.0 * energies(n) * m2;
-                }
+            print_info(*rtd);
 
+            std::shared_ptr<const td::MOOneEIntGenerator> mo_one_e_int_gen(
+                new td::MOOneEIntGenerator(one_e_ie_factory->make(system), C));
+
+            std::shared_ptr<td::MOTwoEIntGenerator> mo_two_e_int_gen(
+                new td::MOTwoEIntGenerator(
+                    system, two_e_ie_factory->make(system), C));
+
+            td::Dress dresser(system,
+                              coeffs,
+                              energies,
+                              C,
+                              eps,
+                              energies.size() < no_states ? energies.size()
+                                                          : no_states,
+                              mo_one_e_int_gen,
+                              mo_two_e_int_gen,
+                              two_e_ie_factory,
+                              dress_delta_energy,
+                              tp.dress_state);
+
+            for (unsigned k = 0; k < tp.dress_no_iterations; ++k) {
                 io::Log::instance().write(
-                    io::Logger::NORMAL, "oscillator_strength", f);
+                    io::Logger::TERSE, "dress iteration", k);
+                Eigen::VectorXd old_energies = energies;
 
-                {
-                    io::Log::Section section("NTO");
+                const unsigned no_dressed_states =
+                    energies.size() < no_states ? energies.size() : no_states;
 
-                    for (std::size_t n = 0; n < coeffs.cols(); ++n) {
-                        io::Log::instance().write(
-                            io::Logger::NORMAL, "state", n);
-
-                        Eigen::MatrixXd T = Eigen::MatrixXd::Zero(eff_no_occ, eff_no_virt);
-
-                        for (std::size_t a = 0; a < eff_no_occ; ++a)
-                            for (std::size_t i = 0; i < eff_no_virt; ++i)
-                                T(a, i) = coeffs(a * eff_no_virt + i, n);
-
-                        td::NTO nto(T);
-
-                        for (std::size_t i = 0;
-                             i < nto.coeffs().size() && nto.coeffs()(i) > 0.1;
-                             ++i) {
-                            io::Log::instance().write(io::Logger::NORMAL,
-                                                      "contribution",
-                                                      nto.coeffs()(i));
-                            io::Log::instance().write(
-                                io::Logger::NORMAL,
-                                "h coeffs",
-                                Eigen::VectorXd(nto.h_orbs().col(i)));
-                            io::Log::instance().write(
-                                io::Logger::NORMAL,
-                                "e coeffs",
-                                Eigen::VectorXd(nto.e_orbs().col(i)));
-                        }
-                    }
-                }
-            }
-        }
-
-        if (input_data.td_params.multiplicity & (1 << 1)) {
-            io::Log::Section s_section("triplet states");
-
-            if (input_data.theory == InputData::THEORY_HF &&
-                input_data.td_params.type == InputData::TDParams::TDA) {
-
-                rtd.reset(
-                    new td::RCIS(td::RestrictedTD::TRIPLET,
-                                 system,
-                                 scf->mo_coefficients(core::SPIN_ALPHA),
-                                 scf->mo_energies(core::SPIN_ALPHA),
-                                 two_e_ie_factory,
-                                 no_frozen,
-                                 no_deleted,
-                                 no_states,
-                                 no_roots,
-                                 input_data.td_params.no_iterations,
-                                 input_data.td_params.diagonalization_threshold,
-                                 input_data.td_params.integral_threshold));
-
-            } else {
-                if (input_data.td_params.type == InputData::TDParams::TDA) {
-                    rtd.reset(new td::TDKS_TDA(
-                        td::RestrictedTD::TRIPLET,
+                if (hf)
+                    rtd.reset(new td::RDressedCIS(
+                        td::RestrictedTD::SINGLET,
                         system,
-                        scf->mo_coefficients(core::SPIN_ALPHA),
-                        scf->mo_energies(core::SPIN_ALPHA),
+                        C,
+                        eps,
                         two_e_ie_factory,
                         no_frozen,
                         no_deleted,
-                        no_states,
-                        no_roots,
-                        input_data.td_params.no_iterations,
-                        input_data.td_params.diagonalization_threshold,
-                        input_data.td_params.integral_threshold,
+                        no_dressed_states,
+                        tp.dress_no_davidson_iterations,
+                        tp.dress_diagonalization_threshold,
+                        dresser.get_dress_matrix(),
+                        full_coeffs));
+                else
+                    rtd.reset(new td::TDKS_DressedTDA(
+                        td::RestrictedTD::SINGLET,
+                        system,
+                        C,
+                        eps,
+                        two_e_ie_factory,
+                        no_frozen,
+                        no_deleted,
+                        no_dressed_states,
+                        tp.dress_no_davidson_iterations,
+                        tp.dress_diagonalization_threshold,
                         xc_kernel_gen,
-                        dft_method->fock_exchange_contrib));
+                        dresser.get_dress_matrix(),
+                        full_coeffs,
+                        hf_exchange_contrib));
+
+                energies = rtd->energies();
+                coeffs = rtd->coefficients();
+                full_coeffs = rtd->coefficients(true);
+                full_energies = rtd->energies(true);
+
+                print_info(*rtd);
+
+                double max_energy_change = 0.0;
+
+                for (Eigen::Index i = 0;
+                     i < energies.size() && i < old_energies.size();
+                     ++i) {
+
+                    const double current_change =
+                        std::abs(energies[i] - old_energies[i]);
+
+                    if (current_change > max_energy_change)
+                        max_energy_change = current_change;
                 }
-                //                } else {
-                //
-                //                                 rtd.reset(new TDKS_RPA(
-                //                                               RestrictedTD::TRIPLET,
-                //                                               system,
-                //                                               scf->mo_coefficients(SPIN_ALPHA),
-                //                                               scf->mo_energies(SPIN_ALPHA),
-                //                                               two_e_ie_factory,
-                //                                               no_frozen,
-                //                                               no_deleted,
-                //                                               no_states,
-                //                                               no_roots,
-                //                                               input_data.td_params.no_iterations,
-                //                                               input_data.td_params.diagonalization_threshold,
-                //                                               fxc));
+
+                io::Log::instance().write(io::Logger::NORMAL,
+                                          "max energy change",
+                                          max_energy_change);
+
+                if (max_energy_change > 0.0001 ||
+                    energies.size() != old_energies.size()) {
+                    dresser.update_dress(
+                        full_energies.head(no_states),
+                        full_coeffs.middleCols(0, (no_states - 1) + 1));
+                } else {
+                    break;
+                }
             }
+        };
 
-            energies = rtd->energies();
-            coeffs = rtd->coefficients();
+        // singlets (bit 0 of td multiplicity), then triplets (bit 1)
+        for (const td::RestrictedTD::Multiplicity multiplicity :
+             {td::RestrictedTD::SINGLET, td::RestrictedTD::TRIPLET}) {
+            const bool singlet = multiplicity == td::RestrictedTD::SINGLET;
 
-            print_excitation_info(*rtd, no_occ,
-                                  no_virt, no_frozen,
-                                  no_deleted, fsg,
-                                  degeneracy, cc_sizes,
-                                  mo_symmetry);
+            if (!(tp.multiplicity & (1 << (singlet ? 0 : 1))))
+                continue;
+
+            io::Log::Section section(singlet ? "singlet states"
+                                             : "triplet states");
+
+            std::unique_ptr<td::RestrictedTD> rtd = solve(multiplicity);
+
+            if (singlet && tp.dress_no_iterations > 0)
+                dress(rtd);
+
+            print_info(*rtd);
+
+            if (singlet)
+                print_singlet_properties(*rtd, eff_no_occ, eff_no_virt);
         }
     }
 }

@@ -95,6 +95,7 @@ namespace niedoida {
 
             gOptData = {
                 Eigen::MatrixXd(0, 0),
+                input_data.td_params.type == InputData::TDParams::RPA,
                 input_data.td_params.multiplicity,
                 input_data.td_params.no_frozen,
                 input_data.td_params.no_deleted,

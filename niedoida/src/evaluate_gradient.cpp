@@ -7,7 +7,8 @@
 #include "niedoida/niedoida.hpp"
 #include "scf_kit/scf_utils.hpp"
 #include "td_kit/cis.hpp"
-#include "td_kit/cis_gradient.hpp"
+#include "td_kit/excited_state_gradient.hpp"
+#include "td_kit/tdks_rpa.hpp"
 #include "td_kit/tdks_tda.hpp"
 #include "misc_kit/linear_algebra.hpp"
 
@@ -139,87 +140,127 @@ namespace niedoida {
 
         double energy = scf0->electronic_energy() + Enn;
 
-        Eigen::MatrixXd full_coeffs;
+        // the excited state followed: its amplitudes and the TD setup
+        Eigen::MatrixXd td_x, td_y;
+        std::shared_ptr<td::XCMultiKernelGenerator> td_kernel;
+        double td_cx = 1;
+        td::RestrictedTD::Multiplicity td_multiplicity =
+            td::RestrictedTD::SINGLET;
+
         if (ctx->gType == TimeDependent) {
-            const unsigned no_frozen = ctx->gData->no_frozen;
-            const unsigned no_deleted = ctx->gData->no_deleted;
+            GeometryOptimizationData& gd = *ctx->gData;
 
             const unsigned no_occ = new_system->no_electrons(core::SPIN_ALPHA);
-            const unsigned no_virt = new_system->basis_set.real_size() - no_occ;
+            const Eigen::MatrixXd C = scf0->mo_coefficients(core::SPIN_ALPHA);
+            const Eigen::VectorXd eps = scf0->mo_energies(core::SPIN_ALPHA);
+            const unsigned no_virt = unsigned(C.cols()) - no_occ;
 
-            const unsigned eff_no_occ = no_occ - no_frozen;
-            const unsigned eff_no_virt = no_virt - no_deleted;
+            const unsigned no_roots = std::min(gd.no_roots, no_occ * no_virt);
+            const unsigned no_states = std::min(gd.no_states, no_roots);
 
-            const unsigned no_roots =
-                std::min(ctx->gData->no_roots, eff_no_occ * eff_no_virt);
-            const unsigned no_states =
-                std::min(ctx->gData->no_states, no_roots);
+            // singlets if the td multiplicity includes them, else triplets
+            td_multiplicity = (gd.multiplicity & (1 << 0))
+                ? td::RestrictedTD::SINGLET
+                : td::RestrictedTD::TRIPLET;
+
+            if (ctx->xcmkfg_factory) {
+                td_kernel = ctx->xcmkfg_factory->make(new_system);
+                td_cx = ctx->fock_exchange_contrib;
+            }
 
             std::unique_ptr<td::RestrictedTD> rtd;
+            if (gd.rpa)
+                rtd = std::make_unique<td::TDKS_RPA>(td_multiplicity,
+                                                     new_system,
+                                                     C,
+                                                     eps,
+                                                     ctx->two_e_ie_factory,
+                                                     0,
+                                                     0,
+                                                     no_states,
+                                                     no_roots,
+                                                     gd.no_iterations,
+                                                     gd.diagonalization_threshold,
+                                                     gd.integral_threshold,
+                                                     td_kernel,
+                                                     td_cx);
+            else if (!td_kernel)
+                rtd = std::make_unique<td::RCIS>(td_multiplicity,
+                                                 new_system,
+                                                 C,
+                                                 eps,
+                                                 ctx->two_e_ie_factory,
+                                                 0,
+                                                 0,
+                                                 no_states,
+                                                 no_roots,
+                                                 gd.no_iterations,
+                                                 gd.diagonalization_threshold,
+                                                 gd.integral_threshold);
+            else
+                rtd = std::make_unique<td::TDKS_TDA>(td_multiplicity,
+                                                     new_system,
+                                                     C,
+                                                     eps,
+                                                     ctx->two_e_ie_factory,
+                                                     0,
+                                                     0,
+                                                     no_states,
+                                                     no_roots,
+                                                     gd.no_iterations,
+                                                     gd.diagonalization_threshold,
+                                                     gd.integral_threshold,
+                                                     td_kernel,
+                                                     td_cx);
 
-            if (ctx->gData->multiplicity & (1 << 0)) {
+            const Eigen::MatrixXd x = rtd->coefficients();
+            const Eigen::VectorXd omega = rtd->energies();
+            Eigen::MatrixXd y = Eigen::MatrixXd::Zero(x.rows(), x.cols());
+            if (const td::TDKS_RPA* rpa =
+                    dynamic_cast<const td::TDKS_RPA*>(rtd.get()))
+                y = rpa->y_coefficients();
 
-                rtd.reset(
-                    new td::TDKS_TDA(td::RestrictedTD::SINGLET,
-                                     new_system,
-                                     scf0->mo_coefficients(core::SPIN_ALPHA),
-                                     scf0->mo_energies(core::SPIN_ALPHA),
-                                     ctx->two_e_ie_factory,
-                                     no_frozen,
-                                     no_deleted,
-                                     no_states,
-                                     no_roots,
-                                     ctx->gData->no_iterations,
-                                     ctx->gData->diagonalization_threshold,
-                                     ctx->gData->integral_threshold,
-                                     ctx->xcmkfg_factory->make(new_system),
-                                     ctx->fock_exchange_contrib));
+            auto amplitudes = [no_occ, no_virt](const Eigen::VectorXd& v) {
+                return Eigen::MatrixXd(
+                    Eigen::Map<const Eigen::Matrix<double,
+                                                   Eigen::Dynamic,
+                                                   Eigen::Dynamic,
+                                                   Eigen::RowMajor>>(
+                        v.data(), no_occ, no_virt));
+            };
 
-            } else {
-                rtd.reset(new td::RCIS(td::RestrictedTD::TRIPLET,
-                                       new_system,
-                                       scf0->mo_coefficients(core::SPIN_ALPHA),
-                                       scf0->mo_energies(core::SPIN_ALPHA),
-                                       ctx->two_e_ie_factory,
-                                       no_frozen,
-                                       no_deleted,
-                                       no_states,
-                                       no_roots,
-                                       ctx->gData->no_iterations,
-                                       ctx->gData->diagonalization_threshold,
-                                       ctx->gData->integral_threshold));
-            }
-
-            full_coeffs = rtd->coefficients(true);
-            Eigen::VectorXd full_energies = rtd->energies(true);
-
-            std::vector<Eigen::MatrixXd> full_coeffs_v = td::transform_ci_coeffs(
-                full_coeffs, no_occ, no_virt, no_frozen, no_deleted);
-            if (ctx->gData->last_coeffs.rows() == 0) {
-                ctx->gData->last_coeffs =
-                    full_coeffs_v[ctx->gData->state_of_interest];
-            } else {
-                double max_prod = 0;
-                int actual_state_ind = -1;
-                for (std::size_t state_it = 0; state_it < full_coeffs_v.size();
-                     state_it++) {
-                    double prod = fabs(full_coeffs_v[state_it]
-                                         .cwiseProduct(ctx->gData->last_coeffs)
-                                         .sum());
-                    if (prod > max_prod) {
-                        max_prod = prod;
-                        actual_state_ind = state_it;
+            // follow the state of interest: at later geometries, the state
+            // with the largest overlap with the last one
+            unsigned state = gd.state_of_interest;
+            if (gd.last_coeffs.size() != 0) {
+                double max_overlap = -1;
+                for (Eigen::Index k = 0; k < x.cols(); ++k) {
+                    const double overlap = std::abs(
+                        amplitudes(x.col(k)).cwiseProduct(gd.last_coeffs).sum());
+                    if (overlap > max_overlap) {
+                        max_overlap = overlap;
+                        state = unsigned(k);
                     }
                 }
-                if (actual_state_ind == -1)
-                    std::cout << "NOT FOUND A STATE TO OPTIMIZE"
-                              << std::endl;
-                ctx->gData->last_coeffs = full_coeffs_v[actual_state_ind];
-                ctx->gData->state_of_interest = actual_state_ind;
             }
 
-            // end of CIS energy
-            energy += full_energies[ctx->gData->state_of_interest];
+            if (state >= x.cols())
+                throw std::runtime_error(
+                    "td: the state of interest (" + std::to_string(state) +
+                    ", counted from 0) did not converge; " +
+                    std::to_string(x.cols()) + " states converged");
+
+            gd.state_of_interest = state;
+            td_x = amplitudes(x.col(state));
+            td_y = amplitudes(y.col(state));
+            gd.last_coeffs = td_x;
+
+            io::Log::instance().write(
+                io::Logger::NORMAL, "excited state", std::size_t(state + 1));
+            io::Log::instance().write(
+                io::Logger::NORMAL, "excitation energy", omega(state));
+
+            energy += omega(state);
         }
 
         std::vector<bool> done(no_atoms, false);
@@ -240,43 +281,7 @@ namespace niedoida {
 
         const std::size_t no_unique_atoms = unique_atoms.size();
         Eigen::MatrixXd unique_atoms_gradient;
-        if (ctx->gType == TimeDependent) {
-            const unsigned no_frozen = ctx->gData->no_frozen;
-            const unsigned no_deleted = ctx->gData->no_deleted;
-
-            const unsigned no_occ = new_system->no_electrons(core::SPIN_ALPHA);
-            const unsigned no_virt = new_system->basis_set.real_size() - no_occ;
-
-            const unsigned eff_no_occ = no_occ - no_frozen;
-            const unsigned eff_no_virt = no_virt - no_deleted;
-
-            const unsigned no_roots =
-                std::min(ctx->gData->no_roots, eff_no_occ * eff_no_virt);
-            const unsigned no_states =
-                std::min(ctx->gData->no_states, no_roots);
-
-            bool is_singlet = false;
-            if (ctx->gData->multiplicity & (1 << 0)) {
-                is_singlet = true;
-            }
-
-            unique_atoms_gradient =
-                td::energy_gradient_cis(new_system,
-                                        scf0->mo_coefficients(core::SPIN_ALPHA),
-                                        scf0->mo_energies(core::SPIN_ALPHA),
-                                        full_coeffs,
-                                        ctx->two_e_ie_factory,
-                                        ctx->fmg_factory,
-                                        no_frozen,
-                                        no_deleted,
-                                        no_states,
-                                        no_roots,
-                                        unique_atoms,
-                                        ctx->gData->state_of_interest,
-                                        is_singlet);
-
-        } else {
-
+        {
             std::unique_ptr<core::FockMatrixGenerator> FMG =
                 ctx->fmg_factory->make(new_system);
             unique_atoms_gradient =
@@ -285,6 +290,20 @@ namespace niedoida {
                                      scf0->mo_energies(core::SPIN_ALPHA),
                                      unique_atoms);
         }
+
+        if (ctx->gType == TimeDependent)
+            unique_atoms_gradient += td::excitation_energy_gradient(
+                new_system,
+                scf0->mo_coefficients(core::SPIN_ALPHA),
+                scf0->mo_energies(core::SPIN_ALPHA),
+                td_multiplicity,
+                td_x,
+                td_y,
+                ctx->two_e_ie_factory,
+                td_kernel,
+                td_cx,
+                unique_atoms,
+                ctx->gData->integral_threshold);
 
         Eigen::MatrixXd all_atoms_gradient = Eigen::MatrixXd::Zero(no_atoms, 3);
 

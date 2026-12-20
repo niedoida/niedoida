@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Sun Dec 20 08:39:06 2026
+ * File generation date: Sun Dec 20 14:01:46 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -215,7 +215,7 @@ namespace niedoida {
             unsigned no_states=3; // fill-strategy: optional-scalar, yaml-key: "no_states"
             unsigned no_roots=0; // fill-strategy: optional-scalar, yaml-key: "no_roots"
             unsigned no_iterations=50; // fill-strategy: optional-scalar, yaml-key: "no_iterations"
-            double diagonalization_threshold=1e-4; // fill-strategy: optional-scalar, yaml-key: "dress_davidson_threshold"
+            double diagonalization_threshold=1e-4; // fill-strategy: optional-scalar, yaml-key: "diagonalization_threshold"
             double integral_threshold=1e-10; // fill-strategy: optional-scalar, yaml-key: "integral_threshold"
             unsigned dress_no_iterations=0; // fill-strategy: optional-scalar, yaml-key: "max_no_dressing_iterations"
             unsigned dress_no_davidson_iterations=0; // fill-strategy: optional-scalar, yaml-key: "max_no_davidson_dressing_iterations"

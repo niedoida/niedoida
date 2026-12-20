@@ -7,18 +7,30 @@ and S, the number of the release within that month, counted from 0.
 Unreleased
 ----------
 
+Excited states beyond TDA: full TDHF and TDDFT, unrestricted references, and
+analytic gradients for excited-state geometry optimization. A fix of the
+TDA-TDDFT exchange-correlation kernel changes every TDA excitation energy
+computed with a functional, and a fix of the built-in GGA functionals changes
+diffuse virtual orbitals and the excited states made of them. DFT gradients
+include the derivatives of the grid weights.
+
 Results that change
 ~~~~~~~~~~~~~~~~~~~
 
-* **DFT gradients include the derivatives of the grid weights.** The grid
-  points move with their atoms and the Becke/Stratmann-Scuseria-Frisch
-  partition weights depend on the positions of all the atoms; the analytic
-  gradient now includes both, so it is the exact derivative of the DFT energy
-  computed on the grid. It agrees with finite differences to about 1e-7
-  hartree/bohr (previously 3e-5 with the default grid and 4e-4 with a coarse
-  one) and the forces on the atoms sum to zero. Geometry optimizations end at
-  the minimum of the grid energy and, with coarse grids, take fewer steps.
-  ``grid: weights_gradient: false`` gives the previous fixed-grid gradient.
+Results of the calculations below differ from those of 26.12.0. The new values
+were checked against PySCF, the libxc back end or finite differences, as
+noted.
+
+* **TDA-TDDFT exchange-correlation kernel.** The beta-beta block of the kernel
+  was never computed for a closed-shell density, so the singlet and triplet
+  kernels were 1/2 f_aa + f_ab and 1/2 f_aa - f_ab instead of f_aa + f_ab and
+  f_aa - f_ab. TDA excitation energies with every functional were wrong in
+  all earlier releases (CIS is unaffected), too high in all cases checked: by
+  0.15-0.21 eV for water with PBE and B3LYP, and by up to 0.5 eV for the
+  divinylbenzene triplets of the test suite. Singlet and triplet energies and
+  oscillator strengths now agree with PySCF to 4e-5 eV and 1e-5 (water,
+  6-31G, SVWN, PBE and B3LYP) and to 0.1 cm⁻¹ (divinylbenzene, STO-3G,
+  B3LYP).
 * **B88 exchange far from the nuclei.** The built-in GGA functionals set their
   derivatives with respect to gamma_aa, gamma_ab and gamma_bb to zero wherever
   that gamma was below machine epsilon, i.e. where the density gradient is
@@ -36,18 +48,72 @@ Results that change
   as zero only below machine epsilon (gamma below its square), and orbital
   and TDA excitation energies agree with those of the libxc back end to all
   printed digits.
+* **DFT gradients include the derivatives of the grid weights.** The grid
+  points move with their atoms and the Becke/Stratmann-Scuseria-Frisch
+  partition weights depend on the positions of all the atoms; the analytic
+  gradient now includes both, so it is the exact derivative of the DFT energy
+  computed on the grid. It agrees with finite differences to about 1e-7
+  hartree/bohr (previously 3e-5 with the default grid and 4e-4 with a coarse
+  one) and the forces on the atoms sum to zero. Geometry optimizations end at
+  the minimum of the grid energy and, with coarse grids, take fewer steps.
+  ``grid: weights_gradient: false`` gives the previous fixed-grid gradient.
 
 New features
 ~~~~~~~~~~~~
 
+* **Full TDHF and TDDFT** (``td: type: rpa``): the random phase
+  approximation (Casida's equations) for closed-shell RHF and RKS references,
+  singlets and triplets, with LDA, GGA and hybrid functionals, solved by the
+  Davidson method of Stratmann, Scuseria and Frisch. An unstable reference
+  (A + B or A - B not positive definite) stops the calculation with a
+  message. Excitation energies and oscillator strengths agree with PySCF to
+  4e-5 eV and 2e-6 (water/6-31G with HF, SVWN, PBE and B3LYP;
+  formaldehyde/def2-SVP with HF and B3LYP).
+* **Unrestricted excited states**: CIS, TDA, TDHF and TDDFT from UHF and UKS
+  references of any multiplicity (``scf: method: uhf`` with ``td: type: tda``
+  or ``rpa``), with LDA, GGA and hybrid functionals. The states are not
+  spin-adapted: the log gives the expectation value of S² of the reference
+  and of every state (``S^2``), and the alpha and beta amplitudes separately
+  (``alpha coefficients``, ``beta coefficients``). Excitation energies,
+  oscillator strengths and S² agree with PySCF to 2e-6 eV (HF), 1e-4 eV
+  (DFT), 3e-6 and 1e-4 (NH2/6-31G and triplet CH2/def2-SVP with HF, SVWN,
+  PBE and B3LYP), and S² with a determinant expansion of the states.
+* **Excited-state geometry optimization** (``run_type:
+  geometry_optimization`` with ``td: type: tda`` or ``rpa``): analytic
+  gradients of CIS, TDHF, TDA and TDDFT states of closed-shell RHF and RKS
+  references, from the Lagrangian of Furche and Ahlrichs with a Z-vector
+  equation for the orbital relaxation; singlets and triplets with HF,
+  singlets with LDA, GGA and hybrid functionals. The state
+  ``td: state_of_interest`` is followed through the optimization by the
+  overlap of its amplitudes. The gradients agree with PySCF to 3e-8
+  hartree/bohr with HF; with SVWN, PBE, BLYP, PBE0 and B3LYP their
+  excitation part agrees to 1e-6 for water/6-31G and 2.3e-6 for HOF/6-31G
+  (B3LYP), and the total gradients differ by up to 5e-6 because the two
+  programs' grids differ. The old CIS gradient, which crashed, is gone.
+* **Excited-state output.** With ``td: type: rpa`` the log gives the
+  de-excitation weight |Y|² of each state (``deexcitation weights``) and its
+  de-excitation amplitudes above 0.05 (``deexcitation coefficients``, labelled
+  ``i<-a``); ``coefficients`` remain the excitation amplitudes X. The natural
+  transition orbitals come from the transition density X + Y, normalized so
+  that the contributions add up to 1, and the NTO blocks number the states
+  from 1, like the rest of the excited-state output (they counted from 0).
 * ``weights_gradient`` in the ``grid`` section switches the derivatives of
   the grid weights in the DFT gradient on (the default) and off.
 
 Other fixes
 ~~~~~~~~~~~
 
-* With more than one MPI process, the exchange-correlation part of the DFT
-  gradient was summed only over the grid blocks integrated by each process.
+* TDA with an LDA functional (``slater``, ``svwn``, ``hfvwn``) stopped with
+  "std::get: wrong index for variant", and TDA with a functional crashed when
+  only triplets were requested (``multiplicity: 2``). Both work now.
+* Inputs the excited-state code cannot handle are rejected with a message
+  before the SCF instead of crashing or giving wrong results: an ROHF
+  reference, dressing with ``type: rpa`` or a UHF reference, and
+  excited-state geometry optimizations the gradient does not cover (a UHF
+  reference, frozen or deleted orbitals, dressing, and DFT triplets).
+* The threshold of the Davidson diagonalization of the ``td`` section is now
+  spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
+  still works and gives a deprecation warning.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the
@@ -64,6 +130,8 @@ Other fixes
   respect to the gammas were wrong there too, and two of them, with respect
   to (rho_a, gamma_ab, gamma_bb) and (gamma_ab, gamma_bb, gamma_bb), were
   zero everywhere. No calculation uses them yet.
+* With more than one MPI process, the exchange-correlation part of the DFT
+  gradient was summed only over the grid blocks integrated by each process.
 * **Third derivatives of PBE and PW91 correlation in density tails.** Those
   with respect to the densities overflowed to inf or NaN where the spin
   densities were below about 1e-11, and were wrong by orders of magnitude
@@ -132,6 +200,23 @@ Build and dependencies
   seconds instead of up to 1 h 40 min (PW91 correlation), and the code of
   the correlation functionals is 10 to 30 times smaller. The generated
   functionals are rebuilt when the generator scripts change.
+
+Known issues
+~~~~~~~~~~~~
+
+* ``use_input_coords: true`` cannot be used: the calculation stops with "Do
+  not apply.".
+* The ``fragments`` input key does not work.
+* h functions cannot be used: the basis set readers stop at g, and the
+  built-in integrals over h functions are wrong.
+* Excited states cannot be computed from an ROHF reference.
+  Excited-state geometry optimization needs an RHF reference with all
+  orbitals active, and with DFT it is available for singlets only.
+* The exchange-correlation part of the excitation-energy gradient (TDA and
+  TDDFT) does not include the derivatives of the grid weights, which the
+  ground-state DFT gradient now does.
+* Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) crashes in
+  the first dressing iteration.
 
 niedoida 26.12.0
 ----------------

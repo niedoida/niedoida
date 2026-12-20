@@ -32,8 +32,6 @@ namespace niedoida {
                 const std::vector <Dress_matrix>& dress,
                 Eigen::MatrixXd v_0);
 
-            Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned state) override;
-
         private:
             class Sigma: public Base::Sigma {
             public:

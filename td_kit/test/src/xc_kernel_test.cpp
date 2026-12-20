@@ -1,0 +1,485 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// Checks the exchange-correlation terms of the excited-state code against
+// central finite differences of the ground-state XC potential matrices
+// V_alpha and V_beta of the SCF (gto::XCIntegralEngine), on the same grid:
+//
+//  - the closed-shell kernel of XCMultiKernelGenerator, f_aa + f_ab
+//    (singlets) and f_aa - f_ab (triplets), against the change of V_alpha
+//    when both spin densities change by the same matrix or by opposite
+//    ones;
+//  - its spin-resolved response potentials, against the change of V_alpha
+//    and V_beta for independent alpha and beta perturbations, of an
+//    open-shell and of a closed-shell ground state;
+//  - excitation_potential, against central differences of the singlet
+//    kernel along the transition density;
+//  - excitation_gradient, against central differences in the nuclear
+//    coordinates of the XC terms of the excitation energy, evaluated with
+//    the kernel and V on a grid that stays in place.
+//
+// V itself is checked first as the derivative of the XC energy. The
+// system is water with d functions on O and p functions on H, and the
+// densities are built from the orbitals of the core Hamiltonian; the
+// functionals are SVWN, PBE and the XC part of B3LYP.
+
+#include <boost/test/unit_test.hpp>
+
+#include <array>
+#include <cmath>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include <Eigen/Dense>
+
+#include "core_kit/system.hpp"
+#include "grid_kit/grid_factory.hpp"
+#include "gto_kit/gto_utils.hpp"
+#include "gto_kit/gto_value_engine.hpp"
+#include "gto_kit/os1_efield.hpp"
+#include "gto_kit/os1_integral_engine_factory.hpp"
+#include "gto_kit/xc_integral_engine_factory.hpp"
+#include "misc_kit/linear_algebra.hpp"
+#include "td_kit/xc_kernel_generator.hpp"
+#include "xc_kit/xc_functionals.hpp"
+
+#include "test_systems.hpp"
+
+using namespace boost::unit_test;
+using namespace niedoida;
+
+namespace {
+
+    struct Functional {
+        std::string name;
+        xc::XCFunctional xc_functional;
+        // of the largest error relative to the largest element
+        double tolerance;
+    };
+
+    // The errors are below 2e-8, except for excitation_potential, whose
+    // third derivatives are themselves finite differences (8e-8 with PBE,
+    // 1.3e-7 with B3LYP).
+    std::vector<Functional> functionals()
+    {
+        return {
+            {"SVWN", xc::LocalXCFunctional(&xc::svwn_xc_functional), 1e-6},
+            {"PBE", xc::GGAXCFunctional(&xc::pbe_xc_functional), 1e-6},
+            {"B3LYP", xc::GGAXCFunctional(&xc::b3lyp_xc_functional), 1e-6}};
+    }
+
+    // water (bohr), with no atom on a symmetry element; 3-21G with a d
+    // shell on O and a p shell on each H
+    std::shared_ptr<core::System> create_system()
+    {
+        std::vector<std::string> symbols{"O", "H", "H"};
+        std::vector<Eigen::VectorXd> coords{
+            Eigen::VectorXd{{0.05, -0.10, 0.12}},
+            Eigen::VectorXd{{1.45, 0.08, -0.95}},
+            Eigen::VectorXd{{-1.38, 0.21, -1.02}}};
+        std::vector<std::string> labels{"O1", "H1", "H2"};
+        std::stringstream basis;
+
+        basis << "BASIS=\"test\" \n"
+              << "O     0 \n"
+              << "S   3   1.00 \n"
+              << "    322.0370000              0.0592394 \n"
+              << "     48.4308000              0.3515000 \n"
+              << "     10.4206000              0.7076580 \n"
+              << "SP   2   1.00 \n"
+              << "      7.4029400             -0.4044530              "
+                 "0.2445860 \n"
+              << "      1.5762000              1.2215600              "
+                 "0.8539550 \n"
+              << "SP   1   1.00 \n"
+              << "      0.3736840              1.0000000              "
+                 "1.0000000 \n"
+              << "D   1   1.00 \n"
+              << "      0.8000000              1.0000000 \n"
+              << "****\n"
+              << "H     0 \n"
+              << "S   2   1.00 \n"
+              << "      5.4471780              0.1562850 \n"
+              << "      0.8245470              0.9046910 \n"
+              << "S   1   1.00 \n"
+              << "      0.1831920              1.0000000 \n"
+              << "P   1   1.00 \n"
+              << "      1.1000000              1.0000000 \n"
+              << "****\n";
+
+        return create_simple_system(symbols, coords, labels, basis);
+    }
+
+    // irregular numbers in [-1, 1]
+    Eigen::MatrixXd pseudo_random(Eigen::Index rows, Eigen::Index cols,
+                                  double seed)
+    {
+        Eigen::MatrixXd m(rows, cols);
+        for (Eigen::Index i = 0; i < rows; ++i)
+            for (Eigen::Index j = 0; j < cols; ++j)
+                m(i, j) = std::sin(seed + 1.7 * double(i) + 3.1 * double(j) +
+                                   0.37 * double(i * j));
+        return m;
+    }
+
+    // one perturbation per slice, the same for both spins
+    std::vector<la::Tensor3>
+    perturbations(const std::vector<Eigen::MatrixXd>& alpha,
+                  const std::vector<Eigen::MatrixXd>& beta)
+    {
+        const Eigen::Index n = alpha.front().rows();
+        const Eigen::Index k = Eigen::Index(alpha.size());
+
+        std::vector<la::Tensor3> P(2);
+        P[core::SPIN_ALPHA] = la::zeros(n, n, k);
+        P[core::SPIN_BETA] = la::zeros(n, n, k);
+        for (Eigen::Index i = 0; i < k; ++i) {
+            la::slice(P[core::SPIN_ALPHA], i) = alpha[std::size_t(i)];
+            la::slice(P[core::SPIN_BETA], i) = beta[std::size_t(i)];
+        }
+
+        return P;
+    }
+
+    class Setup {
+    public:
+        explicit Setup(const xc::XCFunctional& xc_functional):
+            system(create_system()),
+            m_aove_factory(std::make_shared<gto::GTOValueEngineFactory>())
+        {
+            const auto grid_type = grid::GridFactory::PRUNED_GRID;
+            const auto angular_grid_type =
+                grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID;
+
+            using XCIEFactory = gto::XCIntegralEngineFactory;
+            using KernelFactory = td::XCMultiKernelGeneratorFactory;
+
+            if (const auto* lda =
+                    std::get_if<xc::LocalXCFunctional>(&xc_functional)) {
+                m_grid_factory = std::make_shared<grid::GridFactory>(
+                    m_aove_factory, &gto::gto_shell_range, *lda, grid_type,
+                    angular_grid_type, 1e-6, 50, 302);
+                m_xc_ie_factory = std::make_shared<XCIEFactory>(
+                    m_grid_factory, m_aove_factory, *lda, 64);
+            } else {
+                const auto gga = std::get<xc::GGAXCFunctional>(xc_functional);
+                m_grid_factory = std::make_shared<grid::GridFactory>(
+                    m_aove_factory, &gto::gto_shell_range, gga, grid_type,
+                    angular_grid_type, 1e-6, 50, 302);
+                m_xc_ie_factory = std::make_shared<XCIEFactory>(
+                    m_grid_factory, m_aove_factory, gga, 64);
+            }
+
+            m_kernel_factory = std::make_shared<KernelFactory>(
+                m_grid_factory, m_aove_factory, xc_functional, 64);
+
+            // GridFactory keeps the grid it made for a System object, so
+            // the grid made here, at the starting geometry, stays where it
+            // is when the atoms of `system` move: the finite differences in
+            // the nuclear coordinates then leave out the grid response, as
+            // the analytic gradient does
+            m_grid_factory->make(system);
+
+            const auto one_e_ie =
+                gto::OS1OneElectronIntegralEngineFactory(1e-12).make(system);
+            const Eigen::MatrixXd H =
+                one_e_ie->kinetic_matrix() +
+                gto::OS1NucPotentialFactory().make(system)->potential_matrix();
+            const Eigen::GeneralizedSelfAdjointEigenSolver<Eigen::MatrixXd> es(
+                H, one_e_ie->overlap_matrix());
+            orbitals = es.eigenvectors();
+        }
+
+        // the density matrix of one spin with the lowest no_occ orbitals
+        // occupied and the others occupied by 0.02: the density of any
+        // perturbation C Q C^T is then at most 50 |Q| times this one, so
+        // that the displaced densities of the finite differences stay
+        // positive, also far from the nuclei, where the virtual orbitals
+        // reach further than the occupied ones
+        Eigen::MatrixXd density(Eigen::Index no_occ) const
+        {
+            Eigen::VectorXd n =
+                Eigen::VectorXd::Constant(orbitals.cols(), 0.02);
+            n.head(no_occ).setOnes();
+            return orbitals * n.asDiagonal() * orbitals.transpose();
+        }
+
+        // a symmetrized transition density sym(C_o M C_v^T), |M| = 1/sqrt(2)
+        Eigen::MatrixXd transition_density(Eigen::Index no_occ,
+                                           double seed) const
+        {
+            const Eigen::Index no_virt = orbitals.cols() - no_occ;
+            Eigen::MatrixXd M = pseudo_random(no_occ, no_virt, seed);
+            M /= std::sqrt(2.0) * M.norm();
+            const Eigen::MatrixXd X = orbitals.leftCols(no_occ) * M *
+                                      orbitals.rightCols(no_virt).transpose();
+            return 0.5 * (X + X.transpose());
+        }
+
+        // a symmetric matrix over all the orbitals, like a difference density
+        Eigen::MatrixXd difference_density(double seed) const
+        {
+            const Eigen::Index n = orbitals.cols();
+            const Eigen::MatrixXd R = pseudo_random(n, n, seed);
+            Eigen::MatrixXd Q = R + R.transpose();
+            Q *= 0.5 / Q.norm();
+            return orbitals * Q * orbitals.transpose();
+        }
+
+        double energy(const Eigen::MatrixXd& P_alpha,
+                      const Eigen::MatrixXd& P_beta) const
+        {
+            const auto xc_ie = m_xc_ie_factory->make(system);
+            xc_ie->set_density_matrix(P_alpha, P_beta);
+            return xc_ie->energy();
+        }
+
+        // V_alpha and V_beta
+        std::array<Eigen::MatrixXd, 2>
+        potentials(const Eigen::MatrixXd& P_alpha,
+                   const Eigen::MatrixXd& P_beta) const
+        {
+            const auto xc_ie = m_xc_ie_factory->make(system);
+            xc_ie->set_density_matrix(P_alpha, P_beta);
+            return {xc_ie->integrals(core::SPIN_ALPHA),
+                    xc_ie->integrals(core::SPIN_BETA)};
+        }
+
+        // a new generator, for the present positions of the atoms
+        std::unique_ptr<td::XCMultiKernelGenerator> kernel_generator() const
+        {
+            return m_kernel_factory->make(system);
+        }
+
+        std::shared_ptr<core::System> system;
+        Eigen::MatrixXd orbitals;
+
+    private:
+        std::shared_ptr<const core::AOValueEngineFactory> m_aove_factory;
+        std::shared_ptr<grid::GridFactory> m_grid_factory;
+        std::shared_ptr<const core::QuasiOneElectronIntegralEngineFactory>
+            m_xc_ie_factory;
+        std::shared_ptr<const td::XCMultiKernelGeneratorFactory>
+            m_kernel_factory;
+    };
+
+    // max |a - b| / max |b|
+    double relative_error(const Eigen::MatrixXd& a, const Eigen::MatrixXd& b)
+    {
+        return (a - b).cwiseAbs().maxCoeff() / b.cwiseAbs().maxCoeff();
+    }
+
+    void check(const std::string& what, const Eigen::MatrixXd& analytic,
+               const Eigen::MatrixXd& fd, double tolerance)
+    {
+        const double e = relative_error(analytic, fd);
+        BOOST_TEST_MESSAGE(what << ": relative error " << e);
+        BOOST_CHECK_MESSAGE(e < tolerance, what << ": relative error " << e
+                                                << " above " << tolerance);
+    }
+
+    const Eigen::Index no_occ = 5;
+
+    // dE_xc/dP_s = V_s, the reference of the tests below; with a closed-
+    // shell ground state, V at the centre comes from the unpolarized
+    // integrator and the energies from the polarized one
+    void test_potential()
+    {
+        const double h = 1e-5;
+
+        for (const auto& f : functionals()) {
+            const Setup s(f.xc_functional);
+
+            for (const Eigen::Index no_beta : {no_occ, no_occ - 1}) {
+                const Eigen::MatrixXd Pa = s.density(no_occ);
+                const Eigen::MatrixXd Pb = s.density(no_beta);
+                const Eigen::MatrixXd da = s.difference_density(0.3);
+                const Eigen::MatrixXd db = s.difference_density(1.9);
+
+                const auto V = s.potentials(Pa, Pb);
+                const double analytic = da.cwiseProduct(V[0]).sum() +
+                                        db.cwiseProduct(V[1]).sum();
+                const double fd = (s.energy(Pa + h * da, Pb + h * db) -
+                                   s.energy(Pa - h * da, Pb - h * db)) /
+                                  (2 * h);
+
+                check(f.name + " potential, " + std::to_string(no_occ) +
+                          " alpha and " + std::to_string(no_beta) +
+                          " beta electrons",
+                      Eigen::MatrixXd::Constant(1, 1, analytic),
+                      Eigen::MatrixXd::Constant(1, 1, fd), f.tolerance);
+            }
+        }
+    }
+
+    // f_aa + f_ab and f_aa - f_ab of a closed-shell ground state
+    void test_closed_shell_kernel()
+    {
+        const double h = 1e-5;
+
+        for (const auto& f : functionals()) {
+            const Setup s(f.xc_functional);
+            const Eigen::MatrixXd P = s.density(no_occ);
+            const std::vector<Eigen::MatrixXd> d = {
+                s.transition_density(no_occ, 0.7), s.difference_density(2.3)};
+
+            const auto kernel = s.kernel_generator();
+            kernel->set_density_matrix(P, P, perturbations(d, d));
+
+            for (std::size_t k = 0; k < d.size(); ++k) {
+                const Eigen::MatrixXd faa =
+                    kernel->integrals(k, core::SPIN_ALPHA, core::SPIN_ALPHA);
+                const Eigen::MatrixXd fab =
+                    kernel->integrals(k, core::SPIN_ALPHA, core::SPIN_BETA);
+
+                const Eigen::MatrixXd singlet =
+                    (s.potentials(P + h * d[k], P + h * d[k])[0] -
+                     s.potentials(P - h * d[k], P - h * d[k])[0]) /
+                    (2 * h);
+                const Eigen::MatrixXd triplet =
+                    (s.potentials(P + h * d[k], P - h * d[k])[0] -
+                     s.potentials(P - h * d[k], P + h * d[k])[0]) /
+                    (2 * h);
+
+                const std::string what =
+                    f.name + " perturbation " + std::to_string(k);
+                check(what + ", f_aa + f_ab", faa + fab, singlet, f.tolerance);
+                check(what + ", f_aa - f_ab", faa - fab, triplet, f.tolerance);
+            }
+        }
+    }
+
+    // the spin-resolved response potentials, for independent alpha and
+    // beta perturbations
+    void test_spin_resolved_kernel()
+    {
+        const double h = 1e-5;
+
+        for (const auto& f : functionals()) {
+            const Setup s(f.xc_functional);
+
+            for (const Eigen::Index no_beta : {no_occ - 1, no_occ}) {
+                const Eigen::MatrixXd Pa = s.density(no_occ);
+                const Eigen::MatrixXd Pb = s.density(no_beta);
+                const std::vector<Eigen::MatrixXd> da = {
+                    s.transition_density(no_occ, 0.4),
+                    s.difference_density(2.9)};
+                const std::vector<Eigen::MatrixXd> db = {
+                    s.transition_density(no_beta, 1.1),
+                    s.difference_density(3.7)};
+
+                const auto kernel = s.kernel_generator();
+                kernel->set_density_matrix(Pa, Pb, perturbations(da, db),
+                                           true);
+
+                for (std::size_t k = 0; k < da.size(); ++k) {
+                    const auto plus = s.potentials(Pa + h * da[k],
+                                                   Pb + h * db[k]);
+                    const auto minus = s.potentials(Pa - h * da[k],
+                                                    Pb - h * db[k]);
+
+                    for (const core::Spin spin :
+                         {core::SPIN_ALPHA, core::SPIN_BETA})
+                        check(f.name + ", " + std::to_string(no_occ) +
+                                  " alpha and " + std::to_string(no_beta) +
+                                  " beta electrons, perturbation " +
+                                  std::to_string(k) +
+                                  (spin == core::SPIN_ALPHA ? ", dV_alpha"
+                                                            : ", dV_beta"),
+                              kernel->response_potential(k, spin),
+                              (plus[spin] - minus[spin]) / (2 * h),
+                              f.tolerance);
+                }
+            }
+        }
+    }
+
+    // the singlet kernel K_M[X] = f_aa + f_ab of the spin densities M/2,
+    // M/2 and the perturbation X
+    Eigen::MatrixXd singlet_kernel(const Setup& s, const Eigen::MatrixXd& M,
+                                   const Eigen::MatrixXd& X)
+    {
+        const auto kernel = s.kernel_generator();
+        kernel->set_density_matrix(0.5 * M, 0.5 * M, perturbations({X}, {X}));
+        return kernel->integrals(0, core::SPIN_ALPHA, core::SPIN_ALPHA) +
+               kernel->integrals(0, core::SPIN_ALPHA, core::SPIN_BETA);
+    }
+
+    // With E(M) the XC energy of the spin densities M/2, M/2, the second
+    // derivative of E along X is d^2E[., X] = K_M[X] / 2, so that
+    // excitation_potential(D, X), the derivative with respect to D of
+    // w = 2 d^2E(D + e X)/de^2, is dK_(D + e X)[X]/de
+    void test_excitation_potential()
+    {
+        const double h = 1e-5;
+
+        for (const auto& f : functionals()) {
+            const Setup s(f.xc_functional);
+            const Eigen::MatrixXd D = 2 * s.density(no_occ);
+            const Eigen::MatrixXd X = s.transition_density(no_occ, 0.9);
+
+            const Eigen::MatrixXd fd = (singlet_kernel(s, D + h * X, X) -
+                                        singlet_kernel(s, D - h * X, X)) /
+                                       (2 * h);
+
+            check(f.name + " excitation_potential",
+                  s.kernel_generator()->excitation_potential(D, X), fd,
+                  f.tolerance);
+        }
+    }
+
+    // excitation_gradient(D, P, X) is the derivative in the nuclear
+    // coordinates, with D, P and X fixed, of w + dE(D + e P)/de, that is
+    // tr(X K_D[X]) + tr(P V_alpha(D/2, D/2))
+    void test_excitation_gradient()
+    {
+        const double h = 1e-4;
+        const std::vector<unsigned> atoms = {0, 1, 2};
+
+        for (const auto& f : functionals()) {
+            const Setup s(f.xc_functional);
+            const Eigen::MatrixXd D = 2 * s.density(no_occ);
+            const Eigen::MatrixXd X = s.transition_density(no_occ, 1.3);
+            const Eigen::MatrixXd P = s.difference_density(0.6);
+
+            const auto terms = [&]() {
+                const Eigen::MatrixXd K = singlet_kernel(s, D, X);
+                const Eigen::MatrixXd V =
+                    s.potentials(0.5 * D, 0.5 * D)[core::SPIN_ALPHA];
+                return X.cwiseProduct(K).sum() + P.cwiseProduct(V).sum();
+            };
+
+            const Eigen::MatrixXd analytic =
+                s.kernel_generator()->excitation_gradient(D, P, X, atoms);
+
+            Eigen::MatrixXd fd(Eigen::Index(atoms.size()), 3);
+            for (std::size_t a = 0; a < atoms.size(); ++a)
+                for (unsigned k = 0; k < 3; ++k) {
+                    perturb_system(s.system, atoms[a], k, h);
+                    const double plus = terms();
+                    perturb_system(s.system, atoms[a], k, -2 * h);
+                    const double minus = terms();
+                    perturb_system(s.system, atoms[a], k, h);
+
+                    fd(Eigen::Index(a), Eigen::Index(k)) =
+                        (plus - minus) / (2 * h);
+                }
+
+            check(f.name + " excitation_gradient", analytic, fd, f.tolerance);
+        }
+    }
+}
+
+test_suite* test_xc_kernel_suite()
+{
+    test_suite* ts = BOOST_TEST_SUITE("xc_kernel");
+    ts->add(BOOST_TEST_CASE(&test_potential));
+    ts->add(BOOST_TEST_CASE(&test_closed_shell_kernel));
+    ts->add(BOOST_TEST_CASE(&test_spin_resolved_kernel));
+    ts->add(BOOST_TEST_CASE(&test_excitation_potential));
+    ts->add(BOOST_TEST_CASE(&test_excitation_gradient));
+    return ts;
+}

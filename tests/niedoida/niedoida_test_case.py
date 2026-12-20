@@ -1,8 +1,9 @@
 import subprocess
 import unittest
 import logging
+import math
 import os
-from cclib.parser import ccopen
+from cclib.parser import ccopen, utils
 
 class NiedoidaTestCase(unittest.TestCase):
 
@@ -26,3 +27,51 @@ class NiedoidaTestCase(unittest.TestCase):
         log = ccopen(log_fname)
         log.logger.setLevel(logging.WARNING)
         return log.parse()
+
+    @staticmethod
+    def excitation_energies_ev(data):
+        """cclib's excitation energies (cm-1) in eV"""
+        return [utils.convertor(x, 'wavenumber', 'eV')
+                for x in data.etenergies]
+
+    @staticmethod
+    def irreps(data):
+        """the irreps of cclib's excited-state labels ("3.011-A2" -> "A2")"""
+        return [label.split('-', 1)[1] for label in data.etsyms]
+
+    def check_spin_labels(self, expected_s2):
+        """cclib labels each state of an unrestricted reference with
+        sqrt(1 + 4<S^2>) to 3 decimals ("3.011-A2"); compare them with the
+        <S^2> values EXPECTED_S2"""
+        got = [float(label.split('-', 1)[0]) for label in self.data.etsyms]
+        self.assertEqual(len(got), len(expected_s2))
+        for x, s2 in zip(got, expected_s2):
+            self.assertAlmostEqual(x, math.sqrt(1 + 4 * s2), delta=1e-3)
+
+    @staticmethod
+    def read_unrestricted_td_extras(log_fname):
+        """What cclib does not read from the "excited states" section of the
+        niedoida log LOG_FNAME (an unrestricted reference): a dict with the
+        number 'ground state S^2' and, for td type rpa, the list
+        'deexcitation weights' (|Y|^2 of each state)."""
+        lines = open(log_fname).read().splitlines()
+        result = {}
+        inside = False
+        for i, line in enumerate(lines):
+            if line == 'begin excited states':
+                inside = True
+            elif line == 'end excited states':
+                inside = False
+            elif not inside:
+                continue
+            elif line.startswith('ground state S^2:'):
+                result['ground state S^2'] = float(line.split(':')[1])
+            elif line.startswith('deexcitation weights:'):
+                # "key: n, columns", then rows of indices and of values
+                n = int(line.split(':')[1].split(',')[0])
+                values, j = [], i + 2
+                while len(values) < n:
+                    values += [float(x) for x in lines[j].split()]
+                    j += 2
+                result['deexcitation weights'] = values
+        return result

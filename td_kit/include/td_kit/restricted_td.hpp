@@ -8,6 +8,8 @@
 #include "core_kit/system.hpp"
 #include "core_kit/fock_matrix_generator_factory.hpp"
 
+#include <functional>
+
 namespace niedoida {
     namespace td {
         class RestrictedTD {
@@ -33,8 +35,6 @@ namespace niedoida {
             const unsigned& no_states_converged() const;
             Eigen::MatrixXd transition_dipoles(bool all = false) const;
 
-            virtual Eigen::MatrixXd gradient(const std::vector<unsigned>&, unsigned state) = 0;
-            
         protected:
             unsigned m_no_frozen;
             unsigned m_no_deleted;
@@ -51,6 +51,32 @@ namespace niedoida {
             Eigen::MatrixXd m_coefficients;
             unsigned m_no_states_converged;
             Eigen::MatrixXd m_transition_dipoles;
+
+            // Starting vectors for the active space: the no_roots lowest
+            // eigenvectors of a_small, the A matrix (TDA) in the window of
+            // the initial guess (m_ig_no_frozen, m_ig_no_deleted), embedded
+            // in the active space given by no_frozen and no_deleted.
+            Eigen::MatrixXd initial_guess(
+                std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)> a_small,
+                unsigned no_frozen,
+                unsigned no_deleted,
+                unsigned no_roots) const;
+
+            // vectors of the initial-guess window embedded in the active
+            // space
+            Eigen::MatrixXd embed_initial_guess(const Eigen::MatrixXd& v,
+                                                unsigned no_frozen,
+                                                unsigned no_deleted) const;
+
+            // Ground-to-excited transition dipoles, one row per column of
+            // amplitudes: sqrt(2) sum_ia T_ia <i|r|a> with T = X (TDA) or
+            // T = X + Y (RPA), for singlet states.
+            Eigen::MatrixXd transition_dipoles(
+                const core::System& system,
+                const Eigen::MatrixXd& mo_coeffs,
+                unsigned no_frozen,
+                unsigned no_deleted,
+                const Eigen::MatrixXd& amplitudes) const;
 
 
             class Sigma {

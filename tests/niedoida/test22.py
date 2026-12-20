@@ -11,19 +11,22 @@ class NiedoidaTestCaseTdaB3lyp(NiedoidaTestCase):
     def test_energy(self):
         self.assertAlmostEqual(self.data.scfenergies[0], -10403.1374497064, 3)
 
+    # singlets and triplets together, in increasing order; they agree with
+    # PySCF 2.7 (xc 'b3lypg', grids.level 5)
     def test_excitation_energies(self):
-        [self.assertAlmostEqual(x[0], x[1], 0)
-         for x in zip(self.data.etenergies,
-                      [28357.3,
-                       38363.8,
-                       39504.4,
-                       43022.5,
-                       43311.1,
-                       44162.6,
-                       47092.9,
-                       50276.1,
-                       57831.8,
-                       59841.0])]
+        expected = [25374.2,
+                    34344.6,
+                    38029.7,
+                    40182.0,
+                    42779.5,
+                    43165.9,
+                    46179.6,
+                    50209.7,
+                    57353.4,
+                    59836.7]
+        self.assertEqual(len(self.data.etenergies), len(expected))
+        for x, y in zip(self.data.etenergies, expected):
+            self.assertAlmostEqual(x, y, 0)
 
 
 if __name__ == '__main__':

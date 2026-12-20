@@ -4,11 +4,43 @@
 
 #include <io_kit/log.hpp>
 #include <sstream>
+#include <stdexcept>
 #include <yaml-cpp/yaml.h>
 
 #include <niedoida/input_data_fill_functions.hpp>
 #include <niedoida/parse_input.hpp>
 #include <yaml_inputter/templated_filler.hpp>
+
+namespace {
+    // td: dress_davidson_threshold used to set the threshold of the Davidson
+    // diagonalization; it is now spelled diagonalization_threshold, and the
+    // old spelling keeps working
+    void rename_deprecated_td_keys(YAML::Node& root)
+    {
+        if (!root.IsMap() || !root["td"] || !root["td"].IsMap())
+            return;
+
+        YAML::Node td = root["td"];
+
+        if (!td["dress_davidson_threshold"])
+            return;
+
+        if (td["diagonalization_threshold"])
+            throw std::runtime_error(
+                "td: give either diagonalization_threshold or its deprecated "
+                "spelling dress_davidson_threshold, not both");
+
+        td["diagonalization_threshold"] =
+            YAML::Clone(td["dress_davidson_threshold"]);
+        td.remove("dress_davidson_threshold");
+
+        niedoida::io::Log::instance().write(
+            niedoida::io::Logger::TERSE,
+            "warning",
+            "td: dress_davidson_threshold is deprecated, use "
+            "diagonalization_threshold");
+    }
+}
 
 namespace niedoida {
 
@@ -19,6 +51,7 @@ namespace niedoida {
 
         std::ostringstream filler_log_stream;
         YAML::Node root = YAML::Load(is);
+        rename_deprecated_td_keys(root);
         yaml_inputter::Filler filler(root, filler_log_stream);
 
         InputData id;

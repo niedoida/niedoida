@@ -109,7 +109,9 @@ namespace niedoida {
 
 
     struct GeometryOptimizationData {
+        // the X amplitudes of the state followed, at the last geometry
         Eigen::MatrixXd last_coeffs;
+        bool rpa;
         unsigned multiplicity;
         unsigned no_frozen;
         unsigned no_deleted;

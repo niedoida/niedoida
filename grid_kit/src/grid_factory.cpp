@@ -59,6 +59,36 @@ namespace {
 
 namespace niedoida {
     namespace grid {
+        // The atoms of the system, in order, with their atomic numbers and
+        // basis sets: the systems a run makes at the geometries of an
+        // optimization or of a finite-difference gradient share it.
+        std::vector<double> GridFactory::layout_key(const core::System& system)
+        {
+            std::vector<double> key;
+            const std::size_t no_atoms = system.atoms.size();
+            key.push_back(double(no_atoms));
+            for (std::size_t a = 0; a < no_atoms; ++a) {
+                key.push_back(system.atoms[a]->isotope->element->atomic_number);
+                const core::AtomicBasisSet& abs =
+                    *system.basis_set.atomic_basis_sets()[a];
+                key.push_back(double(abs.valence_shells().size()));
+                for (const core::Shell* shell : abs.valence_shells()) {
+                    key.push_back(double(shell->l().size()));
+                    key.insert(key.end(), shell->l().begin(), shell->l().end());
+                    const Eigen::VectorXd& exps = shell->primitive_exps();
+                    const Eigen::MatrixXd& coeffs = shell->contraction_coeffs();
+                    key.push_back(double(coeffs.rows()));
+                    key.push_back(double(coeffs.cols()));
+                    key.insert(
+                        key.end(), exps.data(), exps.data() + exps.size());
+                    key.insert(key.end(),
+                               coeffs.data(),
+                               coeffs.data() + coeffs.size());
+                }
+            }
+            return key;
+        }
+
         GridFactory::GridFactory(
             std::shared_ptr<const core::AOValueEngineFactory> aove_factory,
             std::function<double(const core::Shell&, double)> shell_range,
@@ -110,6 +140,7 @@ namespace niedoida {
                 return proxy;
             }
             std::shared_ptr<core::Grid> grid;
+            std::shared_ptr<ProductGrid> product_grid;
 
             std::unique_ptr<PartitionFunction> pf(
                 new SSPartitionFunction(system));
@@ -166,23 +197,23 @@ namespace niedoida {
             case SIMPLE_GRID:
                 io::Log::instance().write(
                     io::Logger::NORMAL, "grid type", "simple");
-                grid.reset(new SimpleGrid(system,
-                                          std::move(pf),
-                                          std::move(radial_grid),
-                                          std::move(spherical_grid),
-                                          _aove_factory,
-                                          _max_no_angular_points));
+                product_grid.reset(new SimpleGrid(system,
+                                                  std::move(pf),
+                                                  std::move(radial_grid),
+                                                  std::move(spherical_grid),
+                                                  _aove_factory,
+                                                  _max_no_angular_points));
                 break;
 
             case PRUNED_GRID:
                 io::Log::instance().write(
                     io::Logger::NORMAL, "grid type", "pruned");
-                grid.reset(new PrunedGrid(system,
-                                          std::move(pf),
-                                          std::move(radial_grid),
-                                          std::move(spherical_grid),
-                                          _aove_factory,
-                                          _max_no_angular_points));
+                product_grid.reset(new PrunedGrid(system,
+                                                  std::move(pf),
+                                                  std::move(radial_grid),
+                                                  std::move(spherical_grid),
+                                                  _aove_factory,
+                                                  _max_no_angular_points));
                 break;
 
             case ANGULAR_S_ADAPTIVE_GRID:
@@ -191,14 +222,14 @@ namespace niedoida {
                 io::Log::instance().write(io::Logger::NORMAL,
                                           "requested_accuracy",
                                           -std::log10(_accuracy));
-                grid.reset(new SAdaptiveGrid(system,
-                                             std::move(pf),
-                                             std::move(radial_grid),
-                                             std::move(spherical_grid),
-                                             _aove_factory,
-                                             _accuracy,
-                                             _max_no_radial_points,
-                                             _max_no_angular_points));
+                product_grid.reset(new SAdaptiveGrid(system,
+                                                     std::move(pf),
+                                                     std::move(radial_grid),
+                                                     std::move(spherical_grid),
+                                                     _aove_factory,
+                                                     _accuracy,
+                                                     _max_no_radial_points,
+                                                     _max_no_angular_points));
                 break;
 
             case ANGULAR_RHO0_ADAPTIVE_GRID:
@@ -207,14 +238,15 @@ namespace niedoida {
                 io::Log::instance().write(io::Logger::NORMAL,
                                           "requested_accuracy",
                                           -std::log10(_accuracy));
-                grid.reset(new Rho0AdaptiveGrid(system,
-                                                std::move(pf),
-                                                std::move(radial_grid),
-                                                std::move(spherical_grid),
-                                                _aove_factory,
-                                                _accuracy,
-                                                _max_no_radial_points,
-                                                _max_no_angular_points));
+                product_grid.reset(
+                    new Rho0AdaptiveGrid(system,
+                                         std::move(pf),
+                                         std::move(radial_grid),
+                                         std::move(spherical_grid),
+                                         _aove_factory,
+                                         _accuracy,
+                                         _max_no_radial_points,
+                                         _max_no_angular_points));
                 break;
 
             case ANGULAR_VXC0_ADAPTIVE_GRID:
@@ -224,25 +256,27 @@ namespace niedoida {
                                           "requested_accuracy",
                                           -std::log10(_accuracy));
                 if (_lda)
-                    grid.reset(new Vxc0AdaptiveGrid(system,
-                                                    _lda,
-                                                    std::move(pf),
-                                                    std::move(radial_grid),
-                                                    std::move(spherical_grid),
-                                                    _aove_factory,
-                                                    _accuracy,
-                                                    _max_no_radial_points,
-                                                    _max_no_angular_points));
+                    product_grid.reset(
+                        new Vxc0AdaptiveGrid(system,
+                                             _lda,
+                                             std::move(pf),
+                                             std::move(radial_grid),
+                                             std::move(spherical_grid),
+                                             _aove_factory,
+                                             _accuracy,
+                                             _max_no_radial_points,
+                                             _max_no_angular_points));
                 else
-                    grid.reset(new Vxc0AdaptiveGrid(system,
-                                                    _gga,
-                                                    std::move(pf),
-                                                    std::move(radial_grid),
-                                                    std::move(spherical_grid),
-                                                    _aove_factory,
-                                                    _accuracy,
-                                                    _max_no_radial_points,
-                                                    _max_no_angular_points));
+                    product_grid.reset(
+                        new Vxc0AdaptiveGrid(system,
+                                             _gga,
+                                             std::move(pf),
+                                             std::move(radial_grid),
+                                             std::move(spherical_grid),
+                                             _aove_factory,
+                                             _accuracy,
+                                             _max_no_radial_points,
+                                             _max_no_angular_points));
                 break;
             case FULL_RHO0_ADAPTIVE_GRID:
                 io::Log::instance().write(
@@ -260,10 +294,28 @@ namespace niedoida {
                 break;
             }
 
-            if (_sg_map.size() > 3)
-                _sg_map.erase(_sg_map.begin());
+            if (product_grid) {
+                std::shared_ptr<AngularLayout>& layout =
+                    _layouts[layout_key(*system)];
+                if (layout && layout->complete) {
+                    io::Log::instance().write(io::Logger::NORMAL,
+                                              "angular grids",
+                                              "those of the first geometry");
+                } else {
+                    layout = std::make_shared<AngularLayout>();
+                }
+                product_grid->set_angular_layout(layout);
+                grid = product_grid;
+            }
+
+            // keep the grids of the last few systems
+            if (_sg_map.size() > 3) {
+                _sg_map.erase(_sg_order.front());
+                _sg_order.pop_front();
+            }
 
             _sg_map[system] = grid;
+            _sg_order.push_back(system);
 
             return make(system);
         }

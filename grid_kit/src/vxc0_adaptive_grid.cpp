@@ -44,9 +44,7 @@ namespace niedoida {
             _lda(lda),
             _gga(0),
             _accuracy(accuracy),
-            _max_spherical_grid_size(max_spherical_grid_size),
-            _prev_atom(0),
-            _prev_grid_size(0)
+            _max_spherical_grid_size(max_spherical_grid_size)
         {
             const std::size_t n = (m_bs_info.m_no_contractions *
                                    (m_bs_info.m_no_contractions + 1)) /
@@ -82,9 +80,7 @@ namespace niedoida {
             _lda(0),
             _gga(gga),
             _accuracy(accuracy),
-            _max_spherical_grid_size(max_spherical_grid_size),
-            _prev_atom(0),
-            _prev_grid_size(0)
+            _max_spherical_grid_size(max_spherical_grid_size)
         {
             const std::size_t n = (m_bs_info.m_no_contractions *
                                    (m_bs_info.m_no_contractions + 1)) /
@@ -108,42 +104,26 @@ namespace niedoida {
         {
             const double r2 = r * r;
 
-            double prev_vxc = 0;
-            double next_vxc = 0;
-
-            //     int start = 2;
-
-            //     if (a != _prev_atom)
-            //         _prev_atom = a;
-            //     else
-            //         start =
-            //             std::max(2,
-            //             static_cast<int>(std::sqrt(_prev_grid_size / 8.0)));
-
             const std::size_t n = adjust_angular_size(_max_spherical_grid_size,
                                                       sg.allowed_sizes());
 
-            for (std::size_t i = 0; i < n; ++i) {
+            // the smallest size whose XC energy agrees within accuracy with
+            // those of the next smaller and the next larger size (two
+            // consecutive sizes alone can agree by chance)
+            double vxc_2 = 0, vxc_1 = 0;
+            for (std::size_t i = 0; i <= n; ++i) {
                 std::shared_ptr<Grid::Block> block =
                     sg(a, r, i, _accuracy / 1e6);
-                const std::size_t bs = block->size;
-
-                pf(a, bs, block->coords.data(), block->weights.data());
-
+                pf(a, block->size, block->coords.data(), block->weights.data());
                 block->weights *= r2;
 
-                next_vxc = _vxc(*block);
-                const double delta = std::abs(next_vxc - prev_vxc);
-                prev_vxc = next_vxc;
-                if (delta < _accuracy) {
-                    return i > 0 ? i - 1 : i;
-                    //             const int j = std::max(i, 3);
-                    //             _prev_grid_size = (j - 1) * (j - 1) * 2;
-                    //             return _prev_grid_size;
-                }
+                const double vxc = _vxc(*block);
+                if (i >= 2 && std::abs(vxc - vxc_1) < _accuracy &&
+                    std::abs(vxc_1 - vxc_2) < _accuracy)
+                    return i - 1;
+                vxc_2 = vxc_1;
+                vxc_1 = vxc;
             }
-
-            //     _prev_grid_size = _max_spherical_grid_size;
 
             return n;
         }

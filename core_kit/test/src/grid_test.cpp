@@ -14,6 +14,7 @@
 #include "gto_kit/gto_utils.hpp"
 #include "gto_kit/gto_value_engine.hpp"
 #include "gto_kit/os1_integral_engine_factory.hpp"
+#include "gto_kit/xc_integral_engine.hpp"
 #include "xc_kit/xc_functionals.hpp"
 
 #include "test_systems.hpp"
@@ -320,6 +321,100 @@ namespace {
         BOOST_CHECK_SMALL(n1 - 9, 1e-5);
         BOOST_CHECK(no_points(*grid1) < no_points(*reference));
     }
+
+    // The adaptive grids choose their angular grids at the first geometry
+    // of a system a GridFactory sees and keep them at the later ones (new
+    // System objects with the same atoms and basis set, as a geometry
+    // optimization makes them), so the energy on the grid changes smoothly
+    // with the geometry, and the analytic gradient is its derivative.
+    // Along a scan in small steps, grids that choose their angular grids at
+    // every geometry make the energy jump where a choice changes, which
+    // shows in its third differences.
+    void test_frozen_angular_grids()
+    {
+        std::shared_ptr<const core::AOValueEngineFactory> aove_factory(
+            new gto::GTOValueEngineFactory);
+
+        auto make_factory = [&]() {
+            return std::make_shared<const grid::GridFactory>(
+                aove_factory,
+                &gto::gto_shell_range,
+                &xc::blyp_xc_functional,
+                grid::GridFactory::ANGULAR_S_ADAPTIVE_GRID,
+                grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
+                1e-4,
+                50,
+                974);
+        };
+
+        // H1 moves along x
+        auto system_at = [](double t) {
+            std::shared_ptr<core::System> s = create_system_H2O2_3_21G();
+            s->atoms[2]->coords(0) += t;
+            return s;
+        };
+
+        const std::shared_ptr<core::System> s0 = system_at(0);
+        const Eigen::MatrixXd P = density_matrix(s0);
+        std::vector<unsigned> atoms(s0->atoms.size());
+        std::iota(atoms.begin(), atoms.end(), 0);
+
+        auto energy = [&](const grid::GridFactory& factory,
+                          std::shared_ptr<const core::System> s,
+                          Eigen::MatrixXd* g) {
+            gto::XCIntegralEngine engine(s,
+                                         factory.make(s),
+                                         aove_factory,
+                                         &xc::blyp_xc_functional,
+                                         64 << 20,
+                                         true);
+            engine.set_density_matrix(P, P);
+            if (g)
+                *g = engine.energy_gradient(atoms);
+            return engine.energy();
+        };
+
+        // the factory of the run, which sees s0 first
+        const std::shared_ptr<const grid::GridFactory> factory = make_factory();
+        Eigen::MatrixXd g;
+        energy(*factory, s0, &g);
+
+        const double h = 1e-4;
+        const double fd = (energy(*factory, system_at(h), nullptr) -
+                           energy(*factory, system_at(-h), nullptr)) /
+                          (2 * h);
+        BOOST_TEST_MESSAGE("dE/dx of H1: analytic " << g(0, 2) << " numerical "
+                                                    << fd);
+        BOOST_CHECK_SMALL(g(0, 2) - fd, 1e-7);
+
+        const double step = 0.002;
+        const int n = 31;
+        std::vector<double> e_frozen, e_fresh;
+        for (int i = 0; i < n; ++i) {
+            const double t = (i - n / 2) * step;
+            e_frozen.push_back(energy(*factory, system_at(t), nullptr));
+            e_fresh.push_back(energy(*make_factory(), system_at(t), nullptr));
+        }
+
+        auto max_third_difference = [](const std::vector<double>& e) {
+            double m = 0;
+            for (std::size_t i = 0; i + 3 < e.size(); ++i)
+                m = std::max(
+                    m, std::abs(e[i + 3] - 3 * e[i + 2] + 3 * e[i + 1] - e[i]));
+            return m;
+        };
+
+        const double d3_frozen = max_third_difference(e_frozen);
+        const double d3_fresh = max_third_difference(e_fresh);
+
+        BOOST_TEST_MESSAGE("scan in steps of "
+                           << step << " bohr, max |third difference|: "
+                           << d3_frozen << " with the angular grids of the "
+                           << "first geometry, " << d3_fresh
+                           << " with angular grids chosen at every geometry");
+        BOOST_CHECK_SMALL(d3_frozen, 1e-8);
+        BOOST_CHECK(d3_fresh > 10 * d3_frozen);
+    }
 }
 
 test_suite* test_grid_suite()
@@ -330,6 +425,7 @@ test_suite* test_grid_suite()
     ts->add(BOOST_TEST_CASE(&test_few_radial_shells));
     ts->add(BOOST_TEST_CASE(&test_gauss_legendre_significant_shells));
     ts->add(BOOST_TEST_CASE(&test_s_adaptive_grid));
+    ts->add(BOOST_TEST_CASE(&test_frozen_angular_grids));
 
     return ts;
 }

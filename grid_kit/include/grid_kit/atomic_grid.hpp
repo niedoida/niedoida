@@ -32,6 +32,9 @@ namespace niedoida {
         protected:
             virtual std::vector<std::shared_ptr<Block> > make_atomic_grid(std::size_t a, const PartitionFunction&) const = 0;
 
+            // called when make_atomic_grid has been called for every atom
+            virtual void grid_built() const {}
+
         private:
             void create_grid() const;
 

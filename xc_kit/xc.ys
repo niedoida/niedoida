@@ -15,15 +15,44 @@ XC'eX(rho) := -3./4. * XC'kF(rho) / Pi;
 
 XC'S(rho,gamma) := 1./2. * Sqrt(gamma) / (XC'kF(rho) * rho + XC'Tiny);
 
-XC'fz(z) := 1./2. * ((1.+z*(1.-XC'Tiny))^(4./3.) + (1.-z*(1.-XC'Tiny))^(4./3.) - 2.) / (2.^(1./3.) - 1.);
+// The spin polarization zeta = (rho_a - rho_b) / rho, and 1 + c zeta, are
+// XC'Zeta(rho_a, rho_b) and XC'1pcz(rho_a, rho_b, c), functions left
+// unevaluated, with the derivatives below.  They are written in C++ in
+// the forms XC'Zeta'Explicit and XC'1pcz'Explicit, in which the spin
+// densities enter 1 + c zeta only through a sum of positive terms.  Where
+// the density is almost fully polarized, 1 - zeta = 2 rho_b / rho is
+// small, and computed as 1 - zeta it lost its digits; so did the
+// derivatives of zeta, d zeta / d rho_a = 2 rho_b / rho^2, computed as
+// 1 / rho - (rho_a - rho_b) / rho^2, and with them the derivatives of the
+// functionals.
+XC'Zeta'Explicit(a, b) := (a - b) / (a + b);
+XC'1pcz'Explicit(a, b, c) := ((1 + c) * a + (1 - c) * b) / (a + b);
+
+Use("deriv.ys");
+UnProtect(Deriv);
+2 # (Deriv(_var)XC'Zeta(_a, _b)) <-- 2 * (b * (Deriv(var)a) - a * (Deriv(var)b)) / (a + b)^2;
+2 # (Deriv(_var)XC'1pcz(_a, _b, _c)) <-- 2 * c * (b * (Deriv(var)a) - a * (Deriv(var)b)) / (a + b)^2;
+Protect(Deriv);
+
+// 1 + c zeta and 1 - zeta^4, for z = XC'Zeta(rho_a, rho_b)
+XC'1pz(z, c) := XC'1pcz(z[1], z[2], c);
+XC'1mz4(z) := XC'1pz(z, 1) * XC'1pz(z, -1) * (1 + z^2);
+
+// 1 +- z are 1 +- (1 - XC'Tiny) z, which stay positive at full
+// polarization, so that their negative powers in the derivatives stay
+// finite
+XC'fz(z) := 1./2. * (XC'1pz(z, 1.-XC'Tiny)^(4./3.) + XC'1pz(z, -(1.-XC'Tiny))^(4./3.) - 2.) / (2.^(1./3.) - 1.);
+
+// fz as a function of zeta itself, for its second derivative at 0
+XC'fz'Zeta(z) := 1./2. * ((1.+z*(1.-XC'Tiny))^(4./3.) + (1.-z*(1.-XC'Tiny))^(4./3.) - 2.) / (2.^(1./3.) - 1.);
 
 XC'rs(rho) := (3./(4. * Pi * rho))^(1./3.);
 
 XC'PBE'PW91rs(rho) := 1./4. * (3. * 4.^2 / (Pi * rho)) ^ (1./3.);
 
-XC'd2fz0 := N(Eval(WithValue(z, 0, D(z,2)XC'fz(z))));
+XC'd2fz0 := N(Eval(WithValue(z, 0, D(z,2)XC'fz'Zeta(z))));
 
-XC'phi(z) := 1./2.*(1+z*(1.-XC'Tiny))^(2./3.)+1./2.*(1.-z*(1-XC'Tiny))^(2./3.);
+XC'phi(z) := 1./2.*XC'1pz(z, 1.-XC'Tiny)^(2./3.)+1./2.*XC'1pz(z, -(1.-XC'Tiny))^(2./3.);
 
 XC'ks(rho) := 2. * Sqrt(XC'kF(rho)/Pi);
 
@@ -206,7 +235,7 @@ XC'CVWN'E(A,X0,B,C,x) := [
 XC'CVWN'5(rhoa, rhob) := [
     Local(rho, z, x, EcP, EcF, Ac, B2, dEe, Ec);
     rho := rhoa + rhob;
-    z := (rhoa - rhob) / rho;
+    z := XC'Zeta(rhoa, rhob);
     x := Sqrt(XC'rs(rho));
     EcP := XC'CVWN'E(0.03109070000,-0.10498,3.72744,12.9352,x);
     EcF := XC'CVWN'E(0.01554535000,-0.32500,7.06042,18.0578,x);
@@ -220,7 +249,7 @@ XC'CVWN'5(rhoa, rhob) := [
 XC'CVWN'5RPA(rhoa, rhob) := [
     Local(rho, z, x, EcP, EcF, Ac, B2, dEe, Ec);
     rho := rhoa + rhob;
-    z := (rhoa - rhob) / rho;
+    z := XC'Zeta(rhoa, rhob);
     x := Sqrt(XC'rs(rho));
     EcP := XC'CVWN'E(0.03109070000,-0.409286,13.0720,42.7198,x);
     EcF := XC'CVWN'E(0.01554535000,-0.743294,20.1231,101.578,x);
@@ -234,7 +263,7 @@ XC'CVWN'5RPA(rhoa, rhob) := [
 XC'CVWN'3(rhoa, rhob) := [
     Local(rho, z, x, EcP, EcF, dEe, Ec);
     rho := rhoa + rhob;
-    z := (rhoa - rhob) / rho;
+    z := XC'Zeta(rhoa, rhob);
     x := Sqrt(XC'rs(rho));
     EcP := XC'CVWN'E(0.03109070000,-0.409286,13.0720,42.7198,x);
     EcF := XC'CVWN'E(0.01554535000,-0.743294,20.1231,101.578,x);
@@ -251,14 +280,14 @@ XC'CPW92'Ec(rho,z) := [
    // FIXME:
    // d2fz0 := XC'd2fz0
    d2fz0 := 1.709921;
-   EcP - (Ac*XC'fz(z)*(1-z^4))/d2fz0 + (EcF-EcP)*XC'fz(z)*z^4;
+   EcP - (Ac*XC'fz(z)*XC'1mz4(z))/d2fz0 + (EcF-EcP)*XC'fz(z)*z^4;
 ];
 
 XC'CPW92(rhoa, rhob) := [
    Local(rho,z);
 
    rho := rhoa + rhob;
-   z := (rhoa-rhob)/rho;
+   z := XC'Zeta(rhoa, rhob);
    
    rho * XC'CPW92'Ec(rho,z);
 ];
@@ -294,7 +323,7 @@ XC'CPW91'Ec(rho,z) := [
    // FIXME:
    //d2fz0 := XC'd2fz0;
    d2fz0 := 1.709921;
-   EcP - (Ac*XC'fz(z)*(1-z^4))/d2fz0 + (EcF-EcP)*XC'fz(z)*z^4;
+   EcP - (Ac*XC'fz(z)*XC'1mz4(z))/d2fz0 + (EcF-EcP)*XC'fz(z)*z^4;
 ];
 
 XC'CPW91'alpha := 0.09;
@@ -346,7 +375,7 @@ XC'CPW91(rhoa, rhob, gammaaa, gammaab, gammabb) := [
    Local(rho,z,gamma);
 
    rho := rhoa + rhob;
-   z := (rhoa-rhob)/rho;
+   z := XC'Zeta(rhoa, rhob);
    gamma := gammaaa+2*gammaab+gammabb;
    
    rho * (XC'CPW91'Ec(rho,z) + XC'CPW91'H(rho,gamma,z));
@@ -362,7 +391,7 @@ XC'CPBE'Ec(rho,z) := [
    Ac  :=  XC'Gc(XC'PBE'PW91rs(rho),0.0168869, 0.11125,10.357, 3.6231,0.88026,0.49671);
    EcP :=  XC'Gc(XC'PBE'PW91rs(rho),0.0310907, 0.21370,7.5957, 3.5876, 1.6382,0.49294);
    EcF :=  XC'Gc(XC'PBE'PW91rs(rho),0.01554535,0.20548,14.1189,6.1977, 3.3662,0.62517);
-   EcP - (Ac*XC'fz(z)*(1-z^4))/XC'd2fz0+(EcF-EcP)*XC'fz(z)*z^4;
+   EcP - (Ac*XC'fz(z)*XC'1mz4(z))/XC'd2fz0+(EcF-EcP)*XC'fz(z)*z^4;
 ];
 
 XC'CPBE'A(rho,z) := XC'CPBE'beta/(XC'CPBE'gamma*(Exp(-XC'CPBE'Ec(rho,z)/(XC'CPBE'gamma*XC'phi(z)^3)) - 1));
@@ -379,7 +408,7 @@ XC'CPBE(rhoa, rhob, gammaaa, gammaab, gammabb) := [
    Local(rho,z,gamma);
 
    rho := rhoa + rhob;
-   z := (rhoa-rhob)/rho;
+   z := XC'Zeta(rhoa, rhob);
    gamma := gammaaa+2*gammaab+gammabb;
 
    rho * (XC'CPBE'Ec(rho,z) + XC'CPBE'H(rho,gamma,z));

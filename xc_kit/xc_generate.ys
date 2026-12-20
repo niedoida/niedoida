@@ -2,6 +2,10 @@ Use("cpp_form.ys");
 Use("deriv.ys");
 Use("xc_dag.ys");
 
+// the functions of the spin densities xc.ys leaves unevaluated, written out
+50 # CppForm(XC'Zeta(_a, _b), _p) <-- CppForm(XC'Zeta'Explicit(a, b), p);
+50 # CppForm(XC'1pcz(_a, _b, _c), _p) <-- CppForm(XC'1pcz'Explicit(a, b, c), p);
+
 // The functionals and their derivatives are generated as one graph
 // (xc_dag.ys).  They used to be generated one derivative at a time, each
 // differentiated and freed of its common subexpressions with yacas's CSE

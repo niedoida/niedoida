@@ -70,6 +70,20 @@ Other fixes
   just above. They are now finite and accurate to a few 1e-6 relative
   there. No calculation uses them yet. The other values change only by
   rounding.
+* **Correlation where the density is almost fully polarized.** VWN, PW92,
+  PBE and PW91 correlation computed 1 - zeta, zeta being the spin
+  polarization, as a difference, and lost digits where one spin density was
+  much smaller than the other, the more the smaller it was. Where it was
+  1e-12 of the other, the first derivatives of PBE and PW91 correlation
+  (the potential) were off by up to 2e-3 relative, their second derivatives
+  (the TD kernels) by up to 4e-4, and the second derivatives of VWN and PW92
+  by up to 8e-5. 1 + zeta and 1 - zeta are now computed as 2 rho_a / rho
+  and 2 rho_b / rho, and the derivatives of zeta as 2 rho_b / rho^2 and
+  -2 rho_a / rho^2; there the first and second derivatives now agree with a
+  128-bit evaluation to 1e-9 or better at moderate reduced gradients (2e-7
+  at a few points where the smaller density is below 1e-14). Energies, and
+  everything where the density is not almost fully polarized, change only
+  by rounding.
 
 Build and dependencies
 ~~~~~~~~~~~~~~~~~~~~~~

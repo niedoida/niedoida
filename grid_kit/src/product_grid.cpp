@@ -11,15 +11,11 @@
 #include <limits>
 #include <stdexcept>
 
+#include "grid_kit/grid_integral_implementation.hpp"
 #include "grid_kit/grid_utils.hpp"
 #include "misc_kit/quadratures.hpp"
 
 #include "symmetry_kit/symmetry_utils.hpp"
-
-namespace {
-    // FIXME: should be parametrized
-    const double rho_threshold = 1e-10;
-}
 
 namespace niedoida {
     namespace grid {
@@ -80,16 +76,8 @@ namespace niedoida {
                 angular_indices->reserve(rg.size());
             }
 
-            double v = 0;
-            for (misc::Quadrature::const_iterator i = rg.begin(); i != rg.end();
-                 ++i)
-                v += 4 * std::numbers::pi * (*i).first *
-                     (*i).first * (*i).second;
-
-            const double max_P = 10;
-
-            const double ao_threshold =
-                rho_threshold / (_max_ao_value * max_P * v);
+            // safety factor of the AO threshold below
+            const double margin = 10;
 
             std::vector<std::shared_ptr<Block>> ag;
             ag.reserve(rg.size());
@@ -108,6 +96,18 @@ namespace niedoida {
                     if (angular_indices)
                         angular_indices->push_back(angular_index);
                 }
+
+                // The points of this shell keep the shells whose
+                // functions may exceed ao_threshold there.  A point p of
+                // the shell has the weight w_p <= 4 pi r^2 w_r, and the XC
+                // integrators drop the values below
+                // xc_ao_threshold / (w_p max_k |phi_k(p)|) anyway (see
+                // xc_ao_threshold), so the functions dropped here are
+                // dropped there too.  The threshold was that of the
+                // outermost shells for all of them, near 1e-19.
+                const double ao_threshold =
+                    xc_ao_threshold /
+                    (margin * _max_ao_value * 4 * std::numbers::pi * r2 * r_w);
 
                 const std::shared_ptr<core::Grid::Block> block =
                     (*_sg)(a, r, angular_index, ao_threshold);

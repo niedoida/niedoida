@@ -57,12 +57,6 @@ namespace niedoida {
                                            const PartitionFunction& pf,
                                            const SphericalGrid& sg) const
         {
-            //    if (r <= std::numeric_limits<double>::epsilon())
-            //        return 1;
-
-            if (r <= std::numeric_limits<double>::epsilon())
-                std::cout << "argh" << std::endl;
-
             const double r2 = r * r;
 
             Eigen::MatrixXd prev_s = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
@@ -126,12 +120,12 @@ namespace niedoida {
                 const std::size_t* NIEDOIDA_RESTRICT const indices =
                     data->point_ao_data[p].indices;
 
+                // the lower triangle of the overlap matrix
                 for (std::size_t i = 0; i < n; ++i) {
                     const std::size_t c1 = indices[i];
-                    double* NIEDOIDA_RESTRICT overlap_row = &result(c1, 0);
                     for (std::size_t j = 0; j <= i; ++j) {
                         const std::size_t c2 = indices[j];
-                        overlap_row[c2] += w * *s++;
+                        result(c1, c2) += w * *s++;
                     }
                 }
             }

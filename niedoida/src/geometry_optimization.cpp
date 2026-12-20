@@ -113,7 +113,8 @@ namespace niedoida {
                     grid_factory,
                     ao_value_engine_factory,
                     dft_method->xc_functional,
-                    1024));
+                    1024,
+                    input_data.grid_params.weights_gradient));
 
             ctx = {TimeDependent,
                    &gOptData,

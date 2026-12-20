@@ -33,13 +33,15 @@ namespace niedoida {
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
             xc::XCFunctional xc_functional,
-            std::size_t max_cache_size) :
+            std::size_t max_cache_size,
+            bool grid_response) :
             GridIntegralImplementation(system,
                                        ao_value_engine_factory->make(system)),
             m_system(system),
             m_grid(std::move(grid)),
             m_ao_value_engine_factory(ao_value_engine_factory),
             m_xc_functional(xc_functional),
+            m_grid_response(grid_response),
             m_polarized(false),
             m_cache(max_cache_size)
         {

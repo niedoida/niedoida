@@ -146,10 +146,36 @@ namespace {
 
     class Setup {
     public:
-        explicit Setup(const xc::XCFunctional& xc_functional):
+        // grid_response: that of the kernel generators, i.e. of
+        // excitation_gradient
+        explicit Setup(const xc::XCFunctional& xc_functional,
+                       bool grid_response = false):
             system(create_system()),
-            m_aove_factory(std::make_shared<gto::GTOValueEngineFactory>())
+            m_aove_factory(std::make_shared<gto::GTOValueEngineFactory>()),
+            m_xc_functional(xc_functional),
+            m_grid_response(grid_response)
         {
+            // GridFactory keeps the grid it made for a System object, so
+            // the grid made here, at the starting geometry, stays where it
+            // is when the atoms of `system` move: the finite differences in
+            // the nuclear coordinates then leave out the grid response,
+            // unless make_grids() is called at every geometry
+            make_grids();
+
+            const auto one_e_ie =
+                gto::OS1OneElectronIntegralEngineFactory(1e-12).make(system);
+            const Eigen::MatrixXd H =
+                one_e_ie->kinetic_matrix() +
+                gto::OS1NucPotentialFactory().make(system)->potential_matrix();
+            const Eigen::GeneralizedSelfAdjointEigenSolver<Eigen::MatrixXd> es(
+                H, one_e_ie->overlap_matrix());
+            orbitals = es.eigenvectors();
+        }
+
+        // new factories, and a grid at the present positions of the atoms
+        void make_grids()
+        {
+            const xc::XCFunctional& xc_functional = m_xc_functional;
             const auto grid_type = grid::GridFactory::PRUNED_GRID;
             const auto angular_grid_type =
                 grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID;
@@ -174,23 +200,10 @@ namespace {
             }
 
             m_kernel_factory = std::make_shared<KernelFactory>(
-                m_grid_factory, m_aove_factory, xc_functional, 64);
+                m_grid_factory, m_aove_factory, xc_functional, 64,
+                m_grid_response);
 
-            // GridFactory keeps the grid it made for a System object, so
-            // the grid made here, at the starting geometry, stays where it
-            // is when the atoms of `system` move: the finite differences in
-            // the nuclear coordinates then leave out the grid response, as
-            // the analytic gradient does
             m_grid_factory->make(system);
-
-            const auto one_e_ie =
-                gto::OS1OneElectronIntegralEngineFactory(1e-12).make(system);
-            const Eigen::MatrixXd H =
-                one_e_ie->kinetic_matrix() +
-                gto::OS1NucPotentialFactory().make(system)->potential_matrix();
-            const Eigen::GeneralizedSelfAdjointEigenSolver<Eigen::MatrixXd> es(
-                H, one_e_ie->overlap_matrix());
-            orbitals = es.eigenvectors();
         }
 
         // the density matrix of one spin with the lowest no_occ orbitals
@@ -259,6 +272,8 @@ namespace {
 
     private:
         std::shared_ptr<const core::AOValueEngineFactory> m_aove_factory;
+        xc::XCFunctional m_xc_functional;
+        bool m_grid_response;
         std::shared_ptr<grid::GridFactory> m_grid_factory;
         std::shared_ptr<const core::QuasiOneElectronIntegralEngineFactory>
             m_xc_ie_factory;
@@ -433,14 +448,15 @@ namespace {
 
     // excitation_gradient(D, P, X) is the derivative in the nuclear
     // coordinates, with D, P and X fixed, of w + dE(D + e P)/de, that is
-    // tr(X K_D[X]) + tr(P V_alpha(D/2, D/2))
-    void test_excitation_gradient()
+    // tr(X K_D[X]) + tr(P V_alpha(D/2, D/2)); with the grid response, on
+    // a grid made anew at every geometry, else on one that stays in place
+    void check_excitation_gradient(bool grid_response)
     {
         const double h = 1e-4;
         const std::vector<unsigned> atoms = {0, 1, 2};
 
         for (const auto& f : functionals()) {
-            const Setup s(f.xc_functional);
+            Setup s(f.xc_functional, grid_response);
             const Eigen::MatrixXd D = 2 * s.density(no_occ);
             const Eigen::MatrixXd X = s.transition_density(no_occ, 1.3);
             const Eigen::MatrixXd P = s.difference_density(0.6);
@@ -455,21 +471,46 @@ namespace {
             const Eigen::MatrixXd analytic =
                 s.kernel_generator()->excitation_gradient(D, P, X, atoms);
 
+            const auto moved = [&](unsigned a, unsigned k, double d) {
+                perturb_system(s.system, a, k, d);
+                if (grid_response)
+                    s.make_grids();
+            };
+
             Eigen::MatrixXd fd(Eigen::Index(atoms.size()), 3);
             for (std::size_t a = 0; a < atoms.size(); ++a)
                 for (unsigned k = 0; k < 3; ++k) {
-                    perturb_system(s.system, atoms[a], k, h);
+                    moved(atoms[a], k, h);
                     const double plus = terms();
-                    perturb_system(s.system, atoms[a], k, -2 * h);
+                    moved(atoms[a], k, -2 * h);
                     const double minus = terms();
-                    perturb_system(s.system, atoms[a], k, h);
+                    moved(atoms[a], k, h);
 
                     fd(Eigen::Index(a), Eigen::Index(k)) =
                         (plus - minus) / (2 * h);
                 }
 
-            check(f.name + " excitation_gradient", analytic, fd, f.tolerance);
+            check(f.name + " excitation_gradient" +
+                      (grid_response ? " with the grid response" : ""),
+                  analytic, fd, f.tolerance);
+
+            // the terms on a grid that moves with the molecule do not
+            // change when it is translated
+            if (grid_response) {
+                const double drift = analytic.colwise().sum().norm() /
+                                     analytic.cwiseAbs().maxCoeff();
+                BOOST_TEST_MESSAGE(f.name << ": |sum over the atoms| "
+                                          << drift << " relative");
+                BOOST_CHECK_SMALL(drift, f.tolerance);
+            }
         }
+    }
+
+    void test_excitation_gradient() { check_excitation_gradient(false); }
+
+    void test_excitation_gradient_grid_response()
+    {
+        check_excitation_gradient(true);
     }
 }
 
@@ -481,5 +522,6 @@ test_suite* test_xc_kernel_suite()
     ts->add(BOOST_TEST_CASE(&test_spin_resolved_kernel));
     ts->add(BOOST_TEST_CASE(&test_excitation_potential));
     ts->add(BOOST_TEST_CASE(&test_excitation_gradient));
+    ts->add(BOOST_TEST_CASE(&test_excitation_gradient_grid_response));
     return ts;
 }

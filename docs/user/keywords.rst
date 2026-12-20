@@ -893,7 +893,8 @@ Grid
 
    .. yml:item:: weights_gradient:logical_value
 
-      If *true*, the DFT energy gradient (used in geometry optimizations)
+      If *true*, the DFT energy gradient (used in geometry optimizations),
+      including the exchange-correlation terms of excited-state gradients,
       includes the response of the grid to the movement of the atoms: the
       points of every atomic grid move together with their atom, and the
       weights of the points, which depend on the positions of all atoms,

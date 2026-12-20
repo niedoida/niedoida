@@ -147,6 +147,74 @@ Other fixes
   output, and logs the largest angular grid used instead of NaN averages
   for an atom without points. The atomic SCFs of the promolecule use the
   pruned grid.
+* **Third derivatives of PBE and PW91 correlation in density tails.** Those
+  with respect to the densities overflowed to inf or NaN where the spin
+  densities were below about 1e-11, and were wrong by orders of magnitude
+  just above. They are now finite and accurate to a few 1e-6 relative
+  there. No calculation uses them yet. The other values change only by
+  rounding.
+* **Correlation where the density is almost fully polarized.** VWN, PW92,
+  PBE and PW91 correlation computed 1 - zeta, zeta being the spin
+  polarization, as a difference, and lost digits where one spin density was
+  much smaller than the other, the more the smaller it was. Where it was
+  1e-12 of the other, the first derivatives of PBE and PW91 correlation
+  (the potential) were off by up to 2e-3 relative, their second derivatives
+  (the TD kernels) by up to 4e-4, and the second derivatives of VWN and PW92
+  by up to 8e-5. 1 + zeta and 1 - zeta are now computed as 2 rho_a / rho
+  and 2 rho_b / rho, and the derivatives of zeta as 2 rho_b / rho^2 and
+  -2 rho_a / rho^2; there the first and second derivatives now agree with a
+  128-bit evaluation to 1e-10 or better at moderate reduced gradients.
+  Energies, and everything where the density is not almost fully
+  polarized, change only by rounding.
+* **Correlation at low densities.** PW92 correlation, and with it PBE and
+  PW91 correlation, computes ln(1 + x) where x is small at low densities
+  (about 5e-8 at a density of 1e-14), and PBE and PW91 correlation
+  exp(y) - 1 where y is; they were computed as the logarithm of 1 + x and as
+  the difference, which keep only the leading digits of x and y. Below
+  densities of 1e-10 the energy of PW92 was off by up to 8e-9 relative and
+  its second and third derivatives by up to 3e-4; below densities of 1e-4
+  and at moderate reduced gradients, the second derivatives of PBE and PW91
+  correlation by up to 1.2e-8. VWN correlation lost fewer digits, in
+  ln(x^2 / X(x)), a logarithm of a ratio close to 1. They are now computed
+  with log1p and expm1, and agree with a 128-bit evaluation: below densities
+  of 1e-10 PW92 to 5e-15 in the energy and its first derivatives and 5e-10
+  in the higher ones, VWN5 to 3e-9 instead of 5e-8; below 1e-4 and at
+  moderate reduced gradients, PBE and PW91 to 4e-11 in all their derivatives
+  up to the third. Where the reduced gradient is large (100 to 1000) in
+  these tails, PBE and PW91 correlation, epsilon_c + H, is a cancellation of
+  two terms of opposite sign, which still costs their first derivatives up
+  to 7e-7 (1e-4 before). Elsewhere results change only by rounding.
+* **GGA functionals at low densities.** B88, PW91, mPW91, PBE and revPBE
+  exchange and PBE and PW91 correlation added 1e-16 to the denominators of
+  their reduced density gradients (rho_s^(4/3), kF rho or phi ks rho),
+  which changed them where the density is small: s by 6e-7 relative where
+  a spin density is 1e-8 and by 3e-4 where it is 1e-10. Where the spin
+  densities were between 1e-11 and 1e-8, PW91, PBE and revPBE exchange were
+  off by up to 1e-3 relative in the energy and 1.5e-2 in the derivatives
+  with respect to gamma, B88 and mPW91 exchange by up to 4e-5, and PBE and
+  PW91 correlation by up to 7e-5 and 3e-4; below 1e-11, by up to 0.5 %
+  (B88, mPW91) and 24 % (the others). The reduced gradients no longer
+  include it, and the term of each spin in the exchange functionals is
+  zero where its density is below machine epsilon. In these tails the
+  functionals now agree with libxc as closely as at higher densities: to
+  5e-15 relative in the energy and 2e-14 in the first derivatives (mPW91
+  to 1.5e-8 and 6e-6, as everywhere, its constants differing slightly from
+  those of libxc). The third derivatives of PBE and PW91 correlation and of
+  PW91 and mPW91 exchange were inf or NaN where the reduced gradient
+  exceeded about 1e8, and those of PW91 correlation also at some of the
+  lowest densities; they are now finite for reduced gradients up to 1e12.
+  No calculation uses them yet. The exchange-correlation energies of the
+  hydrogen-like densities of H and He change by less than 1e-13 hartree.
+
+Build and dependencies
+~~~~~~~~~~~~~~~~~~~~~~
+
+* The built-in functionals are generated as a graph of their
+  subexpressions, shared by the energy and all its derivatives. Generating
+  each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes at most 2
+  seconds instead of up to 1 h 40 min (PW91 correlation), and the code of
+  the correlation functionals is 10 to 30 times smaller. The generated
+  functionals are rebuilt when the generator scripts change.
 
 Known issues
 ~~~~~~~~~~~~

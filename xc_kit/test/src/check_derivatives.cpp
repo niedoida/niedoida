@@ -2,20 +2,28 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// The first and second derivatives of the built-in functionals against
-// central differences of the energy density and of the first derivatives.
-// Besides ordinary densities, the points include the tail of a molecular
-// density, where rho is about 1e-8 and gamma is below machine epsilon.
-// There the derivatives with respect to gamma are large (those of B88 grow
-// like 1/|grad rho|), and the GGA functionals used to set them to zero
-// wherever gamma < eps, which left the XC potential of B88 about 2e-7
-// relative short of the derivative of the XC energy.
+// The first, second and third derivatives of the built-in functionals
+// against central differences of the energy density and of the first and
+// second derivatives.  Besides ordinary densities, the points include the
+// tail of a molecular density, where rho is about 1e-8 and gamma is below
+// machine epsilon.  There the derivatives with respect to gamma are large
+// (those of B88 grow like 1/|grad rho|), and the GGA functionals used to
+// set them to zero wherever gamma < eps, which left the XC potential of
+// B88 about 2e-7 relative short of the derivative of the XC energy.
+//
+// The GGA skeleton used to leave d3e_dragabgbb at zero, which made the
+// third derivatives of PBE and PW91 correlation wrong everywhere, and
+// these two returned NaN for the derivatives with respect to the spin
+// gammas where grad rho_a = -grad rho_b, so that the total gamma is zero
+// while the spin gammas are not.
 
 #include <boost/test/unit_test.hpp>
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <limits>
 #include <string>
@@ -61,6 +69,44 @@ namespace {
         {{4, 4}, &XCFunctionalData::d2e_dgbbgbb},
     };
 
+    const std::vector<Derivative> third = {
+        {{0, 0, 0}, &XCFunctionalData::d3e_drarara},
+        {{0, 0, 1}, &XCFunctionalData::d3e_drararb},
+        {{0, 0, 2}, &XCFunctionalData::d3e_draragaa},
+        {{0, 0, 3}, &XCFunctionalData::d3e_draragab},
+        {{0, 0, 4}, &XCFunctionalData::d3e_draragbb},
+        {{0, 1, 1}, &XCFunctionalData::d3e_drarbrb},
+        {{0, 1, 2}, &XCFunctionalData::d3e_drarbgaa},
+        {{0, 1, 3}, &XCFunctionalData::d3e_drarbgab},
+        {{0, 1, 4}, &XCFunctionalData::d3e_drarbgbb},
+        {{0, 2, 2}, &XCFunctionalData::d3e_dragaagaa},
+        {{0, 2, 3}, &XCFunctionalData::d3e_dragaagab},
+        {{0, 2, 4}, &XCFunctionalData::d3e_dragaagbb},
+        {{0, 3, 3}, &XCFunctionalData::d3e_dragabgab},
+        {{0, 3, 4}, &XCFunctionalData::d3e_dragabgbb},
+        {{0, 4, 4}, &XCFunctionalData::d3e_dragbbgbb},
+        {{1, 1, 1}, &XCFunctionalData::d3e_drbrbrb},
+        {{1, 1, 2}, &XCFunctionalData::d3e_drbrbgaa},
+        {{1, 1, 3}, &XCFunctionalData::d3e_drbrbgab},
+        {{1, 1, 4}, &XCFunctionalData::d3e_drbrbgbb},
+        {{1, 2, 2}, &XCFunctionalData::d3e_drbgaagaa},
+        {{1, 2, 3}, &XCFunctionalData::d3e_drbgaagab},
+        {{1, 2, 4}, &XCFunctionalData::d3e_drbgaagbb},
+        {{1, 3, 3}, &XCFunctionalData::d3e_drbgabgab},
+        {{1, 3, 4}, &XCFunctionalData::d3e_drbgabgbb},
+        {{1, 4, 4}, &XCFunctionalData::d3e_drbgbbgbb},
+        {{2, 2, 2}, &XCFunctionalData::d3e_dgaagaagaa},
+        {{2, 2, 3}, &XCFunctionalData::d3e_dgaagaagab},
+        {{2, 2, 4}, &XCFunctionalData::d3e_dgaagaagbb},
+        {{2, 3, 3}, &XCFunctionalData::d3e_dgaagabgab},
+        {{2, 3, 4}, &XCFunctionalData::d3e_dgaagabgbb},
+        {{2, 4, 4}, &XCFunctionalData::d3e_dgaagbbgbb},
+        {{3, 3, 3}, &XCFunctionalData::d3e_dgabgabgab},
+        {{3, 3, 4}, &XCFunctionalData::d3e_dgabgabgbb},
+        {{3, 4, 4}, &XCFunctionalData::d3e_dgabgbbgbb},
+        {{4, 4, 4}, &XCFunctionalData::d3e_dgbbgbbgbb},
+    };
+
     struct NamedFunctional {
         std::string name;
         bool gga;
@@ -97,7 +143,8 @@ namespace {
         gga("pw91_c", pw91_c_functional),
     };
 
-    // physical points, |gammaab| <= sqrt(gammaaa * gammabb); the last
+    // physical points, |gammaab| <= sqrt(gammaaa * gammabb); the fourth
+    // has grad rho_a = -grad rho_b, so the total gamma is zero; the last
     // three are in the tail of a density, the first two of them with
     // gammaaa and gammabb below eps (the second one closed-shell).  Much
     // further out the energy densities of the correlation functionals are
@@ -107,10 +154,41 @@ namespace {
         {0.3, 0.18, 0.05, 0.01, 0.02},
         {0.05, 0.03, 1e-4, -2e-5, 5e-5},
         {2.0, 1.5, 3.0, 1.0, 2.0},
+        {0.3, 0.18, 0.02, -0.02, 0.02},
         {2e-8, 1e-8, 4e-17, 1e-17, 1e-17},
         {5e-9, 5e-9, 3e-18, 3e-18, 3e-18},
         {3e-6, 1e-6, 2e-13, -1e-13, 1e-13},
     };
+
+    // grad rho_a = -grad rho_b: gammaaa = gammabb = -gammaab and the total
+    // gamma vanishes, at ordinary densities, with rhoa = rhob (where also
+    // grad rho = 0) and in the tail; in the last one rounding has made the
+    // total gamma slightly negative, -4e-17
+    const std::vector<Point> cancelling = {
+        {0.3, 0.18, 0.02, -0.02, 0.02},
+        {0.05, 0.05, 1e-4, -1e-4, 1e-4},
+        {2.0, 1.5, 1.0, -1.0, 1.0},
+        {2e-8, 1e-8, 4e-17, -4e-17, 4e-17},
+        {0.3, 0.18, 0.02, -0.02 * (1 + 1e-15), 0.02},
+    };
+
+    // xc_kit is built with -ffast-math, under which the compiler may take
+    // std::isfinite to be true: look at the exponent bits instead
+    bool is_finite(double x)
+    {
+        const std::uint64_t exponent = 0x7ff0000000000000;
+        return (std::bit_cast<std::uint64_t>(x) & exponent) != exponent;
+    }
+
+    std::string variables(const std::vector<int>& vars)
+    {
+        static const char* const names[] = {"rhoa", "rhob", "gammaaa",
+                                            "gammaab", "gammabb"};
+        std::string s;
+        for (const int v : vars)
+            s += std::string(s.empty() ? "" : " ") + names[v];
+        return s;
+    }
 
     double value(const XCFunctionalData& d,
                  const std::vector<Derivative>& lower,
@@ -176,13 +254,14 @@ namespace {
                     1e-8 * std::max(std::abs(fd), std::abs(analytic)) +
                     10 * std::abs(fd - fd_2h) + 100 * eps * size / h;
                 BOOST_TEST_INFO(f.name
-                                << ", derivative " << der.vars.size()
-                                << " in variables " << der.vars.front() << " "
-                                << der.vars.back() << " at rhoa = " << x[0]
-                                << ", rhob = " << x[1] << ", gammaaa = "
-                                << x[2] << ": analytic " << analytic
-                                << ", finite difference " << fd);
-                BOOST_TEST(std::abs(analytic - fd) <= tolerance);
+                                << ", derivative in " << variables(der.vars)
+                                << " at rhoa = " << x[0] << ", rhob = "
+                                << x[1] << ", gammaaa = " << x[2]
+                                << ", gammaab = " << x[3]
+                                << ", gammabb = " << x[4] << ": analytic "
+                                << analytic << ", finite difference " << fd);
+                BOOST_TEST((is_finite(analytic) && is_finite(fd) &&
+                            std::abs(analytic - fd) <= tolerance));
             }
         }
     }
@@ -195,6 +274,30 @@ BOOST_AUTO_TEST_CASE(agree_with_finite_differences)
     for (const NamedFunctional& f : functionals) {
         check_order(f, first, {}, 1);
         check_order(f, second, first, 2);
+        check_order(f, third, second, 3);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(finite_where_spin_gradients_cancel)
+{
+    for (const NamedFunctional& f : functionals) {
+        for (const Point& x : cancelling) {
+            const XCFunctionalData d = f.f(x, 3);
+            BOOST_TEST_INFO(f.name << ", energy at rhoa = " << x[0]
+                                   << ", rhob = " << x[1]
+                                   << ", gammaaa = " << x[2]);
+            BOOST_TEST(is_finite(d.e));
+            for (const auto* derivatives : {&first, &second, &third})
+                for (const Derivative& der : *derivatives) {
+                    BOOST_TEST_INFO(f.name << ", derivative in "
+                                           << variables(der.vars)
+                                           << " at rhoa = " << x[0]
+                                           << ", rhob = " << x[1]
+                                           << ", gammaaa = " << x[2] << ": "
+                                           << d.*(der.member));
+                    BOOST_TEST(is_finite(d.*(der.member)));
+                }
+        }
     }
 }
 

@@ -36,7 +36,8 @@ namespace niedoida {
                 std::unique_ptr<core::Grid> grid,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 xc::XCFunctional xc_functional,
-                std::size_t max_cache_size);
+                std::size_t max_cache_size,
+                bool grid_response = true);
 
             /*
              * Integrates the XC kernel of the ground-state spin densities
@@ -94,7 +95,14 @@ namespace niedoida {
              * analytic second derivatives in the ground-state density and
              * its gradient, with steps relative to their values at each
              * point; points with a ground-state density below 1e-10 are
-             * skipped.  The grid weights are fixed (no grid response).
+             * skipped.
+             *
+             * With grid_response (and a grid whose weights can be
+             * differentiated), excitation_gradient is the derivative of
+             * the terms integrated on a grid whose points move with their
+             * atoms and whose weights depend on the positions of all the
+             * atoms, like the ground-state XC gradient; without it, on a
+             * grid that stays in place.
              */
             Eigen::MatrixXd excitation_potential(const Eigen::MatrixXd& D,
                                                  const Eigen::MatrixXd& X) const;
@@ -135,6 +143,7 @@ namespace niedoida {
             std::unique_ptr<core::Grid> m_grid;
             std::shared_ptr<const core::AOValueEngineFactory> m_ao_value_engine_factory;
             xc::XCFunctional m_xc_functional;
+            bool m_grid_response;
 
             // the potential (P null) or the gradient of excitation_*
             void excitation_terms(const Eigen::MatrixXd& D,
@@ -244,7 +253,8 @@ namespace niedoida {
                 std::shared_ptr<const grid::GridFactory>,
                 std::shared_ptr<const core::AOValueEngineFactory>,
                 xc::XCFunctional xc_functional,
-                std::size_t max_cache_size);
+                std::size_t max_cache_size,
+                bool grid_response = true);
 
             Product make(std::shared_ptr<const core::System>) const;
 
@@ -253,6 +263,7 @@ namespace niedoida {
             std::shared_ptr<const core::AOValueEngineFactory> _ao_value_engine_factory;
             xc::XCFunctional _xc_functional;
             std::size_t _max_cache_size;
+            bool _grid_response;
         };
     }
 }

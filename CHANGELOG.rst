@@ -118,7 +118,14 @@ New features
   hartree/bohr with HF; with SVWN, PBE, BLYP, PBE0 and B3LYP their
   excitation part agrees to 1e-6 for water/6-31G and 2.3e-6 for HOF/6-31G
   (B3LYP), and the total gradients differ by up to 5e-6 because the two
-  programs' grids differ. The old CIS gradient, which crashed, is gone.
+  programs' grids differ. Like the ground-state DFT gradient, the
+  exchange-correlation part includes the grid response, the derivatives of
+  the positions and weights of the grid points: along the symmetric modes of
+  water (6-31G, PBE-TDA and B3LYP-RPA, pruned and 974-point grids) the
+  gradients agree with finite differences of the excited-state energy to
+  6e-7 hartree/bohr, against 4e-5 without it. ``grid: weights_gradient:
+  false`` leaves it out, as in the comparison with PySCF above. The old CIS
+  gradient, which crashed, is gone.
 * **Excited-state output.** With ``td: type: rpa`` the log gives the
   de-excitation weight |Y|² of each state (``deexcitation weights``) and its
   de-excitation amplitudes above 0.05 (``deexcitation coefficients``, labelled
@@ -127,7 +134,8 @@ New features
   that the contributions add up to 1, and the NTO blocks number the states
   from 1, like the rest of the excited-state output (they counted from 0).
 * ``weights_gradient`` in the ``grid`` section switches the derivatives of
-  the grid weights in the DFT gradient on (the default) and off.
+  the grid weights in the DFT and excited-state gradients on (the default)
+  and off.
 
 Other fixes
 ~~~~~~~~~~~
@@ -249,9 +257,6 @@ Known issues
 * Excited states cannot be computed from an ROHF reference.
   Excited-state geometry optimization needs an RHF reference with all
   orbitals active, and with DFT it is available for singlets only.
-* The exchange-correlation part of the excitation-energy gradient (TDA and
-  TDDFT) does not include the derivatives of the grid weights, which the
-  ground-state DFT gradient now does.
 * Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) crashes in
   the first dressing iteration.
 

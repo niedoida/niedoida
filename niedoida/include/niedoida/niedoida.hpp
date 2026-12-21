@@ -258,6 +258,8 @@ namespace niedoida {
     void update_symmetry_info( core::System& system, double eps );
     void update_symmetry_info( core::System& system,
                                const symmetry::SymmetryTolerances& tol );
+    // use_input_coords: C1, the atoms stay where they are
+    void set_input_frame_symmetry_info( core::System& system );
     void update_coords( core::System& system, const Eigen::VectorXd& coords );
     void update_center_of_mass( core::System& system );
     std::shared_ptr<core::System> deep_copy( const core::System& old_system );

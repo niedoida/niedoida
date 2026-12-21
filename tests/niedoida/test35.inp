@@ -1,0 +1,20 @@
+# Geometry optimization of water that keeps the input frame
+# Results from Gaussian09
+# Energy = -76.0270533994 hartrees
+
+title: water molecule, use_input_coords
+
+run_type: geometry_optimization
+basis_set: cc-pvdz
+theory: hf
+
+use_input_coords: true
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O 1.5000 -0.7000 2.0000
+ - H 1.5576 -1.2320 2.8210
+ - H 2.0008 -1.2337 1.4262

@@ -167,6 +167,13 @@ Other fixes
 * The threshold of the Davidson diagonalization of the ``td`` section is now
   spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
   still works and gives a deprecation warning.
+* **Grid construction for large molecules.** The Stratmann-Scuseria-Frisch
+  partition weight of a point looped over all the atoms of the molecule. It
+  now stops at the neighbours beyond the cut-off of the partition, where
+  every remaining factor is exactly 1 or 0, so the weights and their
+  gradient do not change. Building the default grid takes 11% less time for
+  C20H42 and 28% less for C40H82, and a B3LYP/STO-3G gradient of C40H82 4%
+  less in all.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

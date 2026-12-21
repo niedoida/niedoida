@@ -319,6 +319,10 @@ namespace niedoida {
                       dft_method);
         }
 
+        if (input_data.coupled_cluster_params.method !=
+            InputData::CoupledClusterParams::CC_NONE)
+            do_coupled_cluster(input_data, system, *scf, two_e_ie_factory);
+
         if (input_data.properties.electric.charge ||
             input_data.properties.electric.dipole_in_std_frame ||
             input_data.properties.electric.dipole_in_inp_frame ||

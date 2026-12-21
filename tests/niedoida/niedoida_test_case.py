@@ -49,6 +49,30 @@ class NiedoidaTestCase(unittest.TestCase):
             self.assertAlmostEqual(x, math.sqrt(1 + 4 * s2), delta=1e-3)
 
     @staticmethod
+    def read_section_values(log_fname, section):
+        """The "key: value" lines directly inside the top-level section
+        SECTION of the niedoida log LOG_FNAME (not those of the sections
+        nested in it), as a dict of strings, e.g. the coupled-cluster
+        energies, which cclib does not read."""
+        result, depth = {}, 0
+        for line in open(log_fname).read().splitlines():
+            is_begin = line.startswith('begin ') and ':' not in line
+            is_end = line.startswith('end ') and ':' not in line
+            if depth == 0:
+                if line == 'begin ' + section:
+                    depth = 1
+            elif is_begin:
+                depth += 1
+            elif is_end:
+                depth -= 1
+                if depth == 0:
+                    break
+            elif depth == 1 and ':' in line:
+                key, value = line.split(':', 1)
+                result[key.strip()] = value.strip()
+        return result
+
+    @staticmethod
     def read_unrestricted_td_extras(log_fname):
         """What cclib does not read from the "excited states" section of the
         niedoida log LOG_FNAME (an unrestricted reference): a dict with the

@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Sun Dec 20 20:10:32 2026
+ * File generation date: Mon Dec 21 08:44:38 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -129,6 +129,21 @@ namespace niedoida {
         filler.target(instance.eps).fill_optional_scalar(std::forward<Ts>(keys)..., "eps");
         {  // check-stray-fields block
             std::set<std::string> correct_fields = {"order", "energy_only", "dipole_moment", "degeneracy_corrected", "memory_pool", "no_frozen", "no_deleted", "no_frozen_beta", "no_deleted_beta", "type", "quadrature_type", "no_points", "eps"};
+            filler.check_stray_fields(correct_fields, std::forward<Ts>(keys)...);
+        } // end of check-stray-fields block
+    } // end of fill function
+    
+    template<class... Ts>
+    void fill(InputData::CoupledClusterParams& instance, const yaml_inputter::Filler & filler, Ts&&... keys) {
+        filler.target(instance.method).fill_optional_scalar(std::forward<Ts>(keys)..., "method");
+        filler.target(instance.no_frozen).fill_optional_scalar(std::forward<Ts>(keys)..., "no_frozen");
+        filler.target(instance.no_deleted).fill_optional_scalar(std::forward<Ts>(keys)..., "no_deleted");
+        filler.target(instance.max_no_iterations).fill_optional_scalar(std::forward<Ts>(keys)..., "max_no_iterations");
+        filler.target(instance.energy_threshold).fill_optional_scalar(std::forward<Ts>(keys)..., "energy_threshold");
+        filler.target(instance.amplitude_threshold).fill_optional_scalar(std::forward<Ts>(keys)..., "amplitude_threshold");
+        filler.target(instance.diis_size).fill_optional_scalar(std::forward<Ts>(keys)..., "diis_size");
+        {  // check-stray-fields block
+            std::set<std::string> correct_fields = {"method", "no_frozen", "no_deleted", "max_no_iterations", "energy_threshold", "amplitude_threshold", "diis_size"};
             filler.check_stray_fields(correct_fields, std::forward<Ts>(keys)...);
         } // end of check-stray-fields block
     } // end of fill function
@@ -333,6 +348,7 @@ namespace niedoida {
         filler.target(instance.theory).fill_optional_scalar(std::forward<Ts>(keys)..., "theory");
         filler.target(instance.dispersion_correction).fill_optional_scalar(std::forward<Ts>(keys)..., "dispersion");
         fill(instance.moller_plesset_params, filler, std::forward<Ts>(keys)..., "moller_plesset");
+        fill(instance.coupled_cluster_params, filler, std::forward<Ts>(keys)..., "coupled_cluster");
         fill(instance.td_params, filler, std::forward<Ts>(keys)..., "td");
         fill(instance.properties, filler, std::forward<Ts>(keys)..., "properties");
         fill(instance.extra_output, filler, std::forward<Ts>(keys)..., "output");
@@ -341,7 +357,7 @@ namespace niedoida {
         fill(instance.grid_params, filler, std::forward<Ts>(keys)..., "grid");
         filler.target(instance.use_input_coords).fill_optional_scalar(std::forward<Ts>(keys)..., "use_input_coords");
         {  // check-stray-fields block
-            std::set<std::string> correct_fields = {"title", "limits", "run_type", "basis_set", "aux_basis_set", "posthf_aux_basis_set", "poisson_basis_set", "atoms", "external_charges", "fragments", "charge", "multiplicity", "external_electric_field", "tol_dist", "scf", "cdft", "units", "integration_params", "theory", "dispersion", "moller_plesset", "td", "properties", "output", "geometry_optimization", "symmetry_group", "grid", "use_input_coords"};
+            std::set<std::string> correct_fields = {"title", "limits", "run_type", "basis_set", "aux_basis_set", "posthf_aux_basis_set", "poisson_basis_set", "atoms", "external_charges", "fragments", "charge", "multiplicity", "external_electric_field", "tol_dist", "scf", "cdft", "units", "integration_params", "theory", "dispersion", "moller_plesset", "coupled_cluster", "td", "properties", "output", "geometry_optimization", "symmetry_group", "grid", "use_input_coords"};
             filler.check_stray_fields(correct_fields, std::forward<Ts>(keys)...);
         } // end of check-stray-fields block
     } // end of fill function

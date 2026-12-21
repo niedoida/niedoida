@@ -130,6 +130,41 @@ namespace {
         return 0;
     }
 
+    const ErrorInfo* check_coupled_cluster(const niedoida::InputData& id,
+                                           const niedoida::Config&)
+    {
+        static const ErrorInfo not_rhf = {
+            true, "coupled cluster needs a closed-shell rhf reference"};
+        static const ErrorInfo not_hf = {
+            true, "coupled cluster needs a hartree-fock reference (theory hf)"};
+        static const ErrorInfo density_fitting = {
+            true,
+            "coupled cluster needs a hartree-fock reference without density "
+            "fitting (aux_basis_set)"};
+        static const ErrorInfo optimization = {
+            true,
+            "coupled cluster is available only for single-point "
+            "calculations"};
+
+        if (id.coupled_cluster_params.method ==
+            niedoida::InputData::CoupledClusterParams::CC_NONE)
+            return 0;
+
+        // the equations assume canonical closed-shell hf orbitals
+        if (id.scf_params.method !=
+                niedoida::InputData::SCFParams::METHOD_RHF ||
+            id.multiplicity != 1)
+            return &not_rhf;
+        if (id.theory != niedoida::InputData::THEORY_HF)
+            return &not_hf;
+        if (!id.aux_basis_set_name.empty())
+            return &density_fitting;
+        if (id.run_type != niedoida::InputData::RUN_TYPE_SINGLE_POINT)
+            return &optimization;
+
+        return 0;
+    }
+
     const ErrorInfo* check_basis_set(const niedoida::InputData& id,
                                      const niedoida::Config& cfg)
     {
@@ -191,6 +226,7 @@ namespace {
         &check_multiplicity,
         &check_rhf,
         &check_td,
+        &check_coupled_cluster,
         &check_basis_set,
         &check_thresholds,
         //&check_initial_guess,

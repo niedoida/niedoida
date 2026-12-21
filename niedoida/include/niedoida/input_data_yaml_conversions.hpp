@@ -434,6 +434,21 @@ namespace YAML {
     };
 
     template<>
+    struct convert<niedoida::InputData::CoupledClusterParams::Method> {
+        static bool decode( const Node& n, niedoida::InputData::CoupledClusterParams::Method& v )
+        {
+            const std::string s = n.as<std::string>();
+
+            if( s == "none" ) v = niedoida::InputData::CoupledClusterParams::CC_NONE;
+            else if( s == "ccsd" ) v = niedoida::InputData::CoupledClusterParams::CCSD;
+            else if( s == "ccsd(t)" ) v = niedoida::InputData::CoupledClusterParams::CCSD_T;
+            else return false;
+
+            return true;
+        }
+    };
+
+    template<>
     struct convert<niedoida::InputData::TDParams::Type> {
         static bool decode( const Node& n, niedoida::InputData::TDParams::Type& v )
         {

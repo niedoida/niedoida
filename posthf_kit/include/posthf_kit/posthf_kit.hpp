@@ -9,10 +9,11 @@
  * @defgroup posth_kit Post-Hartree-Fock Kit
  * 
  * @brief Post-Hartree-Fock kit contains implementations of selected
- * post-Hartree-Fock methods.
+ * post-Hartree-Fock methods: MP2 and closed-shell CCSD and CCSD(T).
  * 
  */
 
+#include "coupled_cluster.hpp"
 #include "mp2.hpp"
 
 #endif

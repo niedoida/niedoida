@@ -145,6 +145,12 @@ namespace niedoida {
         std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
         std::shared_ptr<const core::PostHFQuasiTwoElectronIntegralEngineFactory> posthf_quasi_two_e_ie_factory,
         std::shared_ptr<const DFTMethod> dft_method);
+
+    void do_coupled_cluster(
+        const InputData& input_data,
+        std::shared_ptr<const core::System> system,
+        const scf::SCF& scf,
+        std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory);
     
     struct GeometryOptimizationContext {
         GeometryOptimizationType gType;

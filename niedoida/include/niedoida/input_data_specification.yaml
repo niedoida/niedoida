@@ -144,6 +144,21 @@
         - { cpp-type: QuadratureType, cpp-name: quadrature_type, cpp-init: =EM_STATIC_QUADRATURE, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: no_points, cpp-init: =10, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: eps, cpp-init: =1e-8, fill-strategy: optional-scalar}
+    - name: CoupledClusterParams
+      enums:
+        - cpp-name: Method
+          cpp-values:
+            - CC_NONE
+            - CCSD
+            - CCSD_T
+      fields:
+        - { cpp-type: Method, cpp-name: method, cpp-init: '=CoupledClusterParams::CC_NONE', fill-strategy: optional-scalar}
+        - { cpp-type: unsigned, cpp-name: no_frozen, cpp-init: =0, fill-strategy: optional-scalar}
+        - { cpp-type: unsigned, cpp-name: no_deleted, cpp-init: =0, fill-strategy: optional-scalar}
+        - { cpp-type: unsigned, cpp-name: max_no_iterations, cpp-init: =100, fill-strategy: optional-scalar}
+        - { cpp-type: double, cpp-name: energy_threshold, cpp-init: =1e-8, fill-strategy: optional-scalar}
+        - { cpp-type: double, cpp-name: amplitude_threshold, cpp-init: =1e-7, fill-strategy: optional-scalar}
+        - { cpp-type: unsigned, cpp-name: diis_size, cpp-init: =8, fill-strategy: optional-scalar}
     - name: TDParams
       enums:
         - cpp-name: Type
@@ -327,6 +342,7 @@
     - { cpp-type: Theory, cpp-name: theory, cpp-init: =THEORY_HF, fill-strategy: optional-scalar}
     - { cpp-type: DispersionCorrection, cpp-name: dispersion_correction, cpp-init: =DISPERSION_CORRECTION_NONE, fill-strategy: optional-scalar, input-key: dispersion}
     - { cpp-type: MollerPlessetParams, cpp-name: moller_plesset_params, fill-strategy: delegated, input-key: moller_plesset}
+    - { cpp-type: CoupledClusterParams, cpp-name: coupled_cluster_params, fill-strategy: delegated, input-key: coupled_cluster}
     - { cpp-type: TDParams, cpp-name: td_params, fill-strategy: delegated, input-key: td}
     - { cpp-type: Properties, cpp-name: properties, fill-strategy: delegated}
     - { cpp-type: ExtraOutput, cpp-name: extra_output, fill-strategy: delegated, input-key: output}

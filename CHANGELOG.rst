@@ -12,7 +12,8 @@ analytic gradients for excited-state geometry optimization. A fix of the
 TDA-TDDFT exchange-correlation kernel changes every TDA excitation energy
 computed with a functional, and a fix of the built-in GGA functionals changes
 diffuse virtual orbitals and the excited states made of them. DFT gradients
-include the derivatives of the grid weights.
+include the derivatives of the grid weights. Closed-shell CCSD and CCSD(T)
+are new.
 
 Results that change
 ~~~~~~~~~~~~~~~~~~~
@@ -149,6 +150,16 @@ New features
 * ``weights_gradient`` in the ``grid`` section switches the derivatives of
   the grid weights in the DFT and excited-state gradients on (the default)
   and off.
+* **Coupled cluster** (``coupled_cluster: method: ccsd`` or ``ccsd(t)``):
+  CCSD and CCSD(T) energies from a closed-shell RHF reference, with frozen
+  occupied (``no_frozen``) and deleted virtual (``no_deleted``) orbitals.
+  The spin-adapted CCSD equations of Hirata et al. (as in PySCF) are solved
+  with DIIS, and the (T) correction is computed by the algorithm of Rendell,
+  Lee and Komornicki. The log gives the MP2, CCSD and (T) correlation
+  energies, the total energies, the T1 diagnostic and the largest T1 and T2
+  amplitudes. The correlation energies agree with PySCF to 3e-10 hartree
+  (water/STO-3G, cc-pVDZ and cc-pVTZ, NH3/6-31G**, N2/aug-cc-pVDZ and
+  formaldehyde/def2-SVP, with frozen cores and deleted virtuals).
 
 Other fixes
 ~~~~~~~~~~~
@@ -279,6 +290,11 @@ Known issues
   orbitals active, and with DFT it is available for singlets only.
 * Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) crashes in
   the first dressing iteration.
+* Coupled cluster needs a closed-shell RHF reference without density
+  fitting and runs in single-point calculations only. All integrals over the
+  active orbitals are kept in memory, the four-virtual block among them
+  (8 n_v⁴ bytes, 0.8 GB for 100 virtual orbitals); with MPI every process
+  repeats the whole calculation.
 
 niedoida 26.12.0
 ----------------

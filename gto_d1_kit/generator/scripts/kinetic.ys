@@ -1,0 +1,60 @@
+Use("overlap.ys");
+
+100 # T(ma_IsNegativeInteger, _aa, _mb, _ab, _xab) 
+    <-- 0;
+
+100 # T(_ma, _aa, mb_IsNegativeInteger, _ab, _xab) 
+    <-- 0;
+
+// 9.3.42
+100 # T(0, _aa, 0, _ab, _xab) <-- 
+[
+    Local(p,xpa);
+
+    p := aa + ab;
+    xpa := -ab * xab / p;
+
+    (aa - 2*aa^2*(xpa^2+1/(2*p))) * S(0, aa, 0, ab, xab);
+];
+
+// 9.3.40
+200 # T(_ma, _aa, 0, _ab, _xab) <--
+[
+    Local(p,xpa);
+
+    p := aa + ab;
+    xpa := -ab * xab / p;
+
+    xpa * T(ma-1, aa, 0, ab, xab) + 
+    1/(2*p)*((ma-1)*T(ma-2, aa, 0, ab, xab)) +
+    ab/p*(2*aa*S(ma, aa, 0, ab, xab)-
+          (ma-1)*S(ma-2, aa, 0, ab, xab));
+];
+
+// 9.3.41
+200 # T(_ma, _aa, _mb, _ab, _xab)_(mb > 0) <--
+[
+    Local(p,xpb);
+
+    p := aa + ab;
+    xpb := aa * xab / p;
+
+    xpb * T(ma, aa, mb-1, ab, xab) + 
+    1/(2*p)*(ma*T(ma-1, aa, mb-1, ab, xab) + 
+             (mb-1)*T(ma, aa, mb-2, ab, xab)) + 
+    aa/p*(2*ab*S(ma, aa, mb, ab, xab)-
+          (mb-1)*S(ma, aa, mb-2, ab, xab));
+];
+
+kinetic(_ma, _aa, _mb, _ab, _xab) <--
+    T(ma[1], aa, mb[1], ab, xab[1]) *
+    S(ma[2], aa, mb[2], ab, xab[2]) *
+    S(ma[3], aa, mb[3], ab, xab[3]) +
+
+    S(ma[1], aa, mb[1], ab, xab[1]) *
+    T(ma[2], aa, mb[2], ab, xab[2]) *
+    S(ma[3], aa, mb[3], ab, xab[3]) +
+
+    S(ma[1], aa, mb[1], ab, xab[1]) *
+    S(ma[2], aa, mb[2], ab, xab[2]) *
+    T(ma[3], aa, mb[3], ab, xab[3]);

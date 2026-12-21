@@ -1,0 +1,927 @@
+Use("two_electrons_coulomb_gradient.ys");
+Use("cse.ys");
+Use("cpp_form.ys");
+Use("eri_os1p.ys");
+Use("shells.ys");
+Use("cartesian_to_spherical.ys");
+Use("look_for_variable_in_result.ys");
+    
+10 # DeepCopy(l_IsList) <-- [
+    Local(r);
+    r := {};
+    ForEach(e, l)
+        DestructiveAppend(r, DeepCopy(e));
+    r;
+];
+
+20 # DeepCopy(_e) <-- e;
+
+UnProtect( FillList );
+Retract(FillList, 2);
+
+10 # FillList(_item, 0) <-- {};
+
+20 # FillList(_item, length_IsPositiveInteger) <-- [
+    Local(i, result);
+    result := {};
+    For(i:=0, i < length, i++)
+        DestructiveInsert(result, 1, DeepCopy(item));
+    result;
+];
+
+TopologicalSort'Kahn(V_IsList, E_IsList) <-- [
+    Local(n, A, I, S, L, e, v, i, av, R);
+
+    n := Length(V);
+
+    // initialize adjacency list
+    A := FillList({}, n);
+    ForEach (e, E)
+        DestructiveAppend(A[e[1]], e[2]);
+
+    // initialize in-degree list
+    I := FillList(0, n);
+    ForEach (e, Transpose(E)[2])
+        I[e] := I[e] + 1;
+
+    // find nodes with no incoming edges
+    S := {};
+    ForEach (i, 1 .. n)
+        If (I[i] = 0, DestructiveAppend(S, i));
+
+    // sort
+    L := {};
+    While (Length(S) != 0) [
+        v := Head(S);
+        S := Tail(S);
+        DestructiveAppend(L, v);
+        ForEach (av, A[v]) [
+            I[av] := I[av] - 1;
+            If (I[av] = 0, DestructiveAppend(S, av));
+        ];
+    ];
+
+    If (Length(L) != Length(V), [
+        Echo("cycle detected: ", Length(V), Length(L));
+
+        For (i := 1, i <= Length(L), i++)
+            DestructiveReplace(L, i, V[L[i]]);
+
+        Echo("L: ", L);
+    ]);
+
+    Check(Length(L) = Length(V), "topological sort: cycle detected");
+
+    // translate the result
+    For (i := 1, i <= n, i++)
+        DestructiveReplace(L, i, V[L[i]]);
+
+    L;
+];
+
+
+EmitERIGradient(_l1, _l2, _l3, _l4, _o) <-- [
+    Echo(" ");
+
+    nc1 := (l1 + 1) * (l1 + 2) / 2;
+    nc2 := (l2 + 1) * (l2 + 2) / 2;
+    nc3 := (l3 + 1) * (l3 + 2) / 2;
+    nc4 := (l4 + 1) * (l4 + 2) / 2;
+
+    ns1 := 2 * l1 + 1;
+    ns2 := 2 * l2 + 1;
+    ns3 := 2 * l3 + 1;
+    ns4 := 2 * l4 + 1;
+
+    Local(i,j,k,l);
+
+    prefixes := {"da", "db", "dc", "dd"};
+    postfixes := {"x", "y", "z"};
+    prefix := prefixes[o];
+
+    gc := FillList(FillList(FillList(FillList(FlatCopy(FillList(0, 3)), nc4), nc3), nc2), nc1);
+    gs := FillList(FillList(FillList(FillList(FlatCopy(FillList(0, 3)), ns4), ns3), ns2), ns1);
+
+    csl := {};
+    ints := {};
+    derivs := {{}, {}, {}};
+
+    i := 1;
+    ForEach(m1, Shells[l1 + 1]) [
+        j := 1;
+        ForEach(m2, Shells[l2 + 1]) [
+            k := 1;
+            ForEach(m3, Shells[l3 + 1]) [
+                l := 1;
+                ForEach(m4, Shells[l4 + 1]) [
+
+                    args := {"ERI'OS1P'g", m1, m2, p, ae, be, {xAB, yAB, zAB}, {xP, yP, zP}, kab, m3, m4, q, ce, de, {xCD, yCD, zCD}, {xQ, yQ, zQ}, kcd, 0, bs};
+
+                    h := {
+                        (prefix : "x") @ args,
+                        (prefix : "y") @ args,
+                        (prefix : "z") @ args
+                    };
+
+                    ForEach (c, 1 .. 3) [
+                        {new'derivs, h[c]} := CSE'Extract(h[c], prefix : postfixes[c]);
+                        derivs[c] := Concat(derivs[c], new'derivs);
+                    ];
+
+                    gc[i][j][k][l] := h;
+
+                    l := l + 1;
+                ];
+                k := k + 1;
+            ];
+            j := j + 1;
+        ];
+        i := i + 1;
+    ];
+
+    orig'derivs := DeepCopy(derivs);
+
+    hderivs := {{}, {}, {}};
+    derivs'csl := {};
+
+    ForEach(component, 1 .. 3) [
+        derivsc := derivs[component];
+        hderivsc := hderivs[component];
+
+        hold := DeepCopy(derivsc);
+
+        i := 1;
+        While (i <= Length(derivsc)) [
+            d := UnList(derivsc[i][2]);
+            h := hr(d);
+            If (h = d, [
+                DestructiveAppend(hderivsc, derivsc[i]);
+                DestructiveDelete(derivsc, i);
+            ], [
+                h := CSE'SubstituteTaggedSubexpressions(ints, h);
+                {new'ints, h} := CSE'Extract(h, "ERI'OS1P'g");
+                ints := Concat(ints, new'ints);
+
+                h := CSE'SubstituteTaggedSubexpressions(hold, h);
+
+                h := CSE'SubstituteTaggedSubexpressions(derivs'csl, h);
+                {h, c} := CSE(h);
+                derivs'csl := Concat(csl, c);
+
+                {new'derivs, h} := CSE'Extract(h, prefix : postfixes[component]);
+                ForEach(d, new'derivs) [
+                    DestructiveAppend(derivsc, d);
+                    DestructiveAppend(hold, DeepCopy(d));
+                ];
+
+                derivsc[i][2] := Listify(h);
+
+                i := i + 1;
+            ]);
+        ];
+    ];
+
+    ForEach(component, 1 .. 3) [
+        ForEach(d, derivs[component])
+            d[2] := UnList(d[2]);
+
+        derivs[component] := CSE'SubstituteTaggedSubexpressions(derivs'csl, derivs[component]);
+        {derivs[component], c} := CSE(derivs[component]);
+        derivs'csl := Concat(csl, c);
+
+        ForEach(d, derivs[component])
+            d[2] := Listify(d[2]);
+    ];
+
+    orig'hderivs := DeepCopy(hderivs);
+    hderivs'csl := {};
+
+    ederivs := {{}, {}, {}};
+
+    ForEach(component, 1 .. 3) [
+        hderivsc := hderivs[component];
+        ederivsc := ederivs[component];
+
+        hold := DeepCopy(hderivsc);
+        
+        i := 1;
+        While (i <= Length(hderivsc)) [
+            d := UnList(hderivsc[i][2]);
+            h := et(d);
+            If (h = d, [
+                DestructiveAppend(ederivsc, hderivsc[i]);
+                DestructiveDelete(hderivsc, i);
+            ], [
+                h := CSE'SubstituteTaggedSubexpressions(ints, h);
+                {new'ints, h} := CSE'Extract(h, "ERI'OS1P'g");
+                
+                ints := Concat(ints, new'ints);
+        
+                h := CSE'SubstituteTaggedSubexpressions(hold, h);
+        
+                h := CSE'SubstituteTaggedSubexpressions(hderivs'csl, h);
+                {h, c} := CSE(h);
+                hderivs'csl := Concat(hderivs'csl, c);
+        
+                ForEach (c, 1 .. 3) [
+                    {new'derivs, h} := CSE'Extract(h, prefix : postfixes[c]);
+                    ForEach(d, new'derivs) [
+                        DestructiveAppend(hderivsc, d);
+                        DestructiveAppend(hold, DeepCopy(d));
+                    ];
+                ];
+        
+                hderivsc[i][2] := Listify(h);
+        
+                i := i + 1;
+            ]);
+        ];
+    ];
+
+    ForEach(component, 1 .. 3) [
+        ForEach(d, hderivs[component])
+            d[2] := UnList(d[2]);
+
+        hderivs[component] := CSE'SubstituteTaggedSubexpressions(hderivs'csl, hderivs[component]);
+        {hderivs[component], c} := CSE(hderivs[component]);
+        hderivs'csl := Concat(hderivs'csl, c);
+
+        ForEach(d, hderivs[component])
+            d[2] := Listify(d[2]);
+    ];
+
+    ederivs'csl := {};
+
+    orig'ederivs := DeepCopy(ederivs);
+
+    ForEach(component, 1 .. 3) [
+        ederivsc := ederivs[component];
+        hold := DeepCopy(ederivsc);
+        
+        i := 1;
+        While (i <= Length(ederivsc)) [
+            d := UnList(ederivsc[i][2]);
+            h := vr(d);
+        
+            h := CSE'SubstituteTaggedSubexpressions(ints, h);
+            {new'ints, h} := CSE'Extract(h, "ERI'OS1P'g");
+            ints := Concat(ints, new'ints);
+        
+            h := CSE'SubstituteTaggedSubexpressions(hold, h);
+            h := CSE'SubstituteTaggedSubexpressions(ederivs'csl, h);
+            {h, c} := CSE(h);
+            ederivs'csl := Concat(ederivs'csl, c);
+        
+            ForEach (c, 1 .. 3) [
+                {new'derivs, h} := CSE'Extract(h, prefix : postfixes[c]);
+                ForEach(d, new'derivs) [
+                    DestructiveAppend(ederivsc, d);
+                    DestructiveAppend(hold, DeepCopy(d));
+                ];
+            ];
+        
+            ederivsc[i][2] := Listify(h);
+        
+            i := i + 1;
+        ];
+    ];
+
+    ForEach(component, 1 .. 3) [
+        ForEach(d, ederivs[component])
+            d[2] := UnList(d[2]);
+    ];
+    
+    ederivs := CSE'SubstituteTaggedSubexpressions(ederivs'csl, ederivs);
+    {ederivs, c} := CSE(ederivs);
+    ederivs'csl := Concat(ederivs'csl, c);
+
+    ForEach(component, 1 .. 3) [
+        ForEach(d, ederivs[component])
+            d[2] := Listify(d[2]);
+    ];
+
+    ints'csl := {};
+
+    hints := {};
+    hold := DeepCopy(ints);
+    orig'ints := DeepCopy(ints);
+
+    i := 1;
+    While (i <= Length(ints)) [
+        g := ERI'OS1P'hr(UnList(ints[i][2]));
+
+        If (Listify(g) = ints[i][2], [
+            DestructiveAppend(hints, ints[i]);
+            DestructiveDelete(ints, i);
+        ], [
+            g := CSE'SubstituteTaggedSubexpressions(hold, g);
+            {new'ints, g} := CSE'Extract(g, "ERI'OS1P'g");
+            ints := Concat(ints, new'ints);
+            hold := Concat(hold, DeepCopy(new'ints));
+            g := CSE'SubstituteTaggedSubexpressions(ints'csl, g);
+            {g, c} := CSE(g);
+            ints'csl := Concat(ints'csl, c);
+            ints[i][2] := Listify(g);
+            i := i + 1;
+        ]);
+    ];
+
+    ForEach(d, ints)
+        d[2] := UnList(d[2]);
+
+    ints := CSE'SubstituteTaggedSubexpressions(ints'csl, ints);
+    {ints, c} := CSE(ints);
+    ints'csl := Concat(ints'csl, c);
+
+    ForEach(d, ints)
+        d[2] := Listify(d[2]);
+
+    eints := {};
+    hold := DeepCopy(hints);
+    i := 1;
+    While (i <= Length(hints)) [
+        g := ERI'OS1P'et(UnList(hints[i][2]));
+        If (Listify(g) = hints[i][2], [
+            DestructiveAppend(eints, hints[i]);
+            DestructiveDelete(hints, i);
+        ], [
+            g := CSE'SubstituteTaggedSubexpressions(hold, g);
+            {new'ints, g} := CSE'Extract(g, "ERI'OS1P'g");
+            hints := Concat(hints, new'ints);
+            hold := Concat(hold, DeepCopy(new'ints));
+            g := CSE'SubstituteTaggedSubexpressions(ints'csl, g);
+            {g, c} := CSE(g);
+            ints'csl := Concat(ints'csl, c);
+            hints[i][2] := Listify(g);
+            i := i + 1;
+        ]);
+    ];
+
+    ForEach(d, hints)
+        d[2] := UnList(d[2]);
+
+    hints := CSE'SubstituteTaggedSubexpressions(ints'csl, hints);
+    {hints, c} := CSE(hints);
+    ints'csl := Concat(ints'csl, c);
+
+    ForEach(d, hints)
+        d[2] := Listify(d[2]);
+
+    hold := DeepCopy(eints);
+    i := 1;
+    While (i <= Length(eints)) [
+        g := ERI'OS1P'vr(UnList(eints[i][2]));
+        g := CSE'SubstituteTaggedSubexpressions(hold, g);
+        {new'ints, g} := CSE'Extract(g, "ERI'OS1P'g");
+        eints := Concat(eints, new'ints);
+        hold := Concat(hold, DeepCopy(new'ints));
+        g := CSE'SubstituteTaggedSubexpressions(ints'csl, g);
+        {g, c} := CSE(g);
+        ints'csl := Concat(ints'csl, c);
+        eints[i][2] := Listify(g);
+        i := i + 1;
+    ];
+
+    ForEach(d, eints)
+        d[2] := UnList(d[2]);
+
+    eints := CSE'SubstituteTaggedSubexpressions(ints'csl, eints);
+    {eints, c} := CSE(eints);
+    ints'csl := Concat(ints'csl, c);
+
+    ForEach(d, eints)
+        d[2] := Listify(d[2]);
+
+
+    If (l1 + l2 + l3 + l4 > 5, [
+        Echo("#pragma GCC optimize (\"O1\")");
+        Echo("#pragma GCC optimize (\"no-expensive-optimizations\")");
+        Echo("#pragma GCC optimize (\"no-unit-at-a-time\")");
+    ]);
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////   INTEGRALS ///////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    ints'csl := Concat(ints'csl, ints, hints, eints);
+
+    edges := {};
+
+    keys := Transpose(ints'csl)[1];
+
+    k2i := {};
+    For(i := 1, i <= Length(keys), i++)
+        k2i[String(keys[i])] :=  i;
+
+    For(i := 1, i <= Length(ints'csl), i++) [
+        vars := VarList(UnList(ints'csl[i][2]));
+
+        ForEach (var, vars) [
+            j := Assoc(String(var), k2i);
+            If (j != Empty, DestructiveAppend(edges, {j[2], i}));
+        ];
+    ];
+
+    If (edges != {}, ints'csl := TopologicalSort'Kahn(ints'csl, edges));
+
+    Echo("void eri_gradient_" : CppForm(l1) : CppForm(l2) : CppForm(l3) : CppForm(l4) : "_" : CppForm(o) : "_ints(");
+    Echo("    const double ae,");
+    Echo("    const double xA,");
+    Echo("    const double yA,");
+    Echo("    const double zA,");
+    Echo("    const double be,");
+    Echo("    const double xB,");
+    Echo("    const double yB,");
+    Echo("    const double zB,");
+    Echo("    const double ce,");
+    Echo("    const double xC,");
+    Echo("    const double yC,");
+    Echo("    const double zC,");
+    Echo("    const double de,");
+    Echo("    const double xD,");
+    Echo("    const double yD,");
+    Echo("    const double zD,");
+    Echo("    const double* const bs,");
+    Echo("    double* const g)");
+    Echo("{");
+    Echo("    const double xAB = xA - xB;");
+    Echo("    const double yAB = yA - yB;");
+    Echo("    const double zAB = zA - zB;");
+
+    Echo("    const double xCD = xC - xD;");
+    Echo("    const double yCD = yC - yD;");
+    Echo("    const double zCD = zC - zD;");
+
+    Echo("    const double p = ae + be;");
+    Echo("    const double q = ce + de;");
+
+    If ( l1 > 1 Or l2 != 0 Or l3!=0 Or l4!=0,
+        [
+        Echo("    const double xP = (ae * xA + be * xB) / p;");
+        Echo("    const double yP = (ae * yA + be * yB) / p;");
+        Echo("    const double zP = (ae * zA + be * zB) / p;");
+
+        Echo("    const double xQ = (ce * xC + de * xD) / q;");
+        Echo("    const double yQ = (ce * yC + de * yD) / q;");
+        Echo("    const double zQ = (ce * zC + de * zD) / q;");
+	]
+    );
+    If ( l1 != 0 Or l2 != 0 Or l3 != 0 Or l4 != 0, 
+	[
+        Echo("    const double muab = ae * be / p;");
+        Echo("    const double mucd = ce * de / q;");
+
+        Echo("    const double rAB2 = xAB * xAB + yAB * yAB + zAB * zAB;");
+        Echo("    const double rCD2 = xCD * xCD + yCD * yCD + zCD * zCD;");
+        
+        Echo("    const double kab = std::exp(-muab * rAB2);");
+        Echo("    const double kcd = std::exp(-mucd * rCD2);");
+        ]  
+    );
+    ForEach(d, CSE'EmitDefinitions(CSE'GenerateAssignments(ints'csl)))
+            WriteString("    " : d : Nl());
+
+    For (i := 1, i <= Length(orig'ints), i++)
+        Echo("    g[" : CppForm(i - 1) : "] = " : String(orig'ints[i][1]) : ";");
+
+
+    Echo("}");
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////      VR      //////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+    ederivs'csl := Concat(ederivs'csl, ederivs[1], ederivs[2], ederivs[3]);
+
+    edges := {};
+
+    keys := Transpose(ederivs'csl)[1];
+    k2i := {};
+    For(i := 1, i <= Length(keys), i++)
+        k2i[String(keys[i])] :=  i;
+   
+
+    ForEach (i, 1 .. Length(ederivs'csl)) [
+        vars := VarList(UnList(ederivs'csl[i][2]));
+
+        ForEach (var, vars) [
+            j := Assoc(String(var), k2i);
+            If (j != Empty, DestructiveAppend(edges, {j[2], i}));
+        ];
+    ];
+
+    ederivs'csl := TopologicalSort'Kahn(ederivs'csl, edges);
+
+
+    Echo("void eri_gradient_" : CppForm(l1) : CppForm(l2) : CppForm(l3) : CppForm(l4) : "_" : CppForm(o) : "_vr(");
+    Echo("    const double ae,");
+    Echo("    const double xA,");
+    Echo("    const double yA,");
+    Echo("    const double zA,");
+    Echo("    const double be,");
+    Echo("    const double xB,");
+    Echo("    const double yB,");
+    Echo("    const double zB,");
+    Echo("    const double ce,");
+    Echo("    const double xC,");
+    Echo("    const double yC,");
+    Echo("    const double zC,");
+    Echo("    const double de,");
+    Echo("    const double xD,");
+    Echo("    const double yD,");
+    Echo("    const double zD,");
+    Echo("    const double* const bs,");
+    Echo("    const double* const g,");
+    Echo("    double* const vrx,");
+    Echo("    double* const vry,");
+    Echo("    double* const vrz)");
+    Echo("{");
+    Echo("    const double xAB = xA - xB;");
+    Echo("    const double yAB = yA - yB;");
+    Echo("    const double zAB = zA - zB;");
+
+    Echo("    const double xCD = xC - xD;");
+    Echo("    const double yCD = yC - yD;");
+    Echo("    const double zCD = zC - zD;");
+
+    Echo("    const double p = ae + be;");
+    Echo("    const double q = ce + de;");
+
+    Echo("    const double muab = ae * be / p;");
+    Echo("    const double mucd = ce * de / q;");
+
+    Echo("    const double rAB2 = xAB * xAB + yAB * yAB + zAB * zAB;");
+    Echo("    const double rCD2 = xCD * xCD + yCD * yCD + zCD * zCD;");
+
+    Echo("    const double xP = (ae * xA + be * xB) / p;");
+    Echo("    const double yP = (ae * yA + be * yB) / p;");
+    Echo("    const double zP = (ae * zA + be * zB) / p;");
+
+    Echo("    const double xQ = (ce * xC + de * xD) / q;");
+    Echo("    const double yQ = (ce * yC + de * yD) / q;");
+    Echo("    const double zQ = (ce * zC + de * zD) / q;");
+
+    Echo("    const double kab = std::exp(-muab * rAB2);");
+    Echo("    const double kcd = std::exp(-mucd * rCD2);");
+
+    generated'ederivs := CSE'GenerateAssignments(ederivs'csl);
+    indexes := OccuringVariablesIndex( orig'ints, generated'ederivs );
+    ForEach( index, indexes )
+        Echo("    const double " : String(orig'ints[index][1]) : " = g[" : CppForm(index - 1) : "];");
+
+    ForEach(d, CSE'EmitDefinitions(generated'ederivs))
+            WriteString("    " : d : Nl());
+    
+    ForEach (component, 1 .. 3)
+        For (i := 1, i <= Length(orig'ederivs[component]), i++)
+            Echo("    vr" : postfixes[component] : "[" : CppForm(i - 1) : "] = " : String(orig'ederivs[component][i][1]) : ";");
+
+    Echo("}");
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////      ET      //////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    hderivs'csl := Concat(hderivs'csl, hderivs[1], hderivs[2], hderivs[3]);
+
+    edges := {};
+
+    keys := Transpose(hderivs'csl)[1];
+
+    If (keys != {}, [
+        k2i := {};
+        For(i := 1, i <= Length(keys), i++)
+            k2i[String(keys[i])] :=  i;
+
+
+        ForEach (i, 1 .. Length(hderivs'csl)) [
+            vars := VarList(UnList(hderivs'csl[i][2]));
+
+            ForEach (var, vars) [
+                j := Assoc(String(var), k2i);
+                If (j != Empty, DestructiveAppend(edges, {j[2], i}));
+            ];
+        ];
+
+        hderivs'csl := TopologicalSort'Kahn(hderivs'csl, edges);
+    ]);
+
+    Echo("void eri_gradient_" : CppForm(l1) : CppForm(l2) : CppForm(l3) : CppForm(l4) : "_" : CppForm(o) : "_et(");
+    Echo("    const double ae,");
+    Echo("    const double xA,");
+    Echo("    const double yA,");
+    Echo("    const double zA,");
+    Echo("    const double be,");
+    Echo("    const double xB,");
+    Echo("    const double yB,");
+    Echo("    const double zB,");
+    Echo("    const double ce,");
+    Echo("    const double xC,");
+    Echo("    const double yC,");
+    Echo("    const double zC,");
+    Echo("    const double de,");
+    Echo("    const double xD,");
+    Echo("    const double yD,");
+    Echo("    const double zD,");
+    Echo("    const double* const bs,");
+    Echo("    const double* const g,");
+    Echo("    const double* const vrx,");
+    Echo("    const double* const vry,");
+    Echo("    const double* const vrz,");
+    Echo("    double* const etx,");
+    Echo("    double* const ety,");
+    Echo("    double* const etz)");
+    Echo("{");
+    
+    coordsDiff := { { xAB, "    const double xAB = xA - xB;" }, 
+    	       { yAB, "    const double yAB = yA - yB;"},
+	       { zAB, "    const double zAB = zA - zB;"},
+	       { xCD, "    const double xCD = xC - xD;"},
+	       { yCD, "    const double yCD = yC - yD;"},
+	       { zCD, "    const double zCD = zC - zD;"},
+	       { p, "    const double p = ae + be;"},
+	       { q, "    const double q = ce + de;"}};
+    
+
+    //Echo("    const double muab = ae * be / p;");
+    //Echo("    const double mucd = ce * de / q;");
+
+    //Echo("    const double rAB2 = xAB * xAB + yAB * yAB + zAB * zAB;");
+    //Echo("    const double rCD2 = xCD * xCD + yCD * yCD + zCD * zCD;");
+
+    //Echo("    const double xP = (ae * xA + be * xB) / p;");
+    //Echo("    const double yP = (ae * yA + be * yB) / p;");
+    //Echo("    const double zP = (ae * zA + be * zB) / p;");
+
+    //Echo("    const double xQ = (ce * xC + de * xD) / q;");
+    //Echo("    const double yQ = (ce * yC + de * yD) / q;");
+    //Echo("    const double zQ = (ce * zC + de * zD) / q;");
+
+    //Echo("    const double kab = std::exp(-muab * rAB2);");
+    //Echo("    const double kcd = std::exp(-mucd * rCD2);");
+        
+    generated'hderivs := CSE'GenerateAssignments(hderivs'csl);
+    indexes := OccuringVariablesIndex( orig'ints, generated'hderivs );
+    indexesCoordsDiff := OccuringVariablesIndex( coordsDiff, generated'hderivs );
+
+    ForEach( index, indexesCoordsDiff )
+    	     Echo( coordsDiff[ index ][2] );  
+
+    ForEach( index, indexes )
+        Echo("    const double " : String(orig'ints[index][1]) : " = g[" : CppForm(index - 1) : "];");
+
+    ForEach (component, 1 .. 3)
+        For (i := 1, i <= Length(orig'ederivs[component]), i++)
+            Echo("    const double " : String(orig'ederivs[component][i][1]) : " = vr" : postfixes[component] : "[" : CppForm(i - 1) : "];");
+
+    ForEach(d, CSE'EmitDefinitions(generated'hderivs))
+            WriteString("    " : d : Nl());
+
+    ForEach (component, 1 .. 3)
+        For (i := 1, i <= Length(orig'hderivs[component]), i++)
+            Echo("    et" : postfixes[component] : "[" : CppForm(i - 1) : "] = " : String(orig'hderivs[component][i][1]) : ";");
+
+    Echo("}");
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////       HR     //////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    derivs'csl := Concat(derivs'csl, derivs[1], derivs[2], derivs[3]);
+
+    edges := {};
+
+    keys := Transpose(derivs'csl)[1];
+
+    If (keys != {}, [
+        k2i := {};
+        For(i := 1, i <= Length(keys), i++)
+            k2i[String(keys[i])] :=  i;
+
+
+        ForEach (i, 1 .. Length(derivs'csl)) [
+            vars := VarList(UnList(derivs'csl[i][2]));
+
+            ForEach (var, vars) [
+                j := Assoc(String(var), k2i);
+                If (j != Empty, DestructiveAppend(edges, {j[2], i}));
+            ];
+        ];
+
+        If (edges != {}, derivs'csl := TopologicalSort'Kahn(derivs'csl, edges));
+    ]);
+
+    Echo("void eri_gradient_" : CppForm(l1) : CppForm(l2) : CppForm(l3) : CppForm(l4) : "_" : CppForm(o) : "_hr(");
+    Echo("    const double ae,");
+    Echo("    const double xA,");
+    Echo("    const double yA,");
+    Echo("    const double zA,");
+    Echo("    const double be,");
+    Echo("    const double xB,");
+    Echo("    const double yB,");
+    Echo("    const double zB,");
+    Echo("    const double ce,");
+    Echo("    const double xC,");
+    Echo("    const double yC,");
+    Echo("    const double zC,");
+    Echo("    const double de,");
+    Echo("    const double xD,");
+    Echo("    const double yD,");
+    Echo("    const double zD,");
+    Echo("    const double* const bs,");
+    Echo("    const double* const g,");
+    Echo("    const double* const etx,");
+    Echo("    const double* const ety,");
+    Echo("    const double* const etz,");
+    Echo("    double* const hrx,");
+    Echo("    double* const hry,");
+    Echo("    double* const hrz)");
+    Echo("{");
+
+    coordsDiff := { { xAB, "    const double xAB = xA - xB;" }, 
+    	       { yAB, "    const double yAB = yA - yB;"},
+	       { zAB, "    const double zAB = zA - zB;"},
+	       { xCD, "    const double xCD = xC - xD;"},
+	       { yCD, "    const double yCD = yC - yD;"},
+	       { zCD, "    const double zCD = zC - zD;"}};
+    
+ 
+    //Echo("    const double p = ae + be;");
+    //Echo("    const double q = ce + de;");
+
+    //Echo("    const double muab = ae * be / p;");
+    //Echo("    const double mucd = ce * de / q;");
+
+    //Echo("    const double rAB2 = xAB * xAB + yAB * yAB + zAB * zAB;");
+    //Echo("    const double rCD2 = xCD * xCD + yCD * yCD + zCD * zCD;");
+
+    //Echo("    const double xP = (ae * xA + be * xB) / p;");
+    //Echo("    const double yP = (ae * yA + be * yB) / p;");
+    //Echo("    const double zP = (ae * zA + be * zB) / p;");
+
+    //Echo("    const double xQ = (ce * xC + de * xD) / q;");
+    //Echo("    const double yQ = (ce * yC + de * yD) / q;");
+    //Echo("    const double zQ = (ce * zC + de * zD) / q;");
+
+    //Echo("    const double kab = std::exp(-muab * rAB2);");
+    //Echo("    const double kcd = std::exp(-mucd * rCD2);");
+    
+    generated'derivs := CSE'GenerateAssignments(derivs'csl);
+    indexes := OccuringVariablesIndex( orig'ints, generated'derivs );
+    indexesCoordsDiff := OccuringVariablesIndex( coordsDiff, generated'derivs );
+
+    ForEach( index, indexesCoordsDiff )
+    	     Echo( coordsDiff[ index ][2] );    
+
+    ForEach( index, indexes )
+        Echo("    const double " : String(orig'ints[index][1]) : " = g[" : CppForm(index - 1) : "];");
+
+    ForEach (component, 1 .. 3)
+        For (i := 1, i <= Length(orig'hderivs[component]), i++)
+            Echo("    const double " : String(orig'hderivs[component][i][1]) : " = et" : postfixes[component] : "[" : CppForm(i - 1) : "];");
+
+    ForEach(d, CSE'EmitDefinitions(generated'derivs))
+            WriteString("    " : d : Nl());
+
+    ForEach (component, 1 .. 3)
+        For (i := 1, i <= Length(orig'derivs[component]), i++)
+            Echo("    hr" : postfixes[component] : "[" : CppForm(i - 1) : "] = " : String(orig'derivs[component][i][1]) : ";");
+
+    Echo("}");
+
+    Echo("void eri_gradient_" : CppForm(l1) : CppForm(l2) : CppForm(l3) : CppForm(l4) : "_" : CppForm(o) : "(");
+    Echo("    const double ae,");
+    Echo("    const double xA,");
+    Echo("    const double yA,");
+    Echo("    const double zA,");
+    Echo("    const double be,");
+    Echo("    const double xB,");
+    Echo("    const double yB,");
+    Echo("    const double zB,");
+    Echo("    const double ce,");
+    Echo("    const double xC,");
+    Echo("    const double yC,");
+    Echo("    const double zC,");
+    Echo("    const double de,");
+    Echo("    const double xD,");
+    Echo("    const double yD,");
+    Echo("    const double zD,");
+    Echo("    const double* const bs,");
+    Echo("    double* const gx,");
+    Echo("    double* const gy,");
+    Echo("    double* const gz)");
+    Echo("{");
+    //Echo("    const double xAB = xA - xB;");
+    //Echo("    const double yAB = yA - yB;");
+    //Echo("    const double zAB = zA - zB;");
+
+    //Echo("    const double xCD = xC - xD;");
+    //Echo("    const double yCD = yC - yD;");
+    //Echo("    const double zCD = zC - zD;");
+
+    //Echo("    const double p = ae + be;");
+    //Echo("    const double q = ce + de;");
+
+    //Echo("    const double muab = ae * be / p;");
+    //Echo("    const double mucd = ce * de / q;");
+
+    //Echo("    const double rAB2 = xAB * xAB + yAB * yAB + zAB * zAB;");
+    //Echo("    const double rCD2 = xCD * xCD + yCD * yCD + zCD * zCD;");
+
+    //Echo("    const double xP = (ae * xA + be * xB) / p;");
+    //Echo("    const double yP = (ae * yA + be * yB) / p;");
+    //Echo("    const double zP = (ae * zA + be * zB) / p;");
+
+    //Echo("    const double xQ = (ce * xC + de * xD) / q;");
+    //Echo("    const double yQ = (ce * yC + de * yD) / q;");
+    //Echo("    const double zQ = (ce * zC + de * zD) / q;");
+
+    //Echo("    const double kab = std::exp(-muab * rAB2);");
+    //Echo("    const double kcd = std::exp(-mucd * rCD2);");
+
+    Echo("    double g[" : CppForm(Length(orig'ints)) : "];");
+
+    Echo("    eri_gradient_" : CppForm(l1) : CppForm(l2) : CppForm(l3) : CppForm(l4) : "_" : CppForm(o) : "_ints(ae, xA, yA, zA, be, xB, yB, zB, ce, xC, yC, zC, de, xD, yD, zD, bs, g);");
+
+    Echo("    double vrx[" : CppForm(Length(orig'ederivs[1])) : "];");
+    Echo("    double vry[" : CppForm(Length(orig'ederivs[2])) : "];");
+    Echo("    double vrz[" : CppForm(Length(orig'ederivs[3])) : "];");
+
+    Echo("    eri_gradient_" : CppForm(l1) : CppForm(l2) : CppForm(l3) : CppForm(l4) : "_" : CppForm(o) : "_vr(ae, xA, yA, zA, be, xB, yB, zB, ce, xC, yC, zC, de, xD, yD, zD, bs, g, vrx, vry, vrz);");
+
+    Echo("    double etx[" : CppForm(Length(orig'hderivs[1])) : "];");
+    Echo("    double ety[" : CppForm(Length(orig'hderivs[2])) : "];");
+    Echo("    double etz[" : CppForm(Length(orig'hderivs[3])) : "];");
+
+    Echo("    eri_gradient_" : CppForm(l1) : CppForm(l2) : CppForm(l3) : CppForm(l4) : "_" : CppForm(o) : "_et(ae, xA, yA, zA, be, xB, yB, zB, ce, xC, yC, zC, de, xD, yD, zD, bs, g, vrx, vry, vrz, etx, ety, etz);");
+
+    Echo("    double hrx[" : CppForm(Length(orig'derivs[1])) : "];");
+    Echo("    double hry[" : CppForm(Length(orig'derivs[2])) : "];");
+    Echo("    double hrz[" : CppForm(Length(orig'derivs[3])) : "];");
+
+    Echo("    eri_gradient_" : CppForm(l1) : CppForm(l2) : CppForm(l3) : CppForm(l4) : "_" : CppForm(o) : "_hr(ae, xA, yA, zA, be, xB, yB, zB, ce, xC, yC, zC, de, xD, yD, zD, bs, g, etx, ety, etz, hrx, hry, hrz);");
+
+    ForEach (component, 1 .. 3)
+        For (i := 1, i <= Length(orig'derivs[component]), i++)
+            Echo("    const double " : String(orig'derivs[component][i][1]) : " = hr" : postfixes[component] : "[" : CppForm(i - 1) : "];");
+
+    A1 := CartesianToSphericalMatrix[l1 + 1];
+    A2 := CartesianToSphericalMatrix[l2 + 1];
+    A3 := CartesianToSphericalMatrix[l3 + 1];
+    A4 := CartesianToSphericalMatrix[l4 + 1];
+
+    For(i' := 0, i' < 2 * l1 + 1, i'++) [
+        For(j' := 0, j' < 2 * l2 + 1, j'++) [
+            For(k' := 0, k' < 2 * l3 + 1, k'++) [
+                For(l' := 0, l' < 2 * l4 + 1, l'++) [
+                    Local(m1, m2, m3, m4, v);
+                    For(i := 0, i < (l1 + 1) * (l1 + 2) / 2, i++) [
+                        m1 := Shells[l1 + 1][i + 1];
+                        For(j := 0, j < (l2 + 1) * (l2 + 2) / 2, j++) [
+                            m2 := Shells[l2 + 1][j + 1];
+                            For(k := 0, k < (l3 + 1) * (l3 + 2) / 2, k++) [
+                                m3 := Shells[l3 + 1][k + 1];
+                                For(l := 0, l < (l4 + 1) * (l4 + 2) / 2, l++) [
+                                    m4 := Shells[l4 + 1][l + 1];
+
+                                    a := A1[i'+1][i+1] * A2[j'+1][j+1] * A3[k'+1][k+1] * A4[l'+1][l+1];
+                                    a := N(a);
+
+                                    If (Not IsZero(a),
+                                        gs[i' + 1][j' + 1][k' + 1][l' + 1] := gs[i' + 1][j' + 1][k' + 1][l' + 1] + a * gc[i + 1][j + 1][k + 1][l + 1]
+                                    );
+                                ];
+                            ];
+                        ];
+                    ];
+                ];
+            ];
+        ];
+    ];
+
+    i := 0;
+    For(m1 := 1, m1 <= ns1, m1++) [
+        For(m2 := 1, m2 <= ns2, m2++) [
+            For(m3 := 1, m3 <= ns3, m3++) [
+                For(m4 := 1, m4 <= ns4, m4++) [
+                    WriteString("    gx[" : String(i) : "] += " : CppForm(gs[m1][m2][m3][m4][1]) : ";" : Nl());
+                    WriteString("    gy[" : String(i) : "] += " : CppForm(gs[m1][m2][m3][m4][2]) : ";" : Nl());
+                    WriteString("    gz[" : String(i) : "] += " : CppForm(gs[m1][m2][m3][m4][3]) : ";" : Nl());
+                    i := i+1;
+                ];
+            ];
+        ];
+    ];
+
+    Echo("}");
+
+];

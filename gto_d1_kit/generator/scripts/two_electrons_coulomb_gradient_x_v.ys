@@ -1,0 +1,477 @@
+1 # vr(dax(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr(dbx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr(dcx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr(ddx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'x(dax(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'x(dbx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'x(dcx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'x(ddx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'y(dax(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'y(dbx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'y(dcx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'y(ddx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'z(dax(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'z(dbx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'z(dcx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # vr'z(ddx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+// vertical recursion
+
+140 # vr(_a + _b) <-- vr(a) + vr(b);
+140 # vr(_a - _b) <-- vr(a) - vr(b);
+140 # vr(_a * _b) <-- vr(a) * vr(b);
+140 # vr(_a / _b) <-- vr(a) / vr(b);
+140 # vr(-_a) <-- -vr(a);
+
+// vertical recursion over da
+
+200 # vr(dax(_g, {0,0,0}, {0,0,0}, _p, _aa, _ab, _xab, _xp, _kab, {0,0,0}, {0,0,0}, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs)) <--
+[ 
+    Local(alpha, muab, xpq);
+	
+    alpha := p*q / (p + q);
+    muab := aa * ab / p;
+    
+    xpq := xp - xq;
+     
+    -4 * Pi ^ 2.5 / (p * q * Sqrt(p + q)) 
+		* (muab* kab * kcd * bs[N] * xab[1] 
+			+ alpha * kab * kcd * bs[N+1] * aa / p * xpq[1]);
+];
+
+300 # vr(dax(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(ma)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(ma), {0}));
+
+    If(ma[1] = t,
+        vr'x(dax(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(ma[2] = t,
+            vr'y(dax(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            vr'z(dax(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+da'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'x'i := g @ {ma-vector, mb, p, ab, xab, xp, kab, mc, md, q, ad, xcd, xq, kcd, N, bs},
+    integral'x'iN := g @ {ma-vector, mb, p, ab, xab, xp, kab, mc, md, q, ad, xcd, xq, kcd, N+1, bs},
+
+/*    
+    partial'x'i   := vr(dax(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'x'iN  := vr(dax(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs)),
+    partial'x'2i  := vr(dax(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'x'2iN := vr(dax(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs))
+*/
+    dax(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dax(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs),
+    dax(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dax(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs)
+};
+
+100 # vr'x(dax(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {1,0,0};
+    
+    {integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := da'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+     vector[1] * (aa / p - 1) * integral'x'i + xpa[1] * partial'x'i
+         - vector[1] * aa * alpha / p^2 * integral'x'iN
+         - alpha / p * xpq[1] * partial'x'iN
+         + (ma[1] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+100 # vr'y(dax(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {0,1,0};
+    
+    {integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := da'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+
+     vector[1] * (aa / p - 1) * integral'x'i + xpa[2] * partial'x'i
+         - vector[1] * aa * alpha / p^2 * integral'x'iN
+         - alpha / p * xpq[2] * partial'x'iN
+         + (ma[2] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+100 # vr'z(dax(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {0,0,1};
+     
+    {integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := da'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+    
+     vector[1] * (aa / p - 1) * integral'x'i + xpa[3] * partial'x'i
+         - vector[1] * aa * alpha / p^2 * integral'x'iN
+         - alpha / p * xpq[3] * partial'x'iN
+         + (ma[3] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+// vertical recursion over db
+
+200 # vr(dbx(_g, {0,0,0}, {0,0,0}, _p, _aa, _ab, _xab, _xp, _kab, {0,0,0}, {0,0,0}, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs)) <--
+[ 
+    Local(alpha, muab, xpq);
+	
+    alpha := p*q / (p + q);
+    muab := aa * ab / p;
+    
+    xpq := xp - xq;
+     
+    -4 * Pi ^ 2.5 / (p * q * Sqrt(p + q))
+     * (-muab * kab * kcd * bs[N] * xab[1]
+     + alpha * ab / p * kab * kcd * bs[N+1] * xpq[1]);
+];
+
+300 # vr(dbx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(ma)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(ma), {0}));
+
+    If(ma[1] = t,
+        vr'x(dbx(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(ma[2] = t,
+            vr'y(dbx(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            vr'z(dbx(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+db'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'x'i := g @ {ma-vector, mb, p, ab, xab, xp, kab, mc, md, q, ad, xcd, xq, kcd, N, bs},
+    integral'x'iN := g @ {ma-vector, mb, p, ab, xab, xp, kab, mc, md, q, ad, xcd, xq, kcd, N+1, bs},
+    
+/*
+    partial'x'i   := vr(dbx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'x'iN  := vr(dbx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs)),
+    partial'x'2i  := vr(dbx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'x'2iN := vr(dbx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs))
+*/
+    dbx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dbx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs),
+    dbx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dbx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs)
+};
+
+100 # vr'x(dbx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {1,0,0};
+    
+    {integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := db'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+     vector[1] * ab / p * integral'x'i + xpa[1] * partial'x'i
+         - vector[1] * ab * alpha / p^2 * integral'x'iN
+         - alpha / p * xpq[1] * partial'x'iN
+         + (ma[1] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+100 # vr'y(dbx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {0,1,0};
+    
+    {integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := db'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+     vector[1] * ab / p * integral'x'i + xpa[2] * partial'x'i
+         - vector[1] * ab * alpha / p^2 * integral'x'iN
+         - alpha / p * xpq[2] * partial'x'iN
+         + (ma[2] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+100 # vr'z(dbx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {0,0,1};
+     
+    {integral'x'i, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := db'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+    
+     vector[1] * ab / p * integral'x'i + xpa[3] * partial'x'i
+         - vector[1] * ab * alpha / p^2 * integral'x'iN
+         - alpha / p * xpq[3] * partial'x'iN
+         + (ma[3] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+// vertical recursion over dc
+
+200 # vr(dcx(_g, {0,0,0}, {0,0,0}, _p, _aa, _ab, _xab, _xp, _kab, {0,0,0}, {0,0,0}, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs)) <--
+[ 
+    Local(alpha, mucd, xpq);
+
+    alpha := p*q / (p + q);
+    mucd := ac * ad / q;
+    
+    xpq := xp - xq;
+     
+    4 * Pi ^ 2.5 / (p * q * Sqrt(p + q))
+     * (-mucd * kab * kcd * bs[N] * xcd[1]
+     + alpha * ac / q * kab * kcd * bs[N+1] * xpq[1]);
+];
+
+300 # vr(dcx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(ma)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(ma), {0}));
+
+    If(ma[1] = t,
+        vr'x(dcx(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(ma[2] = t,
+            vr'y(dcx(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            vr'z(dcx(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+dc'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'x'iN := g @ {ma-vector, mb, p, ab, xab, xp, kab, mc, md, q, ad, xcd, xq, kcd, N+1, bs},
+    
+/*
+    partial'x'i   := vr(dcx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'x'iN  := vr(dcx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs)),
+    partial'x'2i  := vr(dcx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'x'2iN := vr(dcx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs))
+*/
+    dcx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dcx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs),
+    dcx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dcx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs)
+};
+
+100 # vr'x(dcx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {1,0,0};
+    
+    {integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := dc'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+     xpa[1] * partial'x'i
+         + vector[1] * ac * alpha / (p * q) * integral'x'iN
+         - alpha / p * xpq[1] * partial'x'iN
+         + (ma[1] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+100 # vr'y(dcx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {0,1,0};
+    
+    {integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := dc'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+     xpa[2] * partial'x'i
+         + vector[1] * ac * alpha / (p * q) * integral'x'iN
+         - alpha / p * xpq[2] * partial'x'iN
+         + (ma[2] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+100 # vr'z(dcx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {0,0,1};
+     
+    {integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := dc'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+
+    xpa[3] * partial'x'i
+         + vector[1] * ac * alpha / (p * q) * integral'x'iN - alpha / p * xpq[3] * partial'x'iN
+         + (ma[3] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+// vertical recursion over dd
+
+200 # vr(ddx(_g, {0,0,0}, {0,0,0}, _p, _aa, _ab, _xab, _xp, _kab, {0,0,0}, {0,0,0}, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs)) <--
+[ 
+    Local(alpha, mucd, xpq);
+	
+    alpha := p*q / (p + q);
+    mucd := ac * ad / q;
+    
+    xpq := xp - xq;
+     
+    4 * Pi ^ 2.5 / (p * q * Sqrt(p + q))
+     * (mucd * kab * kcd * bs[N] * xcd[1]
+     + alpha * ad / q * kab * kcd * bs[N+1] * xpq[1]);
+];
+
+300 # vr(ddx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(ma)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(ma), {0}));
+
+    If(ma[1] = t,
+        vr'x(ddx(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(ma[2] = t,
+            vr'y(ddx(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            vr'z(ddx(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+dd'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'x'iN := g @ {ma-vector, mb, p, ab, xab, xp, kab, mc, md, q, ad, xcd, xq, kcd, N+1, bs},
+    
+/*
+    partial'x'i   := vr(ddx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'x'iN  := vr(ddx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs)),
+    partial'x'2i  := vr(ddx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'x'2iN := vr(ddx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs))
+*/
+    ddx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    ddx(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs),
+    ddx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    ddx(g, ma-2*vector, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N+1, bs)
+};
+
+100 # vr'x(ddx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {1,0,0};
+    
+    {integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := dd'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    xpa[1] * partial'x'i
+         + vector[1] * ad * alpha / (p * q) * integral'x'iN
+         - alpha / p * xpq[1] * partial'x'iN
+         + (ma[1] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+100 # vr'y(ddx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {0,1,0};
+    
+    {integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := dd'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+     xpa[2] * partial'x'i
+         + vector[1] * ad * alpha / (p * q) * integral'x'iN
+         - alpha / p * xpq[2] * partial'x'iN
+         + (ma[2] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+100 # vr'z(ddx(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN);
+    
+    Local(alpha, xpa, xpq);
+
+    alpha := p*q / (p + q);
+    xpa := -ab * xab / p;
+    xpq := xp - xq;
+    
+    vector := {0,0,1};
+    
+    {integral'x'iN, partial'x'i, partial'x'iN, partial'x'2i, partial'x'2iN} := dd'helper'x(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+     xpa[3] * partial'x'i
+         + vector[1] * ad * alpha / (p * q) * integral'x'iN - alpha / p * xpq[3] * partial'x'iN
+         + (ma[3] - 1) / (2 * p) * (partial'x'2i - alpha / p * partial'x'2iN);
+];
+
+1000 # vr(_e) <-- e;

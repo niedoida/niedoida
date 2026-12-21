@@ -1,0 +1,541 @@
+1 # hr(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'x(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'x(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'x(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'x(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'y(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'y(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'y(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'y(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'z(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'z(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'z(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'r'z(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'x(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'x(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'x(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'x(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'y(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'y(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'y(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'y(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'z(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'z(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'z(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # hr'l'z(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+// horizontal recursion
+
+140 # hr(_a + _b) <-- hr(a) + hr(b);
+140 # hr(_a - _b) <-- hr(a) - hr(b);
+140 # hr(_a * _b) <-- hr(a) * hr(b);
+140 # hr(_a / _b) <-- hr(a) / hr(b);
+140 # hr(-_a) <-- -hr(a);
+
+// horizontal recursion over da
+
+200 # hr(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(md)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(md), {0}));
+
+    If(md[1] = t,
+        hr'r'x(day(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(md[2] = t,
+            hr'r'y(day(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            hr'r'z(day(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+300 # hr(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(mb)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(mb), {0}));
+
+    If(mb[1] = t,
+        hr'l'x(day(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(mb[2] = t,
+            hr'l'y(day(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            hr'l'z(day(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+// horizontal recursion in the right pair
+
+da000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    partial'y'lk := day(g, ma, mb, p, aa, ab, xab, xp, kab, mc+vector, md-vector, q, ac, ad, xcd, xq, kcd, N, bs),
+    partial'y'l := day(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md-vector, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # hr'r'x(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+     Local(vector, partial'y'lk, partial'y'l);
+     
+     vector := {1,0,0};
+     
+     {partial'y'lk, partial'y'l} := da000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk  + xcd[1] * partial'y'l;
+];
+
+100 # hr'r'y(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, partial'y'lk, partial'y'l);
+     
+     vector := {0,1,0};
+     
+     {partial'y'lk, partial'y'l} := da000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk  + xcd[2] * partial'y'l;
+];
+
+100 # hr'r'z(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, partial'y'lk, partial'y'l);
+     
+     vector := {0,0,1};
+     
+     {partial'y'lk, partial'y'l} := da000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk  + xcd[3] * partial'y'l;
+];
+
+// horizontal recursion in the left pair
+
+da00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'y'j := g @ {ma, mb-vector, p, ab, xab, xp, kab, mc, md, q, ad, xcd, xq, kcd, N, bs},
+
+    partial'y'ij := day(g, ma+vector, mb-vector, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    partial'y'j := day(g, ma, mb-vector, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # hr'l'x(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'y'j, partial'y'ij, partial'y'j, tmp);
+    
+    vector := {1,0,0};
+    
+    {integral'y'j, partial'y'ij, partial'y'j} := da00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij + integral'y'j * vector[2] + xab[1] * partial'y'j;
+];
+
+100 # hr'l'y(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'y'j, partial'y'ij, partial'y'j);
+    
+    vector := {0,1,0};
+    
+    {integral'y'j, partial'y'ij, partial'y'j} := da00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij + integral'y'j * vector[2] + xab[2] * partial'y'j;
+];
+
+100 # hr'l'z(day(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'y'j, partial'y'ij, partial'y'j);
+    
+    vector := {0,0,1};
+    
+    {integral'y'j, partial'y'ij, partial'y'j} := da00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij + integral'y'j * vector[2] + xab[3] * partial'y'j;
+];
+
+// horizontal recursion over db
+
+200 # hr(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(md)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(md), {0}));
+
+    If(md[1] = t,
+        hr'r'x(dby(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(md[2] = t,
+            hr'r'y(dby(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            hr'r'z(dby(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+300 # hr(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(mb)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(mb), {0}));
+
+    If(mb[1] = t,
+        hr'l'x(dby(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(mb[2] = t,
+            hr'l'y(dby(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            hr'l'z(dby(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+// horizontal recursion in the right pair
+
+db000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    partial'y'lk := dby(g, ma, mb, p, aa, ab, xab, xp, kab, mc+vector, md-vector, q, ac, ad, xcd, xq, kcd, N, bs),
+    partial'y'l := dby(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md-vector, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # hr'r'x(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+     Local(vector, partial'y'lk, partial'y'l);
+     
+     vector := {1,0,0};
+     
+     {partial'y'lk, partial'y'l} := db000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk  + xcd[1] * partial'y'l;
+];
+
+100 # hr'r'y(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, partial'y'lk, partial'y'l);
+     
+     vector := {0,1,0};
+     
+     {partial'y'lk, partial'y'l} := db000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk  + xcd[2] * partial'y'l;
+];
+
+100 # hr'r'z(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, partial'y'lk, partial'y'l);
+     
+     vector := {0,0,1};
+     
+     {partial'y'lk, partial'y'l} := db000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk  + xcd[3] * partial'y'l;
+];
+
+// horizontal recursion in the left pair
+
+db00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'y'j := g @ {ma, mb-vector, p, ab, xab, xp, kab, mc, md, q, ad, xcd, xq, kcd, N, bs},
+
+    partial'y'ij := dby(g, ma+vector, mb-vector, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    partial'y'j := dby(g, ma, mb-vector, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # hr'l'x(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'y'j, partial'y'ij, partial'y'j);
+    
+    vector := {1,0,0};
+    
+    {integral'y'j, partial'y'ij, partial'y'j} := db00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij - integral'y'j * vector[2] + xab[1] * partial'y'j;
+];
+
+100 # hr'l'y(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'y'j, partial'y'ij, partial'y'j);
+    
+    vector := {0,1,0};
+    
+    {integral'y'j, partial'y'ij, partial'y'j} := db00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij - integral'y'j * vector[2] + xab[2] * partial'y'j;
+];
+
+100 # hr'l'z(dby(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'y'j, partial'y'ij, partial'y'j);
+    
+    vector := {0,0,1};
+    
+    {integral'y'j, partial'y'ij, partial'y'j} := db00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij - integral'y'j * vector[2] + xab[3] * partial'y'j;
+];
+
+// horizontal recursion over dc
+
+200 # hr(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(md)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(md), {0}));
+
+    If(md[1] = t,
+        hr'r'x(dcy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(md[2] = t,
+            hr'r'y(dcy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            hr'r'z(dcy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+300 # hr(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(mb)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(mb), {0}));
+
+    If(mb[1] = t,
+        hr'l'x(dcy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(mb[2] = t,
+            hr'l'y(dcy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            hr'l'z(dcy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+// horizontal recursion in the right pair
+
+dc000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'y'l := g @ {ma, mb, p, ab, xab, xp, kab, mc, md-vector, q, ad, xcd, xq, kcd, N, bs},
+
+    partial'y'lk := dcy(g, ma, mb, p, aa, ab, xab, xp, kab, mc+vector, md-vector, q, ac, ad, xcd, xq, kcd, N, bs),
+    partial'y'l := dcy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md-vector, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # hr'r'x(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+     Local(vector, integral'y'l, partial'y'lk, partial'y'l);
+
+     vector := {1,0,0};
+     
+     {integral'y'l, partial'y'lk, partial'y'l} := dc000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk + integral'y'l * vector[2] + xcd[1] * partial'y'l;
+];
+
+100 # hr'r'y(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'y'l, partial'y'lk, partial'y'l);
+     
+     vector := {0,1,0};
+     
+     {integral'y'l, partial'y'lk, partial'y'l} := dc000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk + integral'y'l * vector[2] + xcd[2] * partial'y'l;
+];
+
+100 # hr'r'z(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'y'l, partial'y'lk, partial'y'l);
+     
+     vector := {0,0,1};
+     
+     {integral'y'l, partial'y'lk, partial'y'l} := dc000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk + integral'y'l * vector[2] + xcd[3] * partial'y'l;
+];
+
+// horizontal recursion in the left pair
+
+dc00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+	partial'y'ij := dcy(g, ma+vector, mb-vector, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+        partial'y'j := dcy(g, ma, mb-vector, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # hr'l'x(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, partial'y'ij, partial'y'j);
+    
+    vector := {1,0,0};
+    
+    {partial'y'ij, partial'y'j} := dc00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij + xab[1] * partial'y'j;
+];
+
+100 # hr'l'y(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, partial'y'ij, partial'y'j);
+    
+    vector := {0,1,0};
+    
+    {partial'y'ij, partial'y'j} := dc00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij + xab[2] * partial'y'j;
+];
+
+100 # hr'l'z(dcy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, partial'y'ij, partial'y'j);
+    
+    vector := {0,0,1};
+    
+    {partial'y'ij, partial'y'j} := dc00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij + xab[3] * partial'y'j;
+];
+
+// horizontal recursion over dd
+
+200 # hr(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(md)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(md), {0}));
+
+    If(md[1] = t,
+        hr'r'x(ddy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(md[2] = t,
+            hr'r'y(ddy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            hr'r'z(ddy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+300 # hr(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(mb)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(mb), {0}));
+
+    If(mb[1] = t,
+        hr'l'x(ddy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(mb[2] = t,
+            hr'l'y(ddy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            hr'l'z(ddy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+// horizontal recursion in the right pair
+
+dd000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'y'l := g @ {ma, mb, p, ab, xab, xp, kab, mc, md-vector, q, ad, xcd, xq, kcd, N, bs},
+
+    partial'y'lk := ddy(g, ma, mb, p, aa, ab, xab, xp, kab, mc+vector, md-vector, q, ac, ad, xcd, xq, kcd, N, bs),
+    partial'y'l := ddy(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md-vector, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # hr'r'x(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+     Local(vector, integral'y'l, partial'y'lk, partial'y'l);
+     
+     vector := {1,0,0};
+     
+     {integral'y'l, partial'y'lk, partial'y'l} := dd000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk - integral'y'l * vector[2] + xcd[1] * partial'y'l;
+];
+
+100 # hr'r'y(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'y'l, partial'y'lk, partial'y'l);
+     
+     vector := {0,1,0};
+     
+     {integral'y'l, partial'y'lk, partial'y'l} := dd000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk - integral'y'l * vector[2] + xcd[2] * partial'y'l;
+];
+
+100 # hr'r'z(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'y'l, partial'y'lk, partial'y'l);
+     
+     vector := {0,0,1};
+     
+     {integral'y'l, partial'y'lk, partial'y'l} := dd000'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+      
+     partial'y'lk - integral'y'l * vector[2] + xcd[3] * partial'y'l;
+];
+
+// horizontal recursion in the left pair
+
+dd00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+	partial'y'ij := ddy(g, ma+vector, mb-vector, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs),
+        partial'y'j := ddy(g, ma, mb-vector, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # hr'l'x(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, partial'y'ij, partial'y'j);
+    
+    vector := {1,0,0};
+    
+    {partial'y'ij, partial'y'j} := dd00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij + xab[1] * partial'y'j;
+];
+
+100 # hr'l'y(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, partial'y'ij, partial'y'j);
+    
+    vector := {0,1,0};
+    
+    {partial'y'ij, partial'y'j} := dd00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij + xab[2] * partial'y'j;
+];
+
+100 # hr'l'z(ddy(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, partial'y'ij, partial'y'j);
+    
+    vector := {0,0,1};
+    
+    {partial'y'ij, partial'y'j} := dd00'helper'y(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    partial'y'ij + xab[3] * partial'y'j;
+];
+
+1000 # hr(_e) <-- e;

@@ -1,0 +1,357 @@
+1 # et(daz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et(dbz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et(dcz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et(ddz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'x(daz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'x(dbz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'x(dcz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'x(ddz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'y(daz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'y(dbz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'y(dcz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'y(ddz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'z(daz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'z(dbz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'z(dcz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+1 # et'z(ddz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Or @ (IsNegativeInteger /@ Concat(ma, mb, mc, md)))
+<-- 0;
+
+// electron transfer
+
+140 # et(_a + _b) <-- et(a) + et(b);
+140 # et(_a - _b) <-- et(a) - et(b);
+140 # et(_a * _b) <-- et(a) * et(b);
+140 # et(_a / _b) <-- et(a) / et(b);
+140 # et(-_a) <-- -et(a);
+
+// electron transfer over da
+
+200 # et(daz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(mc)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(mc), {0}));
+
+    If(mc[1] = t,
+        et'x(daz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(mc[2] = t,
+            et'y(daz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            et'z(daz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+da0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'z'k := g @ {ma, mb, p, ab, xab, xp, kab, mc-vector, md, q, ad, xcd, xq, kcd, N, bs},
+/*    
+    partial'z'k  := et(daz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'2k := et(daz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-2*vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'ki := et(daz(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'ik := et(daz(g, ma+vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs))
+*/
+    daz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    daz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-2*vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    daz(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    daz(g, ma+vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # et'x(daz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {1,0,0};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := da0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    - (ab / q) * integral'z'k * vector[3]
+         - (ab * xab[1] + ad * xcd[1]) / q * partial'z'k
+         + ma[1] / (2 * q) * partial'z'ki
+         + (mc[1] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+100 # et'y(daz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {0,1,0};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := da0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    - (ab / q) * integral'z'k * vector[3]
+         - (ab * xab[2] + ad * xcd[2]) / q * partial'z'k
+         + ma[2] / (2 * q) * partial'z'ki
+         + (mc[2] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+100 # et'z(daz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {0,0,1};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := da0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    - (ab / q) * integral'z'k * vector[3]
+         - (ab * xab[3] + ad * xcd[3]) / q * partial'z'k
+         + ma[3] / (2 * q) * partial'z'ki
+         + (mc[3] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+// electron transfer over db
+
+200 # et(dbz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(mc)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(mc), {0}));
+
+    If(mc[1] = t,
+        et'x(dbz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(mc[2] = t,
+            et'y(dbz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            et'z(dbz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+db0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'z'k := g @ {ma, mb, p, ab, xab, xp, kab, mc-vector, md, q, ad, xcd, xq, kcd, N, bs},
+/*    
+    partial'z'k  := et(dbz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'2k := et(dbz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-2*vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'ki := et(dbz(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'ik := et(dbz(g, ma+vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs))
+*/
+    dbz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dbz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-2*vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dbz(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dbz(g, ma+vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # et'x(dbz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {1,0,0};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := db0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    (ab / q) * integral'z'k * vector[3]
+         - (ab * xab[1] + ad * xcd[1]) / q * partial'z'k
+         + ma[1] / (2 * q) * partial'z'ki
+         + (mc[1] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+100 # et'y(dbz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {0,1,0};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := db0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    (ab / q) * integral'z'k * vector[3]
+         - (ab * xab[2] + ad * xcd[2]) / q * partial'z'k
+         + ma[2] / (2 * q) * partial'z'ki
+         + (mc[2] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+100 # et'z(dbz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {0,0,1};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := db0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    (ab / q) * integral'z'k * vector[3]
+         - (ab * xab[3] + ad * xcd[3]) / q * partial'z'k
+         + ma[3] / (2 * q) * partial'z'ki
+         + (mc[3] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+// electron transfer over dc
+
+200 # et(dcz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(mc)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(mc), {0}));
+
+    If(mc[1] = t,
+        et'x(dcz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(mc[2] = t,
+            et'y(dcz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            et'z(dcz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+dc0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'z'k := g @ {ma, mb, p, ab, xab, xp, kab, mc-vector, md, q, ad, xcd, xq, kcd, N, bs},
+/*    
+    partial'z'k  := et(dcz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'2k := et(dcz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-2*vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'ki := et(dcz(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'ik := et(dcz(g, ma+vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs))
+*/
+    dcz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dcz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-2*vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dcz(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    dcz(g, ma+vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # et'x(dcz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {1,0,0};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := dc0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    - (ad / q) * integral'z'k * vector[3]
+         - (ab * xab[1] + ad * xcd[1]) / q * partial'z'k
+         + ma[1] / (2 * q) * partial'z'ki
+         + (mc[1] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+100 # et'y(dcz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {0,1,0};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := dc0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    - (ad / q) * integral'z'k * vector[3]
+         - (ab * xab[2] + ad * xcd[2]) / q * partial'z'k
+         + ma[2] / (2 * q) * partial'z'ki
+         + (mc[2] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+100 # et'z(dcz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {0,0,1};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := dc0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    - (ad / q) * integral'z'k * vector[3]
+         - (ab * xab[3] + ad * xcd[3]) / q * partial'z'k
+         + ma[3] / (2 * q) * partial'z'ki
+         + (mc[3] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+// electron transfer over dd
+
+200 # et(ddz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))_(Max(mc)>0) <--
+[
+    Local(t);
+    t := Min(Difference(RemoveDuplicates(mc), {0}));
+
+    If(mc[1] = t,
+        et'x(ddz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+        If(mc[2] = t,
+            et'y(ddz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+            et'z(ddz(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs))
+        )
+    );
+];
+
+dd0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector) := {
+    integral'z'k := g @ {ma, mb, p, ab, xab, xp, kab, mc-vector, md, q, ad, xcd, xq, kcd, N, bs},
+/*    
+    partial'z'k  := et(ddz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'2k := et(ddz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-2*vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'ki := et(ddz(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)),
+    partial'z'ik := et(ddz(g, ma+vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs))
+*/
+    ddz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    ddz(g, ma, mb, p, aa, ab, xab, xp, kab, mc-2*vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    ddz(g, ma-vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs),
+    ddz(g, ma+vector, mb, p, aa, ab, xab, xp, kab, mc-vector, md, q, ac, ad, xcd, xq, kcd, N, bs)
+};
+
+100 # et'x(ddz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {1,0,0};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := dd0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    (ad / q) * integral'z'k * vector[3]
+         - (ab * xab[1] + ad * xcd[1]) / q * partial'z'k
+         + ma[1] / (2 * q) * partial'z'ki
+         + (mc[1] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+100 # et'y(ddz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {0,1,0};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := dd0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    (ad / q) * integral'z'k * vector[3]
+         - (ab * xab[2] + ad * xcd[2]) / q * partial'z'k
+         + ma[2] / (2 * q) * partial'z'ki
+         + (mc[2] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+100 # et'z(ddz(_g, _ma, _mb, _p, _aa, _ab, _xab, _xp, _kab, _mc, _md, _q, _ac, _ad, _xcd, _xq, _kcd, _N, _bs))<--
+[
+    Local(vector, integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik);
+    
+    vector := {0,0,1};
+    
+    {integral'z'k, partial'z'k, partial'z'2k, partial'z'ki, partial'z'ik} := dd0'helper'z(g, ma, mb, p, aa, ab, xab, xp, kab, mc, md, q, ac, ad, xcd, xq, kcd, N, bs, vector);
+     
+    (ad / q) * integral'z'k * vector[3]
+         - (ab * xab[3] + ad * xcd[3]) / q * partial'z'k
+         + ma[3] / (2 * q) * partial'z'ki
+         + (mc[3] - 1) / (2 * q) * partial'z'2k
+         - p / q * partial'z'ik;
+];
+
+1000 # et(_e) <-- e;

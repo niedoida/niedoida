@@ -1,0 +1,47 @@
+#include "gto_d1_kit/d_kinetic.hpp"
+#include <cmath>
+
+
+/*
+<?
+    Use("kinetic.ys");
+    Use("kinetic_gradient.ys");
+    Use("emit_oe_gradient.ys");
+?>
+*/
+
+// just to make netbeans happy
+#define EmitGradient(s, k, l)               \
+    static inline void s##_gradient_##k##l( \
+        double ae, double be, double cc,    \
+        double xAB, double yAB, double zAB, \
+        double* const gx,          \
+        double* const gy,          \
+        double* const gz,          \
+        std::size_t Ai, std::size_t Bi);
+
+    const double Pi = M_PI;
+
+    //<?
+    EmitGradient(kinetic, 0, 0);
+    EmitGradient(kinetic, 0, 1);
+    EmitGradient(kinetic, 0, 2);
+    EmitGradient(kinetic, 0, 3);
+
+    EmitGradient(kinetic, 1, 0);
+    EmitGradient(kinetic, 1, 1);
+    EmitGradient(kinetic, 1, 2);
+    EmitGradient(kinetic, 1, 3);
+
+    EmitGradient(kinetic, 2, 0);
+    EmitGradient(kinetic, 2, 1);
+    EmitGradient(kinetic, 2, 2);
+    EmitGradient(kinetic, 2, 3);
+    
+    EmitGradient(kinetic, 3, 0);
+    EmitGradient(kinetic, 3, 1);
+    EmitGradient(kinetic, 3, 2);
+    EmitGradient(kinetic, 3, 3);
+    //?>    
+
+

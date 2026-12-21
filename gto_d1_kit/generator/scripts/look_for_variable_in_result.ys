@@ -1,0 +1,55 @@
+DeepListify( _eq ) <--[
+	Local( eqList, len, NotAtoms, Atoms, notAtomsLen, i );
+	If( Not IsAtom( eq ) ,
+		eqList := Listify( eq ),
+		eqList := {eq} );
+
+	len := Length( eqList );
+
+	NotAtoms := {} ;
+	Atoms := {};
+	For( i := 1, i <= len, i++)[
+		//Echo( eqList[i]);
+		If( IsAtom(eqList[i]), 
+			Atoms := Append( Atoms, eqList[i] ),
+			NotAtoms := Append( NotAtoms, eqList[i]  )
+		);
+	];
+	//Atoms := RemoveDuplicates( Atoms );
+	notAtomsLen := Length( NotAtoms );
+	For( i := 1, i <= notAtomsLen, i++)[
+		//Echo( i );
+		Atoms := Concat( Atoms, DeepListify( NotAtoms[i] ));
+	];
+	//Atoms := RemoveDuplicates( Atoms );
+	Atoms;
+];
+
+VariableInResult( _var, _res ) <--[
+	Local( eqInd, resList, Found, newVar );
+	resLen := Length( res );
+	eqInd := 1;
+	Found := False;
+
+		While( eqInd <= resLen And Not Found ) [
+			resList := DeepListify( res[eqInd] );
+			eqInd++;
+
+			If( Contains( resList, var ), [ 
+				Found := True;
+			]);
+			
+		];
+	Found;
+];
+
+OccuringVariablesIndex( _vars, _res ) <--[
+	Local( indexes, varInd, varLen);
+	indexes := {};
+	varLen := Length( vars );
+	For( varInd := varLen , varInd > 0, varInd--)[
+		If( VariableInResult( vars[varInd][1], res ),
+			Push( indexes, varInd ) );
+	];
+	indexes;
+];

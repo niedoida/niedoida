@@ -5,14 +5,17 @@
 #include "symmetry_kit/symmetry_info.hpp"
 
 #include "symmetry_kit/rotation_matrix.hpp"
-#include "symmetry_kit/symmetry_utils.hpp"
 
-#include <boost/math/quaternion.hpp>
+#include <Eigen/Eigenvalues>
+#include <Eigen/Geometry>
 
 #include <algorithm>
-#include <numeric>
 #include <cassert>
+#include <numbers>
+#include <numeric>
+#include <optional>
 #include <set>
+#include <stdexcept>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
@@ -77,7 +80,7 @@ namespace {
 
             return lhs < rhs;
         }
-        
+
         double eps;
     };
 
@@ -113,72 +116,246 @@ namespace {
 
     typedef std::set<SymmetryElement, compare_axes> AxisSet;
 
-    bool are_equivalent(const Eigen::MatrixXd& coords_1,
-                        const Eigen::MatrixXd& coords_2,
-                        const std::vector<unsigned>& q,
-                        double tol_dist)
+    bool parallel(const Eigen::Vector3d& a, const Eigen::Vector3d& b, double tol)
     {
-        assert(coords_1.cols() == coords_2.cols());
-
-        const std::size_t n = coords_1.cols();
-
-        for (std::size_t i = 0; i < n; ++i) {
-            const Eigen::VectorXd& atom_1 = coords_1.col(i);
-            bool flag = false;
-            for (std::size_t j = 0; j < n; ++j) {
-                const Eigen::VectorXd& atom_2 = coords_2.col(j);
-                if ((q[i] == q[j]) &&
-                    (la::norm2(atom_1 - atom_2) <= tol_dist))
-                    flag = true;
-            }
-            if (!flag)
-                return false;
-        }
-        return true;
+        return a.cross(b).norm() < tol;
     }
 
-    Eigen::MatrixXd rotate(const Eigen::MatrixXd& coords, const SymmetryElement& axis)
-    {
-        return rotation_matrix(axis.fold, axis.dir) * coords;
-    }
-
-    class UnknownSymmetryGroup : public FiniteSymmetryGroup {
+    /**
+     * The atoms of a molecule (3 x n coordinates, centred), sorted into
+     * classes that a symmetry operation can only permute among themselves:
+     * atoms of one element at one distance from the centre, within tol.
+     * Atoms whose distances from the centre differ by at most tol are always
+     * in one class, so restricting the search for the image of an atom to
+     * its class loses no match.
+     */
+    class Atoms {
     public:
-        UnknownSymmetryGroup(const std::vector<Eigen::MatrixXd>& generators) :
-            FiniteSymmetryGroup(generators)
+        Atoms(const Eigen::MatrixXd& x, const std::vector<unsigned>& q, double tol) :
+            x(x), q(q), tol(tol), cls(q.size())
         {
+            std::vector<double> r(q.size());
+            for (std::size_t a = 0; a < q.size(); ++a)
+                r[a] = x.col(a).norm();
+
+            std::vector<unsigned> order(q.size());
+            std::iota(order.begin(), order.end(), 0);
+            std::sort(order.begin(), order.end(), [&](unsigned a, unsigned b) {
+                return q[a] != q[b] ? q[a] < q[b] : r[a] < r[b];
+            });
+
+            for (std::size_t k = 0; k < order.size(); ++k) {
+                const unsigned a = order[k];
+                if (k == 0 || q[a] != q[order[k - 1]] || r[a] - r[order[k - 1]] > tol)
+                    classes.emplace_back();
+                classes.back().push_back(a);
+                cls[a] = classes.size() - 1;
+            }
         }
 
-        std::string name() const { return "???"; }
+        /**
+         * Whether M takes every atom to within tol of an atom of the same
+         * element.
+         */
+        bool is_symmetry_operation(const Eigen::Matrix3d& M, double scale = 1) const
+        {
+            const double t = scale * tol;
+            for (std::size_t a = 0; a < q.size(); ++a) {
+                const Eigen::Vector3d y = M * x.col(a);
+                bool found = false;
+                for (unsigned b : classes[cls[a]])
+                    if ((y - x.col(b)).norm() <= t) {
+                        found = true;
+                        break;
+                    }
+                if (!found)
+                    return false;
+            }
+            return true;
+        }
+
+        /**
+         * The number of atoms on the line through the centre along the unit
+         * vector u.
+         */
+        unsigned on_axis(const Eigen::Vector3d& u) const
+        {
+            unsigned n = 0;
+            for (std::size_t a = 0; a < q.size(); ++a)
+                if (u.cross(Eigen::Vector3d(x.col(a))).norm() <= tol)
+                    ++n;
+            return n;
+        }
+
+        const Eigen::MatrixXd x;
+        const std::vector<unsigned> q;
+        const double tol;
+        std::vector<unsigned> cls;
+        std::vector<std::vector<unsigned>> classes;
     };
 
-    const FiniteSymmetryGroup& find_finite_group(const AxisSet& elems)
+    /**
+     * Directions along which symmetry axes and normals of mirror planes may
+     * lie. A Cn axis (n > 2) is the normal of the plane of any three atoms of
+     * an orbit, unless it passes through an atom; the axis of a C2 is along
+     * the sum of an atom and its image, unless the whole molecule is planar
+     * and the axis perpendicular to it; a mirror plane is perpendicular to
+     * the difference between an atom and its image, unless the molecule is
+     * planar; the axis of an improper rotation is also that of a proper one.
+     * So the candidates are the principal axes, the directions of the atoms,
+     * and, for the atoms of one class only, the sums and differences of pairs
+     * and the normals of triples. Candidates closer than tol.direction are
+     * merged into a cluster; each cluster gives its weighted mean direction,
+     * and, separately, its single best estimate.
+     */
+    struct Candidate {
+        Eigen::Vector3d mean;
+        Eigen::Vector3d best;
+    };
+
+    std::vector<Candidate> candidate_directions(const Atoms& atoms,
+                                                const SymmetryTolerances& tol)
     {
-        std::vector<Eigen::MatrixXd> generators;
-        for (const auto& e : elems)
-            generators.push_back(rotation_matrix(e.fold, e.dir));
+        struct Cluster {
+            Eigen::Vector3d sum;
+            Eigen::Vector3d best;
+            double best_weight;
+        };
+        std::vector<Cluster> clusters;
 
-        const FiniteSymmetryGroup* result =
-            dynamic_cast<const FiniteSymmetryGroup*>(
-                &SymmetryGroups::instance().get("C1"));
+        // v is a direction whose error is about (the errors of the
+        // coordinates) / length, so it is weighted by length^2
+        const auto add = [&](const Eigen::Vector3d& v, double length) {
+            const Eigen::Vector3d u = v.normalized();
+            const double w = length * length;
+            for (Cluster& c : clusters) {
+                const Eigen::Vector3d m = c.sum.normalized();
+                if (parallel(u, m, tol.direction)) {
+                    c.sum += (u.dot(m) < 0 ? -w : w) * u;
+                    if (w > c.best_weight) {
+                        c.best = u;
+                        c.best_weight = w;
+                    }
+                    return;
+                }
+            }
+            clusters.push_back({w * u, u, w});
+        };
 
-        UnknownSymmetryGroup unknown(generators);
+        const Eigen::MatrixXd& x = atoms.x;
 
-        const SymmetryGroups& groups = SymmetryGroups::instance();
+        for (Eigen::Index a = 0; a < x.cols(); ++a) {
+            const Eigen::Vector3d r = x.col(a);
+            if (r.norm() > tol.dist)
+                add(r, r.norm());
+        }
 
-        for (SymmetryGroups::iterator g = groups.begin(); g != groups.end();
-             ++g) {
-            if (!g->second->is_finite())
-                continue;
+        for (const std::vector<unsigned>& c : atoms.classes) {
+            for (std::size_t i = 0; i < c.size(); ++i) {
+                const Eigen::Vector3d first = x.col(c[i]);
+                for (std::size_t j = i + 1; j < c.size(); ++j) {
+                    const Eigen::Vector3d second = x.col(c[j]);
 
-            const FiniteSymmetryGroup& fg =
-                dynamic_cast<const FiniteSymmetryGroup&>(*(*g).second);
+                    const Eigen::Vector3d s = first + second;
+                    if (s.norm() > tol.dist)
+                        add(s, s.norm());
 
-            if (is_subgroup(fg, unknown) && fg.rank() > result->rank()) {
-                result = &fg;
+                    const Eigen::Vector3d d = first - second;
+                    if (d.norm() > tol.dist)
+                        add(d, d.norm());
+                }
+            }
+
+            // the triples a, Ca, C^2 a of a Cn: the middle atom is equally
+            // far from the other two
+            for (std::size_t j = 0; j < c.size(); ++j) {
+                const Eigen::Vector3d middle = x.col(c[j]);
+                for (std::size_t i = 0; i < c.size(); ++i) {
+                    if (i == j)
+                        continue;
+                    const Eigen::Vector3d first = x.col(c[i]);
+                    const double d = (first - middle).norm();
+                    for (std::size_t k = i + 1; k < c.size(); ++k) {
+                        if (k == j)
+                            continue;
+                        const Eigen::Vector3d third = x.col(c[k]);
+                        if (std::abs((third - middle).norm() - d) > 2 * tol.dist)
+                            continue;
+                        const Eigen::Vector3d n = (middle - first).cross(third - first);
+                        if (n.norm() < tol.area)
+                            continue;
+                        add(n, n.norm() / std::max(d, (third - first).norm()));
+                    }
+                }
             }
         }
-        return *result;
+
+        std::vector<Candidate> candidates;
+
+        // the principal axes (this is the frame of the inertia tensor) are
+        // candidates on their own, not merged: those of a degenerate pair
+        // lie at random in their plane
+        for (int i = 0; i < 3; ++i)
+            candidates.push_back({Eigen::Vector3d::Unit(i), Eigen::Vector3d::Unit(i)});
+
+        for (const Cluster& c : clusters)
+            candidates.push_back({c.sum.normalized(), c.best});
+
+        return candidates;
+    }
+
+    /**
+     * The proper (fold n > 0) and improper (fold -n for Sn, n > 2; -1 for a
+     * mirror plane, given by its normal) symmetry elements of the atoms,
+     * without those implied by another element along the same direction.
+     */
+    AxisSet find_elements(const Atoms& atoms, const SymmetryTolerances& tol)
+    {
+        const compare_axes compare_axes(tol.direction);
+        AxisSet axes(compare_axes);
+
+        const auto try_element = [&](const Candidate& c, int fold) {
+            for (const Eigen::Vector3d& d : {c.mean, c.best}) {
+                const Eigen::Vector3d dir = canonic(d);
+                if (atoms.is_symmetry_operation(rotation_matrix(fold, dir))) {
+                    axes.insert({dir, fold});
+                    return;
+                }
+                if (parallel(c.mean, c.best, 1e-14))
+                    return;
+            }
+        };
+
+        for (const Candidate& c : candidate_directions(atoms, tol)) {
+            for (int n = 8; n > 1; --n)
+                try_element(c, n);
+            for (int n = 12; n > 1; --n)
+                try_element(c, n > 2 ? -n : -1);
+        }
+
+        AxisSet unique_axes(compare_axes);
+        for (const SymmetryElement& a : axes) {
+            bool redundant = false;
+            for (const SymmetryElement& b : axes) {
+                if (!parallel(a.dir, b.dir, tol.direction))
+                    continue;
+                // Cn along the axis of a C(kn)
+                if (a.fold > 0 && b.fold > a.fold && b.fold % a.fold == 0)
+                    redundant = true;
+                // Sn along the axis of an S(kn)
+                if (a.fold < -1 && b.fold < a.fold && b.fold % a.fold == 0)
+                    redundant = true;
+                // the same element found twice
+                if (a.fold == b.fold && &a != &b && compare_axes(b, a))
+                    redundant = true;
+                if (redundant)
+                    break;
+            }
+
+            if (!redundant)
+                unique_axes.insert(a);
+        }
+        return unique_axes;
     }
 
     Eigen::MatrixXd align_to_z_axis(Eigen::Vector3d v)
@@ -202,162 +379,13 @@ namespace {
                xx * (Eigen::MatrixXd::Identity(3, 3) + xx / (1 + c));
     }
 
-    AxisSet find_proper_elements(const Eigen::MatrixXd& coords,
-                                 const std::vector<unsigned>& q,
-                                 const SymmetryTolerances& tol)
-    {
-        const double tol_dist = tol.dist;
-        const compare_axes compare_axes(tol.direction);
-        AxisSet axes(compare_axes);
-        for (int n = 8; n > 1; --n) {
-            for (unsigned i = 0; i < coords.cols(); ++i) {
-                const Eigen::VectorXd& first = coords.col(i);
-                if (la::norm2(first) > tol_dist) {
-                    const SymmetryElement axis = {canonic(first.normalized()), n};
-                    if (are_equivalent(
-                            coords, rotate(coords, axis), q, tol_dist))
-                        axes.insert(axis);
-                }
-                for (unsigned j = i + 1; j < coords.cols(); ++j) {
-                    const Eigen::VectorXd& second = coords.col(j);
-
-                    if (la::norm2(first + second) > tol_dist) {
-                        const SymmetryElement axis = {
-                            canonic((first + second).normalized()), n};
-                        if (are_equivalent(
-                                coords, rotate(coords, axis), q, tol_dist))
-                            axes.insert(axis);
-                    }
-
-                    if (la::norm2(first - second) > tol_dist) {
-                        SymmetryElement axis = {
-                            canonic((first - second).normalized()), n};
-                        if (are_equivalent(
-                                coords, rotate(coords, axis), q, tol_dist))
-                            axes.insert(axis);
-                    }
-
-                    for (unsigned k = j + 1; k < coords.cols(); ++k) {
-                        const Eigen::VectorXd& third = coords.col(k);
-
-                        if (la::norm2(la::cross(second - first,
-                                                   third - first)) < tol.area)
-                            continue;
-
-                        const SymmetryElement axis = {
-                            canonic((la::cross(second - first, third - first)).normalized()),
-                            n};
-
-                        if (are_equivalent(
-                                coords, rotate(coords, axis), q, tol_dist))
-                            axes.insert(axis);
-                    }
-                }
-            }
-        }
-
-        AxisSet unique_axes(compare_axes);
-        for (const SymmetryElement& a : axes) {
-            bool redundant = false;
-            for (const SymmetryElement& b : axes) {
-                if (la::norm2(a.dir - b.dir) <
-                    std::numeric_limits<double>::epsilon())
-                    if (b.fold > a.fold && (b.fold % a.fold) == 0) {
-                        redundant = true;
-                        break;
-                    }
-            }
-
-            if (!redundant)
-                unique_axes.insert(a);
-        }
-        return unique_axes;
-    }
-
-    AxisSet find_improper_elements(const Eigen::MatrixXd& coords,
-                                   const std::vector<unsigned>& q,
-                                   const SymmetryTolerances& tol)
-    {
-        const double tol_dist = tol.dist;
-        const compare_axes compare_axes(tol.direction);
-        AxisSet axes(compare_axes);
-        for (int n = 12; n > 1; --n) {
-            for (unsigned i = 0; i < coords.cols(); ++i) {
-                const Eigen::VectorXd& first = coords.col(i);
-                if (la::norm2(first) > tol_dist) {
-                    SymmetryElement axis = {canonic(first.normalized()),
-                                            n > 2 ? -n : -1};
-                    if (are_equivalent(
-                            coords, rotate(coords, axis), q, tol_dist))
-                        axes.insert(axis);
-                }
-                for (unsigned j = i + 1; j < coords.cols(); ++j) {
-                    const Eigen::VectorXd& second = coords.col(j);
-
-                    if (la::norm2(first + second) > tol_dist) {
-                        const SymmetryElement axis = {
-                            canonic((first + second).normalized()),
-                            n > 2 ? -n : -1};
-                        if (are_equivalent(
-                                coords, rotate(coords, axis), q, tol_dist))
-                            axes.insert(axis);
-                    }
-
-                    if (la::norm2(first - second) > tol_dist) {
-                        const SymmetryElement axis = {
-                            canonic((first - second).normalized()),
-                            n > 2 ? -n : -1};
-                        if (are_equivalent(
-                                coords, rotate(coords, axis), q, tol_dist))
-                            axes.insert(axis);
-                    }
-
-                    for (unsigned k = j + 1; k < coords.cols(); ++k) {
-                        const Eigen::VectorXd& third = coords.col(k);
-
-                        if (la::norm2(la::cross(second - first,
-                                                   third - first)) < tol.area)
-                            continue;
-
-                        const SymmetryElement axis = {
-                            canonic((la::cross(second - first, third - first)).normalized()),
-                            n > 2 ? -n : -1};
-
-                        if (are_equivalent(
-                                coords, rotate(coords, axis), q, tol_dist))
-                            axes.insert(axis);
-                    }
-                }
-            }
-        }
-
-        AxisSet unique_axes(compare_axes);
-        for (const SymmetryElement& a : axes) {
-            bool redundant = false;
-            for (const SymmetryElement& b : axes) {
-                if (la::norm2(a.dir - b.dir) < 1e-16) {
-                    if (a.fold < -1 && b.fold < a.fold &&
-                        (b.fold % a.fold) == 0) {
-                        redundant = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!redundant)
-                unique_axes.insert(a);
-        }
-        return unique_axes;
-    }
-
+    /**
+     * A guess of the rotation to the standard orientation from the symmetry
+     * elements. It is checked afterwards; whenever it fails, a search over
+     * the axes of the symmetry group takes over (align_to_predefined_group).
+     */
     Eigen::Matrix3d standard_orientation(const AxisSet& elems)
     {
-        // FIXME: This spaghetti most likely could be replaced by going
-        // through symmetry groups and trying to align passed symmetry
-        // elements to those present in a group. This way both finding the
-        // symmetry group of the molecule and standard orientation of the
-        // molecule could be done in a simpler and more robust way.
-
         // C1
         if (elems.empty())
             return Eigen::MatrixXd::Identity(3, 3);
@@ -407,8 +435,7 @@ namespace {
             if (elems.begin()->fold == -2 * fold) {
                 // Dnd
                 R.col(2) = elems.begin()->dir;
-                if (std::abs(R.col(2).dot(R.col(0)) - 1) <
-                    std::numeric_limits<double>::epsilon())
+                if (parallel(R.col(2), R.col(0), 1e-6))
                     R.col(0) = elems.rbegin()->dir;
             }
 
@@ -431,12 +458,17 @@ namespace {
                 elems.begin(), elems.end(), [](const SymmetryElement& a) {
                     return a.fold == 2;
                 });
+            if (p == elems.end())
+                return Eigen::MatrixXd::Identity(3, 3);
 
             const auto q = std::find_if(
                 elems.begin(), elems.end(), [&p](const SymmetryElement& a) {
                     return a.fold == 2 &&
                            std::abs(p->dir.dot(a.dir)) < 1e-8;
                 });
+            if (q == elems.end())
+                return Eigen::MatrixXd::Identity(3, 3);
+
             Eigen::Matrix3d R;
 
             R.col(2) = p->dir;
@@ -475,6 +507,8 @@ namespace {
                 elems.begin(), elems.end(), [](const SymmetryElement& a) {
                     return a.fold == 2;
                 });
+            if (p == elems.end() || std::next(p) == elems.end())
+                return Eigen::MatrixXd::Identity(3, 3);
 
             Eigen::Matrix3d R;
 
@@ -485,9 +519,291 @@ namespace {
             return R.transpose();
         }
 
-        // Ups, failed to recognize the group
-        // FIXME: warn the user
+        // not recognized
         return Eigen::MatrixXd::Identity(3, 3);
+    }
+
+    // the tolerance for telling elements of a group apart: distinct
+    // elements differ by at least 0.29 in some entry
+    const double element_tol = 1e-2;
+
+    bool same_element(const Eigen::Matrix3d& a, const Eigen::Matrix3d& b)
+    {
+        return (a - b).cwiseAbs().maxCoeff() <= element_tol;
+    }
+
+    template <typename Matrix>
+    bool contains(const std::vector<Matrix>& group, const Eigen::Matrix3d& g)
+    {
+        return std::any_of(group.begin(), group.end(), [&](const Matrix& h) {
+            return same_element(h, g);
+        });
+    }
+
+    /**
+     * The group generated by the operations, each a symmetry operation of
+     * the atoms. A generator is skipped if it takes the group beyond
+     * max_rank elements or makes a product that is not a symmetry operation
+     * (within 3 tol: the errors of the generators add up), as with
+     * generators that are each within the tolerance but not quite
+     * consistent.
+     */
+    std::vector<Eigen::Matrix3d>
+    generate_group(const std::vector<Eigen::Matrix3d>& generators,
+                   const Atoms& atoms,
+                   std::size_t max_rank = 120)
+    {
+        std::vector<Eigen::Matrix3d> group{Eigen::Matrix3d::Identity()};
+
+        for (const Eigen::Matrix3d& g : generators) {
+            if (contains(group, g))
+                continue;
+
+            std::vector<Eigen::Matrix3d> h = group;
+            h.push_back(g);
+            bool ok = true;
+            for (std::size_t i = 0; i < h.size() && ok; ++i)
+                for (std::size_t j = 0; j < h.size() && ok; ++j) {
+                    const Eigen::Matrix3d p = h[i] * h[j];
+                    if (contains(h, p))
+                        continue;
+                    if (h.size() == max_rank || !atoms.is_symmetry_operation(p, 3))
+                        ok = false;
+                    else
+                        h.push_back(p);
+                }
+
+            if (ok)
+                group = h;
+        }
+
+        return group;
+    }
+
+    const FiniteSymmetryGroup& predefined(const std::string& name)
+    {
+        return dynamic_cast<const FiniteSymmetryGroup&>(
+            SymmetryGroups::instance().get(name));
+    }
+
+    /**
+     * The predefined group of the highest rank all of whose elements are in
+     * the group.
+     */
+    const FiniteSymmetryGroup&
+    largest_predefined_subgroup(const std::vector<Eigen::Matrix3d>& group)
+    {
+        const FiniteSymmetryGroup* result = &predefined("C1");
+
+        const SymmetryGroups& groups = SymmetryGroups::instance();
+        for (SymmetryGroups::iterator g = groups.begin(); g != groups.end(); ++g) {
+            if (!g->second->is_finite())
+                continue;
+
+            const FiniteSymmetryGroup& fg =
+                dynamic_cast<const FiniteSymmetryGroup&>(*g->second);
+
+            if (fg.rank() <= result->rank() || fg.rank() > group.size())
+                continue;
+
+            if (std::all_of(fg.elements().begin(),
+                            fg.elements().end(),
+                            [&](const Eigen::MatrixXd& e) {
+                                return contains(group, e);
+                            }))
+                result = &fg;
+        }
+        return *result;
+    }
+
+    /**
+     * The axis of a rotation (eigenvector of eigenvalue 1) or of an improper
+     * rotation (eigenvalue -1), from the symmetric part of the matrix.
+     */
+    Eigen::Vector3d operation_axis(const Eigen::Matrix3d& g)
+    {
+        const Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> es(
+            0.5 * (g + g.transpose()));
+        return g.determinant() > 0 ? es.eigenvectors().col(2)
+                                   : es.eigenvectors().col(0);
+    }
+
+    // the order of a proper rotation by an angle theta = 2 pi k / n
+    unsigned rotation_order(const Eigen::Matrix3d& g)
+    {
+        const double c = std::clamp(0.5 * (g.trace() - 1), -1.0, 1.0);
+        const double turns = std::acos(c) / (2 * std::numbers::pi);
+        for (unsigned n = 1; n <= 16; ++n)
+            if (std::abs(turns * n - std::round(turns * n)) < 1e-3)
+                return n;
+        return 0;
+    }
+
+    /**
+     * A proper rotation R that takes the group (in the frame of the atoms)
+     * onto a predefined group: R g R^T for g in the group make up the
+     * predefined group or, failing any of the rank of the group, the largest
+     * possible predefined subgroup. R takes some axis of the group to z and
+     * an axis perpendicular to it (or a direction in a mirror plane) to x,
+     * so all such pairs are tried, preferring axes of high order, then axes
+     * with many atoms on them.
+     */
+    std::optional<std::pair<Eigen::Matrix3d, const FiniteSymmetryGroup*>>
+    align_to_predefined_group(const std::vector<Eigen::Matrix3d>& group,
+                              const Atoms& atoms,
+                              unsigned min_rank)
+    {
+        struct Axis {
+            Eigen::Vector3d dir;
+            unsigned order; // of the highest proper rotation about it
+            unsigned atoms; // on it
+        };
+        std::vector<Axis> axes;
+
+        for (const Eigen::Matrix3d& g : group) {
+            if (same_element(g, Eigen::Matrix3d::Identity()) ||
+                same_element(g, -Eigen::Matrix3d::Identity()))
+                continue;
+            const Eigen::Vector3d u = operation_axis(g);
+            const unsigned order = g.determinant() > 0 ? rotation_order(g) : 0;
+            auto a = std::find_if(axes.begin(), axes.end(), [&](const Axis& b) {
+                return parallel(u, b.dir, 1e-3);
+            });
+            if (a == axes.end())
+                axes.push_back({u, order, atoms.on_axis(u)});
+            else
+                a->order = std::max(a->order, order);
+        }
+        std::stable_sort(axes.begin(), axes.end(), [](const Axis& a, const Axis& b) {
+            return a.order != b.order ? a.order > b.order : a.atoms > b.atoms;
+        });
+
+        // the frames, as rotations whose rows are x, y, z
+        std::vector<Eigen::Matrix3d> frames;
+        const auto add_frame = [&](const Eigen::Vector3d& z, const Eigen::Vector3d& x) {
+            for (double sz : {1.0, -1.0})
+                for (double sx : {1.0, -1.0}) {
+                    Eigen::Matrix3d R;
+                    R.row(0) = sx * x;
+                    R.row(2) = sz * z;
+                    R.row(1) = R.row(2).cross(R.row(0));
+                    frames.push_back(R);
+                }
+        };
+
+        if (axes.empty())
+            frames.push_back(Eigen::Matrix3d::Identity());
+
+        for (const Axis& z : axes) {
+            std::vector<Axis> xs;
+            for (const Axis& a : axes)
+                if (std::abs(a.dir.dot(z.dir)) < 1e-3) {
+                    xs.push_back(a);
+                    const Eigen::Vector3d in_plane = z.dir.cross(a.dir).normalized();
+                    xs.push_back({in_plane, 0, atoms.on_axis(in_plane)});
+                }
+            std::stable_sort(xs.begin(), xs.end(), [](const Axis& a, const Axis& b) {
+                return a.atoms > b.atoms;
+            });
+            for (const Axis& x : xs)
+                add_frame(z.dir, x.dir);
+
+            // any perpendicular direction, if the group allows it
+            const Eigen::Vector3d e =
+                std::abs(z.dir(0)) < 0.9 ? Eigen::Vector3d::UnitX() : Eigen::Vector3d::UnitY();
+            add_frame(z.dir, (e - e.dot(z.dir) * z.dir).normalized());
+        }
+
+        std::vector<const FiniteSymmetryGroup*> candidates;
+        const SymmetryGroups& groups = SymmetryGroups::instance();
+        for (SymmetryGroups::iterator g = groups.begin(); g != groups.end(); ++g)
+            if (g->second->is_finite()) {
+                const FiniteSymmetryGroup* fg =
+                    dynamic_cast<const FiniteSymmetryGroup*>(g->second);
+                if (fg->rank() >= min_rank && fg->rank() <= group.size() &&
+                    group.size() % fg->rank() == 0)
+                    candidates.push_back(fg);
+            }
+        std::stable_sort(candidates.begin(), candidates.end(),
+                         [](const FiniteSymmetryGroup* a, const FiniteSymmetryGroup* b) {
+                             return a->rank() > b->rank();
+                         });
+
+        for (const FiniteSymmetryGroup* fg : candidates)
+            for (const Eigen::Matrix3d& R : frames)
+                if (std::all_of(fg->elements().begin(),
+                                fg->elements().end(),
+                                [&](const Eigen::MatrixXd& e) {
+                                    return contains(group, R.transpose() * e * R);
+                                }))
+                    return std::make_pair(R, fg);
+
+        return std::nullopt;
+    }
+
+    /**
+     * The permutation of the atoms by the operation g: the image of each
+     * atom is the nearest atom of the same element. Throws if this is not a
+     * permutation or an image is further than max_dist from its atom.
+     */
+    std::vector<unsigned> atom_permutation(const Eigen::Matrix3d& g,
+                                           const Eigen::MatrixXd& x,
+                                           const std::vector<unsigned>& q,
+                                           double max_dist)
+    {
+        const std::size_t n = q.size();
+        std::vector<unsigned> perm(n);
+        std::vector<bool> hit(n, false);
+
+        for (std::size_t a = 0; a < n; ++a) {
+            const Eigen::Vector3d y = g * x.col(a);
+            double best = std::numeric_limits<double>::max();
+            for (std::size_t b = 0; b < n; ++b) {
+                if (q[b] != q[a])
+                    continue;
+                const double d = (y - x.col(b)).norm();
+                if (d < best) {
+                    best = d;
+                    perm[a] = b;
+                }
+            }
+            if (best > max_dist || hit[perm[a]])
+                throw std::runtime_error(
+                    "symmetry detection: the symmetry operations do not "
+                    "permute the atoms; try a different tol_dist");
+            hit[perm[a]] = true;
+        }
+
+        return perm;
+    }
+
+    /**
+     * The small rotation that brings the configuration x (3 x n) closest to
+     * s in the least squares sense; with a linear x, the one without a
+     * component along the line.
+     */
+    Eigen::Matrix3d best_rotation(const Eigen::MatrixXd& x, const Eigen::MatrixXd& s)
+    {
+        Eigen::Matrix3d A = Eigen::Matrix3d::Zero();
+        Eigen::Vector3d b = Eigen::Vector3d::Zero();
+        for (Eigen::Index a = 0; a < x.cols(); ++a) {
+            const Eigen::Vector3d r = x.col(a);
+            A += r.squaredNorm() * Eigen::Matrix3d::Identity() - r * r.transpose();
+            b += r.cross(Eigen::Vector3d(s.col(a)) - r);
+        }
+
+        const Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> es(A);
+        const double lmax = es.eigenvalues().maxCoeff();
+        Eigen::Vector3d w = Eigen::Vector3d::Zero();
+        for (int k = 0; k < 3; ++k)
+            if (es.eigenvalues()(k) > 1e-8 * lmax)
+                w += es.eigenvectors().col(k) *
+                     (es.eigenvectors().col(k).dot(b) / es.eigenvalues()(k));
+
+        const double angle = w.norm();
+        if (angle == 0)
+            return Eigen::Matrix3d::Identity();
+        return Eigen::AngleAxisd(angle, w / angle).toRotationMatrix();
     }
 }
 
@@ -510,6 +826,7 @@ namespace niedoida {
                                    const SymmetryTolerances& tol,
                                    unsigned max_axis_rep) :
             _symmetry_group(&SymmetryGroups::instance().get("C1")),
+            _atomic_numbers(q),
             _translation_to_std_frame(
                 (coords_start *
                  Eigen::Map<const Eigen::Matrix<unsigned, Eigen::Dynamic, 1>>(q.data(), q.size())
@@ -528,6 +845,8 @@ namespace niedoida {
                 downgrade_infinite_symm_group(max_axis_rep);
                 _rotation_to_std_frame = Eigen::MatrixXd::Identity(3, 3);
                 _symmetrized_coords = Eigen::MatrixXd::Zero(1, 3);
+                _perm_rep.assign(_finite_symmetry_group->rank(), {0});
+                _unique_atoms = {0};
 
                 return;
             }
@@ -547,25 +866,17 @@ namespace niedoida {
                     v = -v;
 
                 _rotation_to_std_frame = align_to_z_axis(v);
-                _symmetrized_coords = _rotation_to_std_frame * coords;
+                coords = _rotation_to_std_frame * coords;
 
-                if (are_equivalent(
-                        _symmetrized_coords, -_symmetrized_coords, q, tol_dist))
+                const Atoms atoms(coords, q, tol_dist);
+                if (atoms.is_symmetry_operation(-Eigen::Matrix3d::Identity()))
                     _symmetry_group = &SymmetryGroups::instance().get("D*h");
                 else
                     _symmetry_group = &SymmetryGroups::instance().get("C*v");
 
                 downgrade_infinite_symm_group(max_axis_rep);
 
-                for (std::size_t i = 0; i < _finite_symmetry_group->rank();
-                     ++i) {
-                    _perm_rep.push_back(
-                        create_perm_rep(_finite_symmetry_group->elements()[i],
-                                        _symmetrized_coords,
-                                        tol_dist));
-                }
-
-                symmetrize_coords(_symmetrized_coords);
+                symmetrize_coords(coords, tol_dist);
 
                 return;
             }
@@ -624,39 +935,117 @@ namespace niedoida {
 
             coords = beta.transpose() * coords;
 
-            const AxisSet proper_elems =
-                find_proper_elements(coords, q, tol);
-            const AxisSet improper_elems =
-                find_improper_elements(coords, q, tol);
+            const Atoms atoms(coords, q, tol_dist);
 
-            AxisSet elems(proper_elems);
-            elems.insert(improper_elems.begin(), improper_elems.end());
+            const AxisSet elems = find_elements(atoms, tol);
+            const bool inversion =
+                atoms.is_symmetry_operation(-Eigen::Matrix3d::Identity());
 
-            const Eigen::MatrixXd R = standard_orientation(elems);
+            // the symmetry group of the molecule, from its elements: proper
+            // axes of the highest order first, so that the elements of any
+            // inconsistent set skipped are those of the lowest order
+            std::vector<SymmetryElement> sorted_elems(elems.begin(), elems.end());
+            std::stable_sort(sorted_elems.begin(), sorted_elems.end(),
+                             [](const SymmetryElement& a, const SymmetryElement& b) {
+                                 if ((a.fold > 0) != (b.fold > 0))
+                                     return a.fold > 0;
+                                 return std::abs(a.fold) > std::abs(b.fold);
+                             });
+            std::vector<Eigen::Matrix3d> generators;
+            for (const SymmetryElement& e : sorted_elems)
+                generators.push_back(rotation_matrix(e.fold, e.dir));
+            if (inversion)
+                generators.push_back(-Eigen::Matrix3d::Identity());
+            const std::vector<Eigen::Matrix3d> group = generate_group(generators, atoms);
+
+            // the standard orientation: first the guess from the elements,
+            // accepted if the predefined group found in it is the whole
+            // group, otherwise a search
+            Eigen::Matrix3d R = standard_orientation(elems);
+
+            const auto rotated = [&](const Eigen::Matrix3d& S) {
+                std::vector<Eigen::Matrix3d> g;
+                for (const Eigen::Matrix3d& e : group)
+                    g.push_back(S * e * S.transpose());
+                return g;
+            };
+
+            _finite_symmetry_group = &largest_predefined_subgroup(rotated(R));
+
+            if (_finite_symmetry_group->rank() < group.size()) {
+                const auto aligned = align_to_predefined_group(
+                    group, atoms, _finite_symmetry_group->rank() + 1);
+                if (aligned) {
+                    R = aligned->first;
+                    _finite_symmetry_group = aligned->second;
+                }
+            }
+            _symmetry_group = _finite_symmetry_group;
 
             coords = R * coords;
             _rotation_to_std_frame = R * beta.transpose();
 
-            const compare_axes compare_axes(tol.direction);
-            AxisSet sf_elems(compare_axes);
+            symmetrize_coords(coords, tol_dist);
+        }
 
-            for (const auto& e : elems)
-                sf_elems.insert({R * e.dir, e.fold});
+        void SymmetryInfo::symmetrize_coords(Eigen::MatrixXd coords, double tol_dist)
+        {
+            const std::size_t no_atoms = coords.cols();
+            const std::vector<Eigen::MatrixXd>& elements =
+                _finite_symmetry_group->elements();
+            const std::size_t rank = elements.size();
 
-            if (are_equivalent(coords, -coords, q, tol_dist))
-                sf_elems.insert({{0.0, 0.0, 1.0}, -2});
+            const std::vector<unsigned>& q = _atomic_numbers;
 
-            _finite_symmetry_group = &find_finite_group(sf_elems);
-            _symmetry_group = _finite_symmetry_group;
-
-            for (std::size_t i = 0; i < _finite_symmetry_group->rank(); ++i) {
+            // The images of the atoms are taken within a few tolerances: the
+            // elements were checked within tol_dist, and their products and
+            // the standard orientation add errors of the same order.
+            _perm_rep.clear();
+            for (std::size_t e = 0; e < rank; ++e)
                 _perm_rep.push_back(
-                    create_perm_rep(_finite_symmetry_group->elements()[i],
-                                    coords,
-                                    tol_dist));
+                    atom_permutation(elements[e], coords, q, 4 * tol_dist));
+
+            // The symmetric configuration closest to coords: the
+            // representative of each orbit of atoms is averaged over the
+            // group, r_a = sum_g g^T r_g(a) / |G|, which is invariant under
+            // the elements that leave a in place, and its images are g r_a.
+            // The orientation is then refined by the small rotation that
+            // brings the atoms closest to their symmetrized positions.
+            const auto project = [&](const Eigen::MatrixXd& x) {
+                Eigen::MatrixXd s(3, no_atoms);
+                std::vector<bool> done(no_atoms, false);
+                std::vector<unsigned> unique_atoms;
+                for (std::size_t a = 0; a < no_atoms; ++a) {
+                    if (done[a])
+                        continue;
+                    unique_atoms.push_back(a);
+                    Eigen::Vector3d r = Eigen::Vector3d::Zero();
+                    for (std::size_t e = 0; e < rank; ++e)
+                        r += elements[e].transpose() * x.col(_perm_rep[e][a]);
+                    r /= rank;
+                    for (std::size_t e = 0; e < rank; ++e) {
+                        const unsigned b = _perm_rep[e][a];
+                        if (!done[b]) {
+                            s.col(b) = elements[e] * r;
+                            done[b] = true;
+                        }
+                    }
+                }
+                _unique_atoms = unique_atoms;
+                return s;
+            };
+
+            Eigen::MatrixXd s = project(coords);
+            for (int iter = 0; iter < 10; ++iter) {
+                const Eigen::Matrix3d Q = best_rotation(coords, s);
+                if ((Q - Eigen::Matrix3d::Identity()).cwiseAbs().maxCoeff() < 1e-14)
+                    break;
+                coords = Q * coords;
+                _rotation_to_std_frame = Q * _rotation_to_std_frame;
+                s = project(coords);
             }
 
-            symmetrize_coords(coords);
+            _symmetrized_coords = s.transpose();
         }
 
         SymmetryInfo::SymmetryType SymmetryInfo::symmetry_type() const

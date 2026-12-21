@@ -34,7 +34,6 @@ set (SRCS
     src/o_symmetry_group.cpp
     src/oh_symmetry_group.cpp
     src/sn_symmetry_group.cpp
-    src/symmetrize_coords.cpp
     src/symmetry_info.cpp
     src/symmetry_operation_info.cpp
     src/t_symmetry_group.cpp
@@ -46,3 +45,6 @@ add_library (symmetry_kit ${SRCS} ${HDRS})
 
 target_include_directories (symmetry_kit PUBLIC include)
 target_link_libraries (symmetry_kit misc_kit io_kit)
+
+enable_testing ()
+add_subdirectory (test)

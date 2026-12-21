@@ -152,42 +152,20 @@ namespace niedoida {
             TopType _top_type;
             const SymmetryGroup* _symmetry_group;
             const FiniteSymmetryGroup* _finite_symmetry_group;
-            Eigen::MatrixXd _rotation_to_std_frame; // rotation (incl. reflections) to std. orientation
+            std::vector<unsigned> _atomic_numbers;
+            Eigen::MatrixXd _rotation_to_std_frame; // rotation to std. orientation
             Eigen::VectorXd _translation_to_std_frame;
             Eigen::MatrixXd _symmetrized_coords;
             std::vector<unsigned> _unique_atoms;
             std::vector<std::vector<unsigned> > _perm_rep;
 
-            void find_symmetry_atomic(unsigned max_axis_rep);
-
-            void find_symmetry_linear(
-                const Eigen::MatrixXd& coords,
-                const std::vector<unsigned>& q,
-                const Eigen::VectorXd& principal_axis,
-                double tol_dist);
-
-            void find_symmetry_asymmetric_top(
-                const Eigen::MatrixXd& passed_coords,
-                const std::vector<unsigned>& q,
-                const Eigen::VectorXd& principal_axis,
-                double tol_dist);
-
-            void find_symmetry_symmetric_top(
-                const Eigen::MatrixXd& passed_coords,
-                const std::vector<unsigned>& q,
-                double tol_dist,
-                double tol_eigenvect);
-
-
-            void find_symmetry_spheric_top(
-                const Eigen::MatrixXd& passed_coords,
-                const std::vector<unsigned>& q,
-                double tol_dist);
-
             void downgrade_infinite_symm_group(
                 unsigned max_axis_rep );
 
-            void symmetrize_coords(const Eigen::MatrixXd& coords);
+            // coords: 3 x n in the standard frame; sets the permutation
+            // representation, the symmetrized coordinates and the unique
+            // atoms, and refines the rotation to the standard frame
+            void symmetrize_coords(Eigen::MatrixXd coords, double tol_dist);
         };
     }
 }

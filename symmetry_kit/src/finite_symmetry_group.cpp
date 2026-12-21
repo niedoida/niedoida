@@ -8,7 +8,10 @@
 #include "symmetry_kit/symmetry_operation_info.hpp"
 
 
+#include <algorithm>
+#include <numeric>
 #include <optional>
+#include <stdexcept>
 #include <cassert>
 #include <list>
 #include <set>
@@ -505,9 +508,11 @@ namespace niedoida {
         {
             unsigned eidx; // identity (always first, but just in case)
             std::optional<unsigned> iidx;   // inversion
-            std::optional<unsigned> c2hidx; // c_2h
+            std::optional<unsigned> c2hidx; // c_2h, preferably along x
+            std::optional<unsigned> c2xidx; // c_2 along x
+            std::optional<unsigned> c2yidx; // c_2 along y
             std::optional<unsigned> shidx;  // sigma_h
-            std::optional<unsigned> svidx;  // sigma_v
+            std::optional<unsigned> svidx;  // sigma_v, preferably sigma_xz
             std::optional<unsigned> sdidx;  // sigma_d
 
             // Variables used to determine principal axis
@@ -534,8 +539,19 @@ namespace niedoida {
                     iidx = i;
                 else if (e.label().front() == 'C' &&
                          e.fold().denominator() == 2 &&
-                         std::abs(e.direction().cwiseProduct(z).sum()) < 1e-3)
-                    c2hidx = i;
+                         std::abs(e.direction().cwiseProduct(z).sum()) < 1e-3) {
+                    // The predefined groups have their C2' axes along x
+                    // (Dn) and their sigma_v planes through x (Cnv), and B1
+                    // is symmetric under these (Mulliken, Cotton).
+                    const bool along_x =
+                        la::norm2(la::cross(e.direction(), x)) < 1e-3;
+                    if (!c2hidx || along_x)
+                        c2hidx = i;
+                    if (along_x)
+                        c2xidx = i;
+                    if (la::norm2(la::cross(e.direction(), y)) < 1e-3)
+                        c2yidx = i;
+                }
                 else if (e.label().front() == 'S' &&
                          e.fold().denominator() == 1 &&
                          la::norm2(la::cross(e.direction(), z)) < 1e-3)
@@ -543,8 +559,12 @@ namespace niedoida {
                 else if (e.label().front() == 'S' &&
                          e.fold().denominator() == 1 &&
                          (la::norm2(la::cross(e.direction(), x)) < 1e-3 ||
-                          la::norm2(la::cross(e.direction(), y)) < 1e-3))
-                    svidx = i;
+                          la::norm2(la::cross(e.direction(), y)) < 1e-3)) {
+                    // sigma_xz, the plane normal to y, if there is one
+                    if (!svidx ||
+                        la::norm2(la::cross(e.direction(), y)) < 1e-3)
+                        svidx = i;
+                }
                 else if (e.label().front() == 'S' &&
                          e.fold().denominator() == 1 &&
                          std::abs(e.direction().cwiseProduct(z).sum()) < 1e-3)
@@ -690,7 +710,63 @@ namespace niedoida {
                         label.erase(p, 1);
                 }
 
-            _real_character_labels = number_labels(_real_character_labels);
+            // D2 and D2h have no principal axis: their B1, B2 and B3 are
+            // symmetric under the C2 along z, y and x, respectively.
+            const bool d2 = ppaidx && ppafold == 2 && c2xidx && c2yidx &&
+                            piafold < 4 && !cubic_c3idx && !cubic_c5idx;
+
+            if (d2) {
+                auto class_of = [this](unsigned idx) {
+                    for (unsigned i = 0; i < _conjugacy_classes.size(); ++i)
+                        if (std::find(_conjugacy_classes[i].begin(),
+                                      _conjugacy_classes[i].end(),
+                                      idx) != _conjugacy_classes[i].end())
+                            return i;
+                    throw std::logic_error("element in no conjugacy class");
+                };
+
+                const unsigned czcc = class_of(*ppaidx);
+                const unsigned cycc = class_of(*c2yidx);
+                const unsigned cxcc = class_of(*c2xidx);
+
+                const Eigen::MatrixXd& t = _real_character_table;
+                std::vector<std::string> labels(t.rows());
+                for (unsigned i = 0; i < t.rows(); ++i) {
+                    if (t(i, czcc) > 0 && t(i, cycc) > 0 && t(i, cxcc) > 0)
+                        labels[i] = "A";
+                    else if (t(i, czcc) > 0)
+                        labels[i] = "B1";
+                    else if (t(i, cycc) > 0)
+                        labels[i] = "B2";
+                    else
+                        labels[i] = "B3";
+                    if (icc)
+                        labels[i] += t(i, *icc) > 0 ? "g" : "u";
+                }
+
+                // A, B1, B2, B3, the gerade ones first
+                std::vector<unsigned> order(t.rows());
+                std::iota(order.begin(), order.end(), 0);
+                std::stable_sort(
+                    order.begin(),
+                    order.end(),
+                    [&labels](unsigned a, unsigned b) {
+                        return std::make_pair(labels[a].back() == 'u',
+                                              labels[a]) <
+                               std::make_pair(labels[b].back() == 'u',
+                                              labels[b]);
+                    });
+
+                Eigen::MatrixXd sorted(t.rows(), t.cols());
+                _real_character_labels.clear();
+                for (unsigned i = 0; i < order.size(); ++i) {
+                    sorted.row(i) = t.row(order[i]);
+                    _real_character_labels.push_back(labels[order[i]]);
+                }
+                _real_character_table = sorted;
+            } else
+                _real_character_labels =
+                    number_labels(_real_character_labels);
         }
 
         unsigned FiniteSymmetryGroup::rank() const { return _elements.size(); }

@@ -6,6 +6,8 @@
 
 #include "symmetry_kit/rotation_matrix.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include "misc_kit/linear_algebra.hpp"
 
@@ -41,12 +43,13 @@ namespace {
             return boost::rational<unsigned>(a, b);
     }
 
+    // The cosines are clamped: rounding can take them out of [-1, 1] (by
+    // 1e-16 for a C2), and with -ffast-math std::isnan cannot be relied on
+    // to catch the NaN acos would return.
     unsigned proper_axis_fold(double trace)
     {
-        const double theta = acos((trace - 1.) / 2.);
-        if (std::isnan(theta)) {
-            return 2;
-        } else if (std::abs(theta) < 0.001)
+        const double theta = std::acos(std::clamp((trace - 1.) / 2., -1., 1.));
+        if (std::abs(theta) < 0.001)
             return 1;
         else {
             return farey(theta / (2 * M_PI)).denominator();
@@ -55,10 +58,8 @@ namespace {
 
     unsigned improper_axis_fold(double trace)
     {
-        const double theta = acos((trace + 1.) / 2.);
-        if (std::isnan(theta)) {
-            return 2;
-        } else if (std::abs(theta) < 0.001)
+        const double theta = std::acos(std::clamp((trace + 1.) / 2., -1., 1.));
+        if (std::abs(theta) < 0.001)
             return 1;
         else {
             return farey(theta / (2 * M_PI)).denominator();

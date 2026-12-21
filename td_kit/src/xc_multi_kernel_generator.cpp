@@ -160,6 +160,16 @@ namespace niedoida {
         {
             boost::mpi::communicator comm;
 
+            // the integrators fill the lower triangles
+            for (core::Spin s1 : {core::SPIN_ALPHA, core::SPIN_BETA})
+                for (core::Spin s2 : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+                    if (s2 < s1 || (s1 == core::SPIN_BETA && !m_polarized))
+                        continue;
+                    la::Tensor3& t = m_result.xc_ints[_index(s1, s2)];
+                    for (Eigen::Index n = 0; n < la::idx(m_no_matrices); ++n)
+                        la::slice(t, n) = la::symmatl(la::slice(t, n));
+                }
+
             const std::size_t no_ints = m_no_matrices *
                                         m_bs_info.m_no_contractions *
                                         m_bs_info.m_no_contractions;
@@ -366,9 +376,6 @@ namespace niedoida {
                             _block_data.xc_ints[_index(
                                 core::SPIN_ALPHA, core::SPIN_ALPHA)](i, j, n);
 
-                la::slice(_result.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_ALPHA)], n) = la::symmatl(
-                    la::slice(_result.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_ALPHA)], n));
-
                 for (std::size_t i = 0; i < no_block_contractions; ++i)
                     for (std::size_t j = 0; j <= i; ++j)
                         _result
@@ -378,9 +385,6 @@ namespace niedoida {
                                 n) +=
                             _block_data.xc_ints[_index(
                                 core::SPIN_ALPHA, core::SPIN_BETA)](i, j, n);
-
-                la::slice(_result.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_BETA)], n) = la::symmatl(
-                    la::slice(_result.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_BETA)], n));
 
                 if (_polarized) {
                     for (std::size_t i = 0; i < no_block_contractions; ++i)
@@ -392,9 +396,6 @@ namespace niedoida {
                                 n) +=
                                 _block_data.xc_ints[_index(
                                     core::SPIN_BETA, core::SPIN_BETA)](i, j, n);
-
-                    la::slice(_result.xc_ints[_index(core::SPIN_BETA, core::SPIN_BETA)], n) = la::symmatl(
-                        la::slice(_result.xc_ints[_index(core::SPIN_BETA, core::SPIN_BETA)], n));
                 }
             }
         }

@@ -39,10 +39,10 @@ EmitVneGradient(_l1, _l2, _q) <-- [
             d := ne'gradient("HoldVne", m1, ae, {xA, yA, zA}, m2, be, {xB, yB, zB}, {xC, yC, zC}, bs, q);
 
             // substitute already found integrals
-            d := CSE'SubstituteTaggedSubexpressions(ints, d);
+            d := D1'CSE'SubstituteTaggedSubexpressions(ints, d);
 
             // extract new ones
-            new'ints := Listify /@ CSE'FindFuncCalls(d, "HoldVne");
+            new'ints := Listify /@ D1'CSE'FindFuncCalls(d, "HoldVne");
             new'ints := RemoveDuplicates(new'ints);
 
             // and keep them
@@ -52,8 +52,8 @@ EmitVneGradient(_l1, _l2, _q) <-- [
                 d := Subst(UnList(i), uc) d;
             ];
 
-            d := CSE'SubstituteTaggedSubexpressions(csl, d);
-            {d, c} := CSE(d);
+            d := D1'CSE'SubstituteTaggedSubexpressions(csl, d);
+            {d, c} := D1'CSE(d);
             DestructiveAppend(g, d);
             csl := Concat(csl, c); 
         ];
@@ -65,13 +65,13 @@ EmitVneGradient(_l1, _l2, _q) <-- [
     ForEach(i, ints) [
         Local(s);
         s := Eval("Vne" @ Tail(i[2]));
-        s := CSE'SubstituteTaggedSubexpressions(ints'csl, s);
-        {s, c} := CSE(s);
+        s := D1'CSE'SubstituteTaggedSubexpressions(ints'csl, s);
+        {s, c} := D1'CSE(s);
         DestructiveAppend(expanded'ints, {i[1], s});
         ints'csl := Concat(ints'csl, c);
     ];
 
-    {expanded'ints, c} := CSE(expanded'ints);
+    {expanded'ints, c} := D1'CSE(expanded'ints);
     ints'csl := Concat(ints'csl, c);
 
     ints := {};
@@ -86,11 +86,11 @@ EmitVneGradient(_l1, _l2, _q) <-- [
 
     csl := Concat(ints'csl, ints, csl);
 
-    g := CSE'SubstituteTaggedSubexpressions(csl, g);
-    {g, c} := CSE(g);
+    g := D1'CSE'SubstituteTaggedSubexpressions(csl, g);
+    {g, c} := D1'CSE(g);
     csl := Concat(csl, c);
 
-    ForEach(d, CSE'EmitDefinitions(CSE'GenerateAssignments(csl)))
+    ForEach(d, D1'CSE'EmitDefinitions(D1'CSE'GenerateAssignments(csl)))
             WriteString("        " : d : Nl());
 
     For(m1 := 0, m1 < nc1, m1++) [

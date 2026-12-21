@@ -30,10 +30,10 @@ void eri_gradient_0000_1(const double ae,
                          double* const gy,
                          double* const gz)
 {
+    double g[1];
     double vrx[1];
     double vry[1];
     double vrz[1];
-    double g[1];
     eri_gradient_0000_1_vr(ae,
                            xA,
                            yA,

@@ -23,4 +23,4 @@ Shell'i := RemoveDuplicates(Concat(Permutations({6,0,0}),
                                  Permutations({3,2,1}),
                                  Permutations({2,2,2})));
 
-Shells := { Shell's, Shell'p, Shell'd, Shell'f, Shell'g, Shell'i };
+Shells := { Shell's, Shell'p, Shell'd, Shell'f, Shell'g, Shell'h, Shell'i };

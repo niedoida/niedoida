@@ -2,7 +2,27 @@ The generator of gto_d1_kit
 ===========================
 
 The sources in ``../src/*.ey.cpp`` are generated: every function in them is
-the output of the yacas scripts in this directory.
+the output of the yacas scripts in this directory.  Do not edit them: change
+the scripts or the templates and regenerate them.
+
+Regenerating
+------------
+
+::
+
+    generator/generate.py [-j N] [--yacas YACAS] [TEMPLATE...]
+
+runs ``yacas -pc --patchload`` on each template in ``templates/`` (all of
+them, or the ones named, e.g. ``d_overlap``) and splits its output into one
+file per function in ``src/`` with ``split.py``: the n-th function of
+``NAME.ey`` goes to ``src/NAMEn.ey.cpp``, formatted with the repository's
+``.clang-format``.  It warns about files missing from ``CMakeLists.txt`` and
+about files no longer generated.
+
+It needs yacas 1.8 and clang-format.  The large classes take long: with
+yacas 1.8.0 ``d_ee_ddds_A`` takes 21 minutes, and the largest classes hours.
+``--out DIR`` keeps the raw output of yacas; ``--from DIR`` splits such output
+made elsewhere, e.g. by batch jobs, without running yacas.
 
 History
 -------
@@ -23,4 +43,9 @@ History
 * For the public release in 2018 the output was split into one function per
   file and formatted with clang-format.
 
-The scripts and templates are here as they were in 2016.
+Changes since 2016:
+
+* ``CSE`` of ``cse.ys`` is ``D1'CSE``: yacas 1.8 has a protected ``CSE`` of
+  its own.
+* (ss|ss) gets no empty ``_ints`` function (the 2018 kit had it removed by
+  hand), and ``Shells`` has h shells.

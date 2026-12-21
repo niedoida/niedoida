@@ -178,6 +178,19 @@ Other fixes
 * The threshold of the Davidson diagonalization of the ``td`` section is now
   spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
   still works and gives a deprecation warning.
+* **Exchange-correlation integration.** The integrators copied the values of
+  the basis functions on every block of grid points, and their derivatives,
+  into new matrices before each use, screened them in several passes, and
+  symmetrized the contribution of each block to the Kohn-Sham matrix under
+  the lock that serializes the blocks. They now work on the values in place
+  and symmetrize the matrices once, and the screening takes one pass; Gaussian
+  primitives below exp(-70) at a point are skipped. The exchange-correlation
+  part of a B3LYP SCF iteration takes 46% less time for C10H22/def2-SVP and
+  40% less for C40H82/STO-3G (4 cores), and the energies do not change.
+  ``ao_cache_hit_ratio`` counted the blocks missing from the cache only in the
+  first SCF cycle and approached 1 however few blocks the cache held; it is
+  now the fraction of the blocks found there. The documentation of ``grid:
+  cache_size`` gives its unit and what a larger cache saves.
 * **Grid construction for large molecules.** The Stratmann-Scuseria-Frisch
   partition weight of a point looped over all the atoms of the molecule. It
   now stops at the neighbours beyond the cut-off of the partition, where

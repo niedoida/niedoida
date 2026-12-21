@@ -18,10 +18,6 @@
 
 namespace la = niedoida::la;
 
-namespace {
-    const double threshold = 1e-10;
-}
-
 namespace niedoida {
     namespace gto {
 

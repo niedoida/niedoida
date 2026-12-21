@@ -86,6 +86,19 @@ noted.
   now kept for all the later ones: on a scan of a hydrogen of H2O2 the
   third differences of the energy drop from 1e-4 to 1e-9 hartree, and the
   analytic gradient agrees with finite differences to 2e-10 hartree/bohr.
+* **Screening of the basis functions on the grid.** The
+  exchange-correlation integrals dropped the value of a basis function at
+  the points of a block when its contribution stayed below 1e-10 at all of
+  them, and the dropped contributions add up over the points: with 974
+  angular points on 150 radial shells the energies of HCl and H2S were 2.1
+  and 1.3 microhartree off. The threshold is now 1e-12, which leaves them
+  3e-8 hartree off, and the grids choose the functions that reach each
+  radial shell from the same threshold instead of a far smaller one (near
+  1e-19) for all shells. The range of a shell of basis functions is now the
+  distance at which its functions fall below the threshold (it was up to 2.8
+  times larger for p to f shells, and slightly too small for s and p
+  shells). Energies with the default grid change by less than 1e-8 hartree;
+  a calculation on C10H22 takes 3% longer.
 
 New features
 ~~~~~~~~~~~~

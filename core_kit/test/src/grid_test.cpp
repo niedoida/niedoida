@@ -30,8 +30,9 @@ using namespace niedoida;
 
 namespace {
 
-    // H2O2 in a geometry without symmetry
-    std::shared_ptr<core::System> create_system_H2O2_3_21G()
+    // H2O2 in a geometry without symmetry; extra_O: more shells for O
+    std::shared_ptr<core::System>
+    create_system_H2O2_3_21G(const std::string& extra_O = "")
     {
         std::vector<std::string> symbols{"O", "O", "H", "H"};
         std::vector<Eigen::VectorXd> coords{Eigen::VectorXd{{0.0, 0.0, 0.0}},
@@ -62,7 +63,7 @@ namespace {
               << "SP   1   1.00 \n"
               << "      0.3736840              1.0000000             "
                  "1.0000000 \n"
-              << "****\n";
+              << extra_O << "****\n";
 
         return create_simple_system(symbols, coords, labels, basis);
     }
@@ -192,6 +193,63 @@ namespace {
             grid::density(PP, n, s.data(), indices.data());
         BOOST_CHECK_CLOSE(rho_ab.first, rho, 1e-10);
         BOOST_CHECK_CLOSE(rho_ab.second, 2 * rho, 1e-10);
+    }
+
+    // Beyond gto_shell_range(shell, t) from its centre no function of the
+    // shell exceeds t; a shell below t everywhere has the range 0.
+    void test_shell_range()
+    {
+        std::shared_ptr<core::System> system =
+            create_system_H2O2_3_21G("D   1   1.00 \n"
+                                     "      0.8000000              1.0 \n"
+                                     "D   1   1.00 \n"
+                                     "      0.1500000              1.0 \n"
+                                     "F   1   1.00 \n"
+                                     "      0.6000000              1.0 \n");
+        const core::BasisSetInfo bs_info(system->basis_set);
+        const std::unique_ptr<core::AOValueEngine> ao =
+            gto::GTOValueEngineFactory().make(system);
+
+        // the shells in the order of the significant shells of the grids
+        std::vector<const core::Shell*> shells;
+        for (const core::AtomicBasisSet* abs :
+             system->basis_set.atomic_basis_sets())
+            for (auto shell : abs->valence_shells())
+                shells.push_back(shell);
+
+        // 26 directions: the faces, edges and corners of a cube
+        std::vector<Eigen::Vector3d> directions;
+        for (int x = -1; x <= 1; ++x)
+            for (int y = -1; y <= 1; ++y)
+                for (int z = -1; z <= 1; ++z)
+                    if (x || y || z)
+                        directions.push_back(
+                            Eigen::Vector3d(x, y, z).normalized());
+
+        for (const double t : {1e-6, 1e-10, 1e-14}) {
+            for (std::size_t s = 0; s < shells.size(); ++s) {
+                const double range = gto::gto_shell_range(*shells[s], t);
+                BOOST_CHECK(range > 0);
+
+                const Eigen::Vector3d centre =
+                    shells[s]->atomic_basis_set().atom().coords;
+                std::vector<double> values(bs_info.m_shell_sizes[s]);
+                double max_value = 0;
+                for (const Eigen::Vector3d& d : directions)
+                    for (const double f : {1.0 + 1e-9, 1.1, 1.5}) {
+                        ao->calc(centre + f * range * d, {s}, values.data());
+                        for (const double v : values)
+                            max_value = std::max(max_value, std::abs(v));
+                    }
+                BOOST_CHECK_MESSAGE(max_value <= t,
+                                    "shell " << s << ": " << max_value
+                                             << " beyond the range " << range
+                                             << " for " << t);
+            }
+        }
+
+        for (const core::Shell* shell : shells)
+            BOOST_CHECK_EQUAL(gto::gto_shell_range(*shell, 1e3), 0.0);
     }
 
     // Every atom gets points, however few radial shells it keeps: H keeps
@@ -422,6 +480,7 @@ test_suite* test_grid_suite()
     test_suite* ts = BOOST_TEST_SUITE("grid");
 
     ts->add(BOOST_TEST_CASE(&test_packed_products));
+    ts->add(BOOST_TEST_CASE(&test_shell_range));
     ts->add(BOOST_TEST_CASE(&test_few_radial_shells));
     ts->add(BOOST_TEST_CASE(&test_gauss_legendre_significant_shells));
     ts->add(BOOST_TEST_CASE(&test_s_adaptive_grid));

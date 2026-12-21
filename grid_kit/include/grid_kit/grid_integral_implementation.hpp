@@ -18,6 +18,17 @@
 
 namespace niedoida {
     namespace grid {
+        // The exchange-correlation integrators (gto::XCIntegralEngine)
+        // drop the value of a contraction phi at the points of a block
+        // when w_p |phi(p)| max_k |phi_k(p)| is below this threshold at
+        // every point p of the block, w_p the weight of the point.  The
+        // errors of the dropped values add up over the points: with
+        // 1e-10, 974-point angular grids on 150 radial shells shifted the
+        // energies of HCl and H2S by 2.1 and 1.3 microhartree.  With 1e-12
+        // they are 3e-8 hartree off the unscreened energies; a calculation
+        // on C10H22 takes 3% longer than with 1e-10 (6% with 1e-13).
+        inline constexpr double xc_ao_threshold = 1e-12;
+
         void calc_overlap(
             const std::size_t n,
             const double* const v,

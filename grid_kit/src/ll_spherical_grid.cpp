@@ -2002,6 +2002,7 @@ namespace niedoida {
             const Eigen::Vector3d atom_coords = _atom_coords[a];
 
             const SphereShells& ss = sphere_shells(a, r, threshold);
+            block->set_shells(ss.shells);
 
             for (std::size_t i = 0; i < block_size; ++i) {
 
@@ -2011,16 +2012,16 @@ namespace niedoida {
                 // note: the LL grid is normalized to 1 over the whole sphere
                 block->weights(i) *= 4 * std::numbers::pi;
 
-                // we'll get rid of the overhead later
-                block->significant_shells[i].reserve(ss.shells.size());
-
                 // find all significant shells for this point
-                for (std::size_t q : ss.shells) {
+                for (std::size_t k = 0; k < ss.shells.size(); ++k) {
+                    const std::size_t q = ss.shells[k];
                     const double srq = ss.ranges[q];
                     if (diff_norm(block->coords.col(i), _shell_coords[q]) < srq)
-                        block->significant_shells[i].push_back(q);
+                        block->set_in_range(k, i);
                 }
             }
+
+            block->drop_empty_shells();
 
             return block;
         }

@@ -5,6 +5,8 @@
 #ifndef NIEDOIDA_CORE_KIT_GRID_HPP
 #define NIEDOIDA_CORE_KIT_GRID_HPP
 
+#include <algorithm>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -29,16 +31,72 @@ namespace niedoida {
                     size(size),
                     coords(Eigen::MatrixXd::Zero(3, size)),
                     weights(Eigen::VectorXd::Zero(size)),
-                    significant_shells(size),
                     atom(NO_ATOM)
                     {
                     }
 
+                // the points per word of shell_points
+                static constexpr std::size_t points_per_word = 64;
+
+                // the words of shell_points per shell
+                std::size_t no_words() const
+                {
+                    return (size + points_per_word - 1) / points_per_word;
+                }
+
+                // whether point p is in the range of shell shells[i]
+                bool in_range(std::size_t i, std::size_t p) const
+                {
+                    const std::uint64_t w =
+                        shell_points[i * no_words() + p / points_per_word];
+                    return (w >> (p % points_per_word)) & 1;
+                }
+
+                void set_in_range(std::size_t i, std::size_t p)
+                {
+                    shell_points[i * no_words() + p / points_per_word] |=
+                        std::uint64_t(1) << (p % points_per_word);
+                }
+
+                // Sets shells to s, with no points in range.
+                void set_shells(std::vector<std::size_t> s)
+                {
+                    shells = std::move(s);
+                    shell_points.assign(shells.size() * no_words(), 0);
+                }
+
+                // Drops the shells with no point in range.
+                void drop_empty_shells()
+                {
+                    const std::size_t nw = no_words();
+                    std::size_t k = 0;
+                    for (std::size_t i = 0; i < shells.size(); ++i) {
+                        const std::uint64_t* w = &shell_points[i * nw];
+                        if (std::all_of(w, w + nw,
+                                        [](std::uint64_t x) { return x == 0; }))
+                            continue;
+                        if (k != i) {
+                            shells[k] = shells[i];
+                            std::copy(w, w + nw, &shell_points[k * nw]);
+                        }
+                        k += 1;
+                    }
+                    shells.resize(k);
+                    shell_points.resize(k * nw);
+                }
+
                 std::size_t size;
                 Eigen::MatrixXd coords;
                 Eigen::VectorXd weights;
-                std::vector<std::vector<std::size_t> > significant_shells;
-                std::vector<std::size_t> block_significant_shells;
+
+                // The shells whose range includes a point of the block, in
+                // increasing order, and the points in the range of each:
+                // bit p % points_per_word of
+                // shell_points[i * no_words() + p / points_per_word] is set
+                // when point p is in the range of shell shells[i].  The
+                // bits past the last point are 0.
+                std::vector<std::size_t> shells;
+                std::vector<std::uint64_t> shell_points;
 
                 // the atom the points of the block are attached to, or
                 // NO_ATOM

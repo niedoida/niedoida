@@ -109,15 +109,20 @@ namespace niedoida {
             core::BasisSetInfo m_bs_info;
             std::unique_ptr<core::AOValueEngine> m_ao_value_engine;
 
-            mutable Eigen::MatrixXd m_ao_values_buf;
-            mutable la::Tensor3 m_ao_derivs_buf;
-            mutable la::Tensor3 m_ao_derivs2_buf;
-
         private:
-            // block_ao_data: whether each contraction is significant for
-            // the block, and its index in the block
+            // block_ao_data: scratch for the values and derivatives of the
+            // functions of the shells of a block; the first function of
+            // each shell, the contraction of each function, whether it is
+            // significant for the block, the significant ones and their
+            // rows in the scratch, and whether each shell has any
+            mutable std::unique_ptr<double[]> m_ao_buf;
+            mutable std::size_t m_ao_buf_size = 0;
+            mutable std::vector<std::size_t> m_first_function;
+            mutable std::vector<std::size_t> m_contraction;
             mutable std::vector<unsigned char> m_significant;
-            mutable std::vector<std::size_t> m_block_index;
+            mutable std::vector<std::size_t> m_block_functions;
+            mutable std::vector<std::size_t> m_rows;
+            mutable std::vector<unsigned char> m_needed;
         };
 
 

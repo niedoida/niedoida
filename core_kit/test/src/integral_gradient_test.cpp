@@ -13,6 +13,7 @@
 
 #include <boost/test/unit_test.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <map>
@@ -113,6 +114,42 @@ namespace {
         return create_simple_system(symbols, coords, labels, basis);
     }
 
+    // contracted shells that mix steep and diffuse primitives, as core and
+    // valence shells do: the old kernels for (dd|dd) lost up to 3e-4 of the
+    // largest derivative of a quartet with such exponents
+    std::shared_ptr<core::System> create_system_skewed()
+    {
+        std::vector<std::string> symbols{"N", "C", "H"};
+        std::vector<Eigen::VectorXd> coords{Eigen::VectorXd{{0.1, -0.2, 0.3}},
+                                            Eigen::VectorXd{{1.7, 0.4, -0.5}},
+                                            Eigen::VectorXd{{-0.6, 1.5, 0.9}}};
+        std::vector<std::string> labels{"N1", "C1", "H1"};
+        std::stringstream basis;
+
+        basis << "BASIS=\"test\" \n"
+              << "N     0 \n"
+              << "P   2   1.00 \n"
+              << "     25.0000000              0.5000000 \n"
+              << "      0.0800000              0.6000000 \n"
+              << "D   2   1.00 \n"
+              << "     30.0000000              0.4000000 \n"
+              << "      0.0500000              0.7000000 \n"
+              << "****\n"
+              << "C     0 \n"
+              << "S   2   1.00 \n"
+              << "     40.0000000              0.3000000 \n"
+              << "      0.0600000              0.8000000 \n"
+              << "D   1   1.00 \n"
+              << "      1.1000000              1.0000000 \n"
+              << "****\n"
+              << "H     0 \n"
+              << "P   1   1.00 \n"
+              << "      0.4500000              1.0000000 \n"
+              << "****\n";
+
+        return create_simple_system(symbols, coords, labels, basis);
+    }
+
     // all two-electron integrals, quartet by quartet, in the order of
     // the loops in calc_all
     std::vector<double> calc_all(std::shared_ptr<const core::System> system)
@@ -146,9 +183,14 @@ namespace {
         return all;
     }
 
-    void test_two_electron_gradient()
+    // the derivatives of the two-electron integrals of every ordered shell
+    // quartet against central finite differences: within 1e-5 relative, and
+    // 1e-6 absolute, or, with relative_to_quartet, 1e-6 of the largest
+    // derivative of the quartet (and 1e-10 for the rounding of the
+    // differences)
+    void check_two_electron_gradient(std::shared_ptr<core::System> system,
+                                     bool relative_to_quartet)
     {
-        std::shared_ptr<core::System> system = create_system();
 
         const core::BasisSetInfo bs_info(system->basis_set);
         const std::size_t no_shells = bs_info.m_shell_sizes.size();
@@ -216,12 +258,20 @@ namespace {
                                         g[1].data(),
                                         g[2].data());
 
+                            double scale = 1;
+                            if (relative_to_quartet) {
+                                scale = 0;
+                                for (std::size_t i = 0; i < size; ++i)
+                                    for (unsigned k = 0; k < 3; ++k)
+                                        scale = std::max(scale, std::abs(fd[k][offset + i]));
+                            }
+
                             for (std::size_t i = 0; i < size; ++i)
                                 for (unsigned k = 0; k < 3; ++k) {
                                     const double ref = fd[k][offset + i];
                                     const double err = std::abs(g[k][i] - ref);
                                     ++no_checked;
-                                    if (err > 1e-6 + 1e-5 * std::abs(ref)) {
+                                    if (err > 1e-10 + 1e-6 * scale + 1e-5 * std::abs(ref)) {
                                         ++no_failed;
                                         std::string key;
                                         for (std::size_t S : {I, J, K, L}) {
@@ -302,6 +352,16 @@ namespace {
     {
         check_one_electron_gradient(create_system_with_f(), false);
     }
+
+    void test_two_electron_gradient()
+    {
+        check_two_electron_gradient(create_system(), false);
+    }
+
+    void test_two_electron_gradient_skewed()
+    {
+        check_two_electron_gradient(create_system_skewed(), true);
+    }
 }
 
 test_suite* test_integral_gradient_suite()
@@ -310,5 +370,6 @@ test_suite* test_integral_gradient_suite()
     ts->add(BOOST_TEST_CASE(&test_one_electron_gradient));
     ts->add(BOOST_TEST_CASE(&test_one_electron_gradient_f));
     ts->add(BOOST_TEST_CASE(&test_two_electron_gradient));
+    ts->add(BOOST_TEST_CASE(&test_two_electron_gradient_skewed));
     return ts;
 }

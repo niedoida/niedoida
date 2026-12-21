@@ -3,13 +3,13 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "core_kit/os1_integral_gradient_engine.hpp"
-#include "gto_d1_kit/gto_d1_kit.hpp"
+#include "gto_d1_kit/eri_gradient.hpp"
 
+#include <algorithm>
 #include <cmath>
-#include <cstring>
+#include <vector>
 
 #include "misc_kit/special_functions.hpp"
-#include <iostream>
 
 namespace niedoida {
     namespace core {
@@ -70,7 +70,8 @@ namespace niedoida {
                         Subshell As = {
                             Abs.valence_shells()[Asi]->l()[subshell],
                             Abs.valence_shells()[Asi]->primitive_exps(),
-                            row};
+                            row,
+                            A};
 
                         const unsigned l = As.l;
                         for (unsigned q = 0; q < As.coeffs.size(); ++q)
@@ -99,93 +100,63 @@ namespace niedoida {
 
                     _no_contractions_in_shell.push_back(
                         Abs.valence_shells()[Asi]->real_size());
+                    _shell_atom.push_back(A);
                 }
             }
         }
 
-        void OS1TwoElectronIntegralGradientEngine::calc(std::size_t atom,
-                                                        std::size_t I,
-                                                        std::size_t J,
-                                                        std::size_t K,
-                                                        std::size_t L,
-                                                        double* gx,
-                                                        double* gy,
-                                                        double* gz)
+        void OS1TwoElectronIntegralGradientEngine::calc(const std::size_t I,
+                                                        const std::size_t J,
+                                                        const std::size_t K,
+                                                        const std::size_t L,
+                                                        double* const g) const
         {
-            double tx[625];
-            double ty[625];
-            double tz[625];
+            const std::size_t sJ = _no_contractions_in_shell[J];
+            const std::size_t sK = _no_contractions_in_shell[K];
+            const std::size_t sL = _no_contractions_in_shell[L];
+            const std::size_t n = _no_contractions_in_shell[I] * sJ * sK * sL;
+            std::fill_n(g, 12 * n, 0.0);
 
-            const unsigned sJ = _no_contractions_in_shell[J];
-            const unsigned sK = _no_contractions_in_shell[K];
-            const unsigned sL = _no_contractions_in_shell[L];
+            // the integrals depend only on the differences of the centres
+            const std::size_t A = _shell_atom[I];
+            if (_shell_atom[J] == A && _shell_atom[K] == A && _shell_atom[L] == A)
+                return;
 
-            const unsigned ni = _no_subshells_in_shell[I];
-            const unsigned nj = _no_subshells_in_shell[J];
-            const unsigned nk = _no_subshells_in_shell[K];
-            const unsigned nl = _no_subshells_in_shell[L];
+            thread_local std::vector<double> t;
 
-            unsigned oi = 0;
-            for (unsigned i = 0; i < ni; ++i) {
+            std::size_t oi = 0;
+            for (std::size_t i = 0; i < _no_subshells_in_shell[I]; ++i) {
                 const std::size_t ii = i + _first_subshell_in_shell[I];
-                const unsigned si = 2 * _subshells[ii].l + 1;
+                const std::size_t si = 2 * _subshells[ii].l + 1;
 
-                unsigned oj = 0;
-                for (unsigned j = 0; j < nj; ++j) {
+                std::size_t oj = 0;
+                for (std::size_t j = 0; j < _no_subshells_in_shell[J]; ++j) {
                     const std::size_t ji = j + _first_subshell_in_shell[J];
-                    const unsigned sj = 2 * _subshells[ji].l + 1;
+                    const std::size_t sj = 2 * _subshells[ji].l + 1;
 
-                    unsigned ok = 0;
-                    for (unsigned k = 0; k < nk; ++k) {
+                    std::size_t ok = 0;
+                    for (std::size_t k = 0; k < _no_subshells_in_shell[K]; ++k) {
                         const std::size_t ki = k + _first_subshell_in_shell[K];
-                        const unsigned sk = 2 * _subshells[ki].l + 1;
+                        const std::size_t sk = 2 * _subshells[ki].l + 1;
 
-                        unsigned ol = 0;
-                        for (unsigned l = 0; l < nl; ++l) {
-                            const std::size_t li =
-                                l + _first_subshell_in_shell[L];
-                            const unsigned sl = 2 * _subshells[li].l + 1;
+                        std::size_t ol = 0;
+                        for (std::size_t l = 0; l < _no_subshells_in_shell[L]; ++l) {
+                            const std::size_t li = l + _first_subshell_in_shell[L];
+                            const std::size_t sl = 2 * _subshells[li].l + 1;
 
-                            const std::size_t buf_size = si * sj * sk * sl;
+                            const std::size_t ns = si * sj * sk * sl;
+                            t.resize(12 * ns);
+                            calc_subshell(ii, ji, ki, li, t.data());
 
-                            std::memset(tx, 0, buf_size * sizeof(double));
-                            std::memset(ty, 0, buf_size * sizeof(double));
-                            std::memset(tz, 0, buf_size * sizeof(double));
-
-                            calc_subshell(atom, ii, ji, ki, li, tx, ty, tz);
-
-                            for (unsigned a = 0; a < si; ++a) {
-                                for (unsigned b = 0; b < sj; ++b) {
-                                    for (unsigned c = 0; c < sk; ++c) {
-                                        for (unsigned d = 0; d < sl; ++d) {
-
-                                            gx[(((oi + a) * sJ + (oj + b)) *
-                                                    sK +
-                                                (ok + c)) *
-                                                   sL +
-                                               (ol + d)] +=
-                                                tx[((a * sj + b) * sk + c) *
-                                                       sl +
-                                                   d];
-                                            gy[(((oi + a) * sJ + (oj + b)) *
-                                                    sK +
-                                                (ok + c)) *
-                                                   sL +
-                                               (ol + d)] +=
-                                                ty[((a * sj + b) * sk + c) *
-                                                       sl +
-                                                   d];
-                                            gz[(((oi + a) * sJ + (oj + b)) *
-                                                    sK +
-                                                (ok + c)) *
-                                                   sL +
-                                               (ol + d)] +=
-                                                tz[((a * sj + b) * sk + c) *
-                                                       sl +
-                                                   d];
-                                        }
-                                    }
-                                }
+                            for (std::size_t c = 0; c < 12; ++c) {
+                                const double* const from = t.data() + c * ns;
+                                double* const to = g + c * n;
+                                for (std::size_t a = 0; a < si; ++a)
+                                    for (std::size_t b = 0; b < sj; ++b)
+                                        for (std::size_t e = 0; e < sk; ++e)
+                                            for (std::size_t d = 0; d < sl; ++d)
+                                                to[(((oi + a) * sJ + (oj + b)) * sK + (ok + e)) * sL + (ol + d)] =
+                                                    from[((a * sj + b) * sk + e) * sl + d];
                             }
                             ol += sl;
                         }
@@ -197,230 +168,106 @@ namespace niedoida {
             }
         }
 
-        void
-        OS1TwoElectronIntegralGradientEngine::calc_subshell(std::size_t atom,
-                                                            std::size_t I,
-                                                            std::size_t J,
-                                                            std::size_t K,
-                                                            std::size_t L,
-                                                            double* const gx,
-                                                            double* const gy,
-                                                            double* const gz)
+        void OS1TwoElectronIntegralGradientEngine::atom_gradient(const std::size_t atom,
+                                                                 const std::size_t I,
+                                                                 const std::size_t J,
+                                                                 const std::size_t K,
+                                                                 const std::size_t L,
+                                                                 const double* const g,
+                                                                 double* const gx,
+                                                                 double* const gy,
+                                                                 double* const gz) const
         {
-            std::size_t A = 0;
-            std::size_t B = 0;
-            std::size_t C = 0;
-            std::size_t D = 0;
+            const std::size_t n = _no_contractions_in_shell[I] * _no_contractions_in_shell[J] *
+                                  _no_contractions_in_shell[K] * _no_contractions_in_shell[L];
+            const std::size_t atoms[4] = {
+                _shell_atom[I], _shell_atom[J], _shell_atom[K], _shell_atom[L]};
+            double* const out[3] = {gx, gy, gz};
+            for (std::size_t c = 0; c < 4; ++c)
+                if (atoms[c] == atom)
+                    for (std::size_t x = 0; x < 3; ++x) {
+                        const double* const from = g + (c * 3 + x) * n;
+                        double* const to = out[x];
+                        for (std::size_t m = 0; m < n; ++m)
+                            to[m] += from[m];
+                    }
+        }
 
-            const std::size_t no_atoms = _first_subshell_on_atom.size();
+        void OS1TwoElectronIntegralGradientEngine::calc(const std::size_t atom,
+                                                        const std::size_t I,
+                                                        const std::size_t J,
+                                                        const std::size_t K,
+                                                        const std::size_t L,
+                                                        double* const gx,
+                                                        double* const gy,
+                                                        double* const gz) const
+        {
+            thread_local std::vector<double> g;
+            g.resize(12 * _no_contractions_in_shell[I] * _no_contractions_in_shell[J] *
+                     _no_contractions_in_shell[K] * _no_contractions_in_shell[L]);
+            calc(I, J, K, L, g.data());
+            atom_gradient(atom, I, J, K, L, g.data(), gx, gy, gz);
+        }
 
-            for (std::size_t at = 0; at < no_atoms; ++at) {
-                if (I >= _first_subshell_on_atom[at] &&
-                    I < _first_subshell_on_atom[at] + _no_subshells_on_atom[at])
-                    A = at;
-                if (J >= _first_subshell_on_atom[at] &&
-                    J < _first_subshell_on_atom[at] + _no_subshells_on_atom[at])
-                    B = at;
-                if (K >= _first_subshell_on_atom[at] &&
-                    K < _first_subshell_on_atom[at] + _no_subshells_on_atom[at])
-                    C = at;
-                if (L >= _first_subshell_on_atom[at] &&
-                    L < _first_subshell_on_atom[at] + _no_subshells_on_atom[at])
-                    D = at;
-            }
-
-            if ((A == B && A == C && A == D) ||
-                (atom != A && atom != B && atom != C && atom != D))
-                return;
-
-            const double xA = _r(A, 0);
-            const double yA = _r(A, 1);
-            const double zA = _r(A, 2);
-
-            const double xB = _r(B, 0);
-            const double yB = _r(B, 1);
-            const double zB = _r(B, 2);
-
-            const double xC = _r(C, 0);
-            const double yC = _r(C, 1);
-            const double zC = _r(C, 2);
-
-            const double xD = _r(D, 0);
-            const double yD = _r(D, 1);
-            const double zD = _r(D, 2);
-
-            // current contraction centered on atom A
+        void OS1TwoElectronIntegralGradientEngine::calc_subshell(const std::size_t I,
+                                                                 const std::size_t J,
+                                                                 const std::size_t K,
+                                                                 const std::size_t L,
+                                                                 double* const g) const
+        {
             const Subshell& As = _subshells[I];
-
-            const unsigned Al = As.l;
-
             const Subshell& Bs = _subshells[J];
-
-            const unsigned Bl = Bs.l;
-
             const Subshell& Cs = _subshells[K];
-
-            const unsigned Cl = Cs.l;
-
             const Subshell& Ds = _subshells[L];
 
-            const unsigned Dl = Ds.l;
+            const double rA[3] = {_r(As.atom, 0), _r(As.atom, 1), _r(As.atom, 2)};
+            const double rB[3] = {_r(Bs.atom, 0), _r(Bs.atom, 1), _r(Bs.atom, 2)};
+            const double rC[3] = {_r(Cs.atom, 0), _r(Cs.atom, 1), _r(Cs.atom, 2)};
+            const double rD[3] = {_r(Ds.atom, 0), _r(Ds.atom, 1), _r(Ds.atom, 2)};
 
-            const unsigned N = Al + Bl + Cl + Dl;
+            // throws for shells beyond the kernels
+            thread_local gto_d1::EriGradient eri;
+            eri.start(As.l, Bs.l, Cs.l, Ds.l, rA, rB, rC, rD);
 
-            Eigen::VectorXd bs = Eigen::VectorXd::Zero(N + 2);
+            const unsigned N = As.l + Bs.l + Cs.l + Ds.l;
+            double bs[4 * gto_d1::EriGradient::max_l + 2];
 
-            const std::size_t As_exps_size = As.exps.size();
-            const std::size_t Bs_exps_size = Bs.exps.size();
-            const std::size_t Cs_exps_size = Cs.exps.size();
-            const std::size_t Ds_exps_size = Ds.exps.size();
-
-            for (std::size_t u = 0; u < As_exps_size; ++u) {
-
+            for (Eigen::Index u = 0; u < As.exps.size(); ++u) {
                 const double ae = As.exps[u];
                 const double c = As.coeffs[u];
 
-                for (std::size_t w = 0; w < Bs_exps_size; ++w) {
-
+                for (Eigen::Index w = 0; w < Bs.exps.size(); ++w) {
                     const double be = Bs.exps[w];
                     const double cc = c * Bs.coeffs[w];
 
                     const double p = ae + be;
-                    const double xp = (ae * xA + be * xB) / p;
-                    const double yp = (ae * yA + be * yB) / p;
-                    const double zp = (ae * zA + be * zB) / p;
+                    double P[3];
+                    for (int x = 0; x < 3; ++x)
+                        P[x] = (ae * rA[x] + be * rB[x]) / p;
 
-                    for (std::size_t uu = 0; uu < Cs_exps_size; ++uu) {
-
+                    for (Eigen::Index uu = 0; uu < Cs.exps.size(); ++uu) {
                         const double ce = Cs.exps[uu];
                         const double ccc = cc * Cs.coeffs[uu];
 
-                        for (std::size_t ww = 0; ww < Ds_exps_size; ++ww) {
-
+                        for (Eigen::Index ww = 0; ww < Ds.exps.size(); ++ww) {
                             const double de = Ds.exps[ww];
                             const double q = ce + de;
-
                             const double cccc = ccc * Ds.coeffs[ww];
 
-                            const double xpq = xp - (ce * xC + de * xD) / q;
-                            const double ypq = yp - (ce * yC + de * yD) / q;
-                            const double zpq = zp - (ce * zC + de * zD) / q;
+                            double PQ2 = 0;
+                            for (int x = 0; x < 3; ++x) {
+                                const double PQ = P[x] - (ce * rC[x] + de * rD[x]) / q;
+                                PQ2 += PQ * PQ;
+                            }
 
-                            const double alpha_rpq_2 =
-                                p * q / (p + q) *
-                                (xpq * xpq + ypq * ypq + zpq * zpq);
-
-                            misc::fast_boys.generalized_boys(
-                                N + 1, alpha_rpq_2, cccc, bs.data());
-
-                            if (atom == A)
-                                gto_two_electrons_gradient(0,
-                                                           Al,
-                                                           Bl,
-                                                           Cl,
-                                                           Dl,
-                                                           ae,
-                                                           xA,
-                                                           yA,
-                                                           zA,
-                                                           be,
-                                                           xB,
-                                                           yB,
-                                                           zB,
-                                                           ce,
-                                                           xC,
-                                                           yC,
-                                                           zC,
-                                                           de,
-                                                           xD,
-                                                           yD,
-                                                           zD,
-                                                           bs.data(),
-                                                           gx,
-                                                           gy,
-                                                           gz);
-                            if (atom == B)
-                                gto_two_electrons_gradient(1,
-                                                           Al,
-                                                           Bl,
-                                                           Cl,
-                                                           Dl,
-                                                           ae,
-                                                           xA,
-                                                           yA,
-                                                           zA,
-                                                           be,
-                                                           xB,
-                                                           yB,
-                                                           zB,
-                                                           ce,
-                                                           xC,
-                                                           yC,
-                                                           zC,
-                                                           de,
-                                                           xD,
-                                                           yD,
-                                                           zD,
-                                                           bs.data(),
-                                                           gx,
-                                                           gy,
-                                                           gz);
-                            if (atom == C)
-                                gto_two_electrons_gradient(2,
-                                                           Al,
-                                                           Bl,
-                                                           Cl,
-                                                           Dl,
-                                                           ae,
-                                                           xA,
-                                                           yA,
-                                                           zA,
-                                                           be,
-                                                           xB,
-                                                           yB,
-                                                           zB,
-                                                           ce,
-                                                           xC,
-                                                           yC,
-                                                           zC,
-                                                           de,
-                                                           xD,
-                                                           yD,
-                                                           zD,
-                                                           bs.data(),
-                                                           gx,
-                                                           gy,
-                                                           gz);
-                            if (atom == D)
-                                gto_two_electrons_gradient(3,
-                                                           Al,
-                                                           Bl,
-                                                           Cl,
-                                                           Dl,
-                                                           ae,
-                                                           xA,
-                                                           yA,
-                                                           zA,
-                                                           be,
-                                                           xB,
-                                                           yB,
-                                                           zB,
-                                                           ce,
-                                                           xC,
-                                                           yC,
-                                                           zC,
-                                                           de,
-                                                           xD,
-                                                           yD,
-                                                           zD,
-                                                           bs.data(),
-                                                           gx,
-                                                           gy,
-                                                           gz);
+                            misc::fast_boys.generalized_boys(N + 1, p * q / (p + q) * PQ2, cccc, bs);
+                            eri.add(ae, be, ce, de, bs);
                         }
                     }
                 }
             }
+
+            eri.get(g);
         }
     }
 }

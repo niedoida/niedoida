@@ -63,25 +63,25 @@ namespace niedoida {
                            : nullptr;
             };
 
-            // values and derivs for all significant shells for each point
-            for (std::size_t p = 0; p < no_points; ++p)
-                m_ao_value_engine->calc(block.coords.col(Eigen::Index(p)),
-                                        block.significant_shells[p],
-                                        values_at(p),
-                                        derivs_at(p),
-                                        derivs2_at(p));
-
             BlockAOData* d = new BlockAOData;
             d->point_ao_data.reset(new PointAOData[no_points]);
 
-            // The contractions significant for the block: those whose value
-            // or a derivative exceeds threshold / (w_p max_k |phi_k(p)|) at
-            // some point p of the block.
+            // The values and derivatives of the significant shells of each
+            // point, and the contractions significant for the block: those
+            // whose value or a derivative exceeds
+            // threshold / (w_p max_k |phi_k(p)|) at some point p of the
+            // block (taken while the values of the point are in cache).
             m_significant.assign(no_contractions, 0);
 
             for (std::size_t p = 0; p < no_points; ++p) {
                 const std::vector<std::size_t>& shells =
                     block.significant_shells[p];
+
+                m_ao_value_engine->calc(block.coords.col(Eigen::Index(p)),
+                                        shells,
+                                        values_at(p),
+                                        derivs_at(p),
+                                        derivs2_at(p));
 
                 std::size_t no_point_contractions = 0;
                 for (std::size_t si : shells)
@@ -144,25 +144,21 @@ namespace niedoida {
             // point by point; the contractions that are not significant at
             // a point (not among its shells) are 0 there
             const std::size_t n = d->no_contractions;
-            auto zeros = [n]() {
-                std::unique_ptr<double[]> v(new double[n]);
-                std::fill_n(v.get(), n, 0.0);
-                return v;
-            };
+            auto array = [n]() { return std::unique_ptr<double[]>(new double[n]); };
 
-            d->values = zeros();
+            d->values = array();
             if (derivs_order > 0) {
-                d->derivs_x = zeros();
-                d->derivs_y = zeros();
-                d->derivs_z = zeros();
+                d->derivs_x = array();
+                d->derivs_y = array();
+                d->derivs_z = array();
             }
             if (derivs_order > 1) {
-                d->derivs_xx = zeros();
-                d->derivs_xy = zeros();
-                d->derivs_xz = zeros();
-                d->derivs_yy = zeros();
-                d->derivs_yz = zeros();
-                d->derivs_zz = zeros();
+                d->derivs_xx = array();
+                d->derivs_xy = array();
+                d->derivs_xz = array();
+                d->derivs_yy = array();
+                d->derivs_yz = array();
+                d->derivs_zz = array();
             }
 
             for (std::size_t p = 0; p < no_points; ++p) {
@@ -188,6 +184,10 @@ namespace niedoida {
                 double* NIEDOIDA_RESTRICT d_yy = at(d->derivs_yy);
                 double* NIEDOIDA_RESTRICT d_yz = at(d->derivs_yz);
                 double* NIEDOIDA_RESTRICT d_zz = at(d->derivs_zz);
+
+                for (double* row : {v, d_x, d_y, d_z, d_xx, d_xy, d_xz, d_yy, d_yz, d_zz})
+                    if (row)
+                        std::fill_n(row, no_block_contractions, 0.0);
 
                 point_ao_data.values = v;
                 point_ao_data.derivs_x = d_x;

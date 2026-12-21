@@ -60,12 +60,12 @@ namespace niedoida {
             double energy() const;
 
             // Derivatives of the exchange-correlation energy with respect to
-            // the coordinates of atoms (3 x atoms.size()) at a fixed density
-            // matrix (set by set_density_matrix(), which must be spin
-            // unpolarized).  With grid_response, the grid points move with
-            // their atoms and the derivatives of their weights are
-            // included, which makes the gradient consistent with the energy
-            // computed on the grid; otherwise the grid is fixed in space.
+            // the coordinates of atoms (3 x atoms.size()) at fixed density
+            // matrices (set by set_density_matrix(), spin polarized or
+            // not).  With grid_response, the grid points move with their
+            // atoms and the derivatives of their weights are included,
+            // which makes the gradient consistent with the energy computed
+            // on the grid; otherwise the grid is fixed in space.
             Eigen::MatrixXd energy_gradient(const std::vector<unsigned>& atoms) ;
             const std::vector<la::Tensor3>& matrix_core_gradient() const;
              
@@ -195,6 +195,10 @@ namespace niedoida {
                 void update_block_unpolarized_dC(std::size_t b);
 
                 void gradient_update_block_unpolarized(std::size_t b);
+                void gradient_update_block_polarized(std::size_t b);
+                void add_block_gradient(const core::Grid::Block& block,
+                                        const Eigen::MatrixXd& dc,
+                                        const Eigen::VectorXd& e);
                 
                 void ks_matrix_core_gradient_update_block_polarized(const std::vector<unsigned>& atoms, std::size_t b);
                 void ks_matrix_core_gradient_update_block_unpolarized(const std::vector<unsigned>& atoms, std::size_t b);

@@ -148,6 +148,27 @@ noted.
   pair of water is now 1b1 and its lowest excited singlet 1B1 (b2 and B2
   before), and the highest pi orbital of benzene, whose C2' axes pass
   through the atoms, is b2g (b1g before). Only the labels change.
+* **Gradients with unrestricted references.** The ground-state gradient
+  ignored the spin: it built a closed-shell density from the occupied alpha
+  orbitals, so geometry optimizations with ``scf: method: uhf`` (UHF and
+  UKS) of open-shell molecules followed a wrong gradient, 0.33 hartree/bohr
+  off for triplet CH2 with UHF/cc-pVDZ. The gradient now takes the alpha and
+  beta density matrices and the energy-weighted density matrix of both
+  spins: the Coulomb term of the total density, the Fock exchange of each
+  spin, and, for UKS, the spin-polarized exchange-correlation term with the
+  grid response. UHF gradients agree with PySCF within 5e-8 hartree/bohr
+  (triplet CH2 and the formyl radical, cc-pVDZ). UKS gradients agree with
+  central differences of the energy on a ``simple`` grid, whose angular
+  grids do not change with the geometry, within 7e-8 (CH2, PBE) and,
+  extrapolated, 3e-10 (formyl, B3LYP); with SVWN, PBE, PBE0 and B3LYP they
+  agree with PySCF (grid level 9) within 1e-5 for CH2 and 7e-5 for the
+  formyl radical with the default grid, and within 3e-6 with 150 radial
+  shells. Closed-shell gradients do not change. A geometry optimization
+  with ``scf: method: rohf`` now stops before the SCF: niedoida's ROHF, the
+  Longuet-Higgins and Pople approximation, diagonalizes the average of the
+  alpha and beta Fock matrices, and its energy is not stationary in all
+  orbital rotations (for triplet CH2/cc-pVDZ it is 0.020 hartree above that
+  of PySCF's ROHF), so the gradient formula does not apply to it.
 
 New features
 ~~~~~~~~~~~~
@@ -376,7 +397,8 @@ Known issues
 * The ``fragments`` input key does not work.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.
-* Excited states cannot be computed from an ROHF reference.
+* Excited states cannot be computed from an ROHF reference, and geometry
+  optimizations cannot use one either.
   Excited-state geometry optimization needs an RHF reference with all
   orbitals active, and with DFT it is available for singlets only.
 * Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) crashes in

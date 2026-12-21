@@ -1300,10 +1300,28 @@ namespace niedoida {
 
             virtual std::vector<la::Tensor3> matrix_core_gradient(
                 const std::vector<unsigned>& atoms ) const = 0;
+
+            // Derivatives of the SCF energy with respect to the coordinates
+            // of the atoms (atoms.size() x 3, hartree/bohr), nuclear
+            // repulsion included, for the converged alpha and beta density
+            // matrices P_alpha and P_beta and the energy-weighted density
+            // matrix W = sum_s P_s F_s P_s, which for canonical RHF and UHF
+            // orbitals is sum_s sum_i n_si eps_si C_si C_si^T.  The energy
+            // must be stationary with respect to the orbitals, which holds
+            // for RHF, UHF, RKS and UKS.
             virtual Eigen::MatrixXd energy_gradient( std::shared_ptr<const System> system,
-                                               const Eigen::MatrixXd& C,
-                                               const Eigen::VectorXd& eps,
+                                               const Eigen::MatrixXd& P_alpha,
+                                               const Eigen::MatrixXd& P_beta,
+                                               const Eigen::MatrixXd& W,
                                                const std::vector<unsigned>& atoms ) const = 0;
+
+            // The same for a closed shell: the first
+            // system->no_electrons(SPIN_ALPHA) orbitals of C, with the
+            // orbital energies eps, doubly occupied.
+            Eigen::MatrixXd energy_gradient( std::shared_ptr<const System> system,
+                                       const Eigen::MatrixXd& C,
+                                       const Eigen::VectorXd& eps,
+                                       const std::vector<unsigned>& atoms ) const;
 
             virtual Eigen::MatrixXd energy_hessian( std::shared_ptr<const System> system,
                                               const Eigen::MatrixXd& C,
@@ -1313,6 +1331,26 @@ namespace niedoida {
                                               std::shared_ptr<const FockMatrixGeneratorFactory> fm_gen ) const = 0;
 
         };
+
+        // The parts of FockMatrixGenerator::energy_gradient (atoms.size() x
+        // 3) common to Hartree-Fock and Kohn-Sham: the nuclear repulsion,
+        // the one-electron term of the total density matrix P and the
+        // Pulay term -tr(W dS) ...
+        Eigen::MatrixXd one_electron_energy_gradient(
+            std::shared_ptr<const System> system,
+            const Eigen::MatrixXd& P,
+            const Eigen::MatrixXd& W,
+            const std::vector<unsigned>& atoms);
+
+        // ... and the Coulomb energy of P_alpha + P_beta plus
+        // exchange_factor times the Hartree-Fock exchange energy of
+        // P_alpha and P_beta.
+        Eigen::MatrixXd two_electron_energy_gradient(
+            std::shared_ptr<const System> system,
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            double exchange_factor,
+            const std::vector<unsigned>& atoms);
 
         /**
         *  @ingroup core_kit
@@ -1347,10 +1385,12 @@ namespace niedoida {
             double energy() const;
             double electronic_energy() const;
             const Eigen::MatrixXd& exchange_matrix_deriv_C( Spin s ) const;
+            using FockMatrixGenerator::energy_gradient;
             Eigen::MatrixXd energy_gradient( std::shared_ptr<const System> system,
-                                       const Eigen::MatrixXd& C,
-                                       const Eigen::VectorXd& eps,
-                                       const std::vector<unsigned>& atoms ) const;
+                                       const Eigen::MatrixXd& P_alpha,
+                                       const Eigen::MatrixXd& P_beta,
+                                       const Eigen::MatrixXd& W,
+                                       const std::vector<unsigned>& atoms ) const override;
 
             std::vector<la::Tensor3> matrix_core_gradient(
                 const std::vector<unsigned>& atoms ) const;
@@ -1493,10 +1533,12 @@ namespace niedoida {
             double energy() const;
             double electronic_energy() const;
             const Eigen::MatrixXd& exchange_matrix_deriv_C( Spin s ) const;
+            using FockMatrixGenerator::energy_gradient;
             Eigen::MatrixXd energy_gradient( std::shared_ptr<const System> system,
-                                       const Eigen::MatrixXd& C,
-                                       const Eigen::VectorXd& eps,
-                                       const std::vector<unsigned>& atoms ) const;
+                                       const Eigen::MatrixXd& P_alpha,
+                                       const Eigen::MatrixXd& P_beta,
+                                       const Eigen::MatrixXd& W,
+                                       const std::vector<unsigned>& atoms ) const override;
 
             std::vector<la::Tensor3> matrix_core_gradient(
                 const std::vector<unsigned>& atoms ) const;
@@ -1608,10 +1650,12 @@ namespace niedoida {
             double energy() const;
             double electronic_energy() const;
             const Eigen::MatrixXd& exchange_matrix_deriv_C( Spin s ) const;
+            using FockMatrixGenerator::energy_gradient;
             Eigen::MatrixXd energy_gradient( std::shared_ptr<const System> system,
-                                       const Eigen::MatrixXd& C,
-                                       const Eigen::VectorXd& eps,
-                                       const std::vector<unsigned>& atoms ) const;
+                                       const Eigen::MatrixXd& P_alpha,
+                                       const Eigen::MatrixXd& P_beta,
+                                       const Eigen::MatrixXd& W,
+                                       const std::vector<unsigned>& atoms ) const override;
 
             std::vector<la::Tensor3> matrix_core_gradient(
                 const std::vector<unsigned>& atoms ) const;

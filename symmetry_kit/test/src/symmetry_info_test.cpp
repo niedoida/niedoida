@@ -11,6 +11,7 @@
 
 #include <Eigen/Geometry>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -18,6 +19,7 @@
 #include <iostream>
 #include <numbers>
 #include <random>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -550,6 +552,9 @@ BOOST_AUTO_TEST_CASE(group_tables)
             BOOST_CHECK_MESSAGE(!s.empty(), g.name() << ": empty irrep label");
             l += " " + s;
         }
+        BOOST_CHECK_MESSAGE(std::set<std::string>(labels.begin(), labels.end()).size() ==
+                                labels.size(),
+                            g.name() << ": repeated irrep labels:" << l);
         if (std::getenv("SYMMETRY_PRINT_TABLES")) {
             std::cout << std::left << std::setw(4) << g.name() << " rank " << std::setw(4)
                       << g.rank() << " irreps" << l << std::endl;
@@ -569,6 +574,133 @@ BOOST_AUTO_TEST_CASE(group_tables)
             std::cout << std::left;
         }
     }
+}
+
+namespace {
+    const FiniteSymmetryGroup& finite_group(const std::string& name)
+    {
+        return dynamic_cast<const FiniteSymmetryGroup&>(SymmetryGroups::instance().get(name));
+    }
+
+    // the character, an integer here, of the irreducible representation
+    // irrep of g under the operation op of g
+    double character(const FiniteSymmetryGroup& g, const std::string& irrep,
+                     const Eigen::Matrix3d& op)
+    {
+        const std::vector<std::string>& labels = g.real_character_labels();
+        const auto r = std::find(labels.begin(), labels.end(), irrep);
+        BOOST_REQUIRE_MESSAGE(r != labels.end(), g.name() << " has no irrep " << irrep);
+        for (std::size_t c = 0; c < g.conjugacy_classes().size(); ++c)
+            for (unsigned e : g.conjugacy_classes()[c])
+                if ((g.elements()[e] - op).norm() < 1e-8) {
+                    const double chi = g.real_character_table()(r - labels.begin(), c);
+                    BOOST_CHECK_SMALL(chi - std::round(chi), 1e-8);
+                    return std::round(chi);
+                }
+        BOOST_FAIL(g.name() << " does not contain the operation\n" << op);
+        return 0;
+    }
+
+    std::vector<std::string> sorted_labels(const FiniteSymmetryGroup& g)
+    {
+        std::vector<std::string> labels = g.real_character_labels();
+        std::sort(labels.begin(), labels.end());
+        return labels;
+    }
+
+    // rotation by pi about, and reflection through the plane normal to, the
+    // direction of angle phi from x in the xy plane
+    Eigen::Matrix3d c2_xy(double phi)
+    {
+        const Eigen::Vector3d n(std::cos(phi), std::sin(phi), 0);
+        return 2 * n * n.transpose() - Eigen::Matrix3d::Identity();
+    }
+
+    Eigen::Matrix3d sigma(double phi) { return -c2_xy(phi); }
+}
+
+// Mulliken's labels, with the conventions of Cotton's tables: B1 is
+// symmetric under the C2' axes, along x, and the sigma_v planes, through x;
+// in D2 and D2h, B1, B2 and B3 are symmetric under the C2 along z, y and x.
+BOOST_AUTO_TEST_CASE(mulliken_labels)
+{
+    using std::numbers::pi;
+    const Eigen::Matrix3d c2x = c2_xy(0);
+    const Eigen::Matrix3d c2y = c2_xy(pi / 2);
+    const Eigen::Matrix3d c2z = Eigen::Vector3d(-1, -1, 1).asDiagonal();
+    const Eigen::Matrix3d sxz = sigma(pi / 2); // the plane normal to y
+    const Eigen::Matrix3d syz = sigma(0);
+    const Eigen::Matrix3d inv = -Eigen::Matrix3d::Identity();
+
+    const FiniteSymmetryGroup& c2v = finite_group("C2v");
+    BOOST_CHECK((sorted_labels(c2v) == std::vector<std::string>{"A1", "A2", "B1", "B2"}));
+    BOOST_CHECK_EQUAL(character(c2v, "B1", sxz), 1);
+    BOOST_CHECK_EQUAL(character(c2v, "B1", syz), -1);
+    BOOST_CHECK_EQUAL(character(c2v, "B2", syz), 1);
+
+    for (const char* name : {"C4v", "C6v", "C8v"}) {
+        const FiniteSymmetryGroup& g = finite_group(name);
+        const unsigned n = name[1] - '0';
+        BOOST_CHECK_EQUAL(character(g, "B1", sxz), 1);
+        BOOST_CHECK_EQUAL(character(g, "B1", sigma(pi / 2 + pi / n)), -1);
+        BOOST_CHECK_EQUAL(character(g, "B2", sigma(pi / 2 + pi / n)), 1);
+    }
+
+    const FiniteSymmetryGroup& d2 = finite_group("D2");
+    BOOST_CHECK((d2.real_character_labels() == std::vector<std::string>{"A", "B1", "B2", "B3"}));
+    for (const auto& [irrep, op] : {std::pair{"B1", c2z}, {"B2", c2y}, {"B3", c2x}})
+        for (const Eigen::Matrix3d& c2 : {c2x, c2y, c2z})
+            BOOST_CHECK_EQUAL(character(d2, irrep, c2), (c2 - op).norm() < 1e-8 ? 1 : -1);
+
+    const FiniteSymmetryGroup& d2h = finite_group("D2h");
+    BOOST_CHECK((d2h.real_character_labels() ==
+                 std::vector<std::string>{"Ag", "B1g", "B2g", "B3g", "Au", "B1u", "B2u", "B3u"}));
+    BOOST_CHECK_EQUAL(character(d2h, "B1u", c2z), 1);
+    BOOST_CHECK_EQUAL(character(d2h, "B1u", inv), -1);
+    BOOST_CHECK_EQUAL(character(d2h, "B3g", c2x), 1);
+    BOOST_CHECK_EQUAL(character(d2h, "B3g", c2y), -1);
+
+    for (const char* name : {"D4", "D4h", "D6", "D6h", "D8", "D8h"}) {
+        const FiniteSymmetryGroup& g = finite_group(name);
+        const unsigned n = name[1] - '0';
+        const bool h = std::string(name).back() == 'h';
+        const std::string b1 = h ? "B1g" : "B1", b2 = h ? "B2g" : "B2";
+        BOOST_CHECK_EQUAL(character(g, b1, c2x), 1);
+        BOOST_CHECK_EQUAL(character(g, b1, c2_xy(pi / n)), -1);
+        BOOST_CHECK_EQUAL(character(g, b2, c2x), -1);
+        if (h) {
+            BOOST_CHECK_EQUAL(character(g, "B1u", c2x), 1);
+            BOOST_CHECK_EQUAL(character(g, "B1u", inv), -1);
+        }
+    }
+
+    for (const char* name : {"D2d", "D4d", "D6d", "D8d"}) {
+        const FiniteSymmetryGroup& g = finite_group(name);
+        const unsigned n = name[1] - '0';
+        BOOST_CHECK_EQUAL(character(g, "B1", c2x), 1);
+        BOOST_CHECK_EQUAL(character(g, "B2", c2x), -1);
+        // sigma_d bisects neighbouring C2' axes
+        BOOST_CHECK_EQUAL(character(g, "B1", sigma(pi / 2 + pi / (2 * n))), -1);
+        BOOST_CHECK_EQUAL(character(g, "B2", sigma(pi / 2 + pi / (2 * n))), 1);
+    }
+}
+
+// A planar C2v molecule lies in the yz plane (Mulliken), so that the
+// out-of-plane lone pair of water belongs to B1.
+BOOST_AUTO_TEST_CASE(water_orientation)
+{
+    // O at the origin, the hydrogens at 0.96 A and 104.5 degrees, rotated
+    const double r = 0.96 * misc::angstrom_to_bohr, a = 104.5 * std::numbers::pi / 180;
+    Eigen::Matrix3d coords;
+    coords.col(0) = Eigen::Vector3d::Zero();
+    coords.col(1) = r * Eigen::Vector3d(std::sin(a / 2), 0, std::cos(a / 2));
+    coords.col(2) = r * Eigen::Vector3d(-std::sin(a / 2), 0, std::cos(a / 2));
+    const Eigen::Matrix3d q = Eigen::Quaterniond(0.3, 0.5, -0.4, 0.7).normalized().toRotationMatrix();
+    const SymmetryInfo info(q * coords, {8, 1, 1},
+                            SymmetryTolerances::uniform(5e-3).scaled(misc::angstrom_to_bohr));
+
+    BOOST_CHECK_EQUAL(info.finite_symmetry_group().name(), "C2v");
+    BOOST_CHECK_SMALL(info.symmetrized_coords().col(0).norm(), 1e-10);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

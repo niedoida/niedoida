@@ -13,6 +13,8 @@
 
 #include <cmath>
 #include <ctime>
+#include <numeric>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -778,15 +780,6 @@ namespace niedoida {
             const SignificantShellPairsGenerator sspg(
                 bs_info.m_shell_sizes.size(), schwartz, threshold * 0.01);
             const SignificantShellQuartetIndexGenerator sq_begin(sspg);
-            std::vector<double> d2eexx;
-            std::vector<double> d2eexy;
-            std::vector<double> d2eexz;
-            std::vector<double> d2eeyx;
-            std::vector<double> d2eeyy;
-            std::vector<double> d2eeyz;
-            std::vector<double> d2eezx;
-            std::vector<double> d2eezy;
-            std::vector<double> d2eezz;
             const std::size_t lumo_idx = system->no_electrons(SPIN_ALPHA);
             const Eigen::MatrixXd P = scf::density_matrix(C, lumo_idx);
             const std::size_t no_shells = bs_info.m_shell_sizes.size();
@@ -820,8 +813,20 @@ namespace niedoida {
                 }
             }
             Eigen::MatrixXd e_hessian = Eigen::MatrixXd::Zero(3 * n, 3 * n);
-            Eigen::MatrixXd trJ = Eigen::MatrixXd::Zero(3 * n, 3 * n);
-            Eigen::MatrixXd trK = Eigen::MatrixXd::Zero(3 * n, 3 * n);
+
+            // the pairs of shells, calculated when first needed
+            std::vector<
+                std::optional<OS1TwoElectronD2IntegralEngine::ShellPair>>
+                pairs(no_shells * no_shells);
+            const auto pair = [&](std::size_t I, std::size_t J) -> const auto& {
+                auto& p = pairs[I * no_shells + J];
+                if (!p)
+                    p = d2_engine2.pair(I, J);
+                return *p;
+            };
+
+            std::vector<double> d2ee;
+            std::vector<double> PP;
             const SignificantShellQuartetIndexGenerator sq_end =
                 sq_begin.make_end();
             for (SignificantShellQuartetIndexGenerator i = sq_begin;
@@ -831,13 +836,19 @@ namespace niedoida {
                 const double max_integral = schwartz.max_integral(*i);
                 if (max_P * max_integral < threshold)
                     continue;
-                const double current_threshold =
-                    std::abs(max_P) < 1e-20 ? threshold / 1e-20
-                                            : threshold / std::abs(max_P);
                 const std::size_t I = (*i)[0];
                 const std::size_t J = (*i)[1];
                 const std::size_t K = (*i)[2];
                 const std::size_t L = (*i)[3];
+
+                const std::size_t centers[4] = {
+                    shell_atom[I], shell_atom[J], shell_atom[K], shell_atom[L]};
+                // integrals over functions on one atom do not depend on its
+                // position
+                if (centers[0] == centers[1] && centers[0] == centers[2] &&
+                    centers[0] == centers[3])
+                    continue;
+
                 const std::size_t bI = bs_info.m_first_contraction_in_shell[I];
                 const std::size_t bJ = bs_info.m_first_contraction_in_shell[J];
                 const std::size_t bK = bs_info.m_first_contraction_in_shell[K];
@@ -846,547 +857,50 @@ namespace niedoida {
                 const std::size_t nJ = bs_info.m_shell_sizes[J];
                 const std::size_t nK = bs_info.m_shell_sizes[K];
                 const std::size_t nL = bs_info.m_shell_sizes[L];
-                const ShellQuartetType type = shell_quartet_type(I, J, K, L);
-                std::vector<std::size_t> unique;
-                std::vector<std::size_t>::const_iterator it;
-                for (std::size_t unInd = 0; unInd < no_atoms; unInd++)
-                    unique.push_back(unInd);
-                for (std::size_t i = 0; i < unique.size(); ++i) {
-                    const std::size_t a = unique[i];
+                const std::size_t size = nI * nJ * nK * nL;
 
-                    // unique zawiera na razie WSZYSTKIE atomy...
-                    for (std::size_t b = 0; b <= a; b++) {
-                        d2eexx.assign(nI * nJ * nK * nL, 0);
-                        d2eexy.assign(nI * nJ * nK * nL, 0);
-                        d2eexz.assign(nI * nJ * nK * nL, 0);
-                        d2eeyx.assign(nI * nJ * nK * nL, 0);
-                        d2eeyy.assign(nI * nJ * nK * nL, 0);
-                        d2eeyz.assign(nI * nJ * nK * nL, 0);
-                        d2eezx.assign(nI * nJ * nK * nL, 0);
-                        d2eezy.assign(nI * nJ * nK * nL, 0);
-                        d2eezz.assign(nI * nJ * nK * nL, 0);
-                        d2_engine2.calc(atoms[a],
-                                        b,
-                                        I,
-                                        J,
-                                        K,
-                                        L,
-                                        d2eexx.data(),
-                                        d2eexy.data(),
-                                        d2eexz.data(),
-                                        d2eeyx.data(),
-                                        d2eeyy.data(),
-                                        d2eeyz.data(),
-                                        d2eezx.data(),
-                                        d2eezy.data(),
-                                        d2eezz.data());
-                        switch (type) {
-                        case SHELL_QUARTET_TYPE_ABCD: {
-                            for (std::size_t i = bI; i < bI + nI; ++i)
-                                for (std::size_t j = bJ; j < bJ + nJ; ++j)
-                                    for (std::size_t k = bK; k < bK + nK; ++k)
-                                        for (std::size_t l = bL; l < bL + nL;
-                                             ++l) {
-                                            double gxx =
-                                                d2eexx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gxy =
-                                                d2eexy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gxz =
-                                                d2eexz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyx =
-                                                d2eeyx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyy =
-                                                d2eeyy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyz =
-                                                d2eeyz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzx =
-                                                d2eezx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzy =
-                                                d2eezy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzz =
-                                                d2eezz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            if (std::abs(gxx) <
-                                                    current_threshold &&
-                                                std::abs(gxy) <
-                                                    current_threshold &&
-                                                std::abs(gxz) <
-                                                    current_threshold &&
-                                                std::abs(gyx) <
-                                                    current_threshold &&
-                                                std::abs(gyy) <
-                                                    current_threshold &&
-                                                std::abs(gyz) <
-                                                    current_threshold &&
-                                                std::abs(gzx) <
-                                                    current_threshold &&
-                                                std::abs(gzy) <
-                                                    current_threshold &&
-                                                std::abs(gzz) <
-                                                    current_threshold)
-                                                continue;
-                                            double d2g[3][3] = {
-                                                {gxx, gxy, gxz},
-                                                {gyx, gyy, gyz},
-                                                {gzx, gzy, gzz}};
-                                            for (int row = 0; row < 3; row++)
-                                                for (int col = 0; col < 3;
-                                                     col++) {
-                                                    trJ(3 * a + row,
-                                                        3 * b + col) +=
-                                                        16 * d2g[row][col] *
-                                                        P(k, l) * P(i, j);
-                                                    trK(3 * a + row,
-                                                        3 * b + col) -=
-                                                        4 * d2g[row][col] *
-                                                        P(j, l) * P(i, k);
-                                                    trK(3 * a + row,
-                                                        3 * b + col) -=
-                                                        4 * d2g[row][col] *
-                                                        P(i, l) * P(j, k);
-                                                }
-                                        }
-                            break;
-                        }
-                        case SHELL_QUARTET_TYPE_AACD: {
-                            for (std::size_t i = bI; i < bI + nI; ++i)
-                                for (std::size_t j = std::max(i, bJ);
-                                     j < bJ + nJ;
-                                     ++j)
-                                    for (std::size_t k = bK; k < bK + nK; ++k)
-                                        for (std::size_t l = bL; l < bL + nL;
-                                             ++l) {
-                                            double gxx =
-                                                d2eexx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gxy =
-                                                d2eexy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gxz =
-                                                d2eexz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyx =
-                                                d2eeyx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyy =
-                                                d2eeyy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyz =
-                                                d2eeyz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzx =
-                                                d2eezx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzy =
-                                                d2eezy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzz =
-                                                d2eezz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            if (std::abs(gxx) <
-                                                    current_threshold &&
-                                                std::abs(gxy) <
-                                                    current_threshold &&
-                                                std::abs(gxz) <
-                                                    current_threshold &&
-                                                std::abs(gyx) <
-                                                    current_threshold &&
-                                                std::abs(gyy) <
-                                                    current_threshold &&
-                                                std::abs(gyz) <
-                                                    current_threshold &&
-                                                std::abs(gzx) <
-                                                    current_threshold &&
-                                                std::abs(gzy) <
-                                                    current_threshold &&
-                                                std::abs(gzz) <
-                                                    current_threshold)
-                                                continue;
-                                            double d2g[3][3] = {
-                                                {gxx, gxy, gxz},
-                                                {gyx, gyy, gyz},
-                                                {gzx, gzy, gzz}};
-                                            if (i == j) {
-                                                for (int row = 0; row < 3;
-                                                     row++)
-                                                    for (int col = 0; col < 3;
-                                                         col++) {
-                                                        d2g[row][col] =
-                                                            0.5 * d2g[row][col];
-                                                    }
-                                            }
-                                            for (int row = 0; row < 3; row++)
-                                                for (int col = 0; col < 3;
-                                                     col++) {
-                                                    trJ(3 * a + row,
-                                                        3 * b + col) +=
-                                                        16 * d2g[row][col] *
-                                                        P(k, l) * P(i, j);
-                                                    trK(3 * a + row,
-                                                        3 * b + col) -=
-                                                        4 * d2g[row][col] *
-                                                        P(j, l) * P(i, k);
-                                                    trK(3 * a + row,
-                                                        3 * b + col) -=
-                                                        4 * d2g[row][col] *
-                                                        P(i, l) * P(j, k);
-                                                }
-                                        }
-                            break;
-                        }
-                        case SHELL_QUARTET_TYPE_ABCC: {
-                            for (std::size_t i = bI; i < bI + nI; ++i)
-                                for (std::size_t j = bJ; j < bJ + nJ; ++j)
-                                    for (std::size_t k = bK; k < bK + nK; ++k)
-                                        for (std::size_t l = std::max(k, bL);
-                                             l < bL + nL;
-                                             ++l) {
-                                            double gxx =
-                                                d2eexx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gxy =
-                                                d2eexy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gxz =
-                                                d2eexz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyx =
-                                                d2eeyx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyy =
-                                                d2eeyy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyz =
-                                                d2eeyz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzx =
-                                                d2eezx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzy =
-                                                d2eezy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzz =
-                                                d2eezz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            if (std::abs(gxx) <
-                                                    current_threshold &&
-                                                std::abs(gxy) <
-                                                    current_threshold &&
-                                                std::abs(gxz) <
-                                                    current_threshold &&
-                                                std::abs(gyx) <
-                                                    current_threshold &&
-                                                std::abs(gyy) <
-                                                    current_threshold &&
-                                                std::abs(gyz) <
-                                                    current_threshold &&
-                                                std::abs(gzx) <
-                                                    current_threshold &&
-                                                std::abs(gzy) <
-                                                    current_threshold &&
-                                                std::abs(gzz) <
-                                                    current_threshold)
-                                                continue;
-                                            double d2g[3][3] = {
-                                                {gxx, gxy, gxz},
-                                                {gyx, gyy, gyz},
-                                                {gzx, gzy, gzz}};
-                                            if (k == l) {
-                                                for (int row = 0; row < 3;
-                                                     row++)
-                                                    for (int col = 0; col < 3;
-                                                         col++) {
-                                                        d2g[row][col] =
-                                                            0.5 * d2g[row][col];
-                                                    }
-                                            }
-                                            for (int row = 0; row < 3; row++)
-                                                for (int col = 0; col < 3;
-                                                     col++) {
-                                                    trJ(3 * a + row,
-                                                        3 * b + col) +=
-                                                        16 * d2g[row][col] *
-                                                        P(k, l) * P(i, j);
-                                                    trK(3 * a + row,
-                                                        3 * b + col) -=
-                                                        4 * d2g[row][col] *
-                                                        P(j, l) * P(i, k);
-                                                    trK(3 * a + row,
-                                                        3 * b + col) -=
-                                                        4 * d2g[row][col] *
-                                                        P(i, l) * P(j, k);
-                                                }
-                                        }
-                            break;
-                        }
-                        default: {
-                            for (std::size_t i = bI; i < bI + nI; ++i)
-                                for (std::size_t j = std::max(i, bJ);
-                                     j < bJ + nJ;
-                                     ++j) {
-                                    for (std::size_t k = std::max(i, bK);
-                                         k < bK + nK;
-                                         ++k) {
-                                        const std::size_t l0 =
-                                            k == i ? std::max(j, bL)
-                                                   : std::max(k, bL);
-                                        for (std::size_t l = l0; l < bL + nL;
-                                             ++l) {
-                                            double gxx =
-                                                d2eexx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gxy =
-                                                d2eexy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gxz =
-                                                d2eexz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyx =
-                                                d2eeyx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyy =
-                                                d2eeyy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gyz =
-                                                d2eeyz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzx =
-                                                d2eezx[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzy =
-                                                d2eezy[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            double gzz =
-                                                d2eezz[((((i - bI) * nJ +
-                                                          (j - bJ)) *
-                                                             nK +
-                                                         (k - bK)) *
-                                                        nL) +
-                                                       (l - bL)];
-                                            if (std::abs(gxx) <
-                                                    current_threshold &&
-                                                std::abs(gxy) <
-                                                    current_threshold &&
-                                                std::abs(gxz) <
-                                                    current_threshold &&
-                                                std::abs(gyx) <
-                                                    current_threshold &&
-                                                std::abs(gyy) <
-                                                    current_threshold &&
-                                                std::abs(gyz) <
-                                                    current_threshold &&
-                                                std::abs(gzx) <
-                                                    current_threshold &&
-                                                std::abs(gzy) <
-                                                    current_threshold &&
-                                                std::abs(gzz) <
-                                                    current_threshold)
-                                                continue;
-                                            double d2g[3][3] = {
-                                                {gxx, gxy, gxz},
-                                                {gyx, gyy, gyz},
-                                                {gzx, gzy, gzz}};
-                                            if (i == j) {
-                                                for (int row = 0; row < 3;
-                                                     row++)
-                                                    for (int col = 0; col < 3;
-                                                         col++) {
-                                                        d2g[row][col] =
-                                                            0.5 * d2g[row][col];
-                                                    }
-                                            }
-                                            if (k == l) {
-                                                for (int row = 0; row < 3;
-                                                     row++)
-                                                    for (int col = 0; col < 3;
-                                                         col++) {
-                                                        d2g[row][col] =
-                                                            0.5 * d2g[row][col];
-                                                    }
-                                            }
-                                            if (i == k && j == l) {
-                                                for (int row = 0; row < 3;
-                                                     row++)
-                                                    for (int col = 0; col < 3;
-                                                         col++) {
-                                                        d2g[row][col] =
-                                                            0.5 * d2g[row][col];
-                                                    }
-                                            }
-                                            for (int row = 0; row < 3; row++)
-                                                for (int col = 0; col < 3;
-                                                     col++) {
-                                                    trJ(3 * a + row,
-                                                        3 * b + col) +=
-                                                        16 * d2g[row][col] *
-                                                        P(k, l) * P(i, j);
-                                                    trK(3 * a + row,
-                                                        3 * b + col) -=
-                                                        4 * d2g[row][col] *
-                                                        P(j, l) * P(i, k);
-                                                    trK(3 * a + row,
-                                                        3 * b + col) -=
-                                                        4 * d2g[row][col] *
-                                                        P(i, l) * P(j, k);
-                                                }
-                                        }
-                                    }
-                                }
-                            break;
-                        }
-                        }
-                    }
-                }
+                // all functions of the quartet are included below, so the
+                // quartets which are their own permutations are counted more
+                // than once
+                double weight = 1;
+                if (I == J)
+                    weight *= 0.5;
+                if (K == L)
+                    weight *= 0.5;
+                if (I == K && J == L)
+                    weight *= 0.5;
+
+                PP.clear();
+                for (std::size_t i = bI; i < bI + nI; ++i)
+                    for (std::size_t j = bJ; j < bJ + nJ; ++j)
+                        for (std::size_t k = bK; k < bK + nK; ++k)
+                            for (std::size_t l = bL; l < bL + nL; ++l)
+                                PP.push_back(weight * (16 * P(i, j) * P(k, l) -
+                                                       4 * P(i, k) * P(j, l) -
+                                                       4 * P(i, l) * P(j, k)));
+
+                // the derivatives with respect to all pairs of the centers
+                d2ee.assign(9 * gto_d2::eri_hessian_no_blocks * size, 0);
+                d2_engine2.calc(pair(I, J), pair(K, L), d2ee.data());
+
+                for (unsigned a = 0; a < 4; ++a)
+                    for (unsigned b = a; b < 4; ++b)
+                        for (unsigned row = 0; row < 3; ++row)
+                            for (unsigned col = 0; col < 3; ++col) {
+                                const double* const d2 =
+                                    d2ee.data() +
+                                    (9 * gto_d2::eri_hessian_block(a, b) +
+                                     3 * row + col) *
+                                        size;
+                                const double sum = std::inner_product(
+                                    PP.begin(), PP.end(), d2, 0.0);
+                                const std::size_t x = 3 * centers[a] + row;
+                                const std::size_t y = 3 * centers[b] + col;
+                                e_hessian(x, y) += sum;
+                                if (a != b)
+                                    e_hessian(y, x) += sum;
+                            }
             }
-            e_hessian += trJ + trK;
             g += e_hessian;
             g = la::symmatl(g);
 

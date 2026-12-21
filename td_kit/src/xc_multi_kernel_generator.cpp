@@ -109,8 +109,7 @@ namespace niedoida {
                 m_result.xc_ints[_index(core::SPIN_BETA, core::SPIN_BETA)] =
                     m_result.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_ALPHA)];
 
-            const double cache_hit_ratio =
-                double(m_cache.no_hits) / (m_cache.no_hits + m_cache.no_misses);
+            const double cache_hit_ratio = m_cache.hit_ratio();
 
             io::Log::instance().write(
                 io::Logger::DEBUG, "ao_cache_hit_ratio", cache_hit_ratio);
@@ -160,6 +159,16 @@ namespace niedoida {
         {
             boost::mpi::communicator comm;
 
+            // the integrators fill the lower triangles
+            for (core::Spin s1 : {core::SPIN_ALPHA, core::SPIN_BETA})
+                for (core::Spin s2 : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+                    if (s2 < s1 || (s1 == core::SPIN_BETA && !m_polarized))
+                        continue;
+                    la::Tensor3& t = m_result.xc_ints[_index(s1, s2)];
+                    for (Eigen::Index n = 0; n < la::idx(m_no_matrices); ++n)
+                        la::slice(t, n) = la::symmatl(la::slice(t, n));
+                }
+
             const std::size_t no_ints = m_no_matrices *
                                         m_bs_info.m_no_contractions *
                                         m_bs_info.m_no_contractions;
@@ -201,13 +210,10 @@ namespace niedoida {
                                    m_result.density_integral,
                                    std::plus<double>());
 
-            unsigned long t = m_cache.no_hits;
-            boost::mpi::all_reduce(
-                comm, t, m_cache.no_hits, std::plus<double>());
-
-            t = m_cache.no_misses;
-            boost::mpi::all_reduce(
-                comm, t, m_cache.no_misses, std::plus<double>());
+            m_cache.total_no_hits = boost::mpi::all_reduce(
+                comm, m_cache.no_hits.load(), std::plus<unsigned long>());
+            m_cache.total_no_misses = boost::mpi::all_reduce(
+                comm, m_cache.no_misses.load(), std::plus<unsigned long>());
         }
 
         Eigen::Map<const Eigen::MatrixXd> XCMultiKernelGenerator::integrals(std::size_t n,
@@ -366,9 +372,6 @@ namespace niedoida {
                             _block_data.xc_ints[_index(
                                 core::SPIN_ALPHA, core::SPIN_ALPHA)](i, j, n);
 
-                la::slice(_result.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_ALPHA)], n) = la::symmatl(
-                    la::slice(_result.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_ALPHA)], n));
-
                 for (std::size_t i = 0; i < no_block_contractions; ++i)
                     for (std::size_t j = 0; j <= i; ++j)
                         _result
@@ -378,9 +381,6 @@ namespace niedoida {
                                 n) +=
                             _block_data.xc_ints[_index(
                                 core::SPIN_ALPHA, core::SPIN_BETA)](i, j, n);
-
-                la::slice(_result.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_BETA)], n) = la::symmatl(
-                    la::slice(_result.xc_ints[_index(core::SPIN_ALPHA, core::SPIN_BETA)], n));
 
                 if (_polarized) {
                     for (std::size_t i = 0; i < no_block_contractions; ++i)
@@ -392,9 +392,6 @@ namespace niedoida {
                                 n) +=
                                 _block_data.xc_ints[_index(
                                     core::SPIN_BETA, core::SPIN_BETA)](i, j, n);
-
-                    la::slice(_result.xc_ints[_index(core::SPIN_BETA, core::SPIN_BETA)], n) = la::symmatl(
-                        la::slice(_result.xc_ints[_index(core::SPIN_BETA, core::SPIN_BETA)], n));
                 }
             }
         }
@@ -863,6 +860,7 @@ namespace niedoida {
                         (*i).second);
                 }
 
+                _cache.no_misses += 1;
                 return block_ao_data(
                     *block, threshold, _xc_functional.index() == 2 ? 1 : 0);
             }

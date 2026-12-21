@@ -78,9 +78,8 @@ namespace niedoida {
                 double* derivs_yy;
                 double* derivs_yz;
                 double* derivs_zz;
+                // max_k |phi_k(p)| over the contractions of the point
                 double max_value;
-                double max_deriv;
-                double max_deriv2;
             };
 
             struct BlockAOData {
@@ -113,6 +112,12 @@ namespace niedoida {
             mutable Eigen::MatrixXd m_ao_values_buf;
             mutable la::Tensor3 m_ao_derivs_buf;
             mutable la::Tensor3 m_ao_derivs2_buf;
+
+        private:
+            // block_ao_data: whether each contraction is significant for
+            // the block, and its index in the block
+            mutable std::vector<unsigned char> m_significant;
+            mutable std::vector<std::size_t> m_block_index;
         };
 
 

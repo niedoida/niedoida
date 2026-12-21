@@ -287,5 +287,3 @@ void overlap_gradient_12(double ae,
     gz[(Ai + 2) * matrix_size + Bi + 4] +=
         cc * (std::sqrt(0.75) * gz001200 - std::sqrt(0.75) * gz001020);
 }
-
-// Automatically generated, do not edit

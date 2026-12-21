@@ -49,3 +49,6 @@ Changes since 2016:
   its own.
 * (ss|ss) gets no empty ``_ints`` function (the 2018 kit had it removed by
   hand), and ``Shells`` has h shells.
+* The rows m = -1, 2 and 3 of the f block of ``CartesianToSphericalMatrix``
+  were wrong, and with them the derivatives of the overlap and
+  kinetic-energy integrals over f functions.

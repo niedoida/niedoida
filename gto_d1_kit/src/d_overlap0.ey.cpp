@@ -35,5 +35,3 @@ void overlap_gradient_00(double ae,
     const double gz000000 = std::pow(C57, 2) * 2 * ae * C44;
     gz[(Ai + 0) * matrix_size + Bi + 0] += cc * gz000000;
 }
-
-// Automatically generated, do not edit

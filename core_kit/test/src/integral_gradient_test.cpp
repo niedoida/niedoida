@@ -8,7 +8,8 @@
 // OS1TwoElectronIntegralEngine, and the overlap, kinetic-energy and
 // nuclear-attraction derivatives of OS1OneElectronIntegralGradientEngine
 // against OS1OneElectronIntegralEngine, for every atom of a small system with
-// s, p and d shells.
+// s, p and d shells, and the overlap and kinetic-energy derivatives for one
+// with f shells too (gto_d1_kit has no f functions in the others).
 
 #include <boost/test/unit_test.hpp>
 
@@ -61,6 +62,46 @@ namespace {
               << "      0.6000000              1.0000000 \n"
               << "D   1   1.00 \n"
               << "      0.7000000              1.0000000 \n"
+              << "****\n"
+              << "H     0 \n"
+              << "S   1   1.00 \n"
+              << "      0.6000000              1.0000000 \n"
+              << "P   1   1.00 \n"
+              << "      0.7000000              1.0000000 \n"
+              << "****\n";
+
+        return create_simple_system(symbols, coords, labels, basis);
+    }
+
+    // f shells on N and C, which no other test of derivative integrals has
+    std::shared_ptr<core::System> create_system_with_f()
+    {
+        std::vector<std::string> symbols{"N", "C", "H"};
+        std::vector<Eigen::VectorXd> coords{Eigen::VectorXd{{0.1, -0.2, 0.3}},
+                                            Eigen::VectorXd{{1.7, 0.4, -0.5}},
+                                            Eigen::VectorXd{{-0.6, 1.5, 0.9}}};
+        std::vector<std::string> labels{"N1", "C1", "H1"};
+        std::stringstream basis;
+
+        basis << "BASIS=\"test\" \n"
+              << "N     0 \n"
+              << "S   1   1.00 \n"
+              << "      2.5000000              1.0000000 \n"
+              << "P   1   1.00 \n"
+              << "      0.8000000              1.0000000 \n"
+              << "D   1   1.00 \n"
+              << "      0.9000000              1.0000000 \n"
+              << "F   2   1.00 \n"
+              << "      1.1000000              0.6000000 \n"
+              << "      0.5000000              0.5000000 \n"
+              << "****\n"
+              << "C     0 \n"
+              << "S   1   1.00 \n"
+              << "      1.5000000              1.0000000 \n"
+              << "D   1   1.00 \n"
+              << "      0.7000000              1.0000000 \n"
+              << "F   1   1.00 \n"
+              << "      0.8000000              1.0000000 \n"
               << "****\n"
               << "H     0 \n"
               << "S   1   1.00 \n"
@@ -203,10 +244,13 @@ namespace {
         BOOST_CHECK_EQUAL(no_failed, 0u);
     }
 
-    void test_one_electron_gradient()
+    // the overlap, kinetic-energy and, if with_ne, nuclear-attraction
+    // derivative matrices of every atom against central finite differences
+    void check_one_electron_gradient(std::shared_ptr<core::System> system,
+                                     bool with_ne)
     {
-        std::shared_ptr<core::System> system = create_system();
         const std::size_t no_atoms = system->atoms.size();
+        const std::size_t no_terms = with_ne ? 3 : 2;
         const double h = 1e-4;
 
         auto matrices = [](std::shared_ptr<const core::System> s) {
@@ -227,7 +271,8 @@ namespace {
             std::array<Eigen::MatrixXd, 3> g[3];
             engine.overlap_gradient(atom, g[0][0], g[0][1], g[0][2]);
             engine.kinetic_gradient(atom, g[1][0], g[1][1], g[1][2]);
-            engine.ne_gradient(atom, g[2][0], g[2][1], g[2][2]);
+            if (with_ne)
+                engine.ne_gradient(atom, g[2][0], g[2][1], g[2][2]);
 
             for (unsigned k = 0; k < 3; ++k) {
                 perturb_system(system, atom, k, h);
@@ -236,7 +281,7 @@ namespace {
                 const auto minus = matrices(system);
                 perturb_system(system, atom, k, h);
 
-                for (unsigned t = 0; t < 3; ++t) {
+                for (unsigned t = 0; t < no_terms; ++t) {
                     const Eigen::MatrixXd fd = (plus[t] - minus[t]) / (2 * h);
                     const double err = (g[t][k] - fd).cwiseAbs().maxCoeff();
                     BOOST_TEST_MESSAGE(names[t] << " derivative, atom " << atom
@@ -247,12 +292,23 @@ namespace {
             }
         }
     }
+
+    void test_one_electron_gradient()
+    {
+        check_one_electron_gradient(create_system(), true);
+    }
+
+    void test_one_electron_gradient_f()
+    {
+        check_one_electron_gradient(create_system_with_f(), false);
+    }
 }
 
 test_suite* test_integral_gradient_suite()
 {
     test_suite* ts = BOOST_TEST_SUITE("integral_gradient");
     ts->add(BOOST_TEST_CASE(&test_one_electron_gradient));
+    ts->add(BOOST_TEST_CASE(&test_one_electron_gradient_f));
     ts->add(BOOST_TEST_CASE(&test_two_electron_gradient));
     return ts;
 }

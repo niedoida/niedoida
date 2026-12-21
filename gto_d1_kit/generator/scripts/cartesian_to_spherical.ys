@@ -1,3 +1,8 @@
+// Rows: m = -l .. l.  Columns: the Cartesian functions in the order of
+// Shells[l + 1], i.e. for f {300, 030, 003, 210, 201, 021, 120, 102, 012, 111}.
+// The f rows m = -1, 2 and 3 used to be wrong (the sign of yz^2, sqrt(7.5)
+// instead of sqrt(15)/2, the sign of xy^2); they now agree with the real
+// solid harmonics and with gto_kit's cartesian_to_spherical.cpp.
 CartesianToSphericalMatrix := {
     { { 1 } },
     { { 1, 0, 0},
@@ -10,11 +15,11 @@ CartesianToSphericalMatrix := {
       { 0.5*Sqrt(3.0), -0.5*Sqrt(3.0), 0, 0, 0, 0} },
     { { 0, -Sqrt(5.0/8.0), 0, 3.0 * Sqrt(5.0/8.0), 0, 0, 0, 0, 0, 0},
       { 0, 0, 0, 0, 0, 0, 0, 0, 0, Sqrt(15.0)},
-      { 0, -Sqrt(3.0/8.0), 0, -Sqrt(3.0/8.0), 0, 0, 0, 0, -Sqrt(6.0), 0},
+      { 0, -Sqrt(3.0/8.0), 0, -Sqrt(3.0/8.0), 0, 0, 0, 0, Sqrt(6.0), 0},
       { 0, 0, 1, 0, -1.5, -1.5, 0, 0, 0, 0},
       { -Sqrt(3.0/8.0), 0, 0, 0, 0, 0, -Sqrt(3.0/8.0), Sqrt(6.0), 0, 0},
-      { 0, 0, 0, 0, Sqrt(7.5), -Sqrt(7.5), 0, 0, 0, 0},
-      { Sqrt(5.0/8.0), 0, 0, 0, 0, 0, Sqrt(45.0/8.0), 0, 0, 0} }
+      { 0, 0, 0, 0, Sqrt(15.0)/2.0, -Sqrt(15.0)/2.0, 0, 0, 0, 0},
+      { Sqrt(5.0/8.0), 0, 0, 0, 0, 0, -Sqrt(45.0/8.0), 0, 0, 0} }
 };
 
 CartesianToSpherical(l1, l2, prefix) := [

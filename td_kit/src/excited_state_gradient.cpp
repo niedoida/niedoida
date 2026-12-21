@@ -6,6 +6,7 @@
 
 #include "core_kit/basis_set_info.hpp"
 #include "core_kit/os1_integral_gradient_engine.hpp"
+#include "core_kit/parallel_shell_quartets.hpp"
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
 #include "core_kit/schwartz_estimator.hpp"
 #include "core_kit/significant_shell_pairs_generator.hpp"
@@ -226,32 +227,34 @@ namespace niedoida {
 
             core::OS1TwoElectronIntegralGradientEngine engine(system);
 
-            Eigen::MatrixXd gradient = Eigen::MatrixXd::Zero(atoms.size(), 3);
-
             const core::SignificantShellPairsGenerator sspg(
                 no_shells, schwartz, threshold * 0.01);
             const core::SignificantShellQuartetIndexGenerator q_begin(sspg);
             const core::SignificantShellQuartetIndexGenerator q_end =
                 q_begin.make_end();
 
-            std::vector<double> g, gx, gy, gz, w;
+            // each task adds to a gradient of its own
+            std::vector<Eigen::MatrixXd> task_gradient(
+                core::no_shell_quartet_tasks(), Eigen::MatrixXd::Zero(atoms.size(), 3));
 
-            for (core::SignificantShellQuartetIndexGenerator q = q_begin;
-                 q != q_end;
-                 ++q) {
-                const std::size_t I = (*q)[0];
-                const std::size_t J = (*q)[1];
-                const std::size_t K = (*q)[2];
-                const std::size_t L = (*q)[3];
+            core::for_each_shell_quartet(q_begin, q_end, [&](const core::ShellQuartetIndex& q,
+                                                             const std::size_t task) {
+                Eigen::MatrixXd& gradient = task_gradient[task];
+                thread_local std::vector<double> g, gx, gy, gz, w;
+
+                const std::size_t I = q[0];
+                const std::size_t J = q[1];
+                const std::size_t K = q[2];
+                const std::size_t L = q[3];
 
                 const double max_density =
                     std::max({max_shells(I, J) * max_shells(K, L),
                               max_shells(I, K) * max_shells(J, L),
                               max_shells(I, L) * max_shells(J, K)});
                 if (8 * sum_coefficients * max_density *
-                        schwartz.max_integral(*q) <
+                        schwartz.max_integral(q) <
                     threshold)
-                    continue;
+                    return;
 
                 // the atoms of the quartet whose gradient is wanted
                 std::vector<std::size_t> quartet_atoms;
@@ -269,7 +272,7 @@ namespace niedoida {
                     (shell_atom[I] == shell_atom[J] &&
                      shell_atom[J] == shell_atom[K] &&
                      shell_atom[K] == shell_atom[L]))
-                    continue;
+                    return;
 
                 const std::size_t bI = bs_info.m_first_contraction_in_shell[I];
                 const std::size_t bJ = bs_info.m_first_contraction_in_shell[J];
@@ -342,7 +345,11 @@ namespace niedoida {
                     gradient(r, 1) += sy;
                     gradient(r, 2) += sz;
                 }
-            }
+            });
+
+            Eigen::MatrixXd gradient = Eigen::MatrixXd::Zero(atoms.size(), 3);
+            for (const Eigen::MatrixXd& g : task_gradient)
+                gradient += g;
 
             return gradient;
         }

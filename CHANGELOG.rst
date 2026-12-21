@@ -316,6 +316,14 @@ Other fixes
   shells; libint is faster only for the smallest ones, (ss|ss) to (pp|ps)
   with one primitive per shell, by up to 2.3 times, and contracted (ss|ss)
   and (ps|ss), by at most 15%. The gradients do not change (within 1e-8).
+* **Analytic gradients on all the cores.** The loops over shell quartets
+  that add up the two-electron part of the HF, Kohn-Sham and excited-state
+  gradients, and the derivatives of the Coulomb and exchange matrices, ran
+  in one thread while the SCF used all the cores (``--no-cores``). The
+  quartets are now shared out among the threads: the gradient of cysteine
+  with cc-pVDZ after the SCF takes 65 s instead of 220 s with HF, 71 s
+  instead of 225 s with B3LYP and 70 s instead of 223 s with PBE (4 cores of
+  a Xeon X3460). The gradients change only by rounding.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

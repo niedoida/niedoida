@@ -12,6 +12,8 @@
 #include "misc_kit/dispatcher.hpp"
 #include "misc_kit/threadpool.hpp"
 
+#include "core_kit/parallel_shell_quartets.hpp"
+
 #include "io_kit/io_kit.hpp"
 #include "misc_kit/linear_algebra.hpp"
 
@@ -88,11 +90,6 @@ namespace niedoida {
 
             const SignificantShellQuartetIndexGenerator sq_begin(m_sspg);
 
-            std::vector<double> g2x;
-            std::vector<double> g2y;
-            std::vector<double> g2z;
-            std::vector<double> g2;
-
             const std::size_t no_shells = m_bs_info.m_shell_sizes.size();
 
             // shell compressed density matrices
@@ -130,26 +127,34 @@ namespace niedoida {
             const SignificantShellQuartetIndexGenerator sq_end =
                 sq_begin.make_end();
 
-            for (SignificantShellQuartetIndexGenerator i = sq_begin;
-                 i != sq_end;
-                 ++i) {
+            // each task adds to derivatives of its own, the first to m_dJ and m_dK
+            std::vector<std::vector<la::Tensor3>> task_dJ(
+                no_shell_quartet_tasks() - 1, m_dJ);
+            std::vector<std::vector<la::Tensor3>> task_dK(
+                no_shell_quartet_tasks() - 1, m_dK);
 
-                const double max_P = max_P2(*i, max_P_shells);
+            for_each_shell_quartet(sq_begin, sq_end, [&](const ShellQuartetIndex& sq,
+                                                         const std::size_t t) {
+                std::vector<la::Tensor3>& dJ = t == 0 ? m_dJ : task_dJ[t - 1];
+                std::vector<la::Tensor3>& dK = t == 0 ? m_dK : task_dK[t - 1];
+                thread_local std::vector<double> g2x, g2y, g2z, g2;
+
+                const double max_P = max_P2(sq, max_P_shells);
                 const double max_integral =
-                    m_prescreening.schwartz.max_integral(*i);
+                    m_prescreening.schwartz.max_integral(sq);
 
                 if (max_P * max_integral < m_prescreening.threshold)
-                    continue;
+                    return;
 
                 const double current_threshold =
                     std::abs(max_P) < 1e-20
                         ? m_prescreening.threshold / 1e-20
                         : m_prescreening.threshold / std::abs(max_P);
 
-                const std::size_t I = (*i)[0];
-                const std::size_t J = (*i)[1];
-                const std::size_t K = (*i)[2];
-                const std::size_t L = (*i)[3];
+                const std::size_t I = sq[0];
+                const std::size_t J = sq[1];
+                const std::size_t K = sq[2];
+                const std::size_t L = sq[3];
 
                 const std::size_t A = shell_atom[I];
                 const std::size_t B = shell_atom[J];
@@ -237,11 +242,11 @@ namespace niedoida {
                                             continue;
 
                                         contract_d_integral(
-                                            gx, P, i, j, k, l, a, 0);
+                                            dJ, dK, gx, P, i, j, k, l, a, 0);
                                         contract_d_integral(
-                                            gy, P, i, j, k, l, a, 1);
+                                            dJ, dK, gy, P, i, j, k, l, a, 1);
                                         contract_d_integral(
-                                            gz, P, i, j, k, l, a, 2);
+                                            dJ, dK, gz, P, i, j, k, l, a, 2);
                                     }
                         break;
                     }
@@ -282,11 +287,11 @@ namespace niedoida {
                                         }
 
                                         contract_d_integral(
-                                            gx, P, i, j, k, l, a, 0);
+                                            dJ, dK, gx, P, i, j, k, l, a, 0);
                                         contract_d_integral(
-                                            gy, P, i, j, k, l, a, 1);
+                                            dJ, dK, gy, P, i, j, k, l, a, 1);
                                         contract_d_integral(
-                                            gz, P, i, j, k, l, a, 2);
+                                            dJ, dK, gz, P, i, j, k, l, a, 2);
                                     }
                         break;
                     }
@@ -328,11 +333,11 @@ namespace niedoida {
                                         }
 
                                         contract_d_integral(
-                                            gx, P, i, j, k, l, a, 0);
+                                            dJ, dK, gx, P, i, j, k, l, a, 0);
                                         contract_d_integral(
-                                            gy, P, i, j, k, l, a, 1);
+                                            dJ, dK, gy, P, i, j, k, l, a, 1);
                                         contract_d_integral(
-                                            gz, P, i, j, k, l, a, 2);
+                                            dJ, dK, gz, P, i, j, k, l, a, 2);
                                     }
                         break;
                     }
@@ -388,11 +393,11 @@ namespace niedoida {
                                         }
 
                                         contract_d_integral(
-                                            gx, P, i, j, k, l, a, 0);
+                                            dJ, dK, gx, P, i, j, k, l, a, 0);
                                         contract_d_integral(
-                                            gy, P, i, j, k, l, a, 1);
+                                            dJ, dK, gy, P, i, j, k, l, a, 1);
                                         contract_d_integral(
-                                            gz, P, i, j, k, l, a, 2);
+                                            dJ, dK, gz, P, i, j, k, l, a, 2);
                                     }
                                 }
                             }
@@ -400,7 +405,15 @@ namespace niedoida {
                     }
                     }
                 }
-            }
+            });
+
+            for (const std::vector<la::Tensor3>& dJ : task_dJ)
+                for (std::size_t a = 0; a < m_dJ.size(); ++a)
+                    m_dJ[a] += dJ[a];
+
+            for (const std::vector<la::Tensor3>& dK : task_dK)
+                for (std::size_t a = 0; a < m_dK.size(); ++a)
+                    m_dK[a] += dK[a];
         }
 
         void CombinedJKMatrixCoreGradientGenerator::set_max_P_shells(

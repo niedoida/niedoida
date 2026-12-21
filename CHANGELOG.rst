@@ -185,6 +185,16 @@ Other fixes
   gradient do not change. Building the default grid takes 11% less time for
   C20H42 and 28% less for C40H82, and a B3LYP/STO-3G gradient of C40H82 4%
   less in all.
+* **Grid points that contribute nothing.** The points of the atomic grids
+  where no basis function is significant, and those the partitioning gives
+  a zero weight, were meant to be dropped, but the trimming worked on a copy
+  of each block and kept every point, in all earlier releases. They are now
+  dropped: the default grid of water (B3LYP/def2-SVP) has 44,261 points
+  instead of 47,920, that of C10H22 422,364 instead of 476,364, and the
+  energies do not change. The atomic grids are also built in parallel, an
+  atom per thread, instead of one atom after another: building the default
+  grid takes 6.6 s instead of 20.7 s for C10H22/def2-SVP and 16 s instead of
+  51 s for C40H82/STO-3G (4 cores).
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

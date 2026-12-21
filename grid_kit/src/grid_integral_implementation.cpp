@@ -29,210 +29,165 @@ namespace niedoida {
             const core::Grid::Block& block,
             double threshold,
             unsigned derivs_order,
-            bool prescreening) const
+            bool /* prescreening */) const
         {
+            const std::size_t no_points = block.size;
+            const std::size_t no_contractions = m_bs_info.m_no_contractions;
+            const Eigen::Index nc = Eigen::Index(no_contractions);
+            const Eigen::Index np = Eigen::Index(no_points);
 
-            // common set of significant contractions for the whole block is
-            // found
-
-            if (block.size > m_ao_values_buf.cols())
-                m_ao_values_buf.resize(m_bs_info.m_no_contractions,
-                                         block.size);
-
-            // FIXME: don't allocate derivative buffer if derivs_order == 0
-            if (block.size > m_ao_derivs_buf.dimension(2))
+            // scratch for the values (and derivatives) of the significant
+            // shells of each point, point by point
+            if (m_ao_values_buf.rows() < nc || m_ao_values_buf.cols() < np)
+                m_ao_values_buf.resize(nc, std::max(np, m_ao_values_buf.cols()));
+            if (derivs_order > 0 && (m_ao_derivs_buf.dimension(1) < nc ||
+                                     m_ao_derivs_buf.dimension(2) < np))
                 m_ao_derivs_buf.resize(
-                    3,
-                    static_cast<Eigen::Index>(m_bs_info.m_no_contractions),
-                    static_cast<Eigen::Index>(block.size));
-            if (block.size > m_ao_derivs2_buf.dimension(2))
+                    3, nc, std::max(np, Eigen::Index(m_ao_derivs_buf.dimension(2))));
+            if (derivs_order > 1 && (m_ao_derivs2_buf.dimension(1) < nc ||
+                                     m_ao_derivs2_buf.dimension(2) < np))
                 m_ao_derivs2_buf.resize(
-                    6,
-                    static_cast<Eigen::Index>(m_bs_info.m_no_contractions),
-                    static_cast<Eigen::Index>(block.size));
+                    6, nc, std::max(np, Eigen::Index(m_ao_derivs2_buf.dimension(2))));
+
+            auto values_at = [&](std::size_t p) {
+                return m_ao_values_buf.col(Eigen::Index(p)).data();
+            };
+            auto derivs_at = [&](std::size_t p) {
+                return derivs_order > 0
+                           ? la::slice(m_ao_derivs_buf, Eigen::Index(p)).data()
+                           : nullptr;
+            };
+            auto derivs2_at = [&](std::size_t p) {
+                return derivs_order > 1
+                           ? la::slice(m_ao_derivs2_buf, Eigen::Index(p)).data()
+                           : nullptr;
+            };
 
             // values and derivs for all significant shells for each point
-            for (std::size_t p = 0; p < block.size; ++p) {
-                m_ao_value_engine->calc(
-                    block.coords.col(p),
-                    block.significant_shells[p],
-                    m_ao_values_buf.col(p).data(),
-                    derivs_order > 0 ? la::slice(m_ao_derivs_buf, p).data()
-                                     : nullptr,
-                    derivs_order > 1 ? la::slice(m_ao_derivs2_buf, p).data()
-                                     : nullptr);
-            }
+            for (std::size_t p = 0; p < no_points; ++p)
+                m_ao_value_engine->calc(block.coords.col(Eigen::Index(p)),
+                                        block.significant_shells[p],
+                                        values_at(p),
+                                        derivs_at(p),
+                                        derivs2_at(p));
 
             BlockAOData* d = new BlockAOData;
-            d->point_ao_data.reset(new PointAOData[block.size]);
+            d->point_ao_data.reset(new PointAOData[no_points]);
 
-            // bool vector of contractions significant for the current block
-            std::vector<bool> block_contractions(m_bs_info.m_no_contractions,
-                                                 false);
-            std::vector<std::size_t> no_point_contractions(block.size, 0);
-            std::size_t no_block_contractions = 0;
+            // The contractions significant for the block: those whose value
+            // or a derivative exceeds threshold / (w_p max_k |phi_k(p)|) at
+            // some point p of the block.
+            m_significant.assign(no_contractions, 0);
 
-            for (std::size_t p = 0; p < block.size; ++p) {
-                const std::size_t no_shells =
-                    block.significant_shells[p].size();
+            for (std::size_t p = 0; p < no_points; ++p) {
+                const std::vector<std::size_t>& shells =
+                    block.significant_shells[p];
 
-                for (std::size_t s = 0; s < no_shells; ++s)
-                    no_point_contractions[p] +=
-                        m_bs_info.m_shell_sizes[block.significant_shells[p][s]];
+                std::size_t no_point_contractions = 0;
+                for (std::size_t si : shells)
+                    no_point_contractions += m_bs_info.m_shell_sizes[si];
 
-                const double* NIEDOIDA_RESTRICT values =
-                    m_ao_values_buf.col(p).data();
-                const double* NIEDOIDA_RESTRICT derivs =
-                    la::slice(m_ao_derivs_buf, p).data();
-                const double* NIEDOIDA_RESTRICT derivs2 =
-                    la::slice(m_ao_derivs2_buf, p).data();
-                PointAOData& point_ao_data = d->point_ao_data[p];
+                const double* NIEDOIDA_RESTRICT values = values_at(p);
+                const double* NIEDOIDA_RESTRICT derivs = derivs_at(p);
+                const double* NIEDOIDA_RESTRICT derivs2 = derivs2_at(p);
 
-                // a point without significant shells has no values to
-                // take the maximum of
-                const bool has_contractions = no_point_contractions[p] != 0;
+                double max_value = 0;
+                for (std::size_t j = 0; j < no_point_contractions; ++j)
+                    max_value = std::max(max_value, std::abs(values[j]));
 
-                point_ao_data.max_value = 0;
-                if (has_contractions)
-                    point_ao_data.max_value = std::abs(
-                        *std::max_element(values,
-                                          values + no_point_contractions[p],
-                                          misc::abs_less<double>()));
+                d->point_ao_data[p].max_value = max_value;
 
-                if (derivs_order == 0 || !has_contractions) {
-                    point_ao_data.max_deriv = 0;
-                } else {
-                    point_ao_data.max_deriv = std::abs(
-                        *std::max_element(derivs,
-                                          derivs + 3 * no_point_contractions[p],
-                                          misc::abs_less<double>()));
-                }
+                // a point without significant values has nothing to add
+                if (max_value == 0)
+                    continue;
 
-                if (derivs_order < 2 || !has_contractions) {
-                    point_ao_data.max_deriv2 = 0;
-                } else {
-                    point_ao_data.max_deriv2 = std::abs(*std::max_element(
-                        derivs2,
-                        derivs2 + 6 * no_point_contractions[p],
-                        misc::abs_less<double>()));
-                }
-
-                // cutoff for dropping contractions with negligibly small value
-                // and derivatives
                 const double cutoff =
-                    threshold / (block.weights[p] * point_ao_data.max_value);
+                    threshold / (block.weights[Eigen::Index(p)] * max_value);
 
-                for (std::size_t s = 0; s < no_shells; ++s) {
-                    const std::size_t si = block.significant_shells[p][s];
-                    const std::size_t ss = m_bs_info.m_shell_sizes[si];
+                std::size_t k = 0;
+                for (std::size_t si : shells) {
                     const std::size_t fc =
                         m_bs_info.m_first_contraction_in_shell[si];
-                    const std::size_t lc = fc + ss;
+                    const std::size_t lc = fc + m_bs_info.m_shell_sizes[si];
 
-                    for (std::size_t j = fc; j < lc; ++j) {
-                        const double value = *values++;
-                        double dx = 0, dy = 0, dz = 0;
-                        double dxx = 0, dxy = 0, dxz = 0, dyy = 0, dyz = 0,
-                               dzz = 0;
-                        if (derivs_order > 0) {
-                            dx = *derivs++;
-                            dy = *derivs++;
-                            dz = *derivs++;
-                        }
-
-                        if (derivs_order > 1) {
-                            dxx = *derivs2++;
-                            dxy = *derivs2++;
-                            dxz = *derivs2++;
-                            dyy = *derivs2++;
-                            dyz = *derivs2++;
-                            dzz = *derivs2++;
-                        }
-                        if (std::abs(value) > cutoff || std::abs(dx) > cutoff ||
-                            std::abs(dy) > cutoff || std::abs(dz) > cutoff ||
-                            std::abs(dxx) > cutoff || std::abs(dxy) > cutoff ||
-                            std::abs(dxz) > cutoff || std::abs(dyy) > cutoff ||
-                            std::abs(dyz) > cutoff || std::abs(dzz) > cutoff) {
-                            block_contractions[j] = true;
-                        }
+                    for (std::size_t j = fc; j < lc; ++j, ++k) {
+                        double m = std::abs(values[k]);
+                        if (derivs_order > 0)
+                            for (std::size_t t = 3 * k; t < 3 * k + 3; ++t)
+                                m = std::max(m, std::abs(derivs[t]));
+                        if (derivs_order > 1)
+                            for (std::size_t t = 6 * k; t < 6 * k + 6; ++t)
+                                m = std::max(m, std::abs(derivs2[t]));
+                        if (m > cutoff)
+                            m_significant[j] = 1;
                     }
                 }
             }
 
-            for (std::size_t i = 0; i < m_bs_info.m_no_contractions; ++i)
-                if (block_contractions[i])
-                    no_block_contractions++;
+            // block index of each significant contraction
+            m_block_index.resize(no_contractions);
+            std::size_t no_block_contractions = 0;
+            for (std::size_t j = 0; j < no_contractions; ++j)
+                if (m_significant[j])
+                    m_block_index[j] = no_block_contractions++;
 
-            d->no_contractions = block.size * no_block_contractions;
-
-            // number of contractions for every point is the same and equal to
-            // no_block_contractions
-            for (std::size_t p = 0; p < block.size; ++p)
-                d->point_ao_data[p].no_contractions = no_block_contractions;
-
-            // allocate storage
+            d->no_points = no_points;
+            d->no_contractions = no_points * no_block_contractions;
 
             // only one copy of indices (they are the same in the whole block)
             d->indices.reset(new std::size_t[no_block_contractions]);
+            for (std::size_t j = 0; j < no_contractions; ++j)
+                if (m_significant[j])
+                    d->indices[m_block_index[j]] = j;
 
-            // separate values (and derivatives, if needed) at each point
-            d->values.reset(new double[d->no_contractions]);
+            // the values (and derivatives) of the significant contractions,
+            // point by point; the contractions that are not significant at
+            // a point (not among its shells) are 0 there
+            const std::size_t n = d->no_contractions;
+            auto zeros = [n]() {
+                std::unique_ptr<double[]> v(new double[n]);
+                std::fill_n(v.get(), n, 0.0);
+                return v;
+            };
+
+            d->values = zeros();
             if (derivs_order > 0) {
-                d->derivs_x.reset(new double[d->no_contractions]);
-                d->derivs_y.reset(new double[d->no_contractions]);
-                d->derivs_z.reset(new double[d->no_contractions]);
+                d->derivs_x = zeros();
+                d->derivs_y = zeros();
+                d->derivs_z = zeros();
             }
             if (derivs_order > 1) {
-                d->derivs_xx.reset(new double[d->no_contractions]);
-                d->derivs_xy.reset(new double[d->no_contractions]);
-                d->derivs_xz.reset(new double[d->no_contractions]);
-                d->derivs_yy.reset(new double[d->no_contractions]);
-                d->derivs_yz.reset(new double[d->no_contractions]);
-                d->derivs_zz.reset(new double[d->no_contractions]);
+                d->derivs_xx = zeros();
+                d->derivs_xy = zeros();
+                d->derivs_xz = zeros();
+                d->derivs_yy = zeros();
+                d->derivs_yz = zeros();
+                d->derivs_zz = zeros();
             }
 
-            // mapping global indices to local ones
-            Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> reverse_map(m_bs_info.m_no_contractions);
-
-            for (std::size_t i = 0, j = 0; i < m_bs_info.m_no_contractions; ++i)
-                if (block_contractions[i]) {
-                    reverse_map(i) = j;
-                    d->indices[j] = i;
-                    j++;
-                }
-
-            double* NIEDOIDA_RESTRICT v = d->values.get();
-            double* NIEDOIDA_RESTRICT d_x = d->derivs_x.get();
-            double* NIEDOIDA_RESTRICT d_y = d->derivs_y.get();
-            double* NIEDOIDA_RESTRICT d_z = d->derivs_z.get();
-            double* NIEDOIDA_RESTRICT d_xx = d->derivs_xx.get();
-            double* NIEDOIDA_RESTRICT d_xy = d->derivs_xy.get();
-            double* NIEDOIDA_RESTRICT d_xz = d->derivs_xz.get();
-            double* NIEDOIDA_RESTRICT d_yy = d->derivs_yy.get();
-            double* NIEDOIDA_RESTRICT d_yz = d->derivs_yz.get();
-            double* NIEDOIDA_RESTRICT d_zz = d->derivs_zz.get();
-
-            std::memset(v, 0, d->no_contractions * sizeof(double));
-            if (derivs_order > 0) {
-                std::memset(d_x, 0, d->no_contractions * sizeof(double));
-                std::memset(d_y, 0, d->no_contractions * sizeof(double));
-                std::memset(d_z, 0, d->no_contractions * sizeof(double));
-            }
-            if (derivs_order > 1) {
-                std::memset(d_xx, 0, d->no_contractions * sizeof(double));
-                std::memset(d_xy, 0, d->no_contractions * sizeof(double));
-                std::memset(d_xz, 0, d->no_contractions * sizeof(double));
-                std::memset(d_yy, 0, d->no_contractions * sizeof(double));
-                std::memset(d_yz, 0, d->no_contractions * sizeof(double));
-                std::memset(d_zz, 0, d->no_contractions * sizeof(double));
-            }
-
-            for (std::size_t p = 0; p < block.size; ++p) {
+            for (std::size_t p = 0; p < no_points; ++p) {
+                const std::size_t offset = p * no_block_contractions;
 
                 PointAOData& point_ao_data = d->point_ao_data[p];
 
                 // there's only a single copy of indices
+                point_ao_data.no_contractions = no_block_contractions;
                 point_ao_data.indices = d->indices.get();
+
+                auto at = [offset](const std::unique_ptr<double[]>& v) {
+                    return v ? v.get() + offset : nullptr;
+                };
+
+                double* NIEDOIDA_RESTRICT v = at(d->values);
+                double* NIEDOIDA_RESTRICT d_x = at(d->derivs_x);
+                double* NIEDOIDA_RESTRICT d_y = at(d->derivs_y);
+                double* NIEDOIDA_RESTRICT d_z = at(d->derivs_z);
+                double* NIEDOIDA_RESTRICT d_xx = at(d->derivs_xx);
+                double* NIEDOIDA_RESTRICT d_xy = at(d->derivs_xy);
+                double* NIEDOIDA_RESTRICT d_xz = at(d->derivs_xz);
+                double* NIEDOIDA_RESTRICT d_yy = at(d->derivs_yy);
+                double* NIEDOIDA_RESTRICT d_yz = at(d->derivs_yz);
+                double* NIEDOIDA_RESTRICT d_zz = at(d->derivs_zz);
 
                 point_ao_data.values = v;
                 point_ao_data.derivs_x = d_x;
@@ -245,72 +200,38 @@ namespace niedoida {
                 point_ao_data.derivs_yz = d_yz;
                 point_ao_data.derivs_zz = d_zz;
 
-                const double* NIEDOIDA_RESTRICT values =
-                    m_ao_values_buf.col(p).data();
-                const double* NIEDOIDA_RESTRICT derivs =
-                    la::slice(m_ao_derivs_buf, p).data();
-                const double* NIEDOIDA_RESTRICT derivs2 =
-                    la::slice(m_ao_derivs2_buf, p).data();
+                const double* NIEDOIDA_RESTRICT values = values_at(p);
+                const double* NIEDOIDA_RESTRICT derivs = derivs_at(p);
+                const double* NIEDOIDA_RESTRICT derivs2 = derivs2_at(p);
 
-                const std::size_t no_shells =
-                    block.significant_shells[p].size();
-
-                for (std::size_t s = 0; s < no_shells; ++s) {
-                    const std::size_t si = block.significant_shells[p][s];
-                    const std::size_t ss = m_bs_info.m_shell_sizes[si];
+                std::size_t k = 0;
+                for (std::size_t si : block.significant_shells[p]) {
                     const std::size_t fc =
                         m_bs_info.m_first_contraction_in_shell[si];
-                    const std::size_t lc = fc + ss;
+                    const std::size_t lc = fc + m_bs_info.m_shell_sizes[si];
 
-                    for (std::size_t j = fc; j < lc; ++j) {
-                        const double value = *values++;
-                        double dx, dy, dz;
-                        double dxx, dxy, dxz, dyy, dyz, dzz;
+                    for (std::size_t j = fc; j < lc; ++j, ++k) {
+                        if (!m_significant[j])
+                            continue;
+
+                        const std::size_t i = m_block_index[j];
+                        v[i] = values[k];
+
                         if (derivs_order > 0) {
-                            dx = *derivs++;
-                            dy = *derivs++;
-                            dz = *derivs++;
+                            d_x[i] = derivs[3 * k];
+                            d_y[i] = derivs[3 * k + 1];
+                            d_z[i] = derivs[3 * k + 2];
                         }
-
                         if (derivs_order > 1) {
-                            dxx = *derivs2++;
-                            dxy = *derivs2++;
-                            dxz = *derivs2++;
-                            dyy = *derivs2++;
-                            dyz = *derivs2++;
-                            dzz = *derivs2++;
-                        }
-
-                        if (block_contractions[j]) {
-                            std::size_t i = reverse_map(j);
-                            v[i] = value;
-
-                            if (derivs_order > 0) {
-                                d_x[i] = dx;
-                                d_y[i] = dy;
-                                d_z[i] = dz;
-                            }
-                            if (derivs_order > 1) {
-                                d_xx[i] = dxx;
-                                d_xy[i] = dxy;
-                                d_xz[i] = dxz;
-                                d_yy[i] = dyy;
-                                d_yz[i] = dyz;
-                                d_zz[i] = dzz;
-                            }
+                            d_xx[i] = derivs2[6 * k];
+                            d_xy[i] = derivs2[6 * k + 1];
+                            d_xz[i] = derivs2[6 * k + 2];
+                            d_yy[i] = derivs2[6 * k + 3];
+                            d_yz[i] = derivs2[6 * k + 4];
+                            d_zz[i] = derivs2[6 * k + 5];
                         }
                     }
                 }
-                v += no_block_contractions;
-                d_x += no_block_contractions;
-                d_y += no_block_contractions;
-                d_z += no_block_contractions;
-                d_xx += no_block_contractions;
-                d_xy += no_block_contractions;
-                d_xz += no_block_contractions;
-                d_yy += no_block_contractions;
-                d_yz += no_block_contractions;
-                d_zz += no_block_contractions;
             }
 
             return std::shared_ptr<BlockAOData>(d);

@@ -8,7 +8,9 @@
 #include "core_kit/system.hpp"
 #include "core_kit/grid.hpp"
 
-#include <boost/numeric/ublas/lu.hpp>
+#include <cstdint>
+#include <memory>
+#include <vector>
 
 namespace niedoida {
     namespace grid {
@@ -78,7 +80,9 @@ namespace niedoida {
             std::size_t _n;
             std::unique_ptr<double[]> _coords;
             std::unique_ptr<double[]> _inv_distances;
-            std::vector<boost::numeric::ublas::permutation_matrix<> > _neighbours;
+            // _neighbours[k * _n + j]: the j-th nearest atom to atom k; k
+            // itself comes last
+            std::vector<std::uint32_t> _neighbours;
         };
 
     }

@@ -4,6 +4,8 @@
 
 #include "grid_kit/r_adaptive_product_grid.hpp"
 
+#include <iostream>
+
 #include <numbers>
 #include <tuple>
 #include <functional>
@@ -494,13 +496,7 @@ namespace niedoida {
                 const double* const v = data->point_ao_data[p].values;
                 double* s = _overlap_buf.get();
 
-                for (std::size_t i = 0; i < n; ++i) {
-                    //!!!
-                    // ola::scal(i + 1, *(v + i), v, s);
-                    s += i + 1;
-                }
-
-                s = _overlap_buf.get();
+                calc_overlap(n, v, s);
 
                 const std::size_t* indices = data->point_ao_data[p].indices;
 

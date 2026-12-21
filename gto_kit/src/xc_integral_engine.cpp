@@ -20,7 +20,7 @@
 namespace la = niedoida::la;
 
 namespace {
-    const double threshold = 1e-10;
+    const double threshold = niedoida::grid::xc_ao_threshold;
 }
 
 namespace niedoida {

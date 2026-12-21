@@ -31,6 +31,12 @@
  * changes of r_M and grad r_M when the functions of an atom move.  S_r0
  * and S_g0 hold the third derivatives of f; they are central differences
  * of S in r0 and g0.
+ *
+ * With the grid response, the points of a block move with its atom and
+ * the weights depend on the positions of all atoms, as in the ground-state
+ * XC gradient (XCIntegralEngine::energy_gradient): the movement of the
+ * points adds minus the sum over all atoms of the terms above to the atom
+ * of the block, and the weights add sum_p (T + 2 S)_p dw_p/dR.
  */
 
 #include "td_kit/xc_kernel_generator.hpp"
@@ -105,14 +111,16 @@ namespace niedoida {
                        const std::vector<std::size_t>& contraction_atom,
                        const std::vector<const Eigen::MatrixXd*>& M,
                        bool gradient,
-                       std::size_t no_atoms) :
+                       std::size_t no_atoms,
+                       const core::Grid* response_grid) :
                     m_gi(system, ao_factory.make(system)),
                     m_functional(functional),
                     m_gga(std::holds_alternative<xc::GGAXCFunctional>(functional)),
                     m_atom_position(atom_position),
                     m_contraction_atom(contraction_atom),
                     m_M(M),
-                    m_gradient(gradient)
+                    m_gradient(gradient),
+                    m_response_grid(response_grid)
                 {
                     const Eigen::Index n = M[0]->rows();
                     if (gradient)
@@ -135,6 +143,9 @@ namespace niedoida {
                 // D, X and, for the gradient, P
                 const std::vector<const Eigen::MatrixXd*>& m_M;
                 bool m_gradient;
+                // the grid whose weight derivatives are added, or null
+                // for a grid that stays in place
+                const core::Grid* m_response_grid;
             };
 
             void Worker::block(const core::Grid::Block& block)
@@ -201,6 +212,8 @@ namespace niedoida {
                     for (auto& v : b)
                         v = Eigen::VectorXd::Zero(np);
                 Eigen::VectorXd a = Eigen::VectorXd::Zero(np);
+                // the integrand T + 2 S, for the derivatives of the weights
+                Eigen::VectorXd F = Eigen::VectorXd::Zero(np);
                 std::array<Eigen::VectorXd, 3> bv;
                 for (auto& v : bv)
                     v = Eigen::VectorXd::Zero(np);
@@ -259,6 +272,9 @@ namespace niedoida {
                     for (int j = 0; j < 3; ++j)
                         u += grad[0][j](p) * grad[2][j](p);
 
+                    F(p) = d.r * rP + 2 * d.g * u +
+                           2 * s_integrand(d, rX, w, z);
+
                     const double T_r0 = d.rr * rP + 2 * d.rg * u;
                     const double T_g0 = d.rg * rP + 2 * d.gg * u;
                     const double T_rP = d.r;
@@ -312,16 +328,34 @@ namespace niedoida {
                         }
                 }
 
+                // 3 x all atoms, like the ground-state XC gradient
+                const Eigen::Index no_all_atoms =
+                    Eigen::Index(m_atom_position.size());
+                Eigen::MatrixXd de = Eigen::MatrixXd::Zero(3, no_all_atoms);
+
                 for (int c = 0; c < 3; ++c) {
                     Eigen::VectorXd s = Dj[c].cwiseProduct(Y0).colwise().sum().transpose();
                     if (m_gga)
                         for (int j = 0; j < 3; ++j)
                             s += Dcj[c][j].cwiseProduct(Yj[j]).colwise().sum().transpose();
-                    for (Eigen::Index i = 0; i < nb; ++i) {
-                        const int r = m_atom_position[m_contraction_atom[idx[i]]];
-                        if (r >= 0)
-                            result(r, c) -= 2 * s(i);
-                    }
+                    for (Eigen::Index i = 0; i < nb; ++i)
+                        de(c, Eigen::Index(m_contraction_atom[idx[i]])) -=
+                            2 * s(i);
+                }
+
+                if (m_response_grid && block.atom != core::Grid::NO_ATOM) {
+                    // movement of the points
+                    const Eigen::Vector3d total = de.rowwise().sum();
+                    de.col(Eigen::Index(block.atom)) -= total;
+
+                    // derivatives of the weights
+                    m_response_grid->add_weight_gradient(block, F.data(), de);
+                }
+
+                for (Eigen::Index A = 0; A < no_all_atoms; ++A) {
+                    const int r = m_atom_position[std::size_t(A)];
+                    if (r >= 0)
+                        result.row(r) += de.col(A).transpose();
                 }
             }
         }
@@ -361,7 +395,11 @@ namespace niedoida {
                                      contraction_atom,
                                      M,
                                      P != nullptr,
-                                     atoms.size());
+                                     atoms.size(),
+                                     P && m_grid_response &&
+                                             m_grid->has_weight_gradient()
+                                         ? m_grid.get()
+                                         : nullptr);
 
             std::atomic<std::size_t> next(0);
             const std::size_t no_blocks = m_grid->no_blocks();

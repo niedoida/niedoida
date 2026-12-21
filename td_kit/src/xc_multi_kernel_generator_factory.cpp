@@ -11,11 +11,13 @@ namespace niedoida {
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
             xc::XCFunctional xc_functional,
-            std::size_t max_cache_size) :
+            std::size_t max_cache_size,
+            bool grid_response) :
             _grid_factory(grid_factory),
             _ao_value_engine_factory(ao_value_engine_factory),
             _xc_functional(xc_functional),
-            _max_cache_size(max_cache_size)
+            _max_cache_size(max_cache_size),
+            _grid_response(grid_response)
         {
         }
 
@@ -29,7 +31,8 @@ namespace niedoida {
                                                _grid_factory->make(system),
                                                _ao_value_engine_factory,
                                                _xc_functional,
-                                               _max_cache_size));
+                                               _max_cache_size,
+                                               _grid_response));
 
             return p;
         }

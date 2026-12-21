@@ -9,16 +9,13 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
+#include "grid_kit/grid_integral_implementation.hpp"
 #include "grid_kit/grid_utils.hpp"
 #include "misc_kit/quadratures.hpp"
 
 #include "symmetry_kit/symmetry_utils.hpp"
-
-namespace {
-    // FIXME: should be parametrized
-    const double rho_threshold = 1e-10;
-}
 
 namespace niedoida {
     namespace grid {
@@ -39,6 +36,27 @@ namespace niedoida {
         {
         }
 
+        void
+        ProductGrid::set_angular_layout(std::shared_ptr<AngularLayout> layout)
+        {
+            _layout = layout;
+            _replay = layout && layout->complete;
+
+            if (layout && !_replay) {
+                layout->angular_indices.assign(_system->atoms.size(), {});
+            } else if (_replay && layout->angular_indices.size() !=
+                                      _system->atoms.size()) {
+                throw std::logic_error(
+                    "angular layout of a grid for another number of atoms");
+            }
+        }
+
+        void ProductGrid::grid_built() const
+        {
+            if (_layout && !_replay)
+                _layout->complete = true;
+        }
+
         std::vector<std::shared_ptr<core::Grid::Block>>
         ProductGrid::make_atomic_grid(std::size_t a,
                                       const PartitionFunction& pf) const
@@ -46,16 +64,20 @@ namespace niedoida {
             const misc::Quadrature rg =
                 (*_rg)(*_system->basis_set.atomic_basis_sets()[a]);
 
-            double v = 0;
-            for (misc::Quadrature::const_iterator i = rg.begin(); i != rg.end();
-                 ++i)
-                v += 4 * std::numbers::pi * (*i).first *
-                     (*i).first * (*i).second;
+            std::vector<std::size_t>* const angular_indices =
+                _layout ? &_layout->angular_indices[a] : nullptr;
 
-            const double max_P = 10;
+            if (_replay) {
+                if (angular_indices->size() != rg.size())
+                    throw std::logic_error(
+                        "angular layout of a grid for another radial grid");
+            } else if (angular_indices) {
+                angular_indices->clear();
+                angular_indices->reserve(rg.size());
+            }
 
-            const double ao_threshold =
-                rho_threshold / (_max_ao_value * max_P * v);
+            // safety factor of the AO threshold below
+            const double margin = 10;
 
             std::vector<std::shared_ptr<Block>> ag;
             ag.reserve(rg.size());
@@ -65,11 +87,30 @@ namespace niedoida {
                 const double r = (*i).first;
                 const double r2 = r * r;
                 const double r_w = (*i).second;
-                const std::size_t block_size =
-                    spherical_grid_size(a, r, pf, *_sg);
+
+                std::size_t angular_index;
+                if (_replay) {
+                    angular_index = (*angular_indices)[i - rg.begin()];
+                } else {
+                    angular_index = spherical_grid_size(a, r, pf, *_sg);
+                    if (angular_indices)
+                        angular_indices->push_back(angular_index);
+                }
+
+                // The points of this shell keep the shells whose
+                // functions may exceed ao_threshold there.  A point p of
+                // the shell has the weight w_p <= 4 pi r^2 w_r, and the XC
+                // integrators drop the values below
+                // xc_ao_threshold / (w_p max_k |phi_k(p)|) anyway (see
+                // xc_ao_threshold), so the functions dropped here are
+                // dropped there too.  The threshold was that of the
+                // outermost shells for all of them, near 1e-19.
+                const double ao_threshold =
+                    xc_ao_threshold /
+                    (margin * _max_ao_value * 4 * std::numbers::pi * r2 * r_w);
 
                 const std::shared_ptr<core::Grid::Block> block =
-                    (*_sg)(a, r, block_size, ao_threshold);
+                    (*_sg)(a, r, angular_index, ao_threshold);
 
                 block->weights *= r2 * r_w;
 

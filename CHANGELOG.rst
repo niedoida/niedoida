@@ -58,6 +58,48 @@ noted.
   one) and the forces on the atoms sum to zero. Geometry optimizations end at
   the minimum of the grid energy and, with coarse grids, take fewer steps.
   ``grid: weights_gradient: false`` gives the previous fixed-grid gradient.
+* **Grids other than the default.** The ``angular_s_adaptive``,
+  ``angular_vxc0_adaptive`` and ``full_rho0_adaptive`` grids chose the
+  angular grid of every radial shell from uninitialized memory: the products
+  of basis functions whose integrals they compare were never computed. They
+  now adapt to the overlap matrix, the exchange-correlation energy and the
+  promolecular density, as documented. With ``angular: gauss_legendre`` the
+  points lost basis functions that reach them, and with
+  ``max_no_radial_points`` of 12 or less every hydrogen atom got no grid
+  points at all. Energies with the default grid do not change; those of the
+  regression suite agree to all printed digits.
+* **The default grid.** The default (``angular_rho0_adaptive``) grid chose
+  the angular grid of each radial shell from a scrambled density: the values
+  of the basis functions were copied into the matrix in the wrong order. It
+  now integrates the promolecular density it is meant to, takes the
+  smallest angular grid that agrees within ``accuracy`` with both the next
+  smaller and the next larger one (two consecutive sizes can agree by chance
+  before the integral converges), and ``accuracy`` defaults to 1e-7 instead
+  of 1e-6. On ten small molecules with B3LYP/def2-SVP the grid has 0.31-0.37
+  of the points it had and the SCF takes 0.2-0.75 of the time; the energies
+  change by less than 0.3 microhartree (2 microhartree for HCl) and agree as
+  well as before with those of much larger grids.
+* **Adaptive grids keep their angular grids through a run.** The adaptive
+  grids chose the angular grids anew at every geometry, so in geometry
+  optimizations and finite-difference gradients the energy jumped wherever
+  a radial shell switched sizes, and the analytic gradient was not its
+  derivative. The angular grids chosen at the first geometry of a run are
+  now kept for all the later ones: on a scan of a hydrogen of H2O2 the
+  third differences of the energy drop from 1e-4 to 1e-9 hartree, and the
+  analytic gradient agrees with finite differences to 2e-10 hartree/bohr.
+* **Screening of the basis functions on the grid.** The
+  exchange-correlation integrals dropped the value of a basis function at
+  the points of a block when its contribution stayed below 1e-10 at all of
+  them, and the dropped contributions add up over the points: with 974
+  angular points on 150 radial shells the energies of HCl and H2S were 2.1
+  and 1.3 microhartree off. The threshold is now 1e-12, which leaves them
+  3e-8 hartree off, and the grids choose the functions that reach each
+  radial shell from the same threshold instead of a far smaller one (near
+  1e-19) for all shells. The range of a shell of basis functions is now the
+  distance at which its functions fall below the threshold (it was up to 2.8
+  times larger for p to f shells, and slightly too small for s and p
+  shells). Energies with the default grid change by less than 1e-8 hartree;
+  a calculation on C10H22 takes 3% longer.
 
 New features
 ~~~~~~~~~~~~
@@ -90,7 +132,14 @@ New features
   hartree/bohr with HF; with SVWN, PBE, BLYP, PBE0 and B3LYP their
   excitation part agrees to 1e-6 for water/6-31G and 2.3e-6 for HOF/6-31G
   (B3LYP), and the total gradients differ by up to 5e-6 because the two
-  programs' grids differ. The old CIS gradient, which crashed, is gone.
+  programs' grids differ. Like the ground-state DFT gradient, the
+  exchange-correlation part includes the grid response, the derivatives of
+  the positions and weights of the grid points: along the symmetric modes of
+  water (6-31G, PBE-TDA and B3LYP-RPA, pruned and 974-point grids) the
+  gradients agree with finite differences of the excited-state energy to
+  6e-7 hartree/bohr, against 4e-5 without it. ``grid: weights_gradient:
+  false`` leaves it out, as in the comparison with PySCF above. The old CIS
+  gradient, which crashed, is gone.
 * **Excited-state output.** With ``td: type: rpa`` the log gives the
   de-excitation weight |Y|² of each state (``deexcitation weights``) and its
   de-excitation amplitudes above 0.05 (``deexcitation coefficients``, labelled
@@ -99,7 +148,8 @@ New features
   that the contributions add up to 1, and the NTO blocks number the states
   from 1, like the rest of the excited-state output (they counted from 0).
 * ``weights_gradient`` in the ``grid`` section switches the derivatives of
-  the grid weights in the DFT gradient on (the default) and off.
+  the grid weights in the DFT and excited-state gradients on (the default)
+  and off.
 * **Coupled cluster** (``coupled_cluster: method: ccsd`` or ``ccsd(t)``):
   CCSD and CCSD(T) energies from a closed-shell RHF reference, with frozen
   occupied (``no_frozen``) and deleted virtual (``no_deleted``) orbitals.
@@ -114,6 +164,9 @@ New features
 Other fixes
 ~~~~~~~~~~~
 
+* The grids of all the geometries of a geometry optimization or a
+  finite-difference calculation were kept in memory to the end of the run;
+  at most four are kept now.
 * TDA with an LDA functional (``slater``, ``svwn``, ``hfvwn``) stopped with
   "std::get: wrong index for variant", and TDA with a functional crashed when
   only triplets were requested (``multiplicity: 2``). Both work now.
@@ -125,6 +178,13 @@ Other fixes
 * The threshold of the Davidson diagonalization of the ``td`` section is now
   spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
   still works and gives a deprecation warning.
+* **Grid construction for large molecules.** The Stratmann-Scuseria-Frisch
+  partition weight of a point looped over all the atoms of the molecule. It
+  now stops at the neighbours beyond the cut-off of the partition, where
+  every remaining factor is exactly 1 or 0, so the weights and their
+  gradient do not change. Building the default grid takes 11% less time for
+  C20H42 and 28% less for C40H82, and a B3LYP/STO-3G gradient of C40H82 4%
+  less in all.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the
@@ -143,6 +203,11 @@ Other fixes
   zero everywhere. No calculation uses them yet.
 * With more than one MPI process, the exchange-correlation part of the DFT
   gradient was summed only over the grid blocks integrated by each process.
+* Grid construction no longer reads past the end of an empty range for a
+  point without basis functions, no longer prints "argh" to standard
+  output, and logs the largest angular grid used instead of NaN averages
+  for an atom without points. The atomic SCFs of the promolecule use the
+  pruned grid.
 * **Third derivatives of PBE and PW91 correlation in density tails.** Those
   with respect to the densities overflowed to inf or NaN where the spin
   densities were below about 1e-11, and were wrong by orders of magnitude
@@ -223,9 +288,6 @@ Known issues
 * Excited states cannot be computed from an ROHF reference.
   Excited-state geometry optimization needs an RHF reference with all
   orbitals active, and with DFT it is available for singlets only.
-* The exchange-correlation part of the excitation-energy gradient (TDA and
-  TDDFT) does not include the derivatives of the grid weights, which the
-  ground-state DFT gradient now does.
 * Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) crashes in
   the first dressing iteration.
 * Coupled cluster needs a closed-shell RHF reference without density

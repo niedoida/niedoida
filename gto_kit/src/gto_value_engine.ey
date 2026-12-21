@@ -6,6 +6,8 @@
 
 #include <numbers>
 #include <algorithm>
+#include <bit>
+#include <cassert>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -89,10 +91,13 @@ namespace niedoida {
                 *std::max_element(m_shell_sizes.begin(), m_shell_sizes.end());
 
             m_max_no_primitives = 0;
+            m_max_no_shell_contractions = 0;
 
             for (const core::Shell* shell: m_shells) {
                 if(shell->primitive_exps().size() > m_max_no_primitives)
                     m_max_no_primitives = shell->primitive_exps().size();
+                m_max_no_shell_contractions = std::max<std::size_t>(
+                    m_max_no_shell_contractions, shell->naive_size());
 
                 const unsigned max_l = 
                     *std::max_element(shell->l().begin(), shell->l().end());
@@ -118,6 +123,9 @@ namespace niedoida {
             m_radial_derivs.reset(new double[m_max_shell_size]);
             //intermediate second radial derivatives
             m_radial_derivs2.reset(new double[m_max_shell_size]);
+
+            m_shell_buf.reset(new double[
+                (5 + 3 * m_max_no_shell_contractions) * max_shell_points]);
         }
 
         void GTOValueEngine::update_atom_point_pair(
@@ -476,111 +484,494 @@ namespace niedoida {
             5 # (Deriv(_z)R'(_x,_y,_z)) <-- -2*z*R''(x,y,z);
             Protect(Deriv);
 
+            // The first derivatives along x, y and z and the second
+            // derivatives xx, xy, xz, yy, yz and zz of the function m of
+            // angular momentum l, in terms of radial_value = R,
+            // radial_deriv = R' and radial_deriv2 = R'', with
+            // d/dx R = -2 x R' and d/dx R' = -2 x R''.
+            dfuncs(l, m) := [
+                Local(e,dex,dey,dez,dex2,dexy,dexz,dey2,deyz,dez2);
+                e := If(m<0, S(l,-m,Atom("m_x"),Atom("m_y"),Atom("m_z")), C(l,m,Atom("m_x"),Atom("m_y"),Atom("m_z"))) * R(Atom("m_x"),Atom("m_y"),Atom("m_z"));
+                e := N(Eval(e));
+                dex := Deriv(Atom("m_x"))e;
+                dey := Deriv(Atom("m_y"))e;
+                dez := Deriv(Atom("m_z"))e;
+                dex2 := Deriv(Atom("m_x"))dex;
+                dexy := Deriv(Atom("m_x"))dey;
+                dexz := Deriv(Atom("m_x"))dez;
+                dey2 := Deriv(Atom("m_y"))dey;
+                deyz := Deriv(Atom("m_y"))dez;
+                dez2 := Deriv(Atom("m_z"))dez;
+                dex := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dex;
+                dey := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dey;
+                dez := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dez;
+                dex := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dex;
+                dey := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dey;
+                dez := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dez;
+
+                dex2 := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dex2;
+                dexy := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dexy;
+                dexz := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dexz;
+                dey2 := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dey2;
+                deyz := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))deyz;
+                dez2 := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dez2;
+
+                dex2 := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dex2;
+                dexy := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dexy;
+                dexz := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dexz;
+                dey2 := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dey2;
+                deyz := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))deyz;
+                dez2 := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dez2;
+
+                dex2 := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dex2;
+                dexy := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dexy;
+                dexz := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dexz;
+                dey2 := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dey2;
+                deyz := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))deyz;
+                dez2 := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dez2;
+
+                {dex, dey, dez, dex2, dexy, dexz, dey2, deyz, dez2};
+            ];
+
             derivs(l) := [
-                Local(r);
+                Local(r,d);
                 r := "";
                 For(m := -l, m <= l, m++) [
-                    Local(e,dex,dey,dez);
-                    e := If(m<0, S(l,-m,Atom("m_x"),Atom("m_y"),Atom("m_z")), C(l,m,Atom("m_x"),Atom("m_y"),Atom("m_z"))) * R(Atom("m_x"),Atom("m_y"),Atom("m_z"));
-                    e := N(Eval(e));
-                    dex := Deriv(Atom("m_x"))e;
-                    dey := Deriv(Atom("m_y"))e;
-                    dez := Deriv(Atom("m_z"))e;
-                    dex2 := Deriv(Atom("m_x"))dex;
-                    dexy := Deriv(Atom("m_x"))dey;
-                    dexz := Deriv(Atom("m_x"))dez;
-                    dey2 := Deriv(Atom("m_y"))dey;
-                    deyz := Deriv(Atom("m_y"))dez;
-                    dez2 := Deriv(Atom("m_z"))dez;
-                    dex := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dex;
-                    dey := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dey;
-                    dez := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dez;
-                    dex := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dex;
-                    dey := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dey;
-                    dez := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dez;
-
-                    dex2 := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dex2;
-                    dexy := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dexy;
-                    dexz := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dexz;
-                    dey2 := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dey2;
-                    deyz := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))deyz;
-                    dez2 := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dez2;
-
-                    dex2 := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dex2;
-                    dexy := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dexy;
-                    dexz := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dexz;
-                    dey2 := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dey2;
-                    deyz := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))deyz;
-                    dez2 := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dez2;
-
-                    dex2 := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dex2;
-                    dexy := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dexy;
-                    dexz := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dexz;
-                    dey2 := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dey2;
-                    deyz := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))deyz;
-                    dez2 := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dez2;
-
-                    r := r : "            *derivs++ = " : CForm(dex) : ";" : Nl();
-                    r := r : "            *derivs++ = " : CForm(dey) : ";" : Nl();
-                    r := r : "            *derivs++ = " : CForm(dez) : ";" : Nl();
+                    d := dfuncs(l, m);
+                    r := r : "            *derivs++ = " : CForm(d[1]) : ";" : Nl();
+                    r := r : "            *derivs++ = " : CForm(d[2]) : ";" : Nl();
+                    r := r : "            *derivs++ = " : CForm(d[3]) : ";" : Nl();
                 ];
                 r;
             ];
 
             derivs2(l) := [
-                Local(r);
+                Local(r,d);
                 r := "";
                 For(m := -l, m <= l, m++) [
-                    Local(e,dex,dey,dez,dex2,dexy,dexz,dey2,deyz,dez2);
-                    e := If(m<0, S(l,-m,Atom("m_x"),Atom("m_y"),Atom("m_z")), C(l,m,Atom("m_x"),Atom("m_y"),Atom("m_z"))) * R(Atom("m_x"),Atom("m_y"),Atom("m_z"));
+                    d := dfuncs(l, m);
+                    r := r : "            *derivs2++ = " : CForm(d[4]) : ";" : Nl();
+                    r := r : "            *derivs2++ = " : CForm(d[5]) : ";" : Nl();
+                    r := r : "            *derivs2++ = " : CForm(d[6]) : ";" : Nl();
+                    r := r : "            *derivs2++ = " : CForm(d[7]) : ";" : Nl();
+                    r := r : "            *derivs2++ = " : CForm(d[8]) : ";" : Nl();
+                    r := r : "            *derivs2++ = " : CForm(d[9]) : ";" : Nl();
+                ];
+                r;
+            ];
+
+            // The same for the points q of a block (calc_shell): the k-th
+            // function of the shell goes to row k, e.g. v[k * N + q].
+            row(a, k) := "                    " : a : "[" : String(k) : " * N + q] = ";
+
+            blockvalues(l) := [
+                Local(r,k,e);
+                r := "";
+                k := 0;
+                For(m := -l, m <= l, m++) [
+                    e := If(m<0, S(l,-m,Atom("m_x"),Atom("m_y"),Atom("m_z")), C(l,m,Atom("m_x"),Atom("m_y"),Atom("m_z"))) * Atom("radial_factor");
                     e := N(Eval(e));
-                    dex := Deriv(Atom("m_x"))e;
-                    dey := Deriv(Atom("m_y"))e;
-                    dez := Deriv(Atom("m_z"))e;
-                    dex2 := Deriv(Atom("m_x"))dex;
-                    dexy := Deriv(Atom("m_x"))dey;
-                    dexz := Deriv(Atom("m_x"))dez;
-                    dey2 := Deriv(Atom("m_y"))dey;
-                    deyz := Deriv(Atom("m_y"))dez;
-                    dez2 := Deriv(Atom("m_z"))dez;
-                    dex := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dex;
-                    dey := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dey;
-                    dez := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dez;
-                    dex := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dex;
-                    dey := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dey;
-                    dez := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dez;
+                    r := r : row("v", k) : CForm(e) : ";" : Nl();
+                    k++;
+                ];
+                r;
+            ];
 
-                    dex2 := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dex2;
-                    dexy := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dexy;
-                    dexz := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dexz;
-                    dey2 := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dey2;
-                    deyz := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))deyz;
-                    dez2 := Subst(R(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_value"))dez2;
+            blockderivs(l) := [
+                Local(r,k,d);
+                r := "";
+                k := 0;
+                For(m := -l, m <= l, m++) [
+                    d := dfuncs(l, m);
+                    r := r : row("gx", k) : CForm(d[1]) : ";" : Nl();
+                    r := r : row("gy", k) : CForm(d[2]) : ";" : Nl();
+                    r := r : row("gz", k) : CForm(d[3]) : ";" : Nl();
+                    k++;
+                ];
+                r;
+            ];
 
-                    dex2 := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dex2;
-                    dexy := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dexy;
-                    dexz := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dexz;
-                    dey2 := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dey2;
-                    deyz := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))deyz;
-                    dez2 := Subst(R'(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv"))dez2;
-
-                    dex2 := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dex2;
-                    dexy := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dexy;
-                    dexz := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dexz;
-                    dey2 := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dey2;
-                    deyz := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))deyz;
-                    dez2 := Subst(R''(Atom("m_x"),Atom("m_y"),Atom("m_z")),Atom("radial_deriv2"))dez2;
-
-                    r := r : "            *derivs2++ = " : CForm(dex2) : ";" : Nl();
-                    r := r : "            *derivs2++ = " : CForm(dexy) : ";" : Nl();
-                    r := r : "            *derivs2++ = " : CForm(dexz) : ";" : Nl();
-                    r := r : "            *derivs2++ = " : CForm(dey2) : ";" : Nl();
-                    r := r : "            *derivs2++ = " : CForm(deyz) : ";" : Nl();
-                    r := r : "            *derivs2++ = " : CForm(dez2) : ";" : Nl();
+            blockderivs2(l) := [
+                Local(r,k,d);
+                r := "";
+                k := 0;
+                For(m := -l, m <= l, m++) [
+                    d := dfuncs(l, m);
+                    r := r : row("hxx", k) : CForm(d[4]) : ";" : Nl();
+                    r := r : row("hxy", k) : CForm(d[5]) : ";" : Nl();
+                    r := r : row("hxz", k) : CForm(d[6]) : ";" : Nl();
+                    r := r : row("hyy", k) : CForm(d[7]) : ";" : Nl();
+                    r := r : row("hyz", k) : CForm(d[8]) : ";" : Nl();
+                    r := r : row("hzz", k) : CForm(d[9]) : ";" : Nl();
+                    k++;
                 ];
                 r;
             ];
         ?>*/
+
+        namespace {
+            constexpr std::size_t N = core::AOValueEngine::max_shell_points;
+
+            // The values of the 2l + 1 functions of angular momentum l at
+            // the n points (dx[q], dy[q], dz[q]) relative to the centre of
+            // the shell, R[q] their radial part: v[k * N + q] for the k-th
+            // function, as calc writes them for one point.
+            void block_values(
+                unsigned l,
+                std::size_t n,
+                const double* NIEDOIDA_RESTRICT dx,
+                const double* NIEDOIDA_RESTRICT dy,
+                const double* NIEDOIDA_RESTRICT dz,
+                const double* NIEDOIDA_RESTRICT R,
+                double* NIEDOIDA_RESTRICT v)
+            {
+                switch (l) {
+                case 0:
+                    for (std::size_t q = 0; q < n; ++q)
+                        v[q] = R[q];
+                    break;
+                case 1:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        v[q] = dx[q] * R[q];
+                        v[N + q] = dy[q] * R[q];
+                        v[2 * N + q] = dz[q] * R[q];
+                    }
+                    break;
+                case 2:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_factor = R[q];
+        //<?
+                    Echo(Nl(), blockvalues(2));
+        //?>
+                    }
+                    break;
+                case 3:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_factor = R[q];
+        //<?
+                    Echo(Nl(), blockvalues(3));
+        //?>
+                    }
+                    break;
+                case 4:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_factor = R[q];
+        //<?
+                    Echo(Nl(), blockvalues(4));
+        //?>
+                    }
+                    break;
+                case 5:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_factor = R[q];
+        //<?
+                    Echo(Nl(), blockvalues(5));
+        //?>
+                    }
+                    break;
+                }
+            }
+
+            // Their derivatives along x, y and z, gx[k * N + q] ..., with
+            // R1 = R' (d/dx R = -2 x R').
+            void block_derivs(
+                unsigned l,
+                std::size_t n,
+                const double* NIEDOIDA_RESTRICT dx,
+                const double* NIEDOIDA_RESTRICT dy,
+                const double* NIEDOIDA_RESTRICT dz,
+                const double* NIEDOIDA_RESTRICT R,
+                const double* NIEDOIDA_RESTRICT R1,
+                double* NIEDOIDA_RESTRICT gx,
+                double* NIEDOIDA_RESTRICT gy,
+                double* NIEDOIDA_RESTRICT gz)
+            {
+                switch (l) {
+                case 0:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double t = -2 * R1[q];
+                        gx[q] = dx[q] * t;
+                        gy[q] = dy[q] * t;
+                        gz[q] = dz[q] * t;
+                    }
+                    break;
+                case 1:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_value = R[q];
+                        const double radial_value_2 = -2 * R1[q];
+                        // x
+                        gx[q] = radial_value + m_x * m_x * radial_value_2;
+                        gy[q] = m_y * m_x * radial_value_2;
+                        gz[q] = m_x * m_z * radial_value_2;
+                        // y
+                        gx[N + q] = m_y * m_x * radial_value_2;
+                        gy[N + q] = radial_value + m_y * m_y * radial_value_2;
+                        gz[N + q] = m_z * m_y * radial_value_2;
+                        // z
+                        gx[2 * N + q] = m_x * m_z * radial_value_2;
+                        gy[2 * N + q] = m_z * m_y * radial_value_2;
+                        gz[2 * N + q] = radial_value + m_z * m_z * radial_value_2;
+                    }
+                    break;
+                case 2:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_value = R[q];
+                        const double radial_deriv = R1[q];
+        //<?
+                    Echo(Nl(), blockderivs(2));
+        //?>
+                    }
+                    break;
+                case 3:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_value = R[q];
+                        const double radial_deriv = R1[q];
+        //<?
+                    Echo(Nl(), blockderivs(3));
+        //?>
+                    }
+                    break;
+                case 4:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_value = R[q];
+                        const double radial_deriv = R1[q];
+        //<?
+                    Echo(Nl(), blockderivs(4));
+        //?>
+                    }
+                    break;
+                case 5:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_value = R[q];
+                        const double radial_deriv = R1[q];
+        //<?
+                    Echo(Nl(), blockderivs(5));
+        //?>
+                    }
+                    break;
+                }
+            }
+
+            // Their second derivatives xx, xy, xz, yy, yz and zz,
+            // hxx[k * N + q] ..., with R1 = R' and R2 = R''.
+            void block_derivs2(
+                unsigned l,
+                std::size_t n,
+                const double* NIEDOIDA_RESTRICT dx,
+                const double* NIEDOIDA_RESTRICT dy,
+                const double* NIEDOIDA_RESTRICT dz,
+                const double* NIEDOIDA_RESTRICT R,
+                const double* NIEDOIDA_RESTRICT R1,
+                const double* NIEDOIDA_RESTRICT R2,
+                double* NIEDOIDA_RESTRICT hxx,
+                double* NIEDOIDA_RESTRICT hxy,
+                double* NIEDOIDA_RESTRICT hxz,
+                double* NIEDOIDA_RESTRICT hyy,
+                double* NIEDOIDA_RESTRICT hyz,
+                double* NIEDOIDA_RESTRICT hzz)
+            {
+                switch (l) {
+                case 0:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        double d[6];
+                        s_derivs2(dx[q], dy[q], dz[q], R1[q], R2[q], d);
+                        hxx[q] = d[0];
+                        hxy[q] = d[1];
+                        hxz[q] = d[2];
+                        hyy[q] = d[3];
+                        hyz[q] = d[4];
+                        hzz[q] = d[5];
+                    }
+                    break;
+                case 1:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        double d[18];
+                        p_derivs2(dx[q], dy[q], dz[q], R1[q], R2[q], d);
+                        for (std::size_t k = 0; k < 3; ++k) {
+                            hxx[k * N + q] = d[6 * k];
+                            hxy[k * N + q] = d[6 * k + 1];
+                            hxz[k * N + q] = d[6 * k + 2];
+                            hyy[k * N + q] = d[6 * k + 3];
+                            hyz[k * N + q] = d[6 * k + 4];
+                            hzz[k * N + q] = d[6 * k + 5];
+                        }
+                    }
+                    break;
+                case 2:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_value = R[q];
+                        const double radial_deriv = R1[q];
+                        const double radial_deriv2 = R2[q];
+        //<?
+                    Echo(Nl(), blockderivs2(2));
+        //?>
+                    }
+                    break;
+                case 3:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_value = R[q];
+                        const double radial_deriv = R1[q];
+                        const double radial_deriv2 = R2[q];
+        //<?
+                    Echo(Nl(), blockderivs2(3));
+        //?>
+                    }
+                    break;
+                case 4:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_value = R[q];
+                        const double radial_deriv = R1[q];
+                        const double radial_deriv2 = R2[q];
+        //<?
+                    Echo(Nl(), blockderivs2(4));
+        //?>
+                    }
+                    break;
+                case 5:
+                    for (std::size_t q = 0; q < n; ++q) {
+                        const double m_x = dx[q], m_y = dy[q], m_z = dz[q];
+                        const double radial_value = R[q];
+                        const double radial_deriv = R1[q];
+                        const double radial_deriv2 = R2[q];
+        //<?
+                    Echo(Nl(), blockderivs2(5));
+        //?>
+                    }
+                    break;
+                }
+            }
+        }
+
+        void GTOValueEngine::calc_shell(
+            std::size_t shell_idx,
+            std::size_t n,
+            std::uint64_t points,
+            const double* NIEDOIDA_RESTRICT x,
+            const double* NIEDOIDA_RESTRICT y,
+            const double* NIEDOIDA_RESTRICT z,
+            double* values,
+            double* const* derivs,
+            double* const* derivs2) const
+        {
+            assert(n <= N);
+
+            const core::Shell& shell = *m_shells[shell_idx];
+            const Eigen::Vector3d& centre = m_atoms[shell_idx]->coords;
+            const std::size_t no_primitives = shell.primitive_exps().size();
+            const std::size_t naive_size = shell.naive_size();
+
+            double* NIEDOIDA_RESTRICT const dx = m_shell_buf.get();
+            double* NIEDOIDA_RESTRICT const dy = dx + N;
+            double* NIEDOIDA_RESTRICT const dz = dx + 2 * N;
+            double* NIEDOIDA_RESTRICT const r2 = dx + 3 * N;
+            double* NIEDOIDA_RESTRICT const e = dx + 4 * N;
+            // R, R' and R'' of contraction i at radial + 3 i N
+            double* NIEDOIDA_RESTRICT const radial = dx + 5 * N;
+
+            const double cx = centre[0], cy = centre[1], cz = centre[2];
+            for (std::size_t q = 0; q < n; ++q) {
+                dx[q] = x[q] - cx;
+                dy[q] = y[q] - cy;
+                dz[q] = z[q] - cz;
+                r2[q] = dx[q] * dx[q] + dy[q] * dy[q] + dz[q] * dz[q];
+            }
+
+            // The points out of the range of the shell get an r^2 so large
+            // that every primitive is 0 there, and with it the functions
+            // and their derivatives.
+            constexpr double far_r2 = 1e30;
+            const std::uint64_t all =
+                n == N ? ~std::uint64_t(0) : (std::uint64_t(1) << n) - 1;
+            for (std::uint64_t m = all & ~points; m != 0; m &= m - 1)
+                r2[std::countr_zero(m)] = far_r2;
+
+            double r2_min = far_r2;
+            for (std::size_t q = 0; q < n; ++q)
+                r2_min = std::min(r2_min, r2[q]);
+
+            const unsigned derivs_order = derivs2 ? 2 : derivs ? 1 : 0;
+            std::fill_n(radial, 3 * naive_size * N, 0.0);
+
+            // R = sum_j c_j exp(-a_j r^2), R' = sum_j c_j a_j exp(-a_j r^2)
+            // and R'' = sum_j c_j a_j^2 exp(-a_j r^2); a primitive with
+            // a r^2 at or above max_exponent is 0 at the point, and one
+            // that is 0 at every point is skipped
+            const double* NIEDOIDA_RESTRICT const exps =
+                shell.primitive_exps().data();
+            const double* NIEDOIDA_RESTRICT const coeffs =
+                m_prenormed_contraction_coeffs[shell_idx].data();
+            for (std::size_t j = 0; j < no_primitives; ++j) {
+                const double a = exps[j];
+                if (a * r2_min >= max_exponent)
+                    continue;
+
+                for (std::size_t q = 0; q < n; ++q) {
+                    const double t = a * r2[q];
+                    const double v = std::exp(-t);
+                    e[q] = t < max_exponent ? v : 0.0;
+                }
+
+                for (std::size_t i = 0; i < naive_size; ++i) {
+                    const double c = coeffs[i + j * naive_size];
+                    double* NIEDOIDA_RESTRICT const R = radial + 3 * i * N;
+                    double* NIEDOIDA_RESTRICT const R1 = R + N;
+                    double* NIEDOIDA_RESTRICT const R2 = R + 2 * N;
+                    switch (derivs_order) {
+                    case 0:
+                        for (std::size_t q = 0; q < n; ++q)
+                            R[q] += c * e[q];
+                        break;
+                    case 1:
+                        for (std::size_t q = 0; q < n; ++q) {
+                            R[q] += c * e[q];
+                            R1[q] += c * (e[q] * a);
+                        }
+                        break;
+                    default:
+                        for (std::size_t q = 0; q < n; ++q) {
+                            const double ea = e[q] * a;
+                            R[q] += c * e[q];
+                            R1[q] += c * ea;
+                            R2[q] += c * (ea * a);
+                        }
+                        break;
+                    }
+                }
+            }
+
+            std::size_t k = 0;
+            for (std::size_t i = 0; i < naive_size; ++i) {
+                const unsigned l = shell.l()[i];
+                const double* const R = radial + 3 * i * N;
+                const double* const R1 = R + N;
+                const double* const R2 = R + 2 * N;
+                const std::size_t o = k * N;
+
+                block_values(l, n, dx, dy, dz, R, values + o);
+                if (derivs_order > 0)
+                    block_derivs(l, n, dx, dy, dz, R, R1,
+                                 derivs[0] + o, derivs[1] + o, derivs[2] + o);
+                if (derivs_order > 1)
+                    block_derivs2(l, n, dx, dy, dz, R, R1, R2,
+                                  derivs2[0] + o, derivs2[1] + o,
+                                  derivs2[2] + o, derivs2[3] + o,
+                                  derivs2[4] + o, derivs2[5] + o);
+
+                k += 2 * l + 1;
+            }
+        }
 
         void GTOValueEngine::do_calc( 
             const unsigned shell_idx, 

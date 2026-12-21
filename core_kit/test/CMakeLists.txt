@@ -26,7 +26,8 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/xc_gradient_test.cpp
     src/threaded_gradient_test.cpp
     src/grid_test.cpp
-    src/integral_hessian_test.cpp)
+    src/integral_hessian_test.cpp
+    src/HF_hessian_test.cpp)
 
 add_test (NAME core_kit_test COMMAND core_kit_test)
 

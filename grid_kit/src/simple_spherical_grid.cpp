@@ -25,10 +25,7 @@ namespace niedoida {
         SimpleSphericalGrid::SimpleSphericalGrid(
             std::shared_ptr<const core::System> system,
             std::function<double(const core::Shell&, double)> shell_range) :
-            _shell_range(shell_range),
-            _prev_a(5000),
-            _prev_r(1e50),
-            _prev_threshold(-10)
+            _shell_range(shell_range)
         {
             for (const core::AtomicBasisSet* abs :
                  system->basis_set.atomic_basis_sets())
@@ -40,6 +37,40 @@ namespace niedoida {
 
             for (const core::Shell* shell : _shells)
                 _shell_coords.push_back(shell_coords(*shell));
+        }
+
+        const SimpleSphericalGrid::SphereShells&
+        SimpleSphericalGrid::sphere_shells(std::size_t a,
+                                           double r,
+                                           double threshold) const
+        {
+            SphereShells& ss = _sphere_shells.local();
+
+            if (ss.a == a && ss.r == r && ss.threshold == threshold)
+                return ss;
+
+            const std::size_t no_shells = _shells.size();
+
+            ss.ranges.resize(no_shells);
+            for (std::size_t s = 0; s < no_shells; ++s)
+                ss.ranges[s] = _shell_range(*_shells[s], threshold);
+
+            // the shells whose range around their centre, at the distance
+            // d from the atom, reaches the sphere
+            ss.shells.clear();
+            for (std::size_t s = 0; s < no_shells; ++s) {
+                const double d = (_atom_coords[a] - _shell_coords[s]).norm();
+                const double sr = ss.ranges[s];
+
+                if ((d < r && r < d + sr) || (d >= r && r >= d - sr))
+                    ss.shells.push_back(s);
+            }
+
+            ss.a = a;
+            ss.r = r;
+            ss.threshold = threshold;
+
+            return ss;
         }
     }
 }

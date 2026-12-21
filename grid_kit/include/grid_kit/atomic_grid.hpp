@@ -35,6 +35,10 @@ namespace niedoida {
             // called when make_atomic_grid has been called for every atom
             virtual void grid_built() const {}
 
+            // Whether make_atomic_grid may build the grids of different
+            // atoms at the same time, on different threads.
+            virtual bool concurrent_atoms() const { return false; }
+
         private:
             void create_grid() const;
 

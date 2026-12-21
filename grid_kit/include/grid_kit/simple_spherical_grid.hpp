@@ -6,6 +6,7 @@
 #define NIEDOIDA_GRID_KIT_SIMPLE_SPHERICAL_GRID_HPP
 
 #include "grid_kit/product_grid.hpp"
+#include "misc_kit/per_thread.hpp"
 
 #include <functional>
 #include <Eigen/Dense>
@@ -19,6 +20,24 @@ namespace niedoida {
                 std::function<double (const core::Shell&, double)> shell_range);
 
         protected:
+            // The shells that may exceed threshold somewhere on the sphere
+            // of radius r around atom a, and the ranges of all shells for
+            // threshold.
+            struct SphereShells {
+                std::size_t a = std::size_t(-1);
+                double r = -1;
+                double threshold = -1;
+
+                std::vector<double> ranges;
+                std::vector<std::size_t> shells;
+            };
+
+            // Those of the sphere (a, r, threshold); each thread keeps the
+            // last ones it found, which the angular grids of the same
+            // sphere reuse.  Safe to call concurrently.
+            const SphereShells&
+            sphere_shells(std::size_t a, double r, double threshold) const;
+
             std::function<double (const core::Shell&, double)> _shell_range;
 
             std::vector<std::size_t> _allowed_sizes;
@@ -27,12 +46,8 @@ namespace niedoida {
             std::vector<const core::Shell*> _shells;
             std::vector<Eigen::Vector3d> _shell_coords;
 
-            mutable std::size_t _prev_a;
-            mutable double _prev_r;
-            mutable double _prev_threshold;
-
-            mutable std::vector<double> _shell_ranges;
-            mutable std::vector<std::size_t> _significant_sphere_shells;
+        private:
+            misc::PerThread<SphereShells> _sphere_shells;
         };
     }
 }

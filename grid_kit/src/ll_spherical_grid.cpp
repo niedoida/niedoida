@@ -2001,35 +2001,7 @@ namespace niedoida {
 
             const Eigen::Vector3d atom_coords = _atom_coords[a];
 
-            if ((_prev_a != a) || (_prev_r != r) ||
-                (_prev_threshold != threshold)) {
-
-                _shell_ranges.clear();
-
-                for (const core::Shell* s : _shells)
-                    _shell_ranges.push_back(_shell_range(*s, threshold));
-
-                const std::size_t no_shells = _shells.size();
-
-                _significant_sphere_shells.clear();
-                _significant_sphere_shells.reserve(no_shells);
-
-                // find all significant shells for this sphere
-                for (std::size_t s = 0; s < no_shells; ++s) {
-                    const double d = diff_norm(atom_coords, _shell_coords[s]);
-                    const double sr = _shell_ranges[s];
-
-                    if ((d < r && r < d + sr) || (d >= r && r >= d - sr))
-                        _significant_sphere_shells.push_back(s);
-                }
-
-                _prev_a = a;
-                _prev_r = r;
-                _prev_threshold = threshold;
-            }
-
-            const std::size_t no_significant_sphere_shells =
-                _significant_sphere_shells.size();
+            const SphereShells& ss = sphere_shells(a, r, threshold);
 
             for (std::size_t i = 0; i < block_size; ++i) {
 
@@ -2040,12 +2012,11 @@ namespace niedoida {
                 block->weights(i) *= 4 * std::numbers::pi;
 
                 // we'll get rid of the overhead later
-                block->significant_shells[i].reserve(
-                    no_significant_sphere_shells);
+                block->significant_shells[i].reserve(ss.shells.size());
 
                 // find all significant shells for this point
-                for (std::size_t q : _significant_sphere_shells) {
-                    const double srq = _shell_ranges[q];
+                for (std::size_t q : ss.shells) {
+                    const double srq = ss.ranges[q];
                     if (diff_norm(block->coords.col(i), _shell_coords[q]) < srq)
                         block->significant_shells[i].push_back(q);
                 }

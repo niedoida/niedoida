@@ -20,7 +20,9 @@ namespace niedoida {
                 std::size_t spherical_grid_size);
 
         protected:
-            std::size_t spherical_grid_size(std::size_t a, double r, const PartitionFunction&, const SphericalGrid&) const;
+            std::size_t spherical_grid_size(std::size_t a, double r, const PartitionFunction&, const SphericalGrid&) const override;
+
+            bool concurrent_atoms() const override { return true; }
 
         private:
             std::shared_ptr<const core::System> _system;

@@ -54,13 +54,26 @@ namespace niedoida {
                                to_bohr * input_data.atoms[i].coords,
                                input_data.atoms[i].label));
 
+        // a symmetry lower than that of the molecule
+        const symmetry::SymmetryGroup* requested =
+            input_data.symmetry_group.empty()
+                ? nullptr
+                : &symmetry::SymmetryGroups::instance().find(
+                      input_data.symmetry_group);
+
         if (!input_data.use_input_coords) {
             // tol_dist is given in the input's length unit
             update_symmetry_info(
                 *system,
                 symmetry::SymmetryTolerances::uniform(input_data.tol_dist)
-                    .scaled(to_bohr));
+                    .scaled(to_bohr),
+                requested);
         } else {
+            if (requested && requested->name() != "C1")
+                throw std::runtime_error(
+                    "symmetry_group: " + requested->name() +
+                    " cannot be used with use_input_coords: true, which "
+                    "keeps the molecule in C1");
             set_input_frame_symmetry_info(*system);
         }
 

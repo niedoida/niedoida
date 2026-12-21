@@ -8,6 +8,7 @@
 #include <Eigen/Dense>
 
 #include "symmetry_group.hpp"
+#include <memory>
 #include <vector>
 
 namespace niedoida {
@@ -25,6 +26,7 @@ namespace niedoida {
             virtual const Eigen::MatrixXd& symmetrized_coords() const = 0;
             virtual const std::vector<std::vector< unsigned> >& perm_rep() const = 0;
             virtual const std::vector<unsigned>& unique_atoms() const = 0;
+            virtual std::unique_ptr<AbstractSymmetryInfo> clone() const = 0;
         };
 
 
@@ -82,6 +84,11 @@ namespace niedoida {
             const std::vector<unsigned>& unique_atoms() const override
             {
                 return _unique_atoms;
+            }
+
+            std::unique_ptr<AbstractSymmetryInfo> clone() const override
+            {
+                return std::make_unique<NoneSymmetryInfo>(*this);
             }
 
         private:
@@ -158,6 +165,25 @@ namespace niedoida {
                 const std::vector<unsigned>& q,
                 const SymmetryTolerances& tol,
                 unsigned max_axis_rep = 4);
+            /**
+             * The symmetry lowered to the requested group, a subgroup of
+             * that of the molecule; throws std::runtime_error if it is not
+             * one. With the group of the molecule itself (its finite group,
+             * for a linear molecule or an atom), the same as without it.
+             * Otherwise the molecule is moved to a standard orientation of
+             * the requested group, kept if the coordinates are already in
+             * one; of the copies of the requested group in that of the
+             * molecule, the one that leaves the most atoms in place, in
+             * the orientation closest to the standard frame of the group
+             * of the molecule. The coordinates are symmetrized with the
+             * requested group only.
+             */
+            SymmetryInfo(
+                const Eigen::MatrixXd& coords,
+                const std::vector<unsigned>& q,
+                const SymmetryTolerances& tol,
+                const SymmetryGroup& requested,
+                unsigned max_axis_rep = 4);
             SymmetryInfo(
                 const Eigen::MatrixXd& coords,
                 const std::vector<unsigned>& q, 
@@ -173,12 +199,32 @@ namespace niedoida {
             const Eigen::MatrixXd& symmetrized_coords() const override;
             const std::vector<std::vector< unsigned> >& perm_rep() const override;
             const std::vector<unsigned>& unique_atoms() const override;
+            std::unique_ptr<AbstractSymmetryInfo> clone() const override;
+
+            // the symmetry group of the molecule, as found; symmetry_group()
+            // unless a lower one was requested
+            const SymmetryGroup& detected_symmetry_group() const;
+            // the group requested, or nullptr
+            const SymmetryGroup* requested_group() const;
 
         private:
+            SymmetryInfo(
+                const Eigen::MatrixXd& coords,
+                const std::vector<unsigned>& q,
+                const SymmetryTolerances& tol,
+                const SymmetryGroup* requested,
+                unsigned max_axis_rep);
+
             SymmetryType _symmetry_type;  //vide supra
             TopType _top_type;
             const SymmetryGroup* _symmetry_group;
             const FiniteSymmetryGroup* _finite_symmetry_group;
+            const SymmetryGroup* _detected_group = nullptr;
+            const SymmetryGroup* _requested_group = nullptr;
+            // the elements of the symmetry group of the molecule in its
+            // standard frame, when there are more of them than in the
+            // predefined group found (a C9 axis, say)
+            std::vector<Eigen::Matrix3d> _group_elements;
             std::vector<unsigned> _atomic_numbers;
             Eigen::MatrixXd _rotation_to_std_frame; // rotation to std. orientation
             Eigen::VectorXd _translation_to_std_frame;
@@ -188,6 +234,19 @@ namespace niedoida {
 
             void downgrade_infinite_symm_group(
                 unsigned max_axis_rep );
+
+            // the symmetry of the molecule: the group, the standard frame,
+            // the symmetrized coordinates
+            void detect(const Eigen::MatrixXd& coords_start,
+                        const std::vector<unsigned>& q,
+                        const SymmetryTolerances& tol,
+                        unsigned max_axis_rep);
+
+            // lowers the symmetry found by detect() to the requested group
+            void lower(const Eigen::MatrixXd& coords_start,
+                       const SymmetryGroup& requested,
+                       const SymmetryTolerances& tol,
+                       unsigned max_axis_rep);
 
             // coords: 3 x n in the standard frame; sets the permutation
             // representation, the symmetrized coordinates and the unique

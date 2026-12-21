@@ -825,13 +825,43 @@ namespace niedoida {
                                    const std::vector<unsigned>& q,
                                    const SymmetryTolerances& tol,
                                    unsigned max_axis_rep) :
+            SymmetryInfo(coords_start, q, tol, nullptr, max_axis_rep)
+        {
+        }
+
+        SymmetryInfo::SymmetryInfo(const Eigen::MatrixXd& coords_start,
+                                   const std::vector<unsigned>& q,
+                                   const SymmetryTolerances& tol,
+                                   const SymmetryGroup& requested,
+                                   unsigned max_axis_rep) :
+            SymmetryInfo(coords_start, q, tol, &requested, max_axis_rep)
+        {
+        }
+
+        SymmetryInfo::SymmetryInfo(const Eigen::MatrixXd& coords_start,
+                                   const std::vector<unsigned>& q,
+                                   const SymmetryTolerances& tol,
+                                   const SymmetryGroup* requested,
+                                   unsigned max_axis_rep) :
             _symmetry_group(&SymmetryGroups::instance().get("C1")),
+            _requested_group(requested),
             _atomic_numbers(q),
             _translation_to_std_frame(
                 (coords_start *
                  Eigen::Map<const Eigen::Matrix<unsigned, Eigen::Dynamic, 1>>(q.data(), q.size())
                      .cast<double>()) /
                 static_cast<double>(std::accumulate(q.begin(), q.end(), std::size_t(0))))
+        {
+            detect(coords_start, q, tol, max_axis_rep);
+            _detected_group = _symmetry_group;
+            if (requested)
+                lower(coords_start, *requested, tol, max_axis_rep);
+        }
+
+        void SymmetryInfo::detect(const Eigen::MatrixXd& coords_start,
+                                  const std::vector<unsigned>& q,
+                                  const SymmetryTolerances& tol,
+                                  unsigned max_axis_rep)
         {
             const double tol_dist = tol.dist;
 
@@ -982,10 +1012,121 @@ namespace niedoida {
             }
             _symmetry_group = _finite_symmetry_group;
 
+            if (group.size() > _finite_symmetry_group->rank())
+                for (const Eigen::Matrix3d& g : group)
+                    _group_elements.push_back(R * g * R.transpose());
+
             coords = R * coords;
             _rotation_to_std_frame = R * beta.transpose();
 
             symmetrize_coords(coords, tol_dist);
+        }
+
+        void SymmetryInfo::lower(const Eigen::MatrixXd& coords_start,
+                                 const SymmetryGroup& requested,
+                                 const SymmetryTolerances& tol,
+                                 unsigned max_axis_rep)
+        {
+            // the symmetry of the molecule itself
+            if (requested.name() == _symmetry_group->name() ||
+                requested.name() == _finite_symmetry_group->name())
+                return;
+
+            const std::string too_high = "the requested symmetry group " + requested.name() +
+                                         " is not a subgroup of " + _symmetry_group->name() +
+                                         ", the symmetry group of the molecule";
+
+            const std::vector<unsigned>& q = _atomic_numbers;
+            const Eigen::MatrixXd centred = coords_start.colwise() - _translation_to_std_frame;
+
+            // an infinite group: the axis of a linear molecule stays along
+            // z, an atom at the origin
+            if (!requested.is_finite()) {
+                const std::string d = _symmetry_group->name();
+                const std::string r = requested.name();
+                if (!((d == "Kh" && (r == "D*h" || r == "C*v")) || (d == "D*h" && r == "C*v")))
+                    throw std::runtime_error(too_high);
+                _symmetry_group = &requested;
+                downgrade_infinite_symm_group(max_axis_rep);
+                if (q.size() == 1)
+                    _perm_rep.assign(_finite_symmetry_group->rank(), {0});
+                else
+                    symmetrize_coords(_rotation_to_std_frame * centred, tol.dist);
+                return;
+            }
+
+            const FiniteSymmetryGroup& sub = dynamic_cast<const FiniteSymmetryGroup&>(requested);
+
+            // already in a standard orientation of the requested group
+            const Atoms input(centred, q, tol.dist);
+            if (std::all_of(sub.elements().begin(), sub.elements().end(),
+                            [&](const Eigen::MatrixXd& e) {
+                                return input.is_symmetry_operation(e);
+                            })) {
+                _rotation_to_std_frame = Eigen::Matrix3d::Identity();
+            } else {
+                // the copies of the requested group in the group of the
+                // molecule, in the standard frame of the latter
+                std::vector<Eigen::Matrix3d> frames;
+                if (!_symmetry_group->is_finite())
+                    frames = subgroup_orientations(sub, *_symmetry_group);
+                else if (!_group_elements.empty())
+                    frames = subgroup_orientations(sub, _group_elements, element_tol);
+                else
+                    frames = subgroup_orientations(sub, *_finite_symmetry_group);
+                if (frames.empty())
+                    throw std::runtime_error(too_high);
+
+                // the copy that leaves the most atoms in place, counted
+                // over all its elements; then the orientation closest to
+                // the standard frame of the group of the molecule, the
+                // rotation with the largest trace; then the first in the
+                // order of the entries, largest first
+                const Atoms atoms(_symmetrized_coords.transpose(), q, tol.dist);
+                const auto fixed_atoms = [&](const Eigen::Matrix3d& T) {
+                    unsigned n = 0;
+                    for (const Eigen::MatrixXd& h : sub.elements()) {
+                        const Eigen::Matrix3d g = T.transpose() * h * T;
+                        for (Eigen::Index a = 0; a < atoms.x.cols(); ++a)
+                            if ((g * atoms.x.col(a) - atoms.x.col(a)).norm() <= tol.dist)
+                                ++n;
+                    }
+                    return n;
+                };
+                const auto closer = [](const Eigen::Matrix3d& a, const Eigen::Matrix3d& b) {
+                    const double eps = 1e-8;
+                    if (std::abs(a.trace() - b.trace()) > eps)
+                        return a.trace() > b.trace();
+                    for (int i = 0; i < 3; ++i)
+                        for (int j = 0; j < 3; ++j)
+                            if (std::abs(a(i, j) - b(i, j)) > eps)
+                                return a(i, j) > b(i, j);
+                    return false;
+                };
+
+                const Eigen::Matrix3d* best = &frames.front();
+                unsigned best_fixed = fixed_atoms(*best);
+                for (const Eigen::Matrix3d& T : frames) {
+                    const unsigned n = fixed_atoms(T);
+                    if (n > best_fixed || (n == best_fixed && closer(T, *best))) {
+                        best = &T;
+                        best_fixed = n;
+                    }
+                }
+                _rotation_to_std_frame = *best * _rotation_to_std_frame;
+            }
+
+            _symmetry_group = _finite_symmetry_group = &sub;
+            _group_elements.clear();
+
+            if (q.size() == 1) {
+                _symmetrized_coords = Eigen::MatrixXd::Zero(1, 3);
+                _perm_rep.assign(sub.rank(), {0});
+                _unique_atoms = {0};
+                return;
+            }
+
+            symmetrize_coords(_rotation_to_std_frame * centred, tol.dist);
         }
 
         void SymmetryInfo::symmetrize_coords(Eigen::MatrixXd coords, double tol_dist)
@@ -1091,6 +1232,21 @@ namespace niedoida {
         const std::vector<unsigned>& SymmetryInfo::unique_atoms() const
         {
             return _unique_atoms;
+        }
+
+        std::unique_ptr<AbstractSymmetryInfo> SymmetryInfo::clone() const
+        {
+            return std::unique_ptr<AbstractSymmetryInfo>(new SymmetryInfo(*this));
+        }
+
+        const SymmetryGroup& SymmetryInfo::detected_symmetry_group() const
+        {
+            return *_detected_group;
+        }
+
+        const SymmetryGroup* SymmetryInfo::requested_group() const
+        {
+            return _requested_group;
         }
     }
 }

@@ -255,9 +255,13 @@ namespace niedoida {
 
     std::shared_ptr<core::System> create_system( const Config& config,
             const InputData& input_data );
-    void update_symmetry_info( core::System& system, double eps );
+    // requested: the symmetry group to use, a subgroup of that of the
+    // molecule, or nullptr for that of the molecule
+    void update_symmetry_info( core::System& system, double eps,
+                               const symmetry::SymmetryGroup* requested = nullptr );
     void update_symmetry_info( core::System& system,
-                               const symmetry::SymmetryTolerances& tol );
+                               const symmetry::SymmetryTolerances& tol,
+                               const symmetry::SymmetryGroup* requested = nullptr );
     // use_input_coords: C1, the atoms stay where they are
     void set_input_frame_symmetry_info( core::System& system );
     void update_coords( core::System& system, const Eigen::VectorXd& coords );

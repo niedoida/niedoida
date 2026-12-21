@@ -783,6 +783,13 @@ namespace niedoida {
 
         bool FiniteSymmetryGroup::is_abelian() const { return _abelian; }
 
+        bool FiniteSymmetryGroup::contains(const Eigen::Matrix3d& g, double tol) const
+        {
+            return std::any_of(_elements.begin(), _elements.end(), [&](const Eigen::MatrixXd& e) {
+                return (e - g).cwiseAbs().maxCoeff() <= tol;
+            });
+        }
+
         const std::vector<std::vector<unsigned>>&
         FiniteSymmetryGroup::conjugacy_classes() const
         {

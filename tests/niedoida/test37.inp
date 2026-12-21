@@ -1,0 +1,24 @@
+# Ammonia given 0.03 A from planar, within tol_dist of D3h: symmetrized
+# with C3v only, it keeps its distortion and the optimization finds the
+# pyramidal minimum instead of staying at the planar saddle point
+# Energy from an optimization started from a pyramidal geometry = -56.1957086543 hartrees;
+# without symmetry_group the molecule stays planar at -56.1842199990
+
+title: ammonia, symmetry lowered to C3v
+
+run_type: geometry_optimization
+basis_set: cc-pvdz
+theory: hf
+
+symmetry_group: C3v
+tol_dist: 0.05
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - N  0.0000  0.0000 0.0300
+ - H  0.9995  0.0000 0.0000
+ - H -0.4998  0.8656 0.0000
+ - H -0.4998 -0.8656 0.0000

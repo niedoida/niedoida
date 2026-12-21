@@ -57,13 +57,11 @@ jobs:
       CCACHE_MAXSIZE: 400M
       # Tests that already failed when the CI was set up, left out so that a
       # red build means a new failure.  Remove an entry once its test is fixed.
-      #   gto_d1_kit_test     overlap_dp/fp/fd carry FIXME markers from the
-      #                       initial public release (bad reference data)
       #   test17, test18      extended Hueckel runs: cclib's niedoida parser
       #                       finds no SCF energies in their output
       #   test31, test33      niedoida exits with an error on these inputs
       # (The legacy testNN cases are only registered by the full suite.)
-      KNOWN_FAILURES: '^(gto_d1_kit_test|regression\.test(17|18|31|33))$'
+      KNOWN_FAILURES: '^(regression\.test(17|18|31|33))$'
 
     steps:
       - uses: actions/checkout@v4

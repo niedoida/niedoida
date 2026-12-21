@@ -232,40 +232,49 @@ namespace niedoida {
             const unsigned N = As.l + Bs.l + Cs.l + Ds.l;
             double bs[4 * gto_d1::EriGradient::max_l + 2];
 
-            for (Eigen::Index u = 0; u < As.exps.size(); ++u) {
-                const double ae = As.exps[u];
-                const double c = As.coeffs[u];
-
-                for (Eigen::Index w = 0; w < Bs.exps.size(); ++w) {
-                    const double be = Bs.exps[w];
-                    const double cc = c * Bs.coeffs[w];
-
-                    const double p = ae + be;
-                    double P[3];
-                    for (int x = 0; x < 3; ++x)
-                        P[x] = (ae * rA[x] + be * rB[x]) / p;
-
-                    for (Eigen::Index uu = 0; uu < Cs.exps.size(); ++uu) {
-                        const double ce = Cs.exps[uu];
-                        const double ccc = cc * Cs.coeffs[uu];
-
-                        for (Eigen::Index ww = 0; ww < Ds.exps.size(); ++ww) {
-                            const double de = Ds.exps[ww];
-                            const double q = ce + de;
-                            const double cccc = ccc * Ds.coeffs[ww];
-
-                            double PQ2 = 0;
-                            for (int x = 0; x < 3; ++x) {
-                                const double PQ = P[x] - (ce * rC[x] + de * rD[x]) / q;
-                                PQ2 += PQ * PQ;
-                            }
-
-                            misc::fast_boys.generalized_boys(N + 1, p * q / (p + q) * PQ2, cccc, bs);
-                            eri.add(ae, be, ce, de, bs);
-                        }
+            // the pairs of primitives of the bra and of the ket, without
+            // those whose product is negligible: with a Gaussian product
+            // factor exp(-a b / (a + b) |R1 - R2|^2) below exp(-60) = 9e-27,
+            // as in gto_d2_kit's eri_hessian
+            struct PrimitivePair {
+                double e1, e2, c, p;
+                double P[3];
+            };
+            const auto pairs = [](const Subshell& S1, const double* r1,
+                                  const Subshell& S2, const double* r2,
+                                  std::vector<PrimitivePair>& out) {
+                constexpr double max_exponent = 60;
+                double r12 = 0;
+                for (int x = 0; x < 3; ++x)
+                    r12 += (r1[x] - r2[x]) * (r1[x] - r2[x]);
+                out.clear();
+                for (Eigen::Index u = 0; u < S1.exps.size(); ++u)
+                    for (Eigen::Index w = 0; w < S2.exps.size(); ++w) {
+                        const double e1 = S1.exps[u];
+                        const double e2 = S2.exps[w];
+                        const double p = e1 + e2;
+                        if (e1 * e2 / p * r12 > max_exponent)
+                            continue;
+                        PrimitivePair pair{e1, e2, S1.coeffs[u] * S2.coeffs[w], p, {}};
+                        for (int x = 0; x < 3; ++x)
+                            pair.P[x] = (e1 * r1[x] + e2 * r2[x]) / p;
+                        out.push_back(pair);
                     }
+            };
+            thread_local std::vector<PrimitivePair> bra, ket;
+            pairs(As, rA, Bs, rB, bra);
+            pairs(Cs, rC, Ds, rD, ket);
+
+            for (const PrimitivePair& ab : bra)
+                for (const PrimitivePair& cd : ket) {
+                    double PQ2 = 0;
+                    for (int x = 0; x < 3; ++x)
+                        PQ2 += (ab.P[x] - cd.P[x]) * (ab.P[x] - cd.P[x]);
+                    const double p = ab.p;
+                    const double q = cd.p;
+                    misc::fast_boys.generalized_boys(N + 1, p * q / (p + q) * PQ2, ab.c * cd.c, bs);
+                    eri.add(ab.e1, ab.e2, cd.e1, cd.e2, bs);
                 }
-            }
 
             eri.get(g);
         }

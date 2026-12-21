@@ -37,6 +37,13 @@ namespace niedoida {
             }
         }
 
+        // use_input_coords: the copy stays in the input frame, see
+        // update_coords()
+        if (const auto* info = dynamic_cast<const symmetry::NoneSymmetryInfo*>(
+                old_system.symmetry_info.get()))
+            new_system->symmetry_info.reset(
+                new symmetry::NoneSymmetryInfo(*info));
+
         new_system->promolecule = old_system.promolecule;
         new_system->multiplicity = old_system.multiplicity;
         new_system->charge = old_system.charge;

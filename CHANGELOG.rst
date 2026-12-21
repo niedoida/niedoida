@@ -22,6 +22,14 @@ Results of the calculations below differ from those of 26.12.0. The new values
 were checked against PySCF, the libxc back end or finite differences, as
 noted.
 
+* **External electric field.** The atoms and the external charges are given in
+  the frame of the input, and moved with the molecule to its standard
+  orientation, but the field of ``external_electric_field`` was applied
+  unrotated, as if it were given in the standard frame, so the energy depended
+  on the orientation of the input: for test34, acetaldehyde in a field of
+  0.004 au, it was 4e-4 hartree off. The field is now rotated with the
+  molecule, and test34 agrees with test33, the same input with
+  ``use_input_coords: true``.
 * **TDA-TDDFT exchange-correlation kernel.** The beta-beta block of the kernel
   was never computed for a closed-shell density, so the singlet and triplet
   kernels were 1/2 f_aa + f_ab and 1/2 f_aa - f_ab instead of f_aa + f_ab and
@@ -194,6 +202,11 @@ New features
 Other fixes
 ~~~~~~~~~~~
 
+* ``use_input_coords: true`` can be used: the calculation stopped with "Do
+  not apply.". The molecule is kept where the input puts it, its
+  coordinates are not symmetrized and it is treated as C1, also in geometry
+  optimizations, which before moved it to the standard orientation in the
+  first step.
 * The grids of all the geometries of a geometry optimization or a
   finite-difference calculation were kept in memory to the end of the run;
   at most four are kept now.
@@ -333,8 +346,12 @@ Build and dependencies
 Known issues
 ~~~~~~~~~~~~
 
-* ``use_input_coords: true`` cannot be used: the calculation stops with "Do
-  not apply.".
+* The symmetry of the molecule is found without regard to the external
+  charges and the external electric field; where they break it, the labels
+  of the irreducible representations are those of the molecule alone.
+* Geometry optimizations leave out the external charges and the external
+  electric field: every step, and the final single point, computes the
+  molecule alone.
 * The ``fragments`` input key does not work.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.

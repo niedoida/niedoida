@@ -7,31 +7,11 @@
 #include "io_kit/log.hpp"
 #include "symmetry_kit/symmetry_operation_info.hpp"
 
-namespace niedoida {
-    void update_symmetry_info(core::System& system, double eps)
+namespace {
+    using namespace niedoida;
+
+    void write_symmetry_info(const core::System& system)
     {
-        update_symmetry_info(system,
-                             symmetry::SymmetryTolerances::uniform(eps));
-    }
-
-    void update_symmetry_info(core::System& system,
-                              const symmetry::SymmetryTolerances& tol)
-    {
-        io::Log::Section s("symmetry");
-
-        const std::size_t n = system.atoms.size();
-
-        Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(3, n);
-        std::vector<unsigned> q(n);
-
-        for (unsigned i = 0; i < n; ++i) {
-            for (unsigned j = 0; j < 3; ++j)
-                coords(j, i) = system.atoms[i]->coords[j];
-            q[i] = system.atoms[i]->isotope->element->atomic_number;
-        }
-
-        system.symmetry_info.reset(new symmetry::SymmetryInfo(coords, q, tol));
-
         const symmetry::SymmetryGroup& sg =
             system.symmetry_info->symmetry_group();
 
@@ -76,10 +56,55 @@ namespace niedoida {
             io::Logger::TERSE, "largest_abelian_subgroup", asg.name());
         io::Log::instance().write(
             io::Logger::TERSE, "rank", static_cast<int>(asg.rank()));
+    }
+}
+
+namespace niedoida {
+    void update_symmetry_info(core::System& system, double eps)
+    {
+        update_symmetry_info(system,
+                             symmetry::SymmetryTolerances::uniform(eps));
+    }
+
+    void update_symmetry_info(core::System& system,
+                              const symmetry::SymmetryTolerances& tol)
+    {
+        io::Log::Section s("symmetry");
+
+        const std::size_t n = system.atoms.size();
+
+        Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(3, n);
+        std::vector<unsigned> q(n);
+
+        for (unsigned i = 0; i < n; ++i) {
+            for (unsigned j = 0; j < 3; ++j)
+                coords(j, i) = system.atoms[i]->coords[j];
+            q[i] = system.atoms[i]->isotope->element->atomic_number;
+        }
+
+        system.symmetry_info.reset(new symmetry::SymmetryInfo(coords, q, tol));
+
+        write_symmetry_info(system);
 
         for (unsigned i = 0; i < n; ++i)
             for (unsigned j = 0; j < 3; ++j)
                 system.atoms[i]->coords[j] =
                     system.symmetry_info->symmetrized_coords()(i, j);
+    }
+
+    void set_input_frame_symmetry_info(core::System& system)
+    {
+        io::Log::Section s("symmetry");
+
+        const std::size_t n = system.atoms.size();
+
+        Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(3, n);
+
+        for (unsigned i = 0; i < n; ++i)
+            coords.col(i) = system.atoms[i]->coords;
+
+        system.symmetry_info.reset(new symmetry::NoneSymmetryInfo(coords));
+
+        write_symmetry_info(system);
     }
 }

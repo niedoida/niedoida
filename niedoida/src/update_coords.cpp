@@ -13,6 +13,10 @@ namespace niedoida {
             system.atoms[a]->coords = coords.segment<3>(3 * a);
 
         // update_center_of_mass(system);
-        update_symmetry_info(system, 1e-3);
+        if (dynamic_cast<const symmetry::NoneSymmetryInfo*>(
+                system.symmetry_info.get()))
+            set_input_frame_symmetry_info(system);
+        else
+            update_symmetry_info(system, 1e-3);
     }
 }

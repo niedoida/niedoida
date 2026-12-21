@@ -8,7 +8,8 @@
 #include <Eigen/Dense>
 
 #include "symmetry_group.hpp"
-#include <stdexcept> // for implementation of NoneSymmetryInfo
+#include <vector>
+
 namespace niedoida {
     namespace symmetry {
 
@@ -27,46 +28,72 @@ namespace niedoida {
         };
 
 
+        /**
+         * Symmetry information for use_input_coords: the molecule is kept in
+         * the input frame and treated as C1, its coordinates are neither
+         * moved nor symmetrized.
+         */
         class NoneSymmetryInfo : public AbstractSymmetryInfo {
-	public:
-          NoneSymmetryInfo(const Eigen::MatrixXd& coords) : _symmetrized_coords(coords.transpose()),
-						      _rotation_to_std_frame(Eigen::MatrixXd::Identity(3, 3)),
-						      _translation_to_std_frame(Eigen::VectorXd::Zero(3)){
-	  }; // ctr-args: coords: 3 x n_atom
+        public:
+            // coords: 3 x n_atoms
+            explicit NoneSymmetryInfo(const Eigen::MatrixXd& coords) :
+                _symmetrized_coords(coords.transpose()),
+                _rotation_to_std_frame(Eigen::MatrixXd::Identity(3, 3)),
+                _translation_to_std_frame(Eigen::VectorXd::Zero(3)),
+                _perm_rep(1),
+                _unique_atoms(coords.cols())
+            {
+                for (unsigned a = 0; a < _unique_atoms.size(); ++a)
+                    _unique_atoms[a] = a;
+                _perm_rep.front() = _unique_atoms;
+            }
 
-	  const SymmetryGroup& symmetry_group() const override {
-	    throw std::logic_error("Do not apply.");	    
-	  }
+            const SymmetryGroup& symmetry_group() const override
+            {
+                return SymmetryGroups::instance().get("C1");
+            }
 
-	  const FiniteSymmetryGroup& finite_symmetry_group() const override {
-	    throw std::logic_error("Do not apply.");
-	  }
+            const FiniteSymmetryGroup& finite_symmetry_group() const override
+            {
+                return dynamic_cast<const FiniteSymmetryGroup&>(
+                    SymmetryGroups::instance().get("C1"));
+            }
 
-	  const Eigen::MatrixXd& rotation_to_std_frame() const override {
-	    return _rotation_to_std_frame; 
-	  }
+            const Eigen::MatrixXd& rotation_to_std_frame() const override
+            {
+                return _rotation_to_std_frame;
+            }
 
-	  const Eigen::VectorXd& translation_to_std_frame() const override {
-	    return  _translation_to_std_frame;
-	  }
+            const Eigen::VectorXd& translation_to_std_frame() const override
+            {
+                return _translation_to_std_frame;
+            }
 
-	  const Eigen::MatrixXd& symmetrized_coords() const override {
-	    return _symmetrized_coords;
-	  }
+            const Eigen::MatrixXd& symmetrized_coords() const override
+            {
+                return _symmetrized_coords;
+            }
 
-	  const std::vector<std::vector< unsigned> >& perm_rep() const override {
-	    throw std::logic_error("Do not apply.");
-	  }
+            const std::vector<std::vector<unsigned>>& perm_rep() const override
+            {
+                return _perm_rep;
+            }
 
-	  const std::vector<unsigned>& unique_atoms() const override {
-	    throw std::logic_error("Do not apply.");
-	  }
+            const std::vector<unsigned>& unique_atoms() const override
+            {
+                return _unique_atoms;
+            }
 
-	private:
+        private:
+            // n_atoms x 3, like SymmetryInfo::symmetrized_coords()
             Eigen::MatrixXd _symmetrized_coords;
             // dynamic types: the accessors return references to these
             Eigen::MatrixXd _rotation_to_std_frame;
             Eigen::VectorXd _translation_to_std_frame;
+            // the identity permutation only
+            std::vector<std::vector<unsigned>> _perm_rep;
+            // all atoms
+            std::vector<unsigned> _unique_atoms;
         };
 
 

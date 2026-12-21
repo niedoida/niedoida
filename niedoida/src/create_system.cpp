@@ -61,10 +61,7 @@ namespace niedoida {
                 symmetry::SymmetryTolerances::uniform(input_data.tol_dist)
                     .scaled(to_bohr));
         } else {
-            Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(3, input_data.atoms.size());
-            for (unsigned i = 0; i < input_data.atoms.size(); ++i)
-                coords.col(i) = system->atoms[i]->coords;
-            system->symmetry_info.reset(new symmetry::NoneSymmetryInfo(coords));
+            set_input_frame_symmetry_info(*system);
         }
 
         // deal with external_charges
@@ -200,7 +197,10 @@ namespace niedoida {
         // and set up global info
         system->charge = input_data.charge;
         system->multiplicity = input_data.multiplicity;
-        system->uniform_electric_field = input_data.external_electric_field;
+        // the field is given in the input frame, like the external charges
+        system->uniform_electric_field =
+            system->symmetry_info->rotation_to_std_frame() *
+            input_data.external_electric_field;
 
         return system;
     }

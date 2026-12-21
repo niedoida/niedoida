@@ -188,8 +188,7 @@ namespace niedoida {
 
             update();
 
-            const double cache_hit_ratio =
-                double(m_cache.no_hits) / (m_cache.no_hits + m_cache.no_misses);
+            const double cache_hit_ratio = m_cache.hit_ratio();
 
             io::Log::instance().write(
                 io::Logger::NORMAL, "ao_cache_hit_ratio", cache_hit_ratio);
@@ -234,8 +233,7 @@ namespace niedoida {
 
             update_dC();
 
-            const double cache_hit_ratio =
-                double(m_cache.no_hits) / (m_cache.no_hits + m_cache.no_misses);
+            const double cache_hit_ratio = m_cache.hit_ratio();
 
             io::Log::instance().write(
                 io::Logger::NORMAL, "ao_cache_hit_ratio", cache_hit_ratio);
@@ -378,13 +376,10 @@ namespace niedoida {
                                    m_result.density_integral,
                                    std::plus<double>());
 
-            unsigned long t = m_cache.no_hits;
-            boost::mpi::all_reduce(
-                comm, t, m_cache.no_hits, std::plus<double>());
-
-            t = m_cache.no_misses;
-            boost::mpi::all_reduce(
-                comm, t, m_cache.no_misses, std::plus<double>());
+            m_cache.total_no_hits = boost::mpi::all_reduce(
+                comm, m_cache.no_hits.load(), std::plus<unsigned long>());
+            m_cache.total_no_misses = boost::mpi::all_reduce(
+                comm, m_cache.no_misses.load(), std::plus<unsigned long>());
         }
 
         void XCIntegralEngine::reduce_dC()
@@ -455,13 +450,10 @@ namespace niedoida {
                                    m_result.density_integral,
                                    std::plus<double>());
 
-            unsigned long t = m_cache.no_hits;
-            boost::mpi::all_reduce(
-                comm, t, m_cache.no_hits, std::plus<double>());
-
-            t = m_cache.no_misses;
-            boost::mpi::all_reduce(
-                comm, t, m_cache.no_misses, std::plus<double>());
+            m_cache.total_no_hits = boost::mpi::all_reduce(
+                comm, m_cache.no_hits.load(), std::plus<unsigned long>());
+            m_cache.total_no_misses = boost::mpi::all_reduce(
+                comm, m_cache.no_misses.load(), std::plus<unsigned long>());
         }
 
         void XCIntegralEngine::Integrator::reset(const Eigen::MatrixXd* const P,
@@ -900,6 +892,7 @@ namespace niedoida {
                         (*i).second);
                 }
 
+                _cache.no_misses += 1;
                 return block_ao_data(*block, threshold, deriv_order);
             }
 

@@ -21,6 +21,7 @@
 
 #include <condition_variable>
 #include <map>
+#include <atomic>
 #include <mutex>
 
 #include <deque>
@@ -130,8 +131,18 @@ namespace niedoida {
 
                 BlockAODataCache data;
 
-                unsigned long no_hits;
-                unsigned long no_misses;
+                // the blocks found in the cache and those computed, by this
+                // process, and of all the processes (set by reduce())
+                std::atomic<unsigned long> no_hits;
+                std::atomic<unsigned long> no_misses;
+                unsigned long total_no_hits = 0;
+                unsigned long total_no_misses = 0;
+
+                double hit_ratio() const
+                {
+                    return double(total_no_hits) /
+                           double(total_no_hits + total_no_misses);
+                }
             };
 
             struct Queue {

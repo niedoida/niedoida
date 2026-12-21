@@ -8,12 +8,11 @@
 #include "grid_kit/product_grid.hpp"
 #include "grid_kit/grid_integral_implementation.hpp"
 #include "core_kit/ao_value_engine_factory.hpp"
+#include "misc_kit/per_thread.hpp"
 
 namespace niedoida {
     namespace grid {
-        class Rho0AdaptiveGrid: 
-            public ProductGrid, 
-            private GridIntegralImplementation {
+        class Rho0AdaptiveGrid: public ProductGrid {
         public:
             Rho0AdaptiveGrid(
                 std::shared_ptr<const core::System> system,
@@ -28,16 +27,35 @@ namespace niedoida {
         protected:
             std::size_t spherical_grid_size(std::size_t a, double r, const PartitionFunction&, const SphericalGrid&) const override;
 
+            bool concurrent_atoms() const override { return true; }
+
         private:
-            double _density(const Grid::Block& block) const;
+            // what a thread choosing angular grids keeps between the radial
+            // shells of the atom it works on
+            struct Scratch {
+                Scratch(std::shared_ptr<const core::System> system,
+                        const core::AOValueEngineFactory& f) :
+                    integrals(system, f.make(system))
+                {
+                }
+
+                GridIntegralImplementation integrals;
+
+                // the atom of the last shell, and the index of its
+                // angular grid
+                std::size_t prev_atom = 0;
+                std::size_t prev_grid_index = 0;
+            };
+
+            double _density(const Grid::Block& block,
+                            const GridIntegralImplementation& integrals) const;
 
             const Eigen::MatrixXd _density_matrix;
 
             double _accuracy;
             std::size_t _max_spherical_grid_size;
 
-            mutable std::size_t _prev_atom;
-            mutable std::size_t _prev_grid_index;
+            misc::PerThread<Scratch> _scratch;
         };
     }
 }

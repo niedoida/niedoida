@@ -70,31 +70,7 @@ namespace niedoida {
             const double atom_coords[3] = {
                 _atom_coords[a](0), _atom_coords[a](1), _atom_coords[a](2)};
 
-            if ((_prev_a != a) || (_prev_r != r) ||
-                (_prev_threshold != threshold)) {
-
-                _shell_ranges.clear();
-
-                for (const core::Shell* s : _shells)
-                    _shell_ranges.push_back(_shell_range(*s, threshold));
-
-                _significant_sphere_shells.clear();
-                _significant_sphere_shells.reserve(_shell_coords.size());
-
-                // find all significant shells for this sphere
-                for (std::size_t s = 0; s < _shell_ranges.size(); ++s) {
-                    const double d =
-                        diff_norm(atom_coords, &(_shell_coords[s](0)));
-                    const double sr = _shell_ranges[s];
-
-                    if ((d < r && r < d + sr) || (d >= r && r >= d - sr))
-                        _significant_sphere_shells.push_back(s);
-                }
-
-                _prev_a = a;
-                _prev_r = r;
-                _prev_threshold = threshold;
-            }
+            const SphereShells& ss = sphere_shells(a, r, threshold);
 
             std::size_t point = 0;
 
@@ -113,12 +89,9 @@ namespace niedoida {
                 // the cylindrical coordinates of the centre relative to the
                 // atom
                 std::vector<std::size_t> significant_circle_shells;
-                significant_circle_shells.reserve(
-                    _significant_sphere_shells.size());
-                for (std::size_t qi = 0; qi < _significant_sphere_shells.size();
-                     ++qi) {
-                    const std::size_t q = _significant_sphere_shells[qi];
-                    const double srq = _shell_ranges[q];
+                significant_circle_shells.reserve(ss.shells.size());
+                for (std::size_t q : ss.shells) {
+                    const double srq = ss.ranges[q];
                     const double dx = _shell_coords[q](0) - atom_coords[0];
                     const double dy = _shell_coords[q](1) - atom_coords[1];
                     const double dz = _shell_coords[q](2) - atom_coords[2];
@@ -144,7 +117,7 @@ namespace niedoida {
                          qi < significant_circle_shells.size();
                          ++qi) {
                         const std::size_t q = significant_circle_shells[qi];
-                        const double srq = _shell_ranges[q];
+                        const double srq = ss.ranges[q];
                         if (diff_norm(coords.data(), _shell_coords[q].data()) < srq)
                             block->significant_shells[point].push_back(q);
                     }

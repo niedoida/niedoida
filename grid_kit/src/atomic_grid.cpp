@@ -10,8 +10,11 @@
 #include "symmetry_kit/symmetry_utils.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cassert>
+#include <exception>
 #include <limits>
+#include <mutex>
 #include <set>
 
 namespace {
@@ -212,117 +215,111 @@ namespace niedoida {
 
             const std::size_t n = _system->atoms.size();
 
-            for (std::size_t a = 0; a < n; ++a) {
-                io::Log::Section section("atomic grid construction");
-                io::Log::instance().write(io::Logger::VERBOSE, "atom", a);
+            // the blocks of every atom
+            std::vector<std::vector<std::shared_ptr<Block>>> atom_blocks(n);
 
-                std::vector<std::shared_ptr<Block>> atomic_grid =
-                    make_atomic_grid(a, *_pf);
+            // radial shells per subgrid of rebatch; every atom with points
+            // left gets at least one subgrid, also when fewer than
+            // subgrid_size of its shells survived the trimming
+            const std::size_t subgrid_size = 10;
 
-                // trim and rebatch carry the atom over to their blocks
-                for (const std::shared_ptr<Block>& block : atomic_grid)
+            // The points where no shell is significant are dropped before
+            // the partitioning, which leaves the weights of the others as
+            // they are; then those with a negligible weight.
+            const double threshold = std::numeric_limits<double>::epsilon();
+
+            // Builds the blocks of atom a.  Without concurrent_atoms(),
+            // make_atomic_grid runs for one atom at a time.
+            std::mutex make_mutex;
+            auto build_atom = [&](std::size_t a) {
+                std::vector<std::shared_ptr<Block>> shells;
+                {
+                    std::unique_lock<std::mutex> lock(make_mutex,
+                                                      std::defer_lock);
+                    if (!concurrent_atoms())
+                        lock.lock();
+                    shells = make_atomic_grid(a, *_pf);
+                }
+
+                for (std::shared_ptr<Block>& block : shells) {
+                    // trim and rebatch carry the atom over to their blocks
                     block->atom = a;
 
-                {
-                    io::Log::Section section("partitioning");
-
-                    // The points where no shell is significant are dropped
-                    // before the partitioning, which leaves the weights of
-                    // the others as they are; then those with a negligible
-                    // weight.  (The trimming used to be scheduled with
-                    // std::bind, which trimmed a copy of the pointer to
-                    // each block and kept every point.)
-                    const double threshold =
-                        std::numeric_limits<double>::epsilon();
-
-                    for (std::shared_ptr<Block>& block : atomic_grid)
-                        misc::GlobalThreadPool::instance().schedule(
-                            [this, a, threshold, &block]() {
-                                trim(block, threshold);
-                                if (!block)
-                                    return;
-                                (*_pf)(a,
-                                       block->size,
-                                       block->coords.data(),
-                                       block->weights.data());
-                                trim(block, threshold);
-                            });
-
-                    misc::GlobalThreadPool::instance().wait();
-
-                    atomic_grid.erase(std::remove(atomic_grid.begin(),
-                                                  atomic_grid.end(),
-                                                  nullptr),
-                                      atomic_grid.end());
+                    trim(block, threshold);
+                    if (!block)
+                        continue;
+                    (*_pf)(a,
+                           block->size,
+                           block->coords.data(),
+                           block->weights.data());
+                    trim(block, threshold);
                 }
 
-                std::vector<std::shared_ptr<Block>> rebatched_atomic_grid;
+                shells.erase(std::remove(shells.begin(), shells.end(), nullptr),
+                             shells.end());
 
-                {
-                    io::Log::Section section("rebatching");
+                const std::size_t no_subgrids =
+                    shells.empty()
+                        ? 0
+                        : std::max<std::size_t>(1, shells.size() / subgrid_size);
 
-                    // radial shells per subgrid; every atom with points
-                    // left gets at least one subgrid, also when fewer
-                    // than subgrid_size of its shells survived the
-                    // trimming
-                    const std::size_t subgrid_size = 10;
-                    const std::size_t no_subgrids =
-                        atomic_grid.empty()
-                            ? 0
-                            : std::max<std::size_t>(
-                                  1, atomic_grid.size() / subgrid_size);
+                std::vector<std::shared_ptr<Block>>& blocks = atom_blocks[a];
+                for (std::size_t i = 0; i < no_subgrids; ++i) {
+                    const std::vector<std::shared_ptr<Block>> subgrid(
+                        shells.begin() + i * subgrid_size,
+                        i != no_subgrids - 1
+                            ? shells.begin() + (i + 1) * subgrid_size
+                            : shells.end());
 
-                    std::vector<std::vector<std::shared_ptr<Block>>>
-                        atomic_subgrids(no_subgrids);
+                    std::vector<std::shared_ptr<Block>> rebatched;
+                    rebatch(subgrid, GRID_SIZE, rebatched);
 
-                    for (std::size_t i = 0; i < no_subgrids; ++i) {
-                        atomic_subgrids[i] =
-                            i != no_subgrids - 1
-                                ? std::vector<std::shared_ptr<Block>>(
-                                      atomic_grid.begin() + i * subgrid_size,
-                                      atomic_grid.begin() +
-                                          (i + 1) * subgrid_size)
-                                : std::vector<std::shared_ptr<Block>>(
-                                      atomic_grid.begin() + i * subgrid_size,
-                                      atomic_grid.end());
-                    }
-
-                    atomic_grid.clear();
-
-                    std::vector<std::vector<std::shared_ptr<Block>>>
-                        rebatched_atomic_subgrids(no_subgrids);
-                    for (std::size_t i = 0; i < atomic_subgrids.size(); ++i) {
-                        misc::ThreadPool::Task t =
-                            std::bind(&rebatch,
-                                      std::cref(atomic_subgrids[i]),
-                                      GRID_SIZE,
-                                      std::ref(rebatched_atomic_subgrids[i]));
-                        misc::GlobalThreadPool::instance().schedule(t);
-                    }
-
-                    misc::GlobalThreadPool::instance().wait();
-
-                    for (std::size_t i = 0; i < no_subgrids; ++i)
-                        rebatched_atomic_grid.insert(
-                            rebatched_atomic_grid.end(),
-                            rebatched_atomic_subgrids[i].begin(),
-                            rebatched_atomic_subgrids[i].end());
+                    blocks.insert(blocks.end(), rebatched.begin(), rebatched.end());
                 }
+            };
 
-                const std::size_t m = rebatched_atomic_grid.size();
+            // Each task builds whole atoms, one after another; an exception
+            // in a task stops the others and is rethrown here.
+            {
+                std::atomic<std::size_t> next_atom(0);
+                std::mutex error_mutex;
+                std::exception_ptr error;
 
-                std::size_t no_blocks = 0;
+                const std::size_t no_tasks =
+                    std::min(n, misc::GlobalThreadPool::no_threads());
+
+                misc::ThreadPool& pool = misc::GlobalThreadPool::instance();
+
+                for (std::size_t t = 0; t < no_tasks; ++t)
+                    pool.schedule([&]() {
+                        try {
+                            for (std::size_t a = next_atom++; a < n;
+                                 a = next_atom++)
+                                build_atom(a);
+                        } catch (...) {
+                            next_atom = n;
+                            std::lock_guard<std::mutex> lock(error_mutex);
+                            if (!error)
+                                error = std::current_exception();
+                        }
+                    });
+
+                pool.wait();
+
+                if (error)
+                    std::rethrow_exception(error);
+            }
+
+            for (std::size_t a = 0; a < n; ++a) {
                 std::size_t no_points = 0;
 
                 double no_block_shells = 0;
                 double no_point_shells = 0;
 
-                for (std::size_t b = 0; b < m; ++b) {
-                    std::shared_ptr<Block> block = rebatched_atomic_grid[b];
+                for (const std::shared_ptr<Block>& block : atom_blocks[a]) {
                     assert(block->atom == a);
                     _blocks->push_back(block);
 
-                    no_blocks += 1;
                     no_points += block->size;
                     no_block_shells += block->block_significant_shells.size();
 
@@ -330,6 +327,9 @@ namespace niedoida {
                         no_point_shells += block->significant_shells[p].size();
                 }
 
+                const std::size_t no_blocks = atom_blocks[a].size();
+
+                io::Log::instance().write(io::Logger::VERBOSE, "atom", a);
                 io::Log::instance().write(
                     io::Logger::VERBOSE, "no_points", no_points);
                 io::Log::instance().write(

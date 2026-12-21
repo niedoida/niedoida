@@ -41,15 +41,15 @@ namespace niedoida {
                         std::move(rg),
                         std::move(sg),
                         ao_value_engine_factory),
-            GridIntegralImplementation(system,
-                                       ao_value_engine_factory->make(system)),
             _density_matrix(
                 system->promolecule->average_density_matrix(core::SPIN_ALPHA) +
                 system->promolecule->average_density_matrix(core::SPIN_BETA)),
             _accuracy(accuracy),
             _max_spherical_grid_size(max_spherical_grid_size),
-            _prev_atom(0),
-            _prev_grid_index(0)
+            _scratch([system, ao_value_engine_factory] {
+                return std::make_unique<Scratch>(system,
+                                                 *ao_value_engine_factory);
+            })
         {
         }
 
@@ -61,13 +61,18 @@ namespace niedoida {
         {
             const double r2 = r * r;
 
+            // the atoms are built concurrently, each by one thread
+            Scratch& scratch = _scratch.local();
+
             // neighbouring shells of an atom need similar angular grids:
             // start a few sizes below that of the previous shell
             std::size_t start = 0;
-            if (a != _prev_atom)
-                _prev_atom = a;
+            if (a != scratch.prev_atom)
+                scratch.prev_atom = a;
             else
-                start = _prev_grid_index > 3 ? _prev_grid_index - 3 : 0;
+                start = scratch.prev_grid_index > 3
+                            ? scratch.prev_grid_index - 3
+                            : 0;
 
             const std::size_t n = adjust_angular_size(_max_spherical_grid_size,
                                                       sg.allowed_sizes());
@@ -79,7 +84,7 @@ namespace niedoida {
                     sg(a, r, i, _accuracy / 1e3);
                 pf(a, block->size, block->coords.data(), block->weights.data());
                 block->weights *= r2;
-                return _density(*block);
+                return _density(*block, scratch.integrals);
             };
 
             // The smallest size whose integral agrees within accuracy with
@@ -100,14 +105,16 @@ namespace niedoida {
                 rho_1 = rho;
             }
 
-            _prev_grid_index = index;
+            scratch.prev_grid_index = index;
             return index;
         }
 
-        double Rho0AdaptiveGrid::_density(const Grid::Block& block) const
+        double Rho0AdaptiveGrid::_density(
+            const Grid::Block& block,
+            const GridIntegralImplementation& integrals) const
         {
-            std::shared_ptr<const BlockAOData> data =
-                block_ao_data(block, _accuracy / 1e3, 0);
+            std::shared_ptr<const GridIntegralImplementation::BlockAOData>
+                data = integrals.block_ao_data(block, _accuracy / 1e3, 0);
 
             const Eigen::Index np = Eigen::Index(block.size);
             const Eigen::Index nb =

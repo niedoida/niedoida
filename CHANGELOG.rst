@@ -100,6 +100,36 @@ noted.
   times larger for p to f shells, and slightly too small for s and p
   shells). Energies with the default grid change by less than 1e-8 hartree;
   a calculation on C10H22 takes 3% longer.
+* **Symmetry recognition.** The point group of a molecule was found
+  reliably only when its coordinates were close to exact. With the default
+  ``tol_dist`` of 5e-3 Å, coordinates rounded to 1e-4 Å cost methane,
+  allene and staggered ferrocene part of their symmetry in some
+  orientations (T, Ci and Ci instead of Td, D2d and D5d), and with random
+  deviations of 1e-3 Å nearly every symmetric molecule got a subgroup
+  (water C2 or C1, ammonia C1, methane S4 or C1). Some of these inputs
+  crashed, cubane rounded to 1e-4 Å among them, and for methane with
+  deviations of 1e-3 Å the detection did not end.
+  Exact C60, dodecahedrane and B12H12 came out as Th in some orientations.
+  The detection now looks for the symmetry elements along the directions
+  given by the atoms themselves, compares them within the tolerances,
+  closes the group they generate, and matches it with the largest
+  predefined group it contains, rotated to fit if need be. On 1146 test
+  geometries (every predefined group and 25 molecules, each in several
+  orientations, exact, rounded to 1e-4 Å and randomly displaced by 1e-3 Å)
+  it finds the expected group every time. Where the group was found before,
+  the standard orientation, and with it the labels of the irreducible
+  representations, is the same. For 200 atoms the detection takes 4 ms
+  instead of 7 minutes.
+* **Symmetrized coordinates.** The coordinates a calculation uses were
+  symmetric only to about the size of the deviations of the input from
+  symmetry, and changed the symmetric part of the geometry as well: for test32
+  (acetaldehyde, Cs) the interatomic distances changed by up to 8.5e-4 Å and
+  the energy by 1.1e-5 hartree from those of the input coordinates, which
+  test31 uses unchanged. They are now the averages over the
+  symmetry-equivalent atoms, symmetric to rounding, rotated to fit the input
+  coordinates best. This removes only the asymmetric part of the deviations,
+  which changes the energy in second order: the distances of test32 change by
+  up to 2.5e-4 Å and its energy by 3e-10 hartree.
 
 New features
 ~~~~~~~~~~~~

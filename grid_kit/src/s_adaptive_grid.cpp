@@ -45,9 +45,7 @@ namespace niedoida {
                                      (m_bs_info.m_no_contractions + 1)) /
                                     2]),
             _accuracy(accuracy),
-            _max_spherical_grid_size(max_spherical_grid_size),
-            _prev_atom(0),
-            _prev_grid_size(0)
+            _max_spherical_grid_size(max_spherical_grid_size)
         {
         }
 
@@ -59,41 +57,26 @@ namespace niedoida {
         {
             const double r2 = r * r;
 
-            Eigen::MatrixXd prev_s = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
-            Eigen::MatrixXd next_s = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
-
-            //    int start = 2;
-            //
-            //    if (a != _prev_atom)
-            //        _prev_atom = a;
-            //    else
-            //        start = std::max(2,
-            //        static_cast<int>(std::sqrt(_prev_grid_size / 8.0)));
-
             const std::size_t n = adjust_angular_size(_max_spherical_grid_size,
                                                       sg.allowed_sizes());
 
-            for (std::size_t i = 0; i < n; ++i) {
+            // the smallest size whose overlap matrix agrees within accuracy
+            // (1-norm) with those of the next smaller and the next larger
+            // size (two consecutive sizes alone can agree by chance)
+            Eigen::MatrixXd s_2, s_1;
+            for (std::size_t i = 0; i <= n; ++i) {
                 std::shared_ptr<Grid::Block> block =
                     sg(a, r, i, _accuracy / 1e3);
-                const std::size_t bs = block->size;
-
-                pf(a, bs, block->coords.data(), block->weights.data());
-
+                pf(a, block->size, block->coords.data(), block->weights.data());
                 block->weights *= r2;
 
-                next_s = overlap(*block);
-                const double delta = la::norm1(next_s - prev_s);
-                prev_s = next_s;
-                if (delta < _accuracy) {
-                    return i > 0 ? i - 1 : i;
-                    //            const int j = std::max(i, 3);
-                    //            _prev_grid_size = (j - 1) * (j - 1) * 2;
-                    //            return _prev_grid_size;
-                }
+                Eigen::MatrixXd s = overlap(*block);
+                if (i >= 2 && la::norm1(s - s_1) < _accuracy &&
+                    la::norm1(s_1 - s_2) < _accuracy)
+                    return i - 1;
+                s_2 = std::move(s_1);
+                s_1 = std::move(s);
             }
-
-            //    _prev_grid_size = _max_spherical_grid_size;
 
             return n;
         }

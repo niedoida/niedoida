@@ -67,6 +67,25 @@ noted.
   ``max_no_radial_points`` of 12 or less every hydrogen atom got no grid
   points at all. Energies with the default grid do not change; those of the
   regression suite agree to all printed digits.
+* **The default grid.** The default (``angular_rho0_adaptive``) grid chose
+  the angular grid of each radial shell from a scrambled density: the values
+  of the basis functions were copied into the matrix in the wrong order. It
+  now integrates the promolecular density it is meant to, takes the
+  smallest angular grid that agrees within ``accuracy`` with both the next
+  smaller and the next larger one (two consecutive sizes can agree by chance
+  before the integral converges), and ``accuracy`` defaults to 1e-7 instead
+  of 1e-6. On ten small molecules with B3LYP/def2-SVP the grid has 0.31-0.37
+  of the points it had and the SCF takes 0.2-0.75 of the time; the energies
+  change by less than 0.3 microhartree (2 microhartree for HCl) and agree as
+  well as before with those of much larger grids.
+* **Adaptive grids keep their angular grids through a run.** The adaptive
+  grids chose the angular grids anew at every geometry, so in geometry
+  optimizations and finite-difference gradients the energy jumped wherever
+  a radial shell switched sizes, and the analytic gradient was not its
+  derivative. The angular grids chosen at the first geometry of a run are
+  now kept for all the later ones: on a scan of a hydrogen of H2O2 the
+  third differences of the energy drop from 1e-4 to 1e-9 hartree, and the
+  analytic gradient agrees with finite differences to 2e-10 hartree/bohr.
 
 New features
 ~~~~~~~~~~~~
@@ -113,6 +132,9 @@ New features
 Other fixes
 ~~~~~~~~~~~
 
+* The grids of all the geometries of a geometry optimization or a
+  finite-difference calculation were kept in memory to the end of the run;
+  at most four are kept now.
 * TDA with an LDA functional (``slater``, ``svwn``, ``hfvwn``) stopped with
   "std::get: wrong index for variant", and TDA with a functional crashed when
   only triplets were requested (``multiplicity: 2``). Both work now.

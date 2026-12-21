@@ -353,6 +353,8 @@ namespace niedoida {
                 }
             }
 
+            grid_built();
+
             double nss = 0;
             double nssb = 0;
             std::size_t np = 0;

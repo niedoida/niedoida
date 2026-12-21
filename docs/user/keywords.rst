@@ -877,7 +877,15 @@ Grid
 
    .. yml:item:: accuracy:value
 
-      Minimal accuracy requested during grid adaptation. Default *value* is *1e-6*
+      Minimal accuracy requested during grid adaptation. Default *value* is *1e-7*.
+      The adaptive grids give each radial shell the smallest angular grid
+      on which the integral of the partitioned promolecular density (or
+      overlap, or exchange-correlation energy) over the shell agrees within
+      *value* with those on the next smaller and the next larger angular
+      grid. The angular grids chosen at the first geometry of a run are
+      kept at its later geometries (geometry optimizations, gradients), so
+      that the energy changes smoothly with the geometry and the analytic
+      gradient is its derivative.
 
    .. yml:item:: max_no_radial_points:value
 
@@ -886,6 +894,8 @@ Grid
    .. yml:item:: max_no_angular_points:value
 
       Maximal number of angular points on a shell. Default *value* is *1500*.
+      Lebedev-Laikov grids stop at 974 points, which larger values give; the
+      log reports the largest angular grid used.
 
    .. yml:item:: cache_size:value
 

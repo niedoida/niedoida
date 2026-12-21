@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
 #include "grid_kit/grid_utils.hpp"
 #include "misc_kit/quadratures.hpp"
@@ -39,12 +40,45 @@ namespace niedoida {
         {
         }
 
+        void
+        ProductGrid::set_angular_layout(std::shared_ptr<AngularLayout> layout)
+        {
+            _layout = layout;
+            _replay = layout && layout->complete;
+
+            if (layout && !_replay) {
+                layout->angular_indices.assign(_system->atoms.size(), {});
+            } else if (_replay && layout->angular_indices.size() !=
+                                      _system->atoms.size()) {
+                throw std::logic_error(
+                    "angular layout of a grid for another number of atoms");
+            }
+        }
+
+        void ProductGrid::grid_built() const
+        {
+            if (_layout && !_replay)
+                _layout->complete = true;
+        }
+
         std::vector<std::shared_ptr<core::Grid::Block>>
         ProductGrid::make_atomic_grid(std::size_t a,
                                       const PartitionFunction& pf) const
         {
             const misc::Quadrature rg =
                 (*_rg)(*_system->basis_set.atomic_basis_sets()[a]);
+
+            std::vector<std::size_t>* const angular_indices =
+                _layout ? &_layout->angular_indices[a] : nullptr;
+
+            if (_replay) {
+                if (angular_indices->size() != rg.size())
+                    throw std::logic_error(
+                        "angular layout of a grid for another radial grid");
+            } else if (angular_indices) {
+                angular_indices->clear();
+                angular_indices->reserve(rg.size());
+            }
 
             double v = 0;
             for (misc::Quadrature::const_iterator i = rg.begin(); i != rg.end();
@@ -65,11 +99,18 @@ namespace niedoida {
                 const double r = (*i).first;
                 const double r2 = r * r;
                 const double r_w = (*i).second;
-                const std::size_t block_size =
-                    spherical_grid_size(a, r, pf, *_sg);
+
+                std::size_t angular_index;
+                if (_replay) {
+                    angular_index = (*angular_indices)[i - rg.begin()];
+                } else {
+                    angular_index = spherical_grid_size(a, r, pf, *_sg);
+                    if (angular_indices)
+                        angular_indices->push_back(angular_index);
+                }
 
                 const std::shared_ptr<core::Grid::Block> block =
-                    (*_sg)(a, r, block_size, ao_threshold);
+                    (*_sg)(a, r, angular_index, ao_threshold);
 
                 block->weights *= r2 * r_w;
 

@@ -27,6 +27,11 @@ void gto_kinetic_gradient(
     std::size_t matrix_size, 
     std::size_t Ai, std::size_t Bi);
 
+// Adds the derivatives of the electron-repulsion integrals of a primitive
+// quartet with respect to the coordinates of one centre (atom: 0 to 3 for
+// A to D) to gx, gy, gz.  It computes all four centres to return one:
+// niedoida::gto_d1::EriGradient (eri_gradient.hpp) gives them all, for a
+// contracted quartet at a time.
 void gto_two_electrons_gradient(
     const std::size_t atom,
     const unsigned Al,

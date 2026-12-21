@@ -3,12 +3,14 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // The integrals depend only on the differences of the centres, so their
-// derivatives with respect to all the centres sum to zero.  Every centre has
-// a kernel of its own, so this checks each kernel against the others, for
-// every class of two-electron and nuclear-attraction integrals: a kernel
-// that is wrong for one centre (as eri_gradient_2120_4 was, by as much as the
-// derivatives themselves) fails it.  The sums are zero to about 1e-12 of the
-// largest derivative, from rounding in the long expressions of (dd|dd).
+// derivatives with respect to all the centres sum to zero.  The
+// nuclear-attraction integrals have a kernel for each centre, so this
+// checks each kernel against the others: a kernel that is wrong for one
+// centre fails it.  The electron-repulsion kernels compute three centres
+// and the fourth from them (an old kernel for one centre,
+// eri_gradient_2120_4, was wrong by as much as the derivatives
+// themselves); for them this checks that the derivatives reach the right
+// centres for every order of the shells.
 
 #include <boost/test/unit_test.hpp>
 

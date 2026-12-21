@@ -4,10 +4,9 @@
 usage: generate.py [-j N] [--yacas YACAS] [--out DIR] [--from DIR] [TEMPLATE...]
 
 Runs yacas -pc --patchload on each template (all of templates/ by default,
-or the ones named, e.g. d_overlap or d_ee_ddps_D) and splits its output into
-one file per function in ../src (see split.py).  The largest classes take up
-to a few hours each with yacas 1.8, so run them where that is acceptable, or
-generate the raw files elsewhere and pass their directory with --from.
+or the ones named, e.g. d_overlap or d_ne_dp_A) and splits its output into
+one file per function in ../src (see split.py).  The kernels for the
+electron-repulsion integrals come from generate_eri_gradient.py instead.
 
   -j N          run N templates at a time (default: 1)
   --yacas Y     the yacas executable (default: yacas)

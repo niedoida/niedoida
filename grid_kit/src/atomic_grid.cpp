@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <limits>
 #include <set>
 
 namespace {
@@ -225,44 +226,34 @@ namespace niedoida {
                 {
                     io::Log::Section section("partitioning");
 
-                    for (std::size_t b = 0; b < atomic_grid.size(); ++b) {
-                        Block& block = *atomic_grid[b];
-                        const std::size_t bs = block.size;
-                        double* coords = block.coords.data();
-                        double* weights = block.weights.data();
+                    // The points where no shell is significant are dropped
+                    // before the partitioning, which leaves the weights of
+                    // the others as they are; then those with a negligible
+                    // weight.  (The trimming used to be scheduled with
+                    // std::bind, which trimmed a copy of the pointer to
+                    // each block and kept every point.)
+                    const double threshold =
+                        std::numeric_limits<double>::epsilon();
 
+                    for (std::shared_ptr<Block>& block : atomic_grid)
                         misc::GlobalThreadPool::instance().schedule(
-                            std::bind(&PartitionFunction::operator(),
-                                      _pf.get(),
-                                      a,
-                                      bs,
-                                      coords,
-                                      weights));
-                    }
-
-                    misc::GlobalThreadPool::instance().wait();
-                }
-
-                {
-                    io::Log::Section section("trimming");
-
-                    std::vector<std::shared_ptr<Block>> trimmed_atomic_grid;
-
-                    for (std::size_t b = 0; b < atomic_grid.size(); ++b)
-                        misc::GlobalThreadPool::instance().schedule(
-                            std::bind(&trim,
-                                      atomic_grid[b],
-                                      std::numeric_limits<double>::epsilon()));
+                            [this, a, threshold, &block]() {
+                                trim(block, threshold);
+                                if (!block)
+                                    return;
+                                (*_pf)(a,
+                                       block->size,
+                                       block->coords.data(),
+                                       block->weights.data());
+                                trim(block, threshold);
+                            });
 
                     misc::GlobalThreadPool::instance().wait();
 
-                    trimmed_atomic_grid.reserve(atomic_grid.size());
-
-                    for (std::size_t b = 0; b < atomic_grid.size(); ++b)
-                        if (atomic_grid[b])
-                            trimmed_atomic_grid.push_back(atomic_grid[b]);
-
-                    atomic_grid.swap(trimmed_atomic_grid);
+                    atomic_grid.erase(std::remove(atomic_grid.begin(),
+                                                  atomic_grid.end(),
+                                                  nullptr),
+                                      atomic_grid.end());
                 }
 
                 std::vector<std::shared_ptr<Block>> rebatched_atomic_grid;

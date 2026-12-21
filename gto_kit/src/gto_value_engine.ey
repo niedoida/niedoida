@@ -13,6 +13,10 @@
 #include <boost/math/special_functions/legendre.hpp>
 
 namespace {
+    // the largest alpha r^2 for which GTOValueEngine evaluates a primitive
+    // exp(-alpha r^2)
+    constexpr double max_exponent = 70;
+
     // Second derivatives (xx, xy, xz, yy, yz, zz) of an s function R(r) and
     // of the p functions x_k R(r), with R = sum_i c_i exp(-a_i r^2),
     // r1 = sum_i c_i a_i exp(-a_i r^2), r2 = sum_i c_i a_i^2 exp(-a_i r^2):
@@ -152,10 +156,15 @@ namespace niedoida {
                 if(atom != m_atom)
                     update_atom_point_pair(atom, coords);
 
-                // precalculate exps
+                // precalculate exps; a primitive with exp(-alpha r^2) below
+                // exp(-max_exponent) = 4e-31 is 0 at the point
                 const core::Shell& shell = *m_shells[si];
-                for (unsigned i = 0; i < shell.primitive_exps().size(); ++i)
-                    m_primitive_exp_values[i] = std::exp(-shell.primitive_exps()[i] * m_r2);
+                const Eigen::VectorXd& alphas = shell.primitive_exps();
+                for (Eigen::Index i = 0; i < alphas.size(); ++i) {
+                    const double x = alphas[i] * m_r2;
+                    m_primitive_exp_values[i] =
+                        x < max_exponent ? std::exp(-x) : 0.0;
+                }
 
                 switch (m_shell_types[si]) {
                 case SHELL_TYPE_S:

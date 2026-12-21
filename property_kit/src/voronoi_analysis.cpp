@@ -32,9 +32,6 @@ namespace niedoida {
                 m_atomic_coords.push_back(r);
             }
 
-            m_ao_values_buf.resize(m_bs_info.m_no_shells,
-                                     m_bs_info.m_max_shell_size);
-
             std::unique_ptr<misc::Dispatcher> d(
                 misc::dispatcher(grid->no_blocks()));
 

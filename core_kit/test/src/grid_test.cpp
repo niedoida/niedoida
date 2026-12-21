@@ -280,28 +280,60 @@ namespace {
         }
     }
 
-    // The shells the Gauss-Legendre grid lists for a point are those whose
-    // range includes the point, as found by testing every shell.
-    void test_gauss_legendre_significant_shells()
+    // The shells a spherical grid finds in range of a point are those
+    // whose range includes the point, as found by testing every shell, and
+    // a block lists only shells in range of some point.
+    std::size_t shell_mismatches(const core::Grid::Block& block,
+                                 const std::vector<Eigen::Vector3d>& centres,
+                                 const std::vector<double>& ranges,
+                                 std::size_t& no_pairs)
+    {
+        std::size_t no_mismatches = 0;
+        for (std::size_t p = 0; p < block.size; ++p) {
+            std::vector<std::size_t> expected;
+            for (std::size_t s = 0; s < centres.size(); ++s)
+                if ((block.coords.col(p) - centres[s]).norm() < ranges[s])
+                    expected.push_back(s);
+            std::vector<std::size_t> found;
+            for (std::size_t i = 0; i < block.shells.size(); ++i)
+                if (block.in_range(i, p))
+                    found.push_back(block.shells[i]);
+            no_pairs += expected.size();
+            if (found != expected)
+                no_mismatches += 1;
+        }
+
+        for (std::size_t i = 0; i < block.shells.size(); ++i) {
+            bool any = false;
+            for (std::size_t p = 0; p < block.size; ++p)
+                any = any || block.in_range(i, p);
+            if (!any)
+                no_mismatches += 1;
+        }
+
+        return no_mismatches;
+    }
+
+    template <typename SphericalGrid>
+    void check_significant_shells(std::size_t size_index)
     {
         std::shared_ptr<core::System> system = create_system_H2O2_3_21G();
 
-        const grid::GLSphericalGrid sg(system, &gto::gto_shell_range);
+        const SphericalGrid sg(system, &gto::gto_shell_range);
         const grid::LogmRadialGrid rg(misc::gauss_chebyshev_0_quadrature, 50);
 
-        std::vector<const core::Shell*> shells;
         std::vector<Eigen::Vector3d> centres;
         for (const core::AtomicBasisSet* abs :
              system->basis_set.atomic_basis_sets())
-            for (const core::Shell* shell : abs->valence_shells()) {
-                shells.push_back(shell);
+            for (std::size_t s = 0; s < abs->valence_shells().size(); ++s)
                 centres.push_back(abs->atom().coords);
-            }
 
         const double threshold = 1e-8;
         std::vector<double> ranges;
-        for (const core::Shell* shell : shells)
-            ranges.push_back(gto::gto_shell_range(*shell, threshold));
+        for (const core::AtomicBasisSet* abs :
+             system->basis_set.atomic_basis_sets())
+            for (const core::Shell* shell : abs->valence_shells())
+                ranges.push_back(gto::gto_shell_range(*shell, threshold));
 
         std::size_t no_mismatches = 0;
         std::size_t no_pairs = 0;
@@ -313,24 +345,28 @@ namespace {
                 if (r > 10)
                     continue;
                 const std::shared_ptr<core::Grid::Block> block =
-                    sg(a, r, 10, threshold);
-                for (std::size_t p = 0; p < block->size; ++p) {
-                    std::vector<std::size_t> expected;
-                    for (std::size_t s = 0; s < shells.size(); ++s)
-                        if ((block->coords.col(p) - centres[s]).norm() <
-                            ranges[s])
-                            expected.push_back(s);
-                    no_pairs += expected.size();
-                    if (block->significant_shells[p] != expected)
-                        no_mismatches += 1;
-                }
+                    sg(a, r, size_index, threshold);
+                no_mismatches +=
+                    shell_mismatches(*block, centres, ranges, no_pairs);
             }
         }
 
         BOOST_TEST_MESSAGE("point-shell pairs " << no_pairs << ", points "
                                                 << "with other shells "
                                                 << no_mismatches);
+        BOOST_CHECK(no_pairs > 0);
         BOOST_CHECK_EQUAL(no_mismatches, 0u);
+    }
+
+    void test_gauss_legendre_significant_shells()
+    {
+        check_significant_shells<grid::GLSphericalGrid>(10);
+    }
+
+    void test_lebedev_significant_shells()
+    {
+        // 110 points: two words of shell_points
+        check_significant_shells<grid::LLSphericalGrid>(5);
     }
 
     // The angular grid sizes of the S-adaptive grid come from the overlap
@@ -483,6 +519,7 @@ test_suite* test_grid_suite()
     ts->add(BOOST_TEST_CASE(&test_shell_range));
     ts->add(BOOST_TEST_CASE(&test_few_radial_shells));
     ts->add(BOOST_TEST_CASE(&test_gauss_legendre_significant_shells));
+    ts->add(BOOST_TEST_CASE(&test_lebedev_significant_shells));
     ts->add(BOOST_TEST_CASE(&test_s_adaptive_grid));
     ts->add(BOOST_TEST_CASE(&test_frozen_angular_grids));
 

@@ -71,6 +71,7 @@ namespace niedoida {
                 _atom_coords[a](0), _atom_coords[a](1), _atom_coords[a](2)};
 
             const SphereShells& ss = sphere_shells(a, r, threshold);
+            block->set_shells(ss.shells);
 
             std::size_t point = 0;
 
@@ -87,10 +88,11 @@ namespace niedoida {
                 //   (rho_q - r sin(theta))^2 + (z_q - r cos(theta))^2
                 // is below the square of the range, where rho_q and z_q are
                 // the cylindrical coordinates of the centre relative to the
-                // atom
+                // atom; the indices of those shells in ss.shells
                 std::vector<std::size_t> significant_circle_shells;
                 significant_circle_shells.reserve(ss.shells.size());
-                for (std::size_t q : ss.shells) {
+                for (std::size_t i = 0; i < ss.shells.size(); ++i) {
+                    const std::size_t q = ss.shells[i];
                     const double srq = ss.ranges[q];
                     const double dx = _shell_coords[q](0) - atom_coords[0];
                     const double dy = _shell_coords[q](1) - atom_coords[1];
@@ -101,7 +103,7 @@ namespace niedoida {
                     // with a little slack for the rounding: the test of
                     // the points below decides
                     if (drho * drho + dzc * dzc < srq * srq * (1 + 1e-10))
-                        significant_circle_shells.push_back(q);
+                        significant_circle_shells.push_back(i);
                 }
 
                 for (std::size_t k = 0; k < phi_g.size(); ++k) {
@@ -116,10 +118,11 @@ namespace niedoida {
                     for (std::size_t qi = 0;
                          qi < significant_circle_shells.size();
                          ++qi) {
-                        const std::size_t q = significant_circle_shells[qi];
+                        const std::size_t i = significant_circle_shells[qi];
+                        const std::size_t q = ss.shells[i];
                         const double srq = ss.ranges[q];
                         if (diff_norm(coords.data(), _shell_coords[q].data()) < srq)
-                            block->significant_shells[point].push_back(q);
+                            block->set_in_range(i, point);
                     }
 
                     block->coords.col(point) = coords;
@@ -129,6 +132,8 @@ namespace niedoida {
                     point += 1;
                 }
             }
+
+            block->drop_empty_shells();
 
             return block;
         }

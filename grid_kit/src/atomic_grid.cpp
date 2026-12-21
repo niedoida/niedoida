@@ -11,16 +11,27 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cassert>
 #include <exception>
 #include <limits>
 #include <mutex>
-#include <set>
+#include <utility>
 
 namespace {
     using namespace niedoida;
 
     constexpr unsigned GRID_SIZE = 1024;
+
+    // the (point, shell) pairs of the block with the point in the range
+    // of the shell
+    std::size_t no_shell_points(const core::Grid::Block& block)
+    {
+        std::size_t n = 0;
+        for (std::uint64_t w : block.shell_points)
+            n += std::popcount(w);
+        return n;
+    }
 
     inline double diff_norm(const double* NIEDOIDA_RESTRICT const p,
                             const double* NIEDOIDA_RESTRICT const q)
@@ -32,36 +43,101 @@ namespace {
         return dx * dx + dy * dy + dz * dz;
     }
 
+    // Drops the points of the block with a weight at or below threshold
+    // or in the range of no shell, and then the shells with no point left;
+    // block becomes null when no point is left.
     void trim(std::shared_ptr<core::Grid::Block>& block, double threshold)
     {
-        std::size_t diet_block_size = 0;
+        const std::size_t no_shells = block->shells.size();
+        const std::size_t nw = block->no_words();
+        constexpr std::size_t W = core::Grid::Block::points_per_word;
+
+        // the points in the range of some shell
+        std::vector<std::uint64_t> in_range(nw, 0);
+        for (std::size_t i = 0; i < no_shells; ++i)
+            for (std::size_t w = 0; w < nw; ++w)
+                in_range[w] |= block->shell_points[i * nw + w];
+
+        std::vector<std::size_t> kept;
+        kept.reserve(block->size);
         for (std::size_t j = 0; j < block->size; ++j)
             if (block->weights(j) > threshold &&
-                block->significant_shells[j].size() != 0)
-                diet_block_size += 1;
+                ((in_range[j / W] >> (j % W)) & 1))
+                kept.push_back(j);
 
-        if (diet_block_size == 0) {
+        if (kept.empty()) {
             block = std::shared_ptr<core::Grid::Block>();
             return;
         }
 
-        std::shared_ptr<core::Grid::Block> diet_block(
-            new core::Grid::Block(diet_block_size));
-        diet_block->atom = block->atom;
-        std::size_t k = 0;
-        for (std::size_t j = 0; j < block->size; ++j) {
-            if (block->weights[j] > threshold &&
-                block->significant_shells[j].size() != 0) {
-                diet_block->coords.col(k) = block->coords.col(j);
-                diet_block->weights(k) = block->weights(j);
-                diet_block->significant_shells[k] =
-                    block->significant_shells[j];
+        if (kept.size() == block->size)
+            return;
 
-                k += 1;
+        std::shared_ptr<core::Grid::Block> diet_block(
+            new core::Grid::Block(kept.size()));
+        diet_block->atom = block->atom;
+        for (std::size_t k = 0; k < kept.size(); ++k) {
+            diet_block->coords.col(k) = block->coords.col(kept[k]);
+            diet_block->weights(k) = block->weights(kept[k]);
+        }
+
+        diet_block->set_shells(block->shells);
+        for (std::size_t i = 0; i < no_shells; ++i)
+            for (std::size_t k = 0; k < kept.size(); ++k)
+                if (block->in_range(i, kept[k]))
+                    diet_block->set_in_range(i, k);
+        diet_block->drop_empty_shells();
+
+        block = diet_block;
+    }
+
+    constexpr std::size_t no_slot = std::numeric_limits<std::size_t>::max();
+
+    // The block of the points members (point p of block ag[b] for each
+    // (b, p)), with the shells in range of them; slot is scratch of at
+    // least the largest shell index + 1 entries, all no_slot, and is left
+    // so.
+    std::shared_ptr<core::Grid::Block>
+    gather(const std::vector<std::shared_ptr<core::Grid::Block>>& ag,
+           const std::vector<std::pair<std::size_t, std::size_t>>& members,
+           std::vector<std::size_t>& slot)
+    {
+        std::shared_ptr<core::Grid::Block> block(
+            new core::Grid::Block(members.size()));
+        block->atom = ag[members[0].first]->atom;
+
+        std::vector<std::size_t> shells;
+        for (std::size_t k = 0; k < members.size(); ++k) {
+            const auto [b, p] = members[k];
+            const core::Grid::Block& source = *ag[b];
+            block->coords.col(k) = source.coords.col(p);
+            block->weights(k) = source.weights(p);
+            for (std::size_t i = 0; i < source.shells.size(); ++i) {
+                const std::size_t q = source.shells[i];
+                if (slot[q] == no_slot && source.in_range(i, p)) {
+                    slot[q] = 0;
+                    shells.push_back(q);
+                }
             }
         }
 
-        block = diet_block;
+        std::sort(shells.begin(), shells.end());
+        for (std::size_t i = 0; i < shells.size(); ++i)
+            slot[shells[i]] = i;
+
+        block->set_shells(shells);
+        for (std::size_t k = 0; k < members.size(); ++k) {
+            const auto [b, p] = members[k];
+            const core::Grid::Block& source = *ag[b];
+            for (std::size_t i = 0; i < source.shells.size(); ++i)
+                if (source.in_range(i, p))
+                    block->set_in_range(slot[source.shells[i]], k);
+        }
+
+        for (std::size_t q : shells)
+            slot[q] = no_slot;
+
+        return block;
     }
 
     void rebatch(const std::vector<std::shared_ptr<core::Grid::Block>>& ag,
@@ -85,6 +161,16 @@ namespace {
         // taken[b * max_no_points + p]: point p of block b is in a batch
         std::vector<char> taken(no_blocks * max_no_points, 0);
 
+        std::size_t no_shells = 0;
+        for (const std::shared_ptr<core::Grid::Block>& block : ag)
+            if (!block->shells.empty())
+                no_shells = std::max(no_shells, block->shells.back() + 1);
+        std::vector<std::size_t> slot(no_shells, no_slot);
+
+        // the points of a batch
+        std::vector<std::pair<std::size_t, std::size_t>> members;
+        members.reserve(chunk_size);
+
         for (std::size_t b = 0; b < no_blocks; ++b) {
             char* taken_b = &taken[b * max_no_points];
             const std::size_t no_points_b = no_points[b];
@@ -95,13 +181,8 @@ namespace {
 
                 taken_b[p] = true;
 
-                std::shared_ptr<core::Grid::Block> block(
-                    new core::Grid::Block(chunk_size));
-                block->atom = ag[b]->atom;
-
-                block->coords.col(0) = ag[b]->coords.col(p);
-                block->weights[0] = ag[b]->weights[p];
-                block->significant_shells[0].swap(ag[b]->significant_shells[p]);
+                members.clear();
+                members.emplace_back(b, p);
 
                 const double* const q = &(ag[b]->coords(0, p));
 
@@ -141,31 +222,15 @@ namespace {
 
                 done:
 
-                    if (!found) {
-                        // every point is in a batch: drop the unused end
-                        trim(block, std::numeric_limits<double>::epsilon());
+                    // every point is in a batch
+                    if (!found)
                         break;
-                    } else {
-                        taken[min_b * max_no_points + min_p] = true;
 
-                        block->coords.col(i) = ag[min_b]->coords.col(min_p);
-                        block->weights[i] = ag[min_b]->weights[min_p];
-                        block->significant_shells[i].swap(
-                            ag[min_b]->significant_shells[min_p]);
-                    }
+                    taken[min_b * max_no_points + min_p] = true;
+                    members.emplace_back(min_b, min_p);
                 }
 
-                if (!!block) {
-                    std::set<std::size_t> t;
-                    for (std::size_t i = 0; i < block->size; ++i)
-                        t.insert(block->significant_shells[i].begin(),
-                                 block->significant_shells[i].end());
-                    std::vector<std::size_t>& v =
-                        block->block_significant_shells;
-                    v.reserve(t.size());
-                    std::copy(t.begin(), t.end(), std::back_inserter(v));
-                    oag.push_back(block);
-                }
+                oag.push_back(gather(ag, members, slot));
             }
         }
     }
@@ -321,10 +386,8 @@ namespace niedoida {
                     _blocks->push_back(block);
 
                     no_points += block->size;
-                    no_block_shells += block->block_significant_shells.size();
-
-                    for (std::size_t p = 0; p < block->size; ++p)
-                        no_point_shells += block->significant_shells[p].size();
+                    no_block_shells += block->shells.size();
+                    no_point_shells += no_shell_points(*block);
                 }
 
                 const std::size_t no_blocks = atom_blocks[a].size();
@@ -353,9 +416,8 @@ namespace niedoida {
             for (std::size_t b = 0; b < _blocks->size(); ++b) {
                 const Block& block = *(*_blocks)[b];
                 np += block.size;
-                nssb += block.block_significant_shells.size();
-                for (std::size_t p = 0; p < block.size; ++p)
-                    nss += block.significant_shells[p].size();
+                nssb += block.shells.size();
+                nss += no_shell_points(block);
             }
 
             io::Log::instance().write(io::Logger::TERSE, "no_points", np);

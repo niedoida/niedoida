@@ -238,6 +238,17 @@ Other fixes
   atom per thread, instead of one atom after another: building the default
   grid takes 6.6 s instead of 20.7 s for C10H22/def2-SVP and 16 s instead of
   51 s for C40H82/STO-3G (4 cores).
+* **Values of the basis functions on the grid.** They were computed point by
+  point, each point going over a list of the shells in range of it, and
+  these lists were kept with every point of the grid (about 260 MB per
+  million points). They are now computed shell by shell for 64 points at a
+  time, in loops the compiler vectorizes, and a block of points keeps its
+  shells and, for each, a bit mask of the points in its range. The
+  exchange-correlation part of a B3LYP SCF iteration takes 20% less time
+  for C10H22/def2-SVP and 26% less for C40H82/STO-3G (4 cores of a Xeon
+  X3460; 27% and 29% on a Xeon Silver 4310), building the grid 10% less,
+  and the largest memory use of these runs drops from 467 MB to 197 MB and
+  from 669 MB to 215 MB. The energies and gradients do not change.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

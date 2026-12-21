@@ -436,21 +436,22 @@ void kinetic_gradient_03(double ae,
         C798 * C929 * C975 - (C975 * C878 * C869) / 2.0 + C798 * C878 * C1026;
     gx[(Ai + 0) * matrix_size + Bi + 0] +=
         cc *
-        (std::sqrt(45. / 8.0) * gx000210 - std::sqrt(5.0 / 8.0) * gx000030);
+        (std::sqrt(45.0 / 8.0) * gx000210 - std::sqrt(5.0 / 8.0) * gx000030);
     gx[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(15.0) * gx000111;
     gx[(Ai + 0) * matrix_size + Bi + 2] +=
-        -cc * (std::sqrt(6.0) * gx000012 + std::sqrt(3.0 / 8.0) * gx000210 +
-               std::sqrt(3.0 / 8.0) * gx000030);
+        cc * (-std::sqrt(3.0 / 8.0) * gx000210 -
+              std::sqrt(3.0 / 8.0) * gx000030 + std::sqrt(6.0) * gx000012);
     gx[(Ai + 0) * matrix_size + Bi + 3] +=
-        cc * (gx000003 - 1.5 * gx000201 - 1.5 * gx000021);
+        cc * (-1.5 * gx000201 - 1.5 * gx000021 + gx000003);
     gx[(Ai + 0) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(6.0) * gx000102 - (std::sqrt(3.0 / 8.0) * gx000120 +
-                                           std::sqrt(3.0 / 8.0) * gx000300));
+        cc * (-std::sqrt(3.0 / 8.0) * gx000300 -
+              std::sqrt(3.0 / 8.0) * gx000120 + std::sqrt(6.0) * gx000102);
     gx[(Ai + 0) * matrix_size + Bi + 5] +=
-        cc * (std::sqrt(7.5) * gx000201 - std::sqrt(7.5) * gx000021);
+        cc *
+        (std::sqrt(15.0 / 4.0) * gx000201 - std::sqrt(15.0 / 4.0) * gx000021);
     gx[(Ai + 0) * matrix_size + Bi + 6] +=
         cc *
-        (std::sqrt(5.0 / 8.0) * gx000300 + std::sqrt(45.0 / 8.0) * gx000120);
+        (std::sqrt(5.0 / 8.0) * gx000300 - std::sqrt(45.0 / 8.0) * gx000120);
     const double gy000300 = (C1090 * 2 * C755 * C873) / C746 +
                             (C1090 * C742 * C1130) / 2.0 + C742 * C771 * C836;
     const double gy000030 =
@@ -480,21 +481,22 @@ void kinetic_gradient_03(double ae,
         C858 * C921 * C975 - (C975 * C737 * C970) / 2.0 + C737 * C921 * C1026;
     gy[(Ai + 0) * matrix_size + Bi + 0] +=
         cc *
-        (std::sqrt(45. / 8.0) * gy000210 - std::sqrt(5.0 / 8.0) * gy000030);
+        (std::sqrt(45.0 / 8.0) * gy000210 - std::sqrt(5.0 / 8.0) * gy000030);
     gy[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(15.0) * gy000111;
     gy[(Ai + 0) * matrix_size + Bi + 2] +=
-        -cc * (std::sqrt(6.0) * gy000012 + std::sqrt(3.0 / 8.0) * gy000210 +
-               std::sqrt(3.0 / 8.0) * gy000030);
+        cc * (-std::sqrt(3.0 / 8.0) * gy000210 -
+              std::sqrt(3.0 / 8.0) * gy000030 + std::sqrt(6.0) * gy000012);
     gy[(Ai + 0) * matrix_size + Bi + 3] +=
-        cc * (gy000003 - 1.5 * gy000201 - 1.5 * gy000021);
+        cc * (-1.5 * gy000201 - 1.5 * gy000021 + gy000003);
     gy[(Ai + 0) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(6.0) * gy000102 - (std::sqrt(3.0 / 8.0) * gy000120 +
-                                           std::sqrt(3.0 / 8.0) * gy000300));
+        cc * (-std::sqrt(3.0 / 8.0) * gy000300 -
+              std::sqrt(3.0 / 8.0) * gy000120 + std::sqrt(6.0) * gy000102);
     gy[(Ai + 0) * matrix_size + Bi + 5] +=
-        cc * (std::sqrt(7.5) * gy000201 - std::sqrt(7.5) * gy000021);
+        cc *
+        (std::sqrt(15.0 / 4.0) * gy000201 - std::sqrt(15.0 / 4.0) * gy000021);
     gy[(Ai + 0) * matrix_size + Bi + 6] +=
         cc *
-        (std::sqrt(5.0 / 8.0) * gy000300 + std::sqrt(45.0 / 8.0) * gy000120);
+        (std::sqrt(5.0 / 8.0) * gy000300 - std::sqrt(45.0 / 8.0) * gy000120);
     const double gz000300 = (2 * C756 * C1090 * C873) / C746 +
                             C742 * C832 * C772 + (C742 * C1090 * C1161) / 2.0;
     const double gz000030 = C837 * C877 * C772 +
@@ -524,21 +526,22 @@ void kinetic_gradient_03(double ae,
         C858 * C878 * C1018 + C737 * C929 * C1018 - (C737 * C878 * C1067) / 2.0;
     gz[(Ai + 0) * matrix_size + Bi + 0] +=
         cc *
-        (std::sqrt(45. / 8.0) * gz000210 - std::sqrt(5.0 / 8.0) * gz000030);
+        (std::sqrt(45.0 / 8.0) * gz000210 - std::sqrt(5.0 / 8.0) * gz000030);
     gz[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(15.0) * gz000111;
     gz[(Ai + 0) * matrix_size + Bi + 2] +=
-        -cc * (std::sqrt(6.0) * gz000012 + std::sqrt(3.0 / 8.0) * gz000210 +
-               std::sqrt(3.0 / 8.0) * gz000030);
+        cc * (-std::sqrt(3.0 / 8.0) * gz000210 -
+              std::sqrt(3.0 / 8.0) * gz000030 + std::sqrt(6.0) * gz000012);
     gz[(Ai + 0) * matrix_size + Bi + 3] +=
-        cc * (gz000003 - 1.5 * gz000201 - 1.5 * gz000021);
+        cc * (-1.5 * gz000201 - 1.5 * gz000021 + gz000003);
     gz[(Ai + 0) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(6.0) * gz000102 - (std::sqrt(3.0 / 8.0) * gz000120 +
-                                           std::sqrt(3.0 / 8.0) * gz000300));
+        cc * (-std::sqrt(3.0 / 8.0) * gz000300 -
+              std::sqrt(3.0 / 8.0) * gz000120 + std::sqrt(6.0) * gz000102);
     gz[(Ai + 0) * matrix_size + Bi + 5] +=
-        cc * (std::sqrt(7.5) * gz000201 - std::sqrt(7.5) * gz000021);
+        cc *
+        (std::sqrt(15.0 / 4.0) * gz000201 - std::sqrt(15.0 / 4.0) * gz000021);
     gz[(Ai + 0) * matrix_size + Bi + 6] +=
         cc *
-        (std::sqrt(5.0 / 8.0) * gz000300 + std::sqrt(45.0 / 8.0) * gz000120);
+        (std::sqrt(5.0 / 8.0) * gz000300 - std::sqrt(45.0 / 8.0) * gz000120);
 }
 
 // Automatically generated, do not edit

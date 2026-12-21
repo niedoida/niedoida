@@ -319,6 +319,18 @@ Other fixes
   lowest densities; they are now finite for reduced gradients up to 1e12.
   No calculation uses them yet. The exchange-correlation energies of the
   hydrogen-like densities of H and He change by less than 1e-13 hartree.
+* **Overlap and kinetic-energy derivatives over f functions.** The analytic
+  derivatives of these integrals with an f shell (``gto_d1_kit``) used
+  three f functions different from those of the integrals themselves: the
+  m = -1 and m = 3 combinations had the sign of one term reversed, so they
+  were not spherical harmonics, and m = 2 was too large by a factor of
+  sqrt(2). They now agree with central finite differences of the integrals
+  to 1e-11 relative. No result changes: gradients with f functions are not
+  available yet (a geometry optimization stops for them). The unit tests of
+  these derivatives had references for the f cases computed with the same
+  wrong functions, and wrong references for the dp, fp and fd cases, which
+  failed (overlap, 192 failed checks) or were disabled (kinetic energy). All
+  32 cases are now checked against finite-difference values.
 
 Build and dependencies
 ~~~~~~~~~~~~~~~~~~~~~~

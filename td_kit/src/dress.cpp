@@ -144,6 +144,16 @@ namespace niedoida {
                 fm_gen.set_density_matrix(fakeP);
             }
 
+            std::vector<Eigen::VectorXd> h_vector;
+            for (const Double& d : H_dd_vector)
+                h_vector.push_back(couplings(
+                    d.first.first, d.first.second, fm_gen, mo_one_e_int_gen));
+
+            // A state couples with a double excitation D if |<state|H|D>| is
+            // above this. Without the threshold the numerical noise would
+            // couple states of different symmetries.
+            const double coupling_threshold = 1e-3;
+
             unsigned no_coupled_states = 0;
 
             for (Eigen::Index n = 0; n < energies.size(); ++n) {
@@ -151,27 +161,31 @@ namespace niedoida {
 
                 // the double excitations in the window of this state,
                 // starting with the nearest one
-                std::vector<Double> candidates;
-                for (const Double& d : H_dd_vector)
-                    if (std::abs(d.second - omega) <= delta)
-                        candidates.push_back(d);
+                const auto distance = [&](std::size_t k) {
+                    return std::abs(H_dd_vector[k].second - omega);
+                };
+
+                std::vector<std::size_t> candidates;
+                for (std::size_t k = 0; k < H_dd_vector.size(); ++k)
+                    if (distance(k) <= delta)
+                        candidates.push_back(k);
 
                 std::stable_sort(candidates.begin(),
                                  candidates.end(),
-                                 [omega](const Double& d1, const Double& d2) {
-                                     return std::abs(d1.second - omega) <
-                                            std::abs(d2.second - omega);
+                                 [&](std::size_t k1, std::size_t k2) {
+                                     return distance(k1) < distance(k2);
                                  });
 
-                for (const Double& d : candidates) {
+                for (std::size_t k : candidates) {
+                    const Double& d = H_dd_vector[k];
+                    const Eigen::VectorXd& h = h_vector[k];
+
+                    if (std::abs(h.dot(tddft_coeffs.col(n))) <=
+                        coupling_threshold)
+                        continue;
+
                     const std::size_t j = d.first.first;
                     const std::size_t b = d.first.second;
-
-                    const Eigen::VectorXd h = couplings(
-                        j, b, tddft_coeffs.col(n), fm_gen, mo_one_e_int_gen);
-
-                    if (h.isZero(0))
-                        continue;
 
                     // this state counts
                     if (++no_coupled_states < state)
@@ -216,13 +230,9 @@ namespace niedoida {
         Eigen::VectorXd Dress::couplings(
             std::size_t j,
             std::size_t b,
-            const Eigen::VectorXd& c,
             const core::PseudoFockMultiMatrixGenerator& fm_gen,
             const MOOneEIntGenerator& mo_one_e_int_gen) const
         {
-            const double coefficient_threshold = 5e-2;
-            const double coupling_threshold = 1e-5;
-
             const Eigen::MatrixXd K_j = -fm_gen.exchange_matrix(
                 m_ia2fakePind.at(j), core::SPIN_ALPHA);
             const Eigen::MatrixXd K_b = -fm_gen.exchange_matrix(
@@ -235,41 +245,29 @@ namespace niedoida {
             const Eigen::VectorXd pjjb = m_mo_coeffs.transpose() * (K_j * C_b);
             const Eigen::VectorXd pbbj = m_mo_coeffs.transpose() * (K_b * C_j);
 
-            Eigen::VectorXd h = Eigen::VectorXd::Zero(c.size());
+            // the two-electron part of F
+            const Eigen::MatrixXd G =
+                fm_gen.coulomb_matrix(m_ground_state_fakePind) +
+                fm_gen.exchange_matrix(m_ground_state_fakePind,
+                                       core::SPIN_ALPHA);
+
+            const auto ia = [this](std::size_t i, std::size_t a) {
+                return la::idx((i - no_frozen) * no_virt + a);
+            };
+
+            Eigen::VectorXd h =
+                Eigen::VectorXd::Zero(la::idx((no_occ - no_frozen) * no_virt));
+
+            for (std::size_t a = 0; a < no_virt; ++a)
+                h(ia(j, a)) += pbbj(la::idx(a + no_occ));
 
             for (std::size_t i = no_frozen; i < no_occ; ++i)
-                for (std::size_t a = 0; a < no_virt; ++a) {
-                    const Eigen::Index ia =
-                        la::idx((i - no_frozen) * no_virt + a);
+                h(ia(i, b)) -= pjjb(la::idx(i));
 
-                    if (std::abs(c(ia)) <= coefficient_threshold)
-                        continue;
+            h(ia(j, b)) +=
+                mo_one_e_int_gen.value(j, b + no_occ) + C_j.dot(G * C_b);
 
-                    double v = 0;
-
-                    if (i == j)
-                        v += pbbj(la::idx(a + no_occ));
-
-                    if (a == b)
-                        v -= pjjb(la::idx(i));
-
-                    if (i == j && a == b) {
-                        const Eigen::MatrixXd G =
-                            fm_gen.coulomb_matrix(m_ground_state_fakePind) +
-                            fm_gen.exchange_matrix(m_ground_state_fakePind,
-                                                   core::SPIN_ALPHA);
-
-                        v += mo_one_e_int_gen.value(j, b + no_occ) +
-                             C_j.dot(G * C_b);
-                    }
-
-                    v *= std::sqrt(2.0);
-
-                    if (std::abs(v) > coupling_threshold)
-                        h(ia) = v;
-                }
-
-            return h;
+            return std::sqrt(2.0) * h;
         }
 
         Eigen::Index Dress::find_state(const Eigen::MatrixXd& new_coeffs) const
@@ -288,7 +286,6 @@ namespace niedoida {
             const Eigen::Index n = find_state(new_coeffs);
 
             m_omega = new_tddft_energies(n);
-            m_state = new_coeffs.col(n);
             m_dress_matrix->set_denominator(m_omega - m_H_dd);
         }
     }

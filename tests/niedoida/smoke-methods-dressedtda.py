@@ -14,7 +14,7 @@ class NiedoidaSmokeCaseMethodsDressedtda(NiedoidaTestCase):
         cls.data = cls.run_calculations("smoke-methods-dressedtda")
 
     def test_excitation_energies(self):
-        expected = [5.5439,
+        expected = [5.5051,
                     6.7117,
                     7.4295,
                     8.1071,

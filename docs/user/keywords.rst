@@ -605,9 +605,8 @@ Excited states
 
       Dressing (singlets, *type* *tda*) couples one excited state, see :yml:item:`dress_state`, with one doubly excited
       configuration :math:`D`: the term :math:`H_{qD} H_{Dq'} / (\omega - E_D)` is added to the matrix of CIS or TDA,
-      where :math:`q` and :math:`q'` are the single excitations with coefficients above 0.05 in that state, and
-      :math:`\omega` is the energy of the state in the previous iteration. The iterations stop when no energy changes by
-      more than 1e-4 Hartree. The log tells whether that happened (*dressing converged*; near a degeneracy of the state
+      where :math:`q` and :math:`q'` run over all single excitations and :math:`\omega` is the energy of the state in
+      the previous iteration. The iterations stop when no energy changes by more than 1e-4 Hartree. The log tells whether that happened (*dressing converged*; near a degeneracy of the state
       and the configuration it can take tens of iterations), which state is dressed (*dressed state*) and the *weight of
       the double excitation* in it. The coefficients of the state are normalized to 1 without the configuration, its
       transition dipole moment and oscillator strength take the weight into account. The term belongs to the dressed
@@ -619,7 +618,9 @@ Excited states
 
    .. yml:item:: dress_state:value
 
-      Number of the state to dress. Only states having non-negligible admixture of doubly excited configuration are counted. 
+      Number of the state to dress. Only states having non-negligible admixture of doubly excited configuration are counted:
+      those for which the matrix element of the Hamiltonian between the state and a configuration within
+      :yml:item:`dress_delta_energy` is above 1e-3 Hartree.
       The state is dressed with the nearest configuration it interacts with.
       Default *value* is *1* (dress the lowest state interacting with doubly excited configuration).
 

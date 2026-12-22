@@ -45,9 +45,11 @@ noted.
   the singlet combination, sqrt(2) times too small, so the dressing was half
   as strong as it should be; the coupling of j -> b itself was left out.
   All earlier releases are affected: the 2 1Ag state of trans-butadiene
-  (B3LYP/6-31G), 7.21 eV without dressing, is now at 5.54 eV instead of
+  (B3LYP/6-31G), 7.21 eV without dressing, is now at 5.51 eV instead of
   6.26 eV. Also:
 
+  - the single excitations with amplitudes up to 0.05 in the state were not
+    coupled with the configuration;
   - with ``no_frozen`` or ``no_deleted`` the couplings were put in the wrong
     elements of the matrix;
   - ``dress_state`` counted the pairs of a state and a configuration, not the
@@ -58,7 +60,7 @@ noted.
     weight of the double excitation in it.
 
   The log gives the dressed state, the weight of the double excitation and
-  whether the dressing converged. The converged energies agree to 4e-6
+  whether the dressing converged. The converged energies agree to 1e-5
   hartree, and the oscillator strengths to 1e-5, with a reference made of the
   TDA matrix of PySCF and matrix elements between determinants, which were
   checked against full CI.

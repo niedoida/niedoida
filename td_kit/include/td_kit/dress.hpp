@@ -58,8 +58,8 @@ namespace niedoida {
          * The states are taken in the order of their energies; a state counts
          * if it couples with a configuration whose energy, 2 (eps_b - eps_j),
          * is within delta of its own, and the state-th one which counts is
-         * dressed with the nearest such configuration. Only the single
-         * excitations with amplitudes above 0.05 in that state are coupled.
+         * dressed with the nearest such configuration. All the single
+         * excitations are coupled with it.
          */
         class Dress {
         public:
@@ -93,12 +93,14 @@ namespace niedoida {
             double omega() const { return m_omega; }
 
             // the column of new_coeffs which is the dressed state: the one
-            // with the largest overlap with its present amplitudes
+            // with the largest overlap with the undressed state. (Not with
+            // the state of the previous iteration: near a degeneracy with D
+            // the first steps are large, and it could end on another state.)
             Eigen::Index find_state(const Eigen::MatrixXd& new_coeffs) const;
 
-            // take the energy and the amplitudes of the dressed state from
-            // the results of a dressing iteration (all the roots, as the
-            // dressing can move the state)
+            // take the energy of the dressed state from the results of a
+            // dressing iteration (all the roots, as the dressing can move the
+            // state)
             void update_dress(const Eigen::VectorXd& new_tddft_energies,
                               const Eigen::MatrixXd& new_coeffs);
 
@@ -113,10 +115,10 @@ namespace niedoida {
             void makePseudoDensityMatrix(const std::vector<Double>& H_dd_vector,
                                          std::vector<la::Tensor3>& fakeP);
 
+            // <S(i -> a)|H|j,j -> b,b> for all the active i, a
             Eigen::VectorXd couplings(
                 std::size_t j,
                 std::size_t b,
-                const Eigen::VectorXd& c,
                 const core::PseudoFockMultiMatrixGenerator& fm_gen,
                 const MOOneEIntGenerator& mo_one_e_int_gen) const;
 
@@ -131,7 +133,7 @@ namespace niedoida {
             std::optional<Dress_matrix> m_dress_matrix;
             double m_H_dd;
             double m_omega;
-            Eigen::VectorXd m_state;
+            Eigen::VectorXd m_state; // the undressed amplitudes
         };
     }
 }

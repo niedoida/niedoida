@@ -14,18 +14,18 @@ class NiedoidaSmokeCaseMethodsDressedtdafrozen(NiedoidaTestCase):
         cls.data = cls.run_calculations("smoke-methods-dressedtdafrozen")
 
     def test_excitation_energies(self):
-        expected = [4.0911,
+        expected = [4.1453,
                     6.2673,
-                    6.7295,
-                    6.9270,
-                    8.2468]
+                    6.7273,
+                    6.9305,
+                    8.2409]
         energies = self.excitation_energies_ev(self.data)
         self.assertEqual(len(energies), len(expected))
         for x, y in zip(energies, expected):
             self.assertAlmostEqual(x, y, delta=3e-4)
 
     def test_oscillator_strength_of_dressed_state(self):
-        self.assertAlmostEqual(self.data.etoscs[4], 0.061119, delta=2e-5)
+        self.assertAlmostEqual(self.data.etoscs[4], 0.061810, delta=2e-5)
 
 
 if __name__ == '__main__':

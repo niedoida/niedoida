@@ -301,7 +301,7 @@ Other fixes
   contracted quartet. Pairs of primitives whose overlap factor is below
   exp(-60) are left out. The gradient of cysteine with HF/cc-pVDZ takes
   218 s instead of 2871 s after the SCF on one core (Xeon X3460), and the
-  CIS gradient of water 0.53 s instead of 3.0 s. Per shell quartet, the
+  CIS gradient of water 0.7 s instead of 3.0 s. Per shell quartet, the
   kernels are 1.03 to 2.8 times as fast as libint 2.12 for quartets with d
   shells; libint is faster only for the smallest ones, (ss|ss) to (pp|ps)
   with one primitive per shell, by up to 2.3 times, and contracted (ss|ss)

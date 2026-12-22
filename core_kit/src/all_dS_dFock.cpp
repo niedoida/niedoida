@@ -4,6 +4,7 @@
 
 #include "core_kit/dFock.hpp"
 #include "core_kit/os1_integral_gradient_engine.hpp"
+#include "core_kit/parallel_shell_quartets.hpp"
 
 #include "cphf_kit/cphf_linear_response.hpp"
 
@@ -15,6 +16,7 @@
 //#include "misc/math_consts.hpp"
 
 #include <cmath>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -191,11 +193,6 @@ namespace niedoida {
                 bs_info.m_shell_sizes.size(), schwartz, threshold * 0.01);
             const core::SignificantShellQuartetIndexGenerator sq_begin(sspg);
 
-            std::vector<double> g2x;
-            std::vector<double> g2y;
-            std::vector<double> g2z;
-            std::vector<double> g2;
-
             const std::size_t lumo_idx = system->no_electrons(core::SPIN_ALPHA);
             const Eigen::MatrixXd P = scf::density_matrix(C_mol, lumo_idx);
 
@@ -234,35 +231,44 @@ namespace niedoida {
 
             Eigen::MatrixXd e_gradient = Eigen::MatrixXd::Zero(n, 3);
 
-            Eigen::MatrixXd dJx = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
-            Eigen::MatrixXd dJy = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
-            Eigen::MatrixXd dJz = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
-
-            Eigen::MatrixXd dKx = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
-            Eigen::MatrixXd dKy = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
-            Eigen::MatrixXd dKz = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
-
             const core::SignificantShellQuartetIndexGenerator sq_end =
                 sq_begin.make_end();
 
-            for (core::SignificantShellQuartetIndexGenerator i = sq_begin;
-                 i != sq_end;
-                 ++i) {
+            // each task has its own dJx to dKz, and adds to dFock_x, dFock_y
+            // and dFock_z holding the mutex of the atom the derivative is
+            // with respect to
+            const std::size_t no_tasks = core::no_shell_quartet_tasks();
+            std::vector<core::SpinMutex> atom_mutex(n);
+            struct Scratch {
+                Eigen::MatrixXd dJx, dJy, dJz, dKx, dKy, dKz;
+            };
+            const Eigen::MatrixXd zero = Eigen::MatrixXd::Zero(n_orbitals, n_orbitals);
+            std::vector<Scratch> scratch(no_tasks, Scratch{zero, zero, zero, zero, zero, zero});
 
-                const double max_P = max_P2(*i, max_P_shells);
-                const double max_integral = schwartz.max_integral(*i);
+            core::for_each_shell_quartet(sq_begin, sq_end, [&](const core::ShellQuartetIndex& sq,
+                                                               const std::size_t t) {
+                Eigen::MatrixXd& dJx = scratch[t].dJx;
+                Eigen::MatrixXd& dJy = scratch[t].dJy;
+                Eigen::MatrixXd& dJz = scratch[t].dJz;
+                Eigen::MatrixXd& dKx = scratch[t].dKx;
+                Eigen::MatrixXd& dKy = scratch[t].dKy;
+                Eigen::MatrixXd& dKz = scratch[t].dKz;
+                thread_local std::vector<double> g2x, g2y, g2z, g2;
+
+                const double max_P = max_P2(sq, max_P_shells);
+                const double max_integral = schwartz.max_integral(sq);
 
                 if (max_P * max_integral < threshold)
-                    continue;
+                    return;
 
                 const double current_threshold =
                     std::abs(max_P) < 1e-20 ? threshold / 1e-20
                                             : threshold / std::abs(max_P);
 
-                const std::size_t I = (*i)[0];
-                const std::size_t J = (*i)[1];
-                const std::size_t K = (*i)[2];
-                const std::size_t L = (*i)[3];
+                const std::size_t I = sq[0];
+                const std::size_t J = sq[1];
+                const std::size_t K = sq[2];
+                const std::size_t L = sq[3];
 
                 // const std::size_t A = shell_atom[I];
                 // const std::size_t B = shell_atom[J];
@@ -291,7 +297,10 @@ namespace niedoida {
                     gradient_engine2.calc(I, J, K, L, g2.data());
                 }
 
-                for (std::size_t i = 0; i < unique.size(); ++i) {
+                // the tasks go through the atoms from different ones, not to
+                // wait for the same mutexes
+                for (std::size_t ii = 0; ii < unique.size(); ++ii) {
+                    const std::size_t i = (ii + t) % unique.size();
                     const std::size_t a = unique[i];
 
                     g2x.assign(nI * nJ * nK * nL, 0);
@@ -572,14 +581,18 @@ namespace niedoida {
                     }
                     }
 
-                    dFock_x[i] += (la::symmatu(dJx) + la::symmatl(dJx)) +
-                                  (la::symmatu(dKx) + la::symmatl(dKx));
-                    dFock_y[i] += (la::symmatu(dJy) + la::symmatl(dJy)) +
-                                  (la::symmatu(dKy) + la::symmatl(dKy));
-                    dFock_z[i] += (la::symmatu(dJz) + la::symmatl(dJz)) +
-                                  (la::symmatu(dKz) + la::symmatl(dKz));
+                    // the quartet adds F + F^T, F = dJ + dK, to the
+                    // derivatives of the Fock matrix
+                    dJx += dKx;
+                    dJy += dKy;
+                    dJz += dKz;
+
+                    const std::lock_guard<core::SpinMutex> lock(atom_mutex[i]);
+                    dFock_x[i] += dJx + dJx.transpose();
+                    dFock_y[i] += dJy + dJy.transpose();
+                    dFock_z[i] += dJz + dJz.transpose();
                 }
-            }
+            });
 
             for (std::size_t atomIt = 0; atomIt < n; atomIt++) {
                 // std::size_t atomInd = atoms[ atomIt ];

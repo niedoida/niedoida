@@ -9,6 +9,7 @@
 #include <cmath>
 
 #include "core_kit/basis_set_info.hpp"
+#include "core_kit/parallel_shell_quartets.hpp"
 #include "core_kit/shell_quartet.hpp"
 #include "core_kit/significant_shell_pairs_generator.hpp"
 #include "core_kit/significant_shell_quartet_index_generator.hpp"
@@ -162,11 +163,6 @@ namespace niedoida {
                 bs_info.m_shell_sizes.size(), schwartz, threshold * 0.01);
             const SignificantShellQuartetIndexGenerator sq_begin(sspg);
 
-            std::vector<double> g2x;
-            std::vector<double> g2y;
-            std::vector<double> g2z;
-            std::vector<double> g2;
-
             const Eigen::MatrixXd& Pa = P_alpha;
             const Eigen::MatrixXd& Pb = P_beta;
             const Eigen::MatrixXd P = P_alpha + P_beta;
@@ -222,29 +218,32 @@ namespace niedoida {
                 }
             }
 
-            Eigen::MatrixXd e_gradient = Eigen::MatrixXd::Zero(n, 3);
-
             const SignificantShellQuartetIndexGenerator sq_end =
                 sq_begin.make_end();
 
-            for (SignificantShellQuartetIndexGenerator i = sq_begin;
-                 i != sq_end;
-                 ++i) {
+            // each task adds to a sum of its own
+            std::vector<Eigen::MatrixXd> task_gradient(
+                no_shell_quartet_tasks(), Eigen::MatrixXd::Zero(n, 3));
 
-                const double max_P = max_P2(*i, max_P_shells);
-                const double max_integral = schwartz.max_integral(*i);
+            for_each_shell_quartet(sq_begin, sq_end, [&](const ShellQuartetIndex& sq,
+                                                         const std::size_t t) {
+                Eigen::MatrixXd& e_gradient = task_gradient[t];
+                thread_local std::vector<double> g2x, g2y, g2z, g2;
+
+                const double max_P = max_P2(sq, max_P_shells);
+                const double max_integral = schwartz.max_integral(sq);
 
                 if (max_P * max_integral < threshold)
-                    continue;
+                    return;
 
                 const double current_threshold =
                     std::abs(max_P) < 1e-20 ? threshold / 1e-20
                                             : threshold / std::abs(max_P);
 
-                const std::size_t I = (*i)[0];
-                const std::size_t J = (*i)[1];
-                const std::size_t K = (*i)[2];
-                const std::size_t L = (*i)[3];
+                const std::size_t I = sq[0];
+                const std::size_t J = sq[1];
+                const std::size_t K = sq[2];
+                const std::size_t L = sq[3];
 
                 const std::size_t A = shell_atom[I];
                 const std::size_t B = shell_atom[J];
@@ -297,6 +296,10 @@ namespace niedoida {
                     gradient_engine2.atom_gradient(
                         atoms[a], I, J, K, L, g2.data(), g2x.data(), g2y.data(), g2z.data());
 
+                    // summed here and added once to e_gradient, whose elements
+                    // may share cache lines with those of the other tasks
+                    double sum[3] = {0, 0, 0};
+
                     // adds f d(ij|kl)/dR_a, f being 1/2 for each pair of
                     // equal indices counted once by the loops below
                     auto add = [&](std::size_t i,
@@ -319,9 +322,9 @@ namespace niedoida {
 
                         const double w = f * weight(i, j, k, l);
 
-                        e_gradient(a, 0) += w * gx;
-                        e_gradient(a, 1) += w * gy;
-                        e_gradient(a, 2) += w * gz;
+                        sum[0] += w * gx;
+                        sum[1] += w * gy;
+                        sum[2] += w * gz;
                     };
 
                     switch (type) {
@@ -376,8 +379,15 @@ namespace niedoida {
                         break;
                     }
                     }
+
+                    for (int x = 0; x < 3; ++x)
+                        e_gradient(a, x) += sum[x];
                 }
-            }
+            });
+
+            Eigen::MatrixXd e_gradient = Eigen::MatrixXd::Zero(n, 3);
+            for (const Eigen::MatrixXd& g : task_gradient)
+                e_gradient += g;
 
             return e_gradient;
         }

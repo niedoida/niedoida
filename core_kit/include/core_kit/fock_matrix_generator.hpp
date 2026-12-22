@@ -24,6 +24,7 @@
 #include "core_kit/shell_quartet_petite_list.hpp"
 #include "core_kit/schwartz_estimator.hpp"
 #include "core_kit/os1_integral_gradient_engine.hpp"
+#include "core_kit/shell_quartet_blocks.hpp"
 
 #include "misc_kit/threadpool.hpp"
 #include "misc_kit/linear_algebra.hpp"
@@ -315,9 +316,14 @@ namespace niedoida {
             void set_max_P_shells( const std::size_t no_shells,
                                    const Eigen::MatrixXd& P );
 
-            void contract_d_integral( double dg, const Eigen::MatrixXd &P,
-                                      std::size_t i, std::size_t j, std::size_t k, std::size_t l,
-                                      std::size_t atom_ind, std::size_t coord_ind );
+            // adds the contributions of dg, the derivative of (ij|kl) with respect
+            // to coordinate coord_ind of an atom, to dJ (ShellQuartetBlocks or
+            // DerivativeTensors)
+            template <typename Target>
+            static void contract_d_integral( Target& dJ,
+                                             double dg, const Eigen::MatrixXd &P,
+                                             std::size_t i, std::size_t j, std::size_t k, std::size_t l,
+                                             std::size_t coord_ind );
 
             double max_P2( const niedoida::core::ShellQuartetIndex& sq, const Eigen::MatrixXd& max_P_shells );
 
@@ -382,15 +388,17 @@ namespace niedoida {
         }
 
 
+        template <typename Target>
         inline
-        void StandardJMatrixCoreGradientGenerator::contract_d_integral( double dg, const Eigen::MatrixXd &P,
+        void StandardJMatrixCoreGradientGenerator::contract_d_integral( Target& dJ,
+                double dg, const Eigen::MatrixXd &P,
                 std::size_t i, std::size_t j, std::size_t k, std::size_t l,
-                std::size_t atom_ind, std::size_t coord_ind ) {
+                std::size_t coord_ind ) {
 
-            la::slice(m_dJ[atom_ind],  coord_ind )( i, j ) += 2* dg * ( P( k, l ) + P( l, k ) );
-            la::slice(m_dJ[atom_ind],  coord_ind )( j, i ) += 2*dg * ( P( k, l ) + P( l, k ) );
-            la::slice(m_dJ[atom_ind],  coord_ind )( k, l ) += 2*dg * ( P( i, j ) + P( j, i ) );
-            la::slice(m_dJ[atom_ind],  coord_ind )( l, k ) += 2*dg * ( P( i, j ) +P( j, i ) );
+            dJ( 0, 1, i, j, coord_ind ) += 2* dg * ( P( k, l ) + P( l, k ) );
+            dJ( 1, 0, j, i, coord_ind ) += 2*dg * ( P( k, l ) + P( l, k ) );
+            dJ( 2, 3, k, l, coord_ind ) += 2*dg * ( P( i, j ) + P( j, i ) );
+            dJ( 3, 2, l, k, coord_ind ) += 2*dg * ( P( i, j ) +P( j, i ) );
 
         }
 
@@ -607,9 +615,14 @@ namespace niedoida {
             void set_max_P_shells( const std::size_t no_shells,
                                    const Eigen::MatrixXd& P );
 
-            void contract_d_integral( double dg, const Eigen::MatrixXd &P,
-                                      std::size_t i, std::size_t j, std::size_t k, std::size_t l,
-                                      std::size_t atom_ind, std::size_t coord_ind );
+            // adds the contributions of dg, the derivative of (ij|kl) with respect
+            // to coordinate coord_ind of an atom, to dK (ShellQuartetBlocks or
+            // DerivativeTensors)
+            template <typename Target>
+            static void contract_d_integral( Target& dK,
+                                             double dg, const Eigen::MatrixXd &P,
+                                             std::size_t i, std::size_t j, std::size_t k, std::size_t l,
+                                             std::size_t coord_ind );
 
             double max_P2( const niedoida::core::ShellQuartetIndex& sq, const Eigen::MatrixXd& max_P_shells );
 
@@ -672,19 +685,21 @@ namespace niedoida {
         }
 
 
+        template <typename Target>
         inline
-        void StandardKMatrixCoreGradientGenerator::contract_d_integral( double dg, const Eigen::MatrixXd &P,
+        void StandardKMatrixCoreGradientGenerator::contract_d_integral( Target& dK,
+                double dg, const Eigen::MatrixXd &P,
                 std::size_t i, std::size_t j, std::size_t k, std::size_t l,
-                std::size_t atom_ind, std::size_t coord_ind ) {
+                std::size_t coord_ind ) {
 
-            la::slice(m_dK[atom_ind],  coord_ind )( i, k ) -= P( j, l ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( k, i ) -= P( l, j ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( i, l ) -= P( j, k ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( l, i ) -= P( k, j ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( j, k ) -= P( i, l ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( k, j ) -= P( l, i ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( j, l ) -= P( i, k ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( l, j ) -= P( k, i ) * dg;
+            dK( 0, 2, i, k, coord_ind ) -= P( j, l ) * dg;
+            dK( 2, 0, k, i, coord_ind ) -= P( l, j ) * dg;
+            dK( 0, 3, i, l, coord_ind ) -= P( j, k ) * dg;
+            dK( 3, 0, l, i, coord_ind ) -= P( k, j ) * dg;
+            dK( 1, 2, j, k, coord_ind ) -= P( i, l ) * dg;
+            dK( 2, 1, k, j, coord_ind ) -= P( l, i ) * dg;
+            dK( 1, 3, j, l, coord_ind ) -= P( i, k ) * dg;
+            dK( 3, 1, l, j, coord_ind ) -= P( k, i ) * dg;
 
         }
         class DenFitJMatrixGenerator: public JMatrixGenerator {
@@ -1178,9 +1193,15 @@ namespace niedoida {
             void set_max_P_shells( const std::size_t no_shells,
                                    const Eigen::MatrixXd& P );
 
-            void contract_d_integral( double dg, const Eigen::MatrixXd &P,
-                                      std::size_t i, std::size_t j, std::size_t k, std::size_t l,
-                                      std::size_t atom_ind, std::size_t coord_ind );
+            // adds the contributions of dg, the derivative of (ij|kl) with respect
+            // to coordinate coord_ind of an atom, to dJK (ShellQuartetBlocks or
+            // DerivativeTensors): to dJ in its slices 0, 1 and 2, to dK in 3, 4
+            // and 5
+            template <typename Target>
+            static void contract_d_integral( Target& dJK,
+                                             double dg, const Eigen::MatrixXd &P,
+                                             std::size_t i, std::size_t j, std::size_t k, std::size_t l,
+                                             std::size_t coord_ind );
 
             double max_P2( const niedoida::core::ShellQuartetIndex& sq, const Eigen::MatrixXd& max_P_shells );
 
@@ -1252,24 +1273,26 @@ namespace niedoida {
         }
 
 
+        template <typename Target>
         inline
-        void CombinedJKMatrixCoreGradientGenerator::contract_d_integral( double dg, const Eigen::MatrixXd &P,
+        void CombinedJKMatrixCoreGradientGenerator::contract_d_integral( Target& dJK,
+                double dg, const Eigen::MatrixXd &P,
                 std::size_t i, std::size_t j, std::size_t k, std::size_t l,
-                std::size_t atom_ind, std::size_t coord_ind ) {
+                std::size_t coord_ind ) {
 
-            la::slice(m_dJ[atom_ind],  coord_ind )( i, j ) += 2* dg * ( P( k, l ) + P( l, k ) );
-            la::slice(m_dJ[atom_ind],  coord_ind )( j, i ) += 2*dg * ( P( k, l ) + P( l, k ) );
-            la::slice(m_dJ[atom_ind],  coord_ind )( k, l ) += 2*dg * ( P( i, j ) + P( j, i ) );
-            la::slice(m_dJ[atom_ind],  coord_ind )( l, k ) += 2*dg * ( P( i, j ) +P( j, i ) );
+            dJK( 0, 1, i, j, coord_ind ) += 2* dg * ( P( k, l ) + P( l, k ) );
+            dJK( 1, 0, j, i, coord_ind ) += 2*dg * ( P( k, l ) + P( l, k ) );
+            dJK( 2, 3, k, l, coord_ind ) += 2*dg * ( P( i, j ) + P( j, i ) );
+            dJK( 3, 2, l, k, coord_ind ) += 2*dg * ( P( i, j ) +P( j, i ) );
 
-            la::slice(m_dK[atom_ind],  coord_ind )( i, k ) -= P( j, l ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( k, i ) -= P( l, j ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( i, l ) -= P( j, k ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( l, i ) -= P( k, j ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( j, k ) -= P( i, l ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( k, j ) -= P( l, i ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( j, l ) -= P( i, k ) * dg;
-            la::slice(m_dK[atom_ind],  coord_ind )( l, j ) -= P( k, i ) * dg;
+            dJK( 0, 2, i, k, 3 + coord_ind ) -= P( j, l ) * dg;
+            dJK( 2, 0, k, i, 3 + coord_ind ) -= P( l, j ) * dg;
+            dJK( 0, 3, i, l, 3 + coord_ind ) -= P( j, k ) * dg;
+            dJK( 3, 0, l, i, 3 + coord_ind ) -= P( k, j ) * dg;
+            dJK( 1, 2, j, k, 3 + coord_ind ) -= P( i, l ) * dg;
+            dJK( 2, 1, k, j, 3 + coord_ind ) -= P( l, i ) * dg;
+            dJK( 1, 3, j, l, 3 + coord_ind ) -= P( i, k ) * dg;
+            dJK( 3, 1, l, j, 3 + coord_ind ) -= P( k, i ) * dg;
 
         }
         /**

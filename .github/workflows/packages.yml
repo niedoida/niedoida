@@ -58,15 +58,15 @@ jobs:
             runner: windows-2025
           - variant: builtin
             conan-options: -o with_libint=False -o with_libxc=False
-            # tests that already failed when the workflow was set up (see
-            # ci.yml): gto_d1_kit_test has bad reference data
-            known-failures: '^(gto_d1_kit_test)$'
+            # tests that are known to fail (see ci.yml): none; '^$' matches
+            # no test
+            known-failures: '^$'
           - variant: libint-libxc
             conan-options: -o with_libint=True -o with_libxc=True
-            # also xc_kit_test, whose reference values come from the
+            # xc_kit_test, whose reference values come from the
             # built-in functionals; libxc's differ from them by about 1e-6
             # (xc_kit_libxc_test checks the libxc functionals)
-            known-failures: '^(gto_d1_kit_test|xc_kit_test)$'
+            known-failures: '^(xc_kit_test)$'
     env:
       KNOWN_FAILURES: ${{ matrix.known-failures }}
 

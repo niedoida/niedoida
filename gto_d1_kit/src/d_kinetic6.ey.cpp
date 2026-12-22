@@ -445,55 +445,55 @@ void kinetic_gradient_12(double ae,
     const double C2644 = C2642 / C2223;
     const double C2643 = C2641 + C2608;
     const double C2645 = C2643 + C2644;
-    const double C2730 = 6 * C2473;
+    const double C2730 = 8. * C2473;
     const double C2729 = C2634 * C2419;
     const double C2728 = C2621 - C2630;
-    const double C2727 = 6 * C2413;
+    const double C2727 = 8. * C2413;
     const double C2726 = C2557 * C2359;
     const double C2725 = -2 * C2331;
     const double C2724 = C2544 - C2553;
     const double C2723 = ae * C2243;
     const double C2722 = C2284 * C2226;
-    const double C2721 = -2 * C2473;
-    const double C2720 = ae * C2248;
-    const double C2719 = C2457 * C2419;
-    const double C2718 = 2 * C2473;
-    const double C2717 = ae * C2604;
-    const double C2716 = C2473 * C2419;
-    const double C2715 = ae * C2247;
-    const double C2714 = C2397 * C2359;
-    const double C2713 = 2 * C2413;
-    const double C2712 = ae * C2527;
-    const double C2711 = C2413 * C2359;
-    const double C2710 = C2344 - C2330;
-    const double C2709 = C2389 - C2443;
-    const double C2708 = -2 * C2413;
-    const double C2707 = ae * C2295;
-    const double C2706 = C2331 * C2226;
-    const double C2705 = 6 * C2331;
-    const double C2704 = 2 * C2331;
+    const double C2721 = 2 * C2331;
+    const double C2720 = -2 * C2473;
+    const double C2719 = ae * C2248;
+    const double C2718 = C2457 * C2419;
+    const double C2717 = 2 * C2473;
+    const double C2716 = ae * C2604;
+    const double C2715 = C2473 * C2419;
+    const double C2714 = ae * C2247;
+    const double C2713 = C2397 * C2359;
+    const double C2712 = 2 * C2413;
+    const double C2711 = ae * C2527;
+    const double C2710 = C2413 * C2359;
+    const double C2709 = C2344 - C2330;
+    const double C2708 = C2389 - C2443;
+    const double C2707 = -2 * C2413;
+    const double C2706 = ae * C2295;
+    const double C2705 = C2331 * C2226;
+    const double C2704 = 8. * C2331;
     const double C2703 = C2347 * C2226;
-    const double C2749 = C2718 + C2730;
+    const double C2749 = C2730 / C2235;
     const double C2748 = C2729 / C2223;
-    const double C2747 = C2713 + C2727;
+    const double C2747 = C2727 / C2235;
     const double C2746 = C2726 / C2223;
     const double C2745 = 4. * C2723;
     const double C2744 = 2 * C2722;
-    const double C2743 = 4. * C2720;
-    const double C2742 = 2 * C2719;
-    const double C2741 = 6. * C2717;
-    const double C2740 = 2 * C2716;
-    const double C2739 = 4. * C2715;
-    const double C2738 = 2 * C2714;
-    const double C2737 = 6. * C2712;
-    const double C2736 = 2 * C2711;
-    const double C2735 = ae * C2709;
-    const double C2734 = 6. * C2707;
-    const double C2733 = 2 * C2706;
-    const double C2732 = C2704 + C2705;
+    const double C2743 = 4. * C2719;
+    const double C2742 = 2 * C2718;
+    const double C2741 = 6. * C2716;
+    const double C2740 = 2 * C2715;
+    const double C2739 = 4. * C2714;
+    const double C2738 = 2 * C2713;
+    const double C2737 = 6. * C2711;
+    const double C2736 = 2 * C2710;
+    const double C2735 = ae * C2708;
+    const double C2734 = 6. * C2706;
+    const double C2733 = 2 * C2705;
+    const double C2732 = C2704 / C2235;
     const double C2731 = C2703 / C2223;
-    const double C2765 = C2749 / C2235;
-    const double C2764 = C2747 / C2235;
+    const double C2765 = C2748 + C2749;
+    const double C2764 = C2746 + C2747;
     const double C2763 = C2745 / C2235;
     const double C2762 = C2744 / C2223;
     const double C2761 = C2743 / C2235;
@@ -507,65 +507,62 @@ void kinetic_gradient_12(double ae,
     const double C2753 = C2735 * C2231;
     const double C2752 = C2734 / C2235;
     const double C2751 = C2733 / C2223;
-    const double C2750 = C2732 / C2235;
-    const double C2775 = C2748 + C2765;
-    const double C2774 = C2746 + C2764;
-    const double C2773 = C2762 + C2763;
-    const double C2772 = C2760 + C2761;
-    const double C2771 = C2758 + C2759;
-    const double C2770 = C2756 + C2757;
-    const double C2769 = C2754 + C2755;
-    const double C2768 = 2 * C2753;
-    const double C2767 = C2751 + C2752;
-    const double C2766 = C2731 + C2750;
-    const double C2782 = ae * C2773;
-    const double C2781 = C2767 * C2226;
-    const double C2780 = ae * C2772;
-    const double C2779 = C2771 * C2419;
-    const double C2778 = ae * C2770;
-    const double C2777 = C2769 * C2359;
-    const double C2776 = C2768 / C2223;
-    const double C2789 = 6 * C2782;
-    const double C2788 = C2781 / C2223;
-    const double C2787 = 6 * C2780;
-    const double C2786 = C2779 / C2223;
-    const double C2785 = 6 * C2778;
-    const double C2784 = C2777 / C2223;
-    const double C2783 = C2448 - C2776;
-    const double C2793 = C2704 + C2789;
-    const double C2792 = C2718 + C2787;
-    const double C2791 = C2713 + C2785;
-    const double C2790 = ae * C2783;
-    const double C2797 = C2793 / C2235;
-    const double C2796 = C2792 / C2235;
-    const double C2795 = C2791 / C2235;
-    const double C2794 = -2 * C2790;
-    const double C2800 = C2788 + C2797;
-    const double C2799 = C2786 + C2796;
-    const double C2798 = C2784 + C2795;
+    const double C2750 = C2731 + C2732;
+    const double C2772 = C2762 + C2763;
+    const double C2771 = C2760 + C2761;
+    const double C2770 = C2758 + C2759;
+    const double C2769 = C2756 + C2757;
+    const double C2768 = C2754 + C2755;
+    const double C2767 = 2 * C2753;
+    const double C2766 = C2751 + C2752;
+    const double C2779 = ae * C2772;
+    const double C2778 = C2766 * C2226;
+    const double C2777 = ae * C2771;
+    const double C2776 = C2770 * C2419;
+    const double C2775 = ae * C2769;
+    const double C2774 = C2768 * C2359;
+    const double C2773 = C2767 / C2223;
+    const double C2786 = 6 * C2779;
+    const double C2785 = C2778 / C2223;
+    const double C2784 = 6 * C2777;
+    const double C2783 = C2776 / C2223;
+    const double C2782 = 6 * C2775;
+    const double C2781 = C2774 / C2223;
+    const double C2780 = C2448 - C2773;
+    const double C2790 = C2721 + C2786;
+    const double C2789 = C2717 + C2784;
+    const double C2788 = C2712 + C2782;
+    const double C2787 = ae * C2780;
+    const double C2794 = C2790 / C2235;
+    const double C2793 = C2789 / C2235;
+    const double C2792 = C2788 / C2235;
+    const double C2791 = -2 * C2787;
+    const double C2797 = C2785 + C2794;
+    const double C2796 = C2783 + C2793;
+    const double C2795 = C2781 + C2792;
     const double gx100200 =
         C2329 * C2305 * C2659 -
-        (((C2766 * C2226) / C2223 +
-          (C2767 + C2347 +
-           6 * ae * ((C2324 * C2226) / C2223 + (C2295 + 4 * C2284) / C2235)) /
+        (((C2750 * C2226) / C2223 +
+          (C2766 + C2347 +
+           6 * ae * ((C2324 * C2226) / C2223 + (6. * C2284) / C2235)) /
               C2235) *
          std::pow(C2659, 2)) /
             2.0 +
         C2329 * C2659 * C2308;
-    const double gx100020 = (C2659 * C2357 * C2710) / 2.0 +
+    const double gx100020 = (C2659 * C2357 * C2709) / 2.0 +
                             C2270 * C2412 * C2659 + C2270 * C2357 * C2308;
-    const double gx100002 = (C2417 * C2659 * C2710) / 2.0 +
+    const double gx100002 = (C2417 * C2659 * C2709) / 2.0 +
                             C2270 * C2305 * C2417 + C2270 * C2659 * C2472;
     const double gx100110 = C2303 * C2398 * C2659 -
-                            (C2659 * C2358 * C2766) / 2.0 +
+                            (C2659 * C2358 * C2750) / 2.0 +
                             C2303 * C2358 * C2308;
     const double gx100101 = C2303 * C2305 * C2418 -
-                            (C2418 * C2659 * C2766) / 2.0 +
+                            (C2418 * C2659 * C2750) / 2.0 +
                             C2303 * C2659 * C2458;
-    const double gx100011 = (C2418 * C2358 * C2710) / 2.0 +
+    const double gx100011 = (C2418 * C2358 * C2709) / 2.0 +
                             C2270 * C2398 * C2418 + C2270 * C2358 * C2458;
     const double gx010200 = C2504 * C2507 * C2659 -
-                            (C2659 * C2219 * C2800) / 2.0 +
+                            (C2659 * C2219 * C2797) / 2.0 +
                             C2504 * C2219 * C2308;
     const double gx010020 = (C2659 * C2516 * C2725) / 2.0 +
                             2 * C2224 * C2568 * C2659 +
@@ -574,16 +571,16 @@ void kinetic_gradient_12(double ae,
                             2 * C2224 * C2507 * C2417 +
                             2 * C2224 * C2219 * C2472;
     const double gx010110 = C2271 * C2560 * C2659 -
-                            (C2659 * C2697 * C2767) / 2.0 +
+                            (C2659 * C2697 * C2766) / 2.0 +
                             C2271 * C2697 * C2308;
     const double gx010101 = C2271 * C2507 * C2418 -
-                            (C2418 * C2219 * C2767) / 2.0 +
+                            (C2418 * C2219 * C2766) / 2.0 +
                             C2271 * C2219 * C2458;
     const double gx010011 = (C2418 * C2697 * C2725) / 2.0 +
                             2 * C2224 * C2560 * C2418 +
                             2 * C2224 * C2697 * C2458;
     const double gx001200 = C2504 * C2305 * C2221 -
-                            (C2221 * C2659 * C2800) / 2.0 +
+                            (C2221 * C2659 * C2797) / 2.0 +
                             C2504 * C2659 * C2587;
     const double gx001020 = (C2221 * C2357 * C2725) / 2.0 +
                             2 * C2224 * C2412 * C2221 +
@@ -592,10 +589,10 @@ void kinetic_gradient_12(double ae,
                             2 * C2224 * C2305 * C2593 +
                             2 * C2224 * C2659 * C2645;
     const double gx001110 = C2271 * C2398 * C2221 -
-                            (C2221 * C2358 * C2767) / 2.0 +
+                            (C2221 * C2358 * C2766) / 2.0 +
                             C2271 * C2358 * C2587;
     const double gx001101 = C2271 * C2305 * C2698 -
-                            (C2698 * C2659 * C2767) / 2.0 +
+                            (C2698 * C2659 * C2766) / 2.0 +
                             C2271 * C2659 * C2637;
     const double gx001011 = (C2698 * C2358 * C2725) / 2.0 +
                             2 * C2224 * C2398 * C2698 +
@@ -622,22 +619,22 @@ void kinetic_gradient_12(double ae,
     gx[(Ai + 2) * matrix_size + Bi + 4] +=
         cc * (std::sqrt(0.75) * gx001200 - std::sqrt(0.75) * gx001020);
     const double gy100200 = C2353 * C2247 * C2659 +
-                            (C2659 * C2220 * C2708) / 2.0 +
+                            (C2659 * C2220 * C2707) / 2.0 +
                             C2220 * C2247 * C2308;
     const double gy100020 = C2332 * C2404 * C2659 -
-                            (C2659 * C2215 * C2798) / 2.0 +
+                            (C2659 * C2215 * C2795) / 2.0 +
                             C2215 * C2404 * C2308;
     const double gy100002 = C2332 * C2247 * C2417 +
-                            (C2417 * C2215 * C2708) / 2.0 +
+                            (C2417 * C2215 * C2707) / 2.0 +
                             C2215 * C2247 * C2472;
     const double gy100110 = C2348 * C2392 * C2659 -
-                            (C2659 * C2216 * C2769) / 2.0 +
+                            (C2659 * C2216 * C2768) / 2.0 +
                             C2216 * C2392 * C2308;
     const double gy100101 = C2348 * C2247 * C2418 +
-                            (C2418 * C2216 * C2708) / 2.0 +
+                            (C2418 * C2216 * C2707) / 2.0 +
                             C2216 * C2247 * C2458;
     const double gy100011 = C2332 * C2392 * C2418 -
-                            (C2418 * C2215 * C2769) / 2.0 +
+                            (C2418 * C2215 * C2768) / 2.0 +
                             C2215 * C2392 * C2458;
     const double gy010200 = C2512 * C2393 * C2659 +
                             (C2659 * C2484 * C2724) / 2.0 +
@@ -645,9 +642,9 @@ void kinetic_gradient_12(double ae,
     const double gy010020 =
         C2310 * C2556 * C2659 -
         (C2659 * C2214 *
-         ((C2774 * C2359) / C2223 +
-          (C2769 + C2557 +
-           6 * ae * ((C2411 * C2359) / C2223 + (C2527 + 4 * C2397) / C2235)) /
+         ((C2764 * C2359) / C2223 +
+          (C2768 + C2557 +
+           6 * ae * ((C2411 * C2359) / C2223 + (6. * C2397) / C2235)) /
               C2235)) /
             2.0 +
         C2214 * C2556 * C2308;
@@ -655,31 +652,31 @@ void kinetic_gradient_12(double ae,
                             (C2417 * C2214 * C2724) / 2.0 +
                             C2214 * C2393 * C2472;
     const double gy010110 = C2334 * C2541 * C2659 -
-                            (C2659 * C2694 * C2774) / 2.0 +
+                            (C2659 * C2694 * C2764) / 2.0 +
                             C2694 * C2541 * C2308;
     const double gy010101 = C2334 * C2393 * C2418 +
                             (C2418 * C2694 * C2724) / 2.0 +
                             C2694 * C2393 * C2458;
     const double gy010011 = C2310 * C2541 * C2418 -
-                            (C2418 * C2214 * C2774) / 2.0 +
+                            (C2418 * C2214 * C2764) / 2.0 +
                             C2214 * C2541 * C2458;
     const double gy001200 = C2512 * C2247 * C2221 +
-                            (C2221 * C2484 * C2708) / 2.0 +
+                            (C2221 * C2484 * C2707) / 2.0 +
                             C2484 * C2247 * C2587;
     const double gy001020 = C2310 * C2404 * C2221 -
-                            (C2221 * C2214 * C2798) / 2.0 +
+                            (C2221 * C2214 * C2795) / 2.0 +
                             C2214 * C2404 * C2587;
     const double gy001002 = C2310 * C2247 * C2593 +
-                            (C2593 * C2214 * C2708) / 2.0 +
+                            (C2593 * C2214 * C2707) / 2.0 +
                             C2214 * C2247 * C2645;
     const double gy001110 = C2334 * C2392 * C2221 -
-                            (C2221 * C2694 * C2769) / 2.0 +
+                            (C2221 * C2694 * C2768) / 2.0 +
                             C2694 * C2392 * C2587;
     const double gy001101 = C2334 * C2247 * C2698 +
-                            (C2698 * C2694 * C2708) / 2.0 +
+                            (C2698 * C2694 * C2707) / 2.0 +
                             C2694 * C2247 * C2637;
     const double gy001011 = C2310 * C2392 * C2698 -
-                            (C2698 * C2214 * C2769) / 2.0 +
+                            (C2698 * C2214 * C2768) / 2.0 +
                             C2214 * C2392 * C2637;
     gy[(Ai + 0) * matrix_size + Bi + 0] += cc * std::sqrt(3.0) * gy100110;
     gy[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(3.0) * gy100011;
@@ -703,29 +700,29 @@ void kinetic_gradient_12(double ae,
     gy[(Ai + 2) * matrix_size + Bi + 4] +=
         cc * (std::sqrt(0.75) * gy001200 - std::sqrt(0.75) * gy001020);
     const double gz100200 = C2353 * C2659 * C2248 + C2220 * C2305 * C2248 +
-                            (C2220 * C2659 * C2794) / 2.0;
+                            (C2220 * C2659 * C2791) / 2.0;
     const double gz100020 = C2332 * C2357 * C2248 + C2215 * C2412 * C2248 +
-                            (C2215 * C2357 * C2794) / 2.0;
+                            (C2215 * C2357 * C2791) / 2.0;
     const double gz100002 = C2332 * C2659 * C2464 + C2215 * C2305 * C2464 -
-                            (C2215 * C2659 * C2799) / 2.0;
+                            (C2215 * C2659 * C2796) / 2.0;
     const double gz100110 = C2348 * C2358 * C2248 + C2216 * C2398 * C2248 +
-                            (C2216 * C2358 * C2721) / 2.0;
+                            (C2216 * C2358 * C2720) / 2.0;
     const double gz100101 = C2348 * C2659 * C2452 + C2216 * C2305 * C2452 -
-                            (C2216 * C2659 * C2771) / 2.0;
+                            (C2216 * C2659 * C2770) / 2.0;
     const double gz100011 = C2332 * C2358 * C2452 + C2215 * C2398 * C2452 -
-                            (C2215 * C2358 * C2771) / 2.0;
+                            (C2215 * C2358 * C2770) / 2.0;
     const double gz010200 = C2512 * C2219 * C2248 + C2484 * C2507 * C2248 +
-                            (C2484 * C2219 * C2721) / 2.0;
+                            (C2484 * C2219 * C2720) / 2.0;
     const double gz010020 = C2310 * C2516 * C2248 + C2214 * C2568 * C2248 +
-                            (C2214 * C2516 * C2721) / 2.0;
+                            (C2214 * C2516 * C2720) / 2.0;
     const double gz010002 = C2310 * C2219 * C2464 + C2214 * C2507 * C2464 -
-                            (C2214 * C2219 * C2799) / 2.0;
+                            (C2214 * C2219 * C2796) / 2.0;
     const double gz010110 = C2334 * C2697 * C2248 + C2694 * C2560 * C2248 +
-                            (C2694 * C2697 * C2721) / 2.0;
+                            (C2694 * C2697 * C2720) / 2.0;
     const double gz010101 = C2334 * C2219 * C2452 + C2694 * C2507 * C2452 -
-                            (C2694 * C2219 * C2771) / 2.0;
+                            (C2694 * C2219 * C2770) / 2.0;
     const double gz010011 = C2310 * C2697 * C2452 + C2214 * C2560 * C2452 -
-                            (C2214 * C2697 * C2771) / 2.0;
+                            (C2214 * C2697 * C2770) / 2.0;
     const double gz001200 = C2512 * C2659 * C2453 + C2484 * C2305 * C2453 +
                             (C2484 * C2659 * C2728) / 2.0;
     const double gz001020 = C2310 * C2357 * C2453 + C2214 * C2412 * C2453 +
@@ -733,17 +730,17 @@ void kinetic_gradient_12(double ae,
     const double gz001002 =
         C2310 * C2659 * C2633 + C2214 * C2305 * C2633 -
         (C2214 * C2659 *
-         ((C2775 * C2419) / C2223 +
-          (C2771 + C2634 +
-           6 * ae * ((C2471 * C2419) / C2223 + (C2604 + 4 * C2457) / C2235)) /
+         ((C2765 * C2419) / C2223 +
+          (C2770 + C2634 +
+           6 * ae * ((C2471 * C2419) / C2223 + (6. * C2457) / C2235)) /
               C2235)) /
             2.0;
     const double gz001110 = C2334 * C2358 * C2453 + C2694 * C2398 * C2453 +
                             (C2694 * C2358 * C2728) / 2.0;
     const double gz001101 = C2334 * C2659 * C2618 + C2694 * C2305 * C2618 -
-                            (C2694 * C2659 * C2775) / 2.0;
+                            (C2694 * C2659 * C2765) / 2.0;
     const double gz001011 = C2310 * C2358 * C2618 + C2214 * C2398 * C2618 -
-                            (C2214 * C2358 * C2775) / 2.0;
+                            (C2214 * C2358 * C2765) / 2.0;
     gz[(Ai + 0) * matrix_size + Bi + 0] += cc * std::sqrt(3.0) * gz100110;
     gz[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(3.0) * gz100011;
     gz[(Ai + 0) * matrix_size + Bi + 2] +=
@@ -766,5 +763,3 @@ void kinetic_gradient_12(double ae,
     gz[(Ai + 2) * matrix_size + Bi + 4] +=
         cc * (std::sqrt(0.75) * gz001200 - std::sqrt(0.75) * gz001020);
 }
-
-// Automatically generated, do not edit

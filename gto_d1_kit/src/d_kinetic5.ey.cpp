@@ -323,7 +323,7 @@ void kinetic_gradient_11(double ae,
     const double C1939 = -2 * C1938;
     const double gx100100 =
         C1665 * C1666 * C1873 -
-        ((((C1927 - C1908) * C1608) / C1605 + (2 * C1679 + 6 * C1679) / C1615) *
+        ((((C1927 - C1908) * C1608) / C1605 + (8. * C1679) / C1615) *
          std::pow(C1873, 2)) /
             2.0 +
         C1665 * C1873 * C1668;
@@ -370,12 +370,12 @@ void kinetic_gradient_11(double ae,
     const double gy010100 = C1770 * C1711 * C1873 +
                             (C1873 * C1747 * C1936) / 2.0 +
                             C1747 * C1711 * C1668;
-    const double gy010010 = C1670 * C1790 * C1873 -
-                            (C1873 * C1597 *
-                             (((C1932 - C1916) * C1690) / C1605 +
-                              (2 * C1798 + 6 * C1798) / C1615)) /
-                                2.0 +
-                            C1597 * C1790 * C1668;
+    const double gy010010 =
+        C1670 * C1790 * C1873 -
+        (C1873 * C1597 *
+         (((C1932 - C1916) * C1690) / C1605 + (8. * C1798) / C1615)) /
+            2.0 +
+        C1597 * C1790 * C1668;
     const double gy010001 = C1670 * C1711 * C1718 +
                             (C1718 * C1597 * C1936) / 2.0 +
                             C1597 * C1711 * C1743;
@@ -413,11 +413,11 @@ void kinetic_gradient_11(double ae,
                             (C1747 * C1873 * C1937) / 2.0;
     const double gz001010 = C1670 * C1689 * C1740 + C1597 * C1714 * C1740 +
                             (C1597 * C1689 * C1937) / 2.0;
-    const double gz001001 = C1670 * C1873 * C1835 + C1597 * C1666 * C1835 -
-                            (C1597 * C1873 *
-                             (((C1933 - C1918) * C1719) / C1605 +
-                              (2 * C1843 + 6 * C1843) / C1615)) /
-                                2.0;
+    const double gz001001 =
+        C1670 * C1873 * C1835 + C1597 * C1666 * C1835 -
+        (C1597 * C1873 *
+         (((C1933 - C1918) * C1719) / C1605 + (8. * C1843) / C1615)) /
+            2.0;
     gz[(Ai + 0) * matrix_size + Bi + 0] += cc * gz100100;
     gz[(Ai + 0) * matrix_size + Bi + 1] += cc * gz100010;
     gz[(Ai + 0) * matrix_size + Bi + 2] += cc * gz100001;
@@ -428,5 +428,3 @@ void kinetic_gradient_11(double ae,
     gz[(Ai + 2) * matrix_size + Bi + 1] += cc * gz001010;
     gz[(Ai + 2) * matrix_size + Bi + 2] += cc * gz001001;
 }
-
-// Automatically generated, do not edit

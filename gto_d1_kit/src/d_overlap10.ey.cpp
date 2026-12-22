@@ -552,5 +552,3 @@ void overlap_gradient_22(double ae,
         cc * (std::sqrt(0.5625) * gz200200 - std::sqrt(0.5625) * gz200020 -
               std::sqrt(0.5625) * gz020200 + std::sqrt(0.5625) * gz020020);
 }
-
-// Automatically generated, do not edit

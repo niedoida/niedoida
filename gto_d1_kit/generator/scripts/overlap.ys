@@ -1,0 +1,43 @@
+100 # S(ma_IsNegativeInteger, _aa, _mb, _ab, _xab) 
+    <-- 0;
+
+100 # S(_ma, _aa, mb_IsNegativeInteger, _ab, _xab) 
+    <-- 0;
+
+100 # S(0, _aa, 0, _ab, _xab) <-- 
+[
+    Local(p, mu);
+
+    p := aa + ab;
+    mu := aa * ab / (aa + ab);
+
+    Sqrt(Pi/p)*Exp(-mu*xab^2.);
+];
+
+200 # S(_ma, _aa, 0, _ab, _xab) <--
+[
+    Local(p, xpa);
+
+    p := aa + ab;
+    xpa := -ab * xab / p;
+
+    xpa * S(ma-1, aa, 0, ab, xab) + 
+    1./(2.*p)*((ma-1)*S(ma-2, aa, 0, ab, xab));
+];
+
+200 # S(_ma, _aa, _mb, _ab, _xab)_(mb > 0) <--
+[
+    Local(p, xpb);
+
+    p := aa + ab;
+    xpb := aa * xab / p;
+
+    xpb * S(ma, aa, mb-1, ab, xab) + 
+    1./(2.*p)*(ma*S(ma-1, aa, mb-1, ab, xab) + 
+               (mb-1)*S(ma, aa, mb-2, ab, xab));
+];
+
+overlap(_ma, _aa, _mb, _ab, _xab) <--
+    S(ma[1], aa, mb[1], ab, xab[1]) *
+    S(ma[2], aa, mb[2], ab, xab[2]) *
+    S(ma[3], aa, mb[3], ab, xab[3]);

@@ -127,18 +127,19 @@ void overlap_gradient_30(double ae,
         (std::sqrt(45. / 8.0) * gx210000 - std::sqrt(5.0 / 8.0) * gx030000);
     gx[(Ai + 1) * matrix_size + Bi + 0] += cc * std::sqrt(15.0) * gx111000;
     gx[(Ai + 2) * matrix_size + Bi + 0] +=
-        -cc * (std::sqrt(6.0) * gx012000 + std::sqrt(3.0 / 8.0) * gx210000 +
-               std::sqrt(3.0 / 8.0) * gx030000);
+        cc * (std::sqrt(6.0) * gx012000 - (std::sqrt(3.0 / 8.0) * gx210000 +
+                                           std::sqrt(3.0 / 8.0) * gx030000));
     gx[(Ai + 3) * matrix_size + Bi + 0] +=
         cc * (gx003000 - 1.5 * gx201000 - 1.5 * gx021000);
     gx[(Ai + 4) * matrix_size + Bi + 0] +=
         cc * (std::sqrt(6.0) * gx102000 - (std::sqrt(3.0 / 8.0) * gx120000 +
                                            std::sqrt(3.0 / 8.0) * gx300000));
     gx[(Ai + 5) * matrix_size + Bi + 0] +=
-        cc * (std::sqrt(7.5) * gx201000 - std::sqrt(7.5) * gx021000);
+        cc *
+        (std::sqrt(15.0 / 4.) * gx201000 - std::sqrt(15.0 / 4.) * gx021000);
     gx[(Ai + 6) * matrix_size + Bi + 0] +=
         cc *
-        (std::sqrt(5.0 / 8.0) * gx300000 + std::sqrt(45.0 / 8.0) * gx120000);
+        (std::sqrt(5.0 / 8.0) * gx300000 - std::sqrt(45.0 / 8.0) * gx120000);
     const double gy300000 = C16026 * C16127 * C16092;
     const double gy030000 =
         C16021 *
@@ -157,18 +158,19 @@ void overlap_gradient_30(double ae,
         (std::sqrt(45. / 8.0) * gy210000 - std::sqrt(5.0 / 8.0) * gy030000);
     gy[(Ai + 1) * matrix_size + Bi + 0] += cc * std::sqrt(15.0) * gy111000;
     gy[(Ai + 2) * matrix_size + Bi + 0] +=
-        -cc * (std::sqrt(6.0) * gy012000 + std::sqrt(3.0 / 8.0) * gy210000 +
-               std::sqrt(3.0 / 8.0) * gy030000);
+        cc * (std::sqrt(6.0) * gy012000 - (std::sqrt(3.0 / 8.0) * gy210000 +
+                                           std::sqrt(3.0 / 8.0) * gy030000));
     gy[(Ai + 3) * matrix_size + Bi + 0] +=
         cc * (gy003000 - 1.5 * gy201000 - 1.5 * gy021000);
     gy[(Ai + 4) * matrix_size + Bi + 0] +=
         cc * (std::sqrt(6.0) * gy102000 - (std::sqrt(3.0 / 8.0) * gy120000 +
                                            std::sqrt(3.0 / 8.0) * gy300000));
     gy[(Ai + 5) * matrix_size + Bi + 0] +=
-        cc * (std::sqrt(7.5) * gy201000 - std::sqrt(7.5) * gy021000);
+        cc *
+        (std::sqrt(15.0 / 4.) * gy201000 - std::sqrt(15.0 / 4.) * gy021000);
     gy[(Ai + 6) * matrix_size + Bi + 0] +=
         cc *
-        (std::sqrt(5.0 / 8.0) * gy300000 + std::sqrt(45.0 / 8.0) * gy120000);
+        (std::sqrt(5.0 / 8.0) * gy300000 - std::sqrt(45.0 / 8.0) * gy120000);
     const double gz300000 = C16026 * C16092 * C16128;
     const double gz030000 = C16021 * C16044 * C16128;
     const double gz003000 =
@@ -186,18 +188,17 @@ void overlap_gradient_30(double ae,
         (std::sqrt(45. / 8.0) * gz210000 - std::sqrt(5.0 / 8.0) * gz030000);
     gz[(Ai + 1) * matrix_size + Bi + 0] += cc * std::sqrt(15.0) * gz111000;
     gz[(Ai + 2) * matrix_size + Bi + 0] +=
-        -cc * (std::sqrt(6.0) * gz012000 + std::sqrt(3.0 / 8.0) * gz210000 +
-               std::sqrt(3.0 / 8.0) * gz030000);
+        cc * (std::sqrt(6.0) * gz012000 - (std::sqrt(3.0 / 8.0) * gz210000 +
+                                           std::sqrt(3.0 / 8.0) * gz030000));
     gz[(Ai + 3) * matrix_size + Bi + 0] +=
         cc * (gz003000 - 1.5 * gz201000 - 1.5 * gz021000);
     gz[(Ai + 4) * matrix_size + Bi + 0] +=
         cc * (std::sqrt(6.0) * gz102000 - (std::sqrt(3.0 / 8.0) * gz120000 +
                                            std::sqrt(3.0 / 8.0) * gz300000));
     gz[(Ai + 5) * matrix_size + Bi + 0] +=
-        cc * (std::sqrt(7.5) * gz201000 - std::sqrt(7.5) * gz021000);
+        cc *
+        (std::sqrt(15.0 / 4.) * gz201000 - std::sqrt(15.0 / 4.) * gz021000);
     gz[(Ai + 6) * matrix_size + Bi + 0] +=
         cc *
-        (std::sqrt(5.0 / 8.0) * gz300000 + std::sqrt(45.0 / 8.0) * gz120000);
+        (std::sqrt(5.0 / 8.0) * gz300000 - std::sqrt(45.0 / 8.0) * gz120000);
 }
-
-// Automatically generated, do not edit

@@ -303,14 +303,19 @@ Other fixes
   X3460; 27% and 29% on a Xeon Silver 4310), building the grid 10% less,
   and the largest memory use of these runs drops from 467 MB to 197 MB and
   from 669 MB to 215 MB. The energies and gradients do not change.
-* **Two-electron gradient kernels.** The generated kernels of the
-  derivatives of the electron repulsion integrals computed many
-  subexpressions more than once. They are now optimized as whole functions
-  and have 26% fewer operations. Most of them are 1.4 to 2 times faster;
-  the largest ones gain less, (dd|dd) at most 5%. The two-electron gradient
-  of methanol with cc-pVDZ takes 11 s instead of 17 s on one core. The code
-  compiles in 56% of the CPU time, and its slowest file takes 44 s instead
-  of 319 s. The gradients do not change.
+* **Two-electron gradient.** The derivatives of the electron repulsion
+  integrals come from new generated kernels that take a contracted shell
+  quartet at once: the work that depends on the exponents is done for each
+  primitive quartet and summed in four sums, and the horizontal recursion
+  and the derivatives with respect to all four centres follow once per
+  contracted quartet. Pairs of primitives whose overlap factor is below
+  exp(-60) are left out. The gradient of cysteine with HF/cc-pVDZ takes
+  218 s instead of 2871 s after the SCF on one core (Xeon X3460), and the
+  CIS gradient of water 0.7 s instead of 3.0 s. Per shell quartet, the
+  kernels are 1.03 to 2.8 times as fast as libint 2.12 for quartets with d
+  shells; libint is faster only for the smallest ones, (ss|ss) to (pp|ps)
+  with one primitive per shell, by up to 2.3 times, and contracted (ss|ss)
+  and (ps|ss), by at most 15%. The gradients do not change (within 1e-8).
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the
@@ -396,6 +401,14 @@ Other fixes
 Build and dependencies
 ~~~~~~~~~~~~~~~~~~~~~~
 
+* The kernels of the derivatives of the electron repulsion integrals
+  (``gto_d1_kit``) have a generator in the source tree,
+  ``gto_d1_kit/generator``, with the history of the old ones. With
+  ``NIEDOIDA_GENERATE_GTO_D1`` the build makes them again, in 20 seconds,
+  and checks them against the committed ones. The 329 files of the old
+  kernels, and their templates and scripts, are gone; the library is 7.2 MB
+  instead of 9.1 MB. ``gto_d1_kit_test`` passes, so CI no longer counts it
+  as a known failure.
 * The built-in functionals are generated as a graph of their
   subexpressions, shared by the energy and all its derivatives. Generating
   each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes at most 2

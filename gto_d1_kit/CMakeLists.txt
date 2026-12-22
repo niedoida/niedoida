@@ -6,31 +6,41 @@ cmake_minimum_required (VERSION 3.21)
 project (LIBGTO_D1_KIT VERSION 0.1 LANGUAGES CXX)
 
 set (HDRS
+    include/gto_d1_kit/eri_gradient.hpp
     include/gto_d1_kit/gto_d1.hpp
-    include/gto_d1_kit/gto_d1_kit.hpp)
+    include/gto_d1_kit/gto_d1_kit.hpp
+    src/eri_gradient_kernels.hpp)
+
+# the kernels for the derivatives of the electron-repulsion integrals,
+# ERI_GRADIENT_SRCS, made by generator/generate_eri_gradient.py
+include (src/eri_gradient/sources.cmake)
+
+if (NIEDOIDA_GENERATE_GTO_D1)
+    # the same files, generated into the build directory; the test
+    # gto_d1_kit_generated_sources checks that the committed ones are the
+    # generator's output
+    find_package (Python3 REQUIRED COMPONENTS Interpreter)
+    set (_generator
+        ${CMAKE_CURRENT_SOURCE_DIR}/generator/generate_eri_gradient.py
+        ${CMAKE_CURRENT_SOURCE_DIR}/generator/eri_gradient.ys)
+    list (TRANSFORM ERI_GRADIENT_SRCS REPLACE "^src/" "${CMAKE_CURRENT_BINARY_DIR}/"
+          OUTPUT_VARIABLE _generated)
+    add_custom_command (OUTPUT ${_generated}
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/generator/generate_eri_gradient.py
+                --yacas ${YACAS} --out ${CMAKE_CURRENT_BINARY_DIR}/eri_gradient
+        DEPENDS ${_generator}
+        COMMENT "Generating the kernels of gto_d1_kit for the derivatives of the electron-repulsion integrals")
+    set (ERI_GRADIENT_SRCS ${_generated})
+    add_test (NAME gto_d1_kit_generated_sources
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/generator/generate_eri_gradient.py
+                --yacas ${YACAS} --check)
+endif ()
 
 set (SRCS
-    src/d_ee_ddpp_B4.ey.cpp
-    src/d_ee_ddpp_B4_1.ey.cpp
-    src/d_ee_ddpp_B4_2.ey.cpp
-    src/d_ee_ddpp_B4_3.ey.cpp
-    src/d_ee_ddpp_B5.ey.cpp
-    src/d_ee_pppp_C0.ey.cpp
     src/d_ne_ds_B0.ey.cpp
     src/d_ne_dp_A0.ey.cpp
-    src/d_ee_dpps_C4.ey.cpp
-    src/d_ee_dpps_C9.ey.cpp
-    src/d_ee_dpps_C10.ey.cpp
     src/d_ne_dp_B0.ey.cpp
     src/d_ne_sp_C0.ey.cpp
-    src/d_ee_psss_D0.ey.cpp
-    src/d_ee_ddds_B0.ey.cpp
-    src/d_ee_dppp_C4.ey.cpp
-    src/d_ee_dppp_C5.ey.cpp
-    src/d_ee_ddds_A4.ey.cpp
-    src/d_ee_ddds_A4_1.ey.cpp
-    src/d_ee_ddds_A4_2.ey.cpp
-    src/d_ee_ddds_A5.ey.cpp
     src/d_ne_pp_C0.ey.cpp
     src/d_ne_ps_B0.ey.cpp
     src/d_ne_ps_A0.ey.cpp
@@ -51,131 +61,23 @@ set (SRCS
     src/d_kinetic14.ey.cpp
     src/d_kinetic15.ey.cpp
     src/d_ne_ss_A0.ey.cpp
-    src/d_ee_dddd_A4.ey.cpp
-    src/d_ee_dddd_A4_1.ey.cpp
-    src/d_ee_dddd_A4_2.ey.cpp
-    src/d_ee_dddd_A4_3.ey.cpp
-    src/d_ee_dddd_A4_4.ey.cpp
-    src/d_ee_dddd_A4_5.ey.cpp
-    src/d_ee_dddd_A4_6.ey.cpp
-    src/d_ee_dddd_A4_7.ey.cpp
-    src/d_ee_dddd_A4_8.ey.cpp
-    src/d_ee_dddd_A4_9.ey.cpp
-    src/d_ee_dddd_A4_10.ey.cpp
-    src/d_ee_dddd_A4_11.ey.cpp
-    src/d_ee_dddd_A5.ey.cpp
-    src/d_ee_dpss_B4.ey.cpp
-    src/d_ee_dpss_B9.ey.cpp
-    src/d_ee_dpss_B10.ey.cpp
-    src/d_ee_ppps_A4.ey.cpp
-    src/d_ee_ppps_A5.ey.cpp
-    src/d_ee_dddd_D0.ey.cpp
-    src/d_ee_ddps_B4.ey.cpp
-    src/d_ee_ddps_B5.ey.cpp
     src/d_ne_dd_B0.ey.cpp
-    src/d_ee_dddp_D4.ey.cpp
-    src/d_ee_dddp_D4_1.ey.cpp
-    src/d_ee_dddp_D4_2.ey.cpp
-    src/d_ee_dddp_D4_3.ey.cpp
-    src/d_ee_dddp_D4_4.ey.cpp
-    src/d_ee_dddp_D4_5.ey.cpp
-    src/d_ee_dddp_D4_6.ey.cpp
-    src/d_ee_dddp_D5.ey.cpp
     src/d_ne_dd_A0.ey.cpp
     src/d_ne_pp_A0.ey.cpp
-    src/d_ee_dddp_A4.ey.cpp
-    src/d_ee_dddp_A4_1.ey.cpp
-    src/d_ee_dddp_A4_2.ey.cpp
-    src/d_ee_dddp_A4_3.ey.cpp
-    src/d_ee_dddp_A4_4.ey.cpp
-    src/d_ee_dddp_A4_5.ey.cpp
-    src/d_ee_dddp_A5.ey.cpp
-    src/d_ee_ppps_C4.ey.cpp
-    src/d_ee_ppps_C5.ey.cpp
-    src/d_ee_dpps_A4.ey.cpp
-    src/d_ee_dpps_A9.ey.cpp
-    src/d_ee_dpps_A10.ey.cpp
-    src/d_ee_ppps_B0.ey.cpp
-    src/d_ee_ddps_A4.ey.cpp
-    src/d_ee_ddps_A9.ey.cpp
-    src/d_ee_ddps_A10.ey.cpp
-    src/d_ee_psss_B4.ey.cpp
-    src/d_ee_psss_B5.ey.cpp
     src/d_ne_ps_C0.ey.cpp
     src/d_ne_ds_C0.ey.cpp
-    src/d_ee_ddpp_D0.ey.cpp
-    src/d_ee_dpss_D4.ey.cpp
-    src/d_ee_dpss_D5.ey.cpp
     src/d_ne_sd_C0.ey.cpp
-    src/d_ee_ddds_D4.ey.cpp
-    src/d_ee_ddds_D4_1.ey.cpp
-    src/d_ee_ddds_D4_2.ey.cpp
-    src/d_ee_ddds_D4_3.ey.cpp
-    src/d_ee_ddds_D5.ey.cpp
-    src/d_ee_dsss_A4.ey.cpp
-    src/d_ee_dsss_A5.ey.cpp
-    src/d_ee_ddpp_A4.ey.cpp
-    src/d_ee_ddpp_A4_1.ey.cpp
-    src/d_ee_ddpp_A4_2.ey.cpp
-    src/d_ee_ddpp_A4_3.ey.cpp
-    src/d_ee_ddpp_A9.ey.cpp
-    src/d_ee_ddpp_A9_1.ey.cpp
-    src/d_ee_ddpp_A9_2.ey.cpp
-    src/d_ee_ddpp_A9_3.ey.cpp
-    src/d_ee_ddpp_A10.ey.cpp
-    src/d_ee_pppp_B0.ey.cpp
-    src/d_ee_psss_C4.ey.cpp
-    src/d_ee_psss_C5.ey.cpp
-    src/d_ee_ddps_D9.ey.cpp
-    src/d_ee_ddps_D10.ey.cpp
     src/d_ne_dd_C0.ey.cpp
-    src/d_ee_dppp_D0.ey.cpp
-    src/d_ee_dpss_A4.ey.cpp
-    src/d_ee_dpss_A9.ey.cpp
-    src/d_ee_dpss_A10.ey.cpp
-    src/d_ee_dpps_B4.ey.cpp
-    src/d_ee_dpps_B9.ey.cpp
-    src/d_ee_dpps_B10.ey.cpp
-    src/d_ee_ppps_D4.ey.cpp
-    src/d_ee_ppps_D5.ey.cpp
-    src/d_ee_ppss_C4.ey.cpp
-    src/d_ee_ppss_C5.ey.cpp
-    src/d_ee_dppp_B4.ey.cpp
-    src/d_ee_dppp_B4_1.ey.cpp
-    src/d_ee_dppp_B4_2.ey.cpp
-    src/d_ee_dppp_B5.ey.cpp
     src/d_ne_ss_B0.ey.cpp
-    src/d_ee_dddd_B0.ey.cpp
     src/d_ne_pd_B0.ey.cpp
-    src/d_ee_ppss_B4.ey.cpp
-    src/d_ee_ppss_B5.ey.cpp
-    src/d_ee_ppss_D0.ey.cpp
-    src/d_ee_dsss_B4.ey.cpp
-    src/d_ee_dsss_B5.ey.cpp
-    src/d_ee_ddss_B4.ey.cpp
-    src/d_ee_ddss_B5.ey.cpp
-    src/d_ee_pppp_D0.ey.cpp
     src/d_ne_ss_C0.ey.cpp
     src/d_ne_pd_C0.ey.cpp
-    src/d_ee_ddss_D0.ey.cpp
     src/d_ne_sp_A0.ey.cpp
     src/d_ne_sd_B0.ey.cpp
-    src/d_ee_ddss_C4.ey.cpp
-    src/d_ee_ddss_C5.ey.cpp
     src/d_ne_dp_C0.ey.cpp
-    src/d_ee_dppp_A4.ey.cpp
-    src/d_ee_dppp_A4_1.ey.cpp
-    src/d_ee_dppp_A4_2.ey.cpp
-    src/d_ee_dppp_A5.ey.cpp
     src/d_ne_sp_B0.ey.cpp
     src/d_ne_pp_B0.ey.cpp
     src/d_ne_pd_A0.ey.cpp
-    src/d_ee_ddds_C4.ey.cpp
-    src/d_ee_ddds_C4_1.ey.cpp
-    src/d_ee_ddds_C4_2.ey.cpp
-    src/d_ee_ddds_C5.ey.cpp
-    src/d_ee_dsss_C4.ey.cpp
-    src/d_ee_dsss_C5.ey.cpp
     src/d_ne_ds_A0.ey.cpp
     src/d_overlap0.ey.cpp
     src/d_overlap1.ey.cpp
@@ -193,49 +95,13 @@ set (SRCS
     src/d_overlap13.ey.cpp
     src/d_overlap14.ey.cpp
     src/d_overlap15.ey.cpp
-    src/d_ee_dddp_B0.ey.cpp
-    src/d_ee_ssss3.ey.cpp
-    src/d_ee_ssss4.ey.cpp
-    src/d_ee_ssss5.ey.cpp
-    src/d_ee_ssss6.ey.cpp
-    src/d_ee_ssss7.ey.cpp
-    src/d_ee_ppss_A4.ey.cpp
-    src/d_ee_ppss_A9.ey.cpp
-    src/d_ee_ppss_A10.ey.cpp
-    src/d_ee_dsss_D0.ey.cpp
-    src/d_ee_dddd_C0.ey.cpp
-    src/d_ee_ddss_A4.ey.cpp
-    src/d_ee_ddss_A9.ey.cpp
-    src/d_ee_ddss_A10.ey.cpp
-    src/d_ee_psss_A4.ey.cpp
-    src/d_ee_psss_A5.ey.cpp
-    src/d_ee_ddpp_C4.ey.cpp
-    src/d_ee_ddpp_C4_1.ey.cpp
-    src/d_ee_ddpp_C4_2.ey.cpp
-    src/d_ee_ddpp_C5.ey.cpp
-    src/d_ee_pppp_A4.ey.cpp
-    src/d_ee_pppp_A5.ey.cpp
-    src/d_ee_dddp_C4.ey.cpp
-    src/d_ee_dddp_C4_1.ey.cpp
-    src/d_ee_dddp_C4_2.ey.cpp
-    src/d_ee_dddp_C4_3.ey.cpp
-    src/d_ee_dddp_C4_4.ey.cpp
-    src/d_ee_dddp_C4_5.ey.cpp
-    src/d_ee_dddp_C5.ey.cpp
-    src/d_ee_ddps_C4.ey.cpp
-    src/d_ee_ddps_C9.ey.cpp
-    src/d_ee_ddps_C10.ey.cpp
-    src/d_ee_dpps_D4.ey.cpp
-    src/d_ee_dpps_D5.ey.cpp
-    src/d_ee_dpss_C4.ey.cpp
-    src/d_ee_dpss_C9.ey.cpp
-    src/d_ee_dpss_C10.ey.cpp
     src/d_ne_sd_A0.ey.cpp
+    src/eri_gradient.cpp
     src/gto_d1.cpp
     src/gto_d1_driver.cpp)
 
-add_library (gto_d1_kit ${SRCS} ${HDRS})
+add_library (gto_d1_kit ${SRCS} ${ERI_GRADIENT_SRCS} ${HDRS})
 
-target_include_directories (gto_d1_kit PUBLIC include)
+target_include_directories (gto_d1_kit PUBLIC include PRIVATE src)
 enable_testing ()
 add_subdirectory (test)

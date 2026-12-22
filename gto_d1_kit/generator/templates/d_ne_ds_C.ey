@@ -1,0 +1,33 @@
+#include "gto_d1_kit/d_ne_ds_C.hpp"
+
+
+
+#include <cmath>
+
+
+/*
+<?
+    Use("emit_ne_gradient.ys");
+?>
+*/
+
+// just to make netbeans happy
+#define EmitVneGradient(k, l, q)                    \
+    void vne_gradient_##k##l##_##q(                 \
+        double ae, double be,                       \
+        double xA, double yA, double zA,            \
+        double xB, double yB, double zB,            \
+        double xC, double yC, double zC,            \
+        const double* bs,                           \
+        double* const gx,                  \
+        double* const gy,                  \
+        double* const gz,                  \
+        std::size_t Ai, std::size_t Bi);
+
+namespace {
+    const double Pi = M_PI;
+}
+
+//<?    
+EmitVneGradient(2, 0, 3);
+//?>

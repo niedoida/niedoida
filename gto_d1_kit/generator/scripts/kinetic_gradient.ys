@@ -1,0 +1,21 @@
+Use("overlap_gradient.ys");
+Use("kinetic.ys");
+Use("overlap.ys");
+ 
+100 # dT(_s, _ma, _aa, _mb, _ab, _xab, _e)
+	<-- (-1/2.0) * d(s, ma, aa, mb, ab, xab, e+2);
+
+kinetic'gradient(_s, _ma, _aa, _mb, _ab, _xab) <--
+	{
+		dT(s, ma[1], aa, mb[1], ab, xab[1], 1) * (s @ {ma[2], aa, mb[2], ab, xab[2]}) * (s @ {ma[3], aa, mb[3], ab, xab[3]}) +
+		d(s, ma[1], aa, mb[1], ab, xab[1], 1) * T(ma[2], aa, mb[2], ab, xab[2]) *  (s @ {ma[3], aa, mb[3], ab, xab[3]}) +
+		d(s, ma[1], aa, mb[1], ab, xab[1], 1) * (s @ {ma[2], aa, mb[2], ab, xab[2]}) * T(ma[3], aa, mb[3], ab, xab[3]),
+
+                T(ma[1], aa, mb[1], ab, xab[1]) * d(s, ma[2], aa, mb[2], ab, xab[2], 1) * (s @ {ma[3], aa, mb[3], ab, xab[3]}) +
+		(s @ {ma[1], aa, mb[1], ab, xab[1]}) * dT(s, ma[2], aa, mb[2], ab, xab[2], 1) * (s @ {ma[3], aa, mb[3], ab, xab[3]}) +
+		(s @ {ma[1], aa, mb[1], ab, xab[1]}) * d(s, ma[2], aa, mb[2], ab, xab[2], 1) * T(ma[3], aa, mb[3], ab, xab[3]),
+
+                T(ma[1], aa, mb[1], ab, xab[1]) * (s @ {ma[2], aa, mb[2], ab, xab[2]}) * d(s, ma[3], aa, mb[3], ab, xab[3], 1) +
+		(s @ {ma[1], aa, mb[1], ab, xab[1]}) * T(ma[2], aa, mb[2], ab, xab[2]) * d(s, ma[3], aa, mb[3], ab, xab[3], 1) +
+		(s @ {ma[1], aa, mb[1], ab, xab[1]}) * (s @ {ma[2], aa, mb[2], ab, xab[2]}) * dT(s, ma[3], aa, mb[3], ab, xab[3], 1),
+	};

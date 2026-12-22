@@ -1,0 +1,104 @@
+100 # Vne( _ma, _aa, _xa, _mb, _ab, _xb, _xc, N_IsNegativeInteger, _bs)
+    <-- 0;
+
+100 # Vne ( _ma, _aa, _xa, _mb, _ab, _xb, _xc, _N, _bs)_( IsNegativeInteger(Min(Concat(ma, mb))) )
+    <-- 0;
+
+//9.10.3
+200 # Vne({0, 0, 0}, _aa, _xa, {0 ,0, 0}, _ab, _xb, _xc, _N, _bs) <--
+[
+    Local(p,mu,xab,yab,zab,rab,kab);
+
+    p := aa + ab;
+    mu := aa * ab / (aa + ab);
+    xab := xa[1] - xb[1];
+    yab := xa[2] - xb[2];
+    zab := xa[3] - xb[3];
+    rab2 := xab*xab + yab*yab + zab*zab;
+    kab := Exp(-mu*rab2);
+    
+    2.*Pi/p*kab*bs[N];
+];
+
+//9.10.30
+300 #Vne ( {_i, 0, 0}, _aa, _xa, {0, 0, 0}, _ab, _xb, _xc, _N, _bs)  <--
+[
+    Local(p,xab,xpa,xpc); 
+
+    p := aa + ab;
+    xab := xa[1] - xb[1];
+    xpa := -ab * xab / p;
+    xpc := (aa*xa[1] + ab*xb[1])/p - xc[1];
+
+    xpa * Vne( {i-1,0,0}, aa, xa, {0,0,0}, ab, xb, xc, N, bs) - 
+    xpc * Vne( {i-1,0,0}, aa, xa, {0,0,0}, ab, xb, xc, N+1, bs) +
+    (i-1)*(Vne( {i-2,0,0}, aa, xa, {0,0,0}, ab, xb, xc, N, bs) - 
+    Vne( {i-2,0,0}, aa, xa, {0,0,0}, ab, xb, xc, N+1, bs))/(2.*p);
+];
+
+//9.10.31
+300 #Vne ( {_i, 0, 0}, _aa, _xa, {_j, 0, 0}, _ab, _xb, _xc, _N, _bs)_(j > 0)  <--
+[
+    Local(xab); 
+
+    xab := xa[1] - xb[1];
+    
+    Vne( {i+1,0,0}, aa, xa, {j-1,0,0}, ab, xb, xc, N, bs) +
+    xab * Vne( {i,0,0}, aa, xa, {j-1,0,0}, ab, xb, xc, N, bs);
+];
+
+//9.10.30
+400 #Vne ( {_i, _k, 0}, _aa, _xa, {_j, 0, 0}, _ab, _xb, _xc, _N, _bs)  <--
+[
+    Local(p,yab,ypa,ypc); 
+    
+    p := aa + ab;
+    yab := xa[2] - xb[2];
+    ypa := -ab * yab / p;
+    ypc := (aa*xa[2] + ab*xb[2])/p - xc[2];
+
+    ypa * Vne( {i,k-1,0}, aa, xa, {j,0,0}, ab, xb, xc, N, bs) - 
+    ypc * Vne( {i,k-1,0}, aa, xa, {j,0,0}, ab, xb, xc, N+1, bs) +
+    (k-1)*(Vne( {i,k-2,0}, aa, xa, {j,0,0}, ab, xb, xc, N, bs) - 
+    Vne( {i,k-2,0}, aa, xa, {j,0,0}, ab, xb, xc, N+1, bs))/(2.*p);
+];
+
+//9.10.31
+400 #Vne ( {_i, _k, 0}, _aa, _xa, {_j, _l, 0}, _ab, _xb, _xc, _N, _bs)_(l > 0)  <--
+[
+    Local(yab); 
+
+    yab := xa[2] - xb[2];
+    
+    Vne( {i,k+1,0}, aa, xa, {j,l-1,0}, ab, xb, xc, N, bs) +
+    yab * Vne( {i,k,0}, aa, xa, {j,l-1,0}, ab, xb, xc, N, bs);
+];
+
+500 #Vne ( {_i, _k, _m}, _aa, _xa, {_j, _l, 0}, _ab, _xb, _xc, _N, _bs)  <--
+[
+    Local(p,zab,zpa,zpc); 
+
+    p := aa + ab;
+    zab := xa[3] - xb[3];
+    zpa := -ab * zab / p;
+    zpc := (aa*xa[3] + ab*xb[3])/p - xc[3];
+
+    zpa * Vne( {i,k,m-1}, aa, xa, {j,l,0}, ab, xb, xc, N, bs) - 
+    zpc * Vne( {i,k,m-1}, aa, xa, {j,l,0}, ab, xb, xc, N+1, bs) +
+   (m-1)*(Vne( {i,k,m-2}, aa, xa, {j,l,0}, ab, xb, xc, N, bs) - 
+    Vne( {i,k,m-2}, aa, xa, {j,l,0}, ab, xb, xc, N+1, bs))/(2.*p);
+];
+
+//9.10.31
+500 #Vne ( {_i, _k, _m}, _aa, _xa, {_j, _l, _n}, _ab, _xb, _xc, _N, _bs)_(n > 0)  <--
+[
+    Local(zab); 
+
+    zab := xa[3] - xb[3];
+    
+    Vne( {i,k,m+1}, aa, xa, {j,l,n-1}, ab, xb, xc, N, bs) +
+    zab * Vne( {i,k,m}, aa, xa, {j,l,n-1}, ab, xb, xc, N, bs);
+];
+
+necoulomb(_ma, _aa, _xa, _mb, _ab, _xb, _xc, _N, _bs) <--
+    Vne(ma, aa, xa, mb, ab, xb, xc, N, bs);

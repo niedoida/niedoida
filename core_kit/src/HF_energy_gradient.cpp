@@ -165,6 +165,7 @@ namespace niedoida {
             std::vector<double> g2x;
             std::vector<double> g2y;
             std::vector<double> g2z;
+            std::vector<double> g2;
 
             const Eigen::MatrixXd& Pa = P_alpha;
             const Eigen::MatrixXd& Pb = P_beta;
@@ -281,20 +282,20 @@ namespace niedoida {
                 if (it != atoms.end() && D != C && D != B && D != A)
                     unique.push_back(std::distance(atoms.begin(), it));
 
+                // the derivatives with respect to all four centres at once
+                if (!unique.empty()) {
+                    g2.resize(12 * nI * nJ * nK * nL);
+                    gradient_engine2.calc(I, J, K, L, g2.data());
+                }
+
                 for (std::size_t u = 0; u < unique.size(); ++u) {
                     const std::size_t a = unique[u];
                     g2x.assign(nI * nJ * nK * nL, 0);
                     g2y.assign(nI * nJ * nK * nL, 0);
                     g2z.assign(nI * nJ * nK * nL, 0);
 
-                    gradient_engine2.calc(atoms[a],
-                                          I,
-                                          J,
-                                          K,
-                                          L,
-                                          g2x.data(),
-                                          g2y.data(),
-                                          g2z.data());
+                    gradient_engine2.atom_gradient(
+                        atoms[a], I, J, K, L, g2.data(), g2x.data(), g2y.data(), g2z.data());
 
                     // adds f d(ij|kl)/dR_a, f being 1/2 for each pair of
                     // equal indices counted once by the loops below

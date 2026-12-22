@@ -194,6 +194,7 @@ namespace niedoida {
             std::vector<double> g2x;
             std::vector<double> g2y;
             std::vector<double> g2z;
+            std::vector<double> g2;
 
             const std::size_t lumo_idx = system->no_electrons(core::SPIN_ALPHA);
             const Eigen::MatrixXd P = scf::density_matrix(C_mol, lumo_idx);
@@ -284,6 +285,12 @@ namespace niedoida {
                 std::vector<unsigned> unique = atoms;
                 std::vector<unsigned>::const_iterator it;
 
+                // the derivatives with respect to all four centres at once
+                if (!unique.empty()) {
+                    g2.resize(12 * nI * nJ * nK * nL);
+                    gradient_engine2.calc(I, J, K, L, g2.data());
+                }
+
                 for (std::size_t i = 0; i < unique.size(); ++i) {
                     const std::size_t a = unique[i];
 
@@ -299,14 +306,8 @@ namespace niedoida {
                     dKy.setZero();
                     dKz.setZero();
 
-                    gradient_engine2.calc(atoms[a],
-                                          I,
-                                          J,
-                                          K,
-                                          L,
-                                          g2x.data(),
-                                          g2y.data(),
-                                          g2z.data());
+                    gradient_engine2.atom_gradient(
+                        atoms[a], I, J, K, L, g2.data(), g2x.data(), g2y.data(), g2z.data());
                     // std::size_t atomInd = atoms[a];
 
                     switch (type) {

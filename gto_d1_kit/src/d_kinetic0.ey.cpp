@@ -95,5 +95,3 @@ void kinetic_gradient_00(double ae,
             2.0;
     gz[(Ai + 0) * matrix_size + Bi + 0] += cc * gz000000;
 }
-
-// Automatically generated, do not edit

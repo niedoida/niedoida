@@ -234,7 +234,7 @@ namespace niedoida {
             const core::SignificantShellQuartetIndexGenerator q_end =
                 q_begin.make_end();
 
-            std::vector<double> gx, gy, gz, w;
+            std::vector<double> g, gx, gy, gz, w;
 
             for (core::SignificantShellQuartetIndexGenerator q = q_begin;
                  q != q_end;
@@ -320,11 +320,15 @@ namespace niedoida {
                                   (l - bL)] = s / stabilizer;
                             }
 
+                // the derivatives with respect to all four centres at once
+                g.resize(12 * size);
+                engine.calc(I, J, K, L, g.data());
+
                 for (std::size_t A : quartet_atoms) {
                     gx.assign(size, 0);
                     gy.assign(size, 0);
                     gz.assign(size, 0);
-                    engine.calc(A, I, J, K, L, gx.data(), gy.data(), gz.data());
+                    engine.atom_gradient(A, I, J, K, L, g.data(), gx.data(), gy.data(), gz.data());
 
                     double sx = 0, sy = 0, sz = 0;
                     for (std::size_t m = 0; m < size; ++m) {

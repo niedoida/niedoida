@@ -1,0 +1,56 @@
+//Use("overlap.ys");
+
+100 # d(_s, ma_IsNegativeInteger, _aa, _mb, _ab, _xab, _e) 
+	<-- 0;
+
+100 # d(_s, _ma, _aa, mb_IsNegativeInteger, _ab, _xab, _e) 
+    <-- 0;
+    
+100 # d(_s, _ma, _aa, _mb, _ab, _xab, e_IsNegativeInteger) 
+    <-- 0;
+
+200 # d(_s, _ma, _aa, _mb, _ab, _xab, 0) <-- 
+[
+    s @ {ma, aa, mb, ab, xab};
+];
+
+200 # d(_s, _ma, _aa, 0, _ab, _xab, _e)_((ma > 0) And (e > 0)) <--
+[
+    Local(p, xpa);
+
+    p := aa + ab;
+    xpa := -ab * xab / p;
+
+    xpa * d(s, ma-1, aa, 0, ab, xab, e) + 
+    1./(2.*p)*((ma-1)*d(s, ma-2, aa, 0, ab, xab, e) -
+    2*ab*e*d(s, ma-1, aa, 0, ab, xab, e-1));
+];
+
+200 # d(_s, _ma, _aa, _mb, _ab, _xab, _e)_((ma >= 0) And (mb > 0) And (e > 0)) <--
+[
+    Local(p, xpb);
+
+    p := aa + ab;
+    xpb := aa * xab / p;
+
+    xpb * d(s, ma, aa, mb-1, ab, xab, e) + 
+    1./(2.*p)*(ma*d(s, ma-1, aa, mb-1, ab, xab, e) + 
+    (mb-1)*d(s, ma, aa, mb-2, ab, xab, e) +
+    2*aa*e*d(s, ma, aa, mb-1, ab, xab, e-1));
+];
+
+200 # d(_s, 0, _aa, 0, _ab, _xab, _e)_(e > 0) <--
+[
+    2*aa*d(s, 1, aa, 0, ab, xab, e-1);
+];
+
+overlap'derivative(_s, _ma, _aa, _mb, _ab, _xab, _e) <--
+    d(s, ma[1], aa, mb[1], ab, xab[1], e[1])*
+    d(s, ma[2], aa, mb[2], ab, xab[2], e[2])*
+    d(s, ma[3], aa, mb[3], ab, xab[3], e[3]);
+
+overlap'gradient(_s, _ma, _aa, _mb, _ab, _xab) <-- {
+    overlap'derivative(s, ma, aa, mb, ab, xab, {1,0,0}),
+    overlap'derivative(s, ma, aa, mb, ab, xab, {0,1,0}),
+    overlap'derivative(s, ma, aa, mb, ab, xab, {0,0,1})
+};

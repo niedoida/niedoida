@@ -1,0 +1,475 @@
+// The kernels for the first derivatives of the electron-repulsion
+// integrals over Gaussians (see generate_eri_gradient.py, which runs this
+// script and writes its output into ../src/eri_gradient).
+//
+// The derivatives come from differentiating the Gaussians,
+//
+//   d/dA_i [ab|cd] = 2 alpha [a+1_i b|cd] - a_i [a-1_i b|cd],
+//
+// and likewise for the other centres.  The four derivatives add up to zero
+// (the integrals depend only on the differences of the centres), so three
+// of them are computed and the fourth is minus their sum.  The integrals
+// [ab|cd] come from the recurrences of the OS1 engine for the integrals
+// themselves: the vertical recurrence builds [e0|00]^(m) on one pair, the
+// electron transfer relation moves angular momentum to the other pair,
+// giving [e0|f0], and the horizontal recurrence builds [ab|cd] from them.
+//
+// The horizontal recurrence does not depend on the exponents, so it is
+// applied once per contracted quartet, to sums over the primitive
+// quartets: w0 of the [e0|f0] and w1 to w3 of the [e0|f0] times twice the
+// exponent of each of the three differentiated centres.  For a class
+// (la lb|lc ld) the kernels are
+//
+//   eri_LLLL_prim, for each primitive quartet: adds the [e0|f0] to the
+//     sums, with eri_LLLL_prim_bra (the vertical recurrence on the bra pair,
+//     the transfer to the ket) or eri_LLLL_prim_ket (the other way round),
+//     the one chosen as in the OS1 engine;
+//   eri_LLLL, once per contracted quartet: the Cartesian derivatives from
+//     the sums, with eri_LLLL_1 to eri_LLLL_3, one per centre.
+//
+// Every intermediate value is written once, as a variable, the first time
+// a recurrence needs it (memoised recursion), so each variable follows the
+// ones it needs.  The output is a series of files, each starting with a
+// line "//@file NAME", and lines "//@sizes n0 n1 n2 n3", the sizes of the
+// sums of a class.
+//
+// Only the canonical classes are written: la >= lb, lc >= ld, and the bra
+// pair not before the ket pair in the order (0 0), (1 0), (1 1), (2 0), ...
+// The others are these with the centres renamed.
+
+D1'X := {"x", "y", "z"};
+
+D1'Zero := {0, 0, 0};
+
+// the lines of the function being written, the intermediate values
+// written so far and the names of the values it uses
+D1'Reset() := [
+    D1'Lines := {};
+    D1'Memo := Association'Create();
+    D1'Used := Association'Create();
+];
+
+D1'Line(s) := DestructiveAppend(D1'Lines, s);
+
+// name, marked as used
+D1'Use(name) := [ Association'Set(D1'Used, name, True); name; ];
+
+D1'Str(v) := String(v[1]) : String(v[2]) : String(v[3]);
+
+// the Cartesian functions of angular momentum l, in the order of gto_kit:
+// {l,0,0}, {l-1,1,0}, {l-1,0,1}, {l-2,2,0}, ...
+Function("D1'Cart", {l})
+[
+    Local(r, i, j);
+    r := {};
+    For (i := l, i >= 0, i--)
+        For (j := l - i, j >= 0, j--)
+            DestructiveAppend(r, {i, j, l - i - j});
+    r;
+];
+
+// the direction in which to lower v: its largest component (the first
+// of the largest)
+Function("D1'Dir", {v})
+[
+    Local(i, j);
+    j := 1;
+    For (i := 2, i <= 3, i++)
+        If (v[i] > v[j], j := i);
+    j;
+];
+
+Function("D1'Dec", {v, i}) [ Local(w); w := FlatCopy(v); w[i] := w[i] - 1; w; ];
+Function("D1'Inc", {v, i}) [ Local(w); w := FlatCopy(v); w[i] := w[i] + 1; w; ];
+
+Function("D1'Join", {t})
+[
+    Local(s, x);
+    s := t[1];
+    ForEach (x, Tail(t))
+        s := s : " + " : x;
+    s;
+];
+
+// the elements of list l, as "1, 2, 3"
+Function("D1'List", {l})
+[
+    Local(s, x);
+    s := String(l[1]);
+    ForEach (x, Tail(l))
+        s := s : ", " : String(x);
+    s;
+];
+
+// n times x, as C++
+Function("D1'Times", {n, x}) If (n = 1, x, String(n) : " * " : x);
+
+// --- primitive quartets ----------------------------------------------------
+
+// [e0|00]^(m) about A:
+//   [e+1_i] = PA_i [e]^(m) + WP_i [e]^(m+1)
+//             + e_i / 2p ([e-1_i]^(m) - rho / p [e-1_i]^(m+1))
+Function("D1'VB", {e, m})
+[
+    Local(k, i, e1, e2, t);
+    If (e = D1'Zero, D1'Use("s" : String(m)), [
+        k := "vb" : D1'Str(e) : "_" : String(m);
+        If (Not Association'Contains(D1'Memo, k), [
+            i := D1'Dir(e);
+            e1 := D1'Dec(e, i);
+            t := {D1'Use("PA" : D1'X[i]) : " * " : D1'VB(e1, m),
+                  D1'Use("WP" : D1'X[i]) : " * " : D1'VB(e1, m + 1)};
+            If (e1[i] > 0, [
+                e2 := D1'Dec(e1, i);
+                DestructiveAppend(t, D1'Times(e1[i], D1'Use("o2p") : " * (" : D1'VB(e2, m) : " - "
+                                                     : D1'Use("rop") : " * " : D1'VB(e2, m + 1) : ")"));
+            ]);
+            D1'Line("    const double " : k : " = " : D1'Join(t) : ";");
+            Association'Set(D1'Memo, k, True);
+        ]);
+        k;
+    ]);
+];
+
+// [00|f0]^(m) about C: the same with QC, WQ and q
+Function("D1'VK", {f, m})
+[
+    Local(k, i, f1, f2, t);
+    If (f = D1'Zero, D1'Use("s" : String(m)), [
+        k := "vk" : D1'Str(f) : "_" : String(m);
+        If (Not Association'Contains(D1'Memo, k), [
+            i := D1'Dir(f);
+            f1 := D1'Dec(f, i);
+            t := {D1'Use("QC" : D1'X[i]) : " * " : D1'VK(f1, m),
+                  D1'Use("WQ" : D1'X[i]) : " * " : D1'VK(f1, m + 1)};
+            If (f1[i] > 0, [
+                f2 := D1'Dec(f1, i);
+                DestructiveAppend(t, D1'Times(f1[i], D1'Use("o2q") : " * (" : D1'VK(f2, m) : " - "
+                                                     : D1'Use("roq") : " * " : D1'VK(f2, m + 1) : ")"));
+            ]);
+            D1'Line("    const double " : k : " = " : D1'Join(t) : ";");
+            Association'Set(D1'Memo, k, True);
+        ]);
+        k;
+    ]);
+];
+
+// [e0|f0] from [e0|00]:
+//   [e|f+1_i] = cb_i [e|f] + e_i / 2q [e-1_i|f] + f_i / 2q [e|f-1_i]
+//               - p / q [e+1_i|f]
+// with cb_i = -(b AB_i + d CD_i) / q
+Function("D1'TB", {e, f})
+[
+    Local(k, i, f1, t);
+    If (f = D1'Zero, D1'VB(e, 0), [
+        k := "tb" : D1'Str(e) : "_" : D1'Str(f);
+        If (Not Association'Contains(D1'Memo, k), [
+            i := D1'Dir(f);
+            f1 := D1'Dec(f, i);
+            t := {D1'Use("cb" : D1'X[i]) : " * " : D1'TB(e, f1)};
+            If (e[i] > 0,
+                DestructiveAppend(t, D1'Times(e[i], D1'Use("o2q") : " * " : D1'TB(D1'Dec(e, i), f1))));
+            If (f1[i] > 0,
+                DestructiveAppend(t, D1'Times(f1[i], D1'Use("o2q") : " * " : D1'TB(e, D1'Dec(f1, i)))));
+            DestructiveAppend(t, D1'Use("mpoq") : " * " : D1'TB(D1'Inc(e, i), f1));
+            D1'Line("    const double " : k : " = " : D1'Join(t) : ";");
+            Association'Set(D1'Memo, k, True);
+        ]);
+        k;
+    ]);
+];
+
+// [e0|f0] from [00|f0]:
+//   [e+1_i|f] = ck_i [e|f] + e_i / 2p [e-1_i|f] + f_i / 2p [e|f-1_i]
+//               - q / p [e|f+1_i]
+// with ck_i = -(b AB_i + d CD_i) / p
+Function("D1'TK", {e, f})
+[
+    Local(k, i, e1, t);
+    If (e = D1'Zero, D1'VK(f, 0), [
+        k := "tk" : D1'Str(e) : "_" : D1'Str(f);
+        If (Not Association'Contains(D1'Memo, k), [
+            i := D1'Dir(e);
+            e1 := D1'Dec(e, i);
+            t := {D1'Use("ck" : D1'X[i]) : " * " : D1'TK(e1, f)};
+            If (e1[i] > 0,
+                DestructiveAppend(t, D1'Times(e1[i], D1'Use("o2p") : " * " : D1'TK(D1'Dec(e1, i), f))));
+            If (f[i] > 0,
+                DestructiveAppend(t, D1'Times(f[i], D1'Use("o2p") : " * " : D1'TK(e1, D1'Dec(f, i)))));
+            DestructiveAppend(t, D1'Use("mqop") : " * " : D1'TK(e1, D1'Inc(f, i)));
+            D1'Line("    const double " : k : " = " : D1'Join(t) : ";");
+            Association'Set(D1'Memo, k, True);
+        ]);
+        k;
+    ]);
+];
+
+// --- contracted quartets ---------------------------------------------------
+
+// D1'Need[w]: the [e0|f0] of sum w the horizontal recurrence reads, in the
+// order of their indices, and D1'Index[w]: {e, f} -> index
+Function("D1'Base", {w, e, f})
+[
+    Local(k, n);
+    k := D1'Str(e) : "_" : D1'Str(f);
+    n := Association'Get(D1'Index[w], k);
+    If (n = Undefined, [
+        n := Length(D1'Need[w]);
+        Association'Set(D1'Index[w], k, n);
+        DestructiveAppend(D1'Need[w], {e, f});
+    ]);
+    "w" : String(w - 1) : "[" : String(n) : "]";
+];
+
+// [ab|cd] of sum w: the bra recurrence [a b+1_i| = [a+1_i b| + AB_i [a b|
+// down to [e0|, then the ket one down to [e0|f0]
+Function("D1'H", {w, a, b, c, d})
+[
+    Local(k, i, x);
+    If (b = D1'Zero And d = D1'Zero, D1'Base(w, a, c), [
+        k := "h" : String(w - 1) : "_" : D1'Str(a) : D1'Str(b) : D1'Str(c) : D1'Str(d);
+        If (Not Association'Contains(D1'Memo, k), [
+            If (b != D1'Zero, [
+                i := D1'Dir(b);
+                x := D1'H(w, D1'Inc(a, i), D1'Dec(b, i), c, d) : " + "
+                     : D1'Use("AB" : D1'X[i]) : " * " : D1'H(w, a, D1'Dec(b, i), c, d);
+            ], [
+                i := D1'Dir(d);
+                x := D1'H(w, a, b, D1'Inc(c, i), D1'Dec(d, i)) : " + "
+                     : D1'Use("CD" : D1'X[i]) : " * " : D1'H(w, a, b, c, D1'Dec(d, i));
+            ]);
+            D1'Line("    const double " : k : " = " : x : ";");
+            Association'Set(D1'Memo, k, True);
+        ]);
+        k;
+    ]);
+];
+
+// The derivative of [ab|cd] (abcd, the list of the four) with respect to
+// centre n (1 to 4), direction i, as an expression; the sum of centre n
+// is D1'Sum[n].  For the second centre of a pair, 2 beta [a b+1_i| is
+// written as 2 beta ([a+1_i b| + AB_i [ab|), which needs fewer
+// intermediates than raising b.
+Function("D1'Deriv", {n, i, abcd})
+[
+    Local(up, down, t, w);
+    w := D1'Sum[n];
+    up := FlatCopy(abcd);
+    If (n = 1 Or n = 2, up[1] := D1'Inc(abcd[1], i), up[3] := D1'Inc(abcd[3], i));
+    t := D1'H(w, up[1], up[2], up[3], up[4]);
+    If (n = 2 Or n = 4,
+        t := t : " + " : D1'Use(If (n = 2, "AB", "CD") : D1'X[i]) : " * "
+             : D1'H(w, abcd[1], abcd[2], abcd[3], abcd[4]));
+    If (abcd[n][i] > 0, [
+        down := FlatCopy(abcd);
+        down[n] := D1'Dec(abcd[n], i);
+        t := t : " - " : D1'Times(abcd[n][i], D1'H(1, down[1], down[2], down[3], down[4]));
+    ]);
+    t;
+];
+
+// --- writing the kernels ---------------------------------------------------
+
+D1'Name(ls) := "eri_" : String(ls[1]) : String(ls[2]) : String(ls[3]) : String(ls[4]);
+
+// The centre whose derivative comes from the others.  Differentiating a
+// centre needs the horizontal recurrence for its pair with one more unit
+// of angular momentum, for a sum of its own; taking the implicit centre
+// from the pair of more angular momentum leaves one such recurrence there
+// instead of two.  In that pair it is the one of the higher l (the second
+// if equal), whose lowering term is the larger.
+Function("D1'Implicit", {ls})
+[
+    If (ls[1] + ls[2] >= ls[3] + ls[4],
+        If (ls[1] > ls[2], 1, 2),
+        If (ls[3] > ls[4], 3, 4));
+];
+
+D1'PairIndex(la, lb) := la * (la + 1) / 2 + lb;
+
+// the canonical classes up to angular momentum lmax
+Function("D1'Canonical", {lmax})
+[
+    Local(r, la, lb, lc, ld);
+    r := {};
+    For (la := 0, la <= lmax, la++)
+        For (lb := 0, lb <= la, lb++)
+            For (lc := 0, lc <= lmax, lc++)
+                For (ld := 0, ld <= lc, ld++)
+                    If (D1'PairIndex(lc, ld) <= D1'PairIndex(la, lb),
+                        DestructiveAppend(r, {la, lb, lc, ld}));
+    r;
+];
+
+D1'File(name) := WriteString("//@file " : name : ".cpp" : Nl());
+
+D1'PrimArgs := "    const double ae, const double* const A, const double be, const double* const B," : Nl()
+             : "    const double ce, const double* const C, const double de, const double* const D," : Nl()
+             : "    const double* const bs, double* const w0, double* const w1, double* const w2," : Nl()
+             : "    double* const w3)";
+
+D1'ContArgs := "    const double* const A, const double* const B, const double* const C," : Nl()
+             : "    const double* const D, const double* const w0, const double* const w1," : Nl()
+             : "    const double* const w2, const double* const w3, double* const gc)";
+
+// The definitions the body of a function may use, as {name, expression,
+// names it uses}, each after the ones it uses; D1'Prelude writes those the
+// body uses, directly or not.
+D1'Defs := {};
+D1'Def(name, expr, deps) := DestructiveAppend(D1'Defs, {name, expr, deps});
+
+D1'Def("p", "ae + be", {});
+D1'Def("q", "ce + de", {});
+ForEach (D1'k, {1, 2, 3}) [
+    D1'Def("AB" : D1'X[D1'k], "A[" : String(D1'k - 1) : "] - B[" : String(D1'k - 1) : "]", {});
+    D1'Def("CD" : D1'X[D1'k], "C[" : String(D1'k - 1) : "] - D[" : String(D1'k - 1) : "]", {});
+];
+D1'Def("AB2", "ABx * ABx + ABy * ABy + ABz * ABz", {"ABx", "ABy", "ABz"});
+D1'Def("CD2", "CDx * CDx + CDy * CDy + CDz * CDz", {"CDx", "CDy", "CDz"});
+ForEach (D1'k, {1, 2, 3}) [
+    D1'Def("P" : D1'X[D1'k], "(ae * A[" : String(D1'k - 1) : "] + be * B[" : String(D1'k - 1) : "]) / p", {"p"});
+    D1'Def("Q" : D1'X[D1'k], "(ce * C[" : String(D1'k - 1) : "] + de * D[" : String(D1'k - 1) : "]) / q", {"q"});
+];
+ForEach (D1'k, D1'X)
+    D1'Def("PQ" : D1'k, "P" : D1'k : " - Q" : D1'k, {"P" : D1'k, "Q" : D1'k});
+D1'Def("rho", "p * q / (p + q)", {"p", "q"});
+// 2 pi^(5/2)
+D1'Def("K", "34.986836655249725 / (p * q * std::sqrt(p + q)) * std::exp(-ae * be / p * AB2 - ce * de / q * CD2)",
+       {"p", "q", "AB2", "CD2"});
+ForEach (D1'k, 0 .. 20)
+    D1'Def("s" : String(D1'k), "K * bs[" : String(D1'k) : "]", {"K"});
+ForEach (D1'k, {1, 2, 3}) [
+    D1'Def("PA" : D1'X[D1'k], "P" : D1'X[D1'k] : " - A[" : String(D1'k - 1) : "]", {"P" : D1'X[D1'k]});
+    D1'Def("QC" : D1'X[D1'k], "Q" : D1'X[D1'k] : " - C[" : String(D1'k - 1) : "]", {"Q" : D1'X[D1'k]});
+];
+ForEach (D1'k, D1'X) [
+    D1'Def("WP" : D1'k, "-rho / p * PQ" : D1'k, {"rho", "p", "PQ" : D1'k});
+    D1'Def("WQ" : D1'k, "rho / q * PQ" : D1'k, {"rho", "q", "PQ" : D1'k});
+    D1'Def("cb" : D1'k, "-(be * AB" : D1'k : " + de * CD" : D1'k : ") / q", {"AB" : D1'k, "CD" : D1'k, "q"});
+    D1'Def("ck" : D1'k, "-(be * AB" : D1'k : " + de * CD" : D1'k : ") / p", {"AB" : D1'k, "CD" : D1'k, "p"});
+];
+D1'Def("o2p", "0.5 / p", {"p"});
+D1'Def("o2q", "0.5 / q", {"q"});
+D1'Def("rop", "rho / p", {"rho", "p"});
+D1'Def("roq", "rho / q", {"rho", "q"});
+D1'Def("mpoq", "-p / q", {"p", "q"});
+D1'Def("mqop", "-q / p", {"p", "q"});
+// twice the exponents of the differentiated centres (see D1'Body)
+ForEach (D1'k, {1, 2, 3})
+    D1'Def("t" : String(D1'k), "", {});
+
+// the definitions the function uses, then its lines; ex gives the
+// exponents of the differentiated centres, the ones of t1 to t3
+Function("D1'Body", {ex})
+[
+    Local(d, n, e);
+    ForEach (d, Reverse(FlatCopy(D1'Defs)))
+        If (Association'Contains(D1'Used, d[1]),
+            ForEach (n, d[3]) Association'Set(D1'Used, n, True));
+    ForEach (d, D1'Defs)
+        If (Association'Contains(D1'Used, d[1]), [
+            e := d[2];
+            For (n := 1, n <= Length(ex), n++)
+                If (d[1] = ("t" : String(n)), e := "2 * " : ex[n]);
+            WriteString("    const double " : d[1] : " = " : e : ";" : Nl());
+        ]);
+    ForEach (n, D1'Lines)
+        WriteString(n : Nl());
+];
+
+// Write the kernels of class ls = {la, lb, lc, ld}.
+Function("D1'EmitClass", {ls})
+[
+    Local(implicit, explicit, n, i, nc, carts, abcd, k, x, a, b, c, d, name, args);
+
+    name := D1'Name(ls);
+    implicit := D1'Implicit(ls);
+    explicit := {};
+    For (n := 1, n <= 4, n++)
+        If (n != implicit, DestructiveAppend(explicit, n));
+
+    // sum 1 is the plain one, sums 2 to 4 those of the explicit centres
+    D1'Sum := {0, 0, 0, 0};
+    For (n := 1, n <= 3, n++)
+        D1'Sum[explicit[n]] := n + 1;
+    D1'Need := {{}, {}, {}, {}};
+    D1'Index := {Association'Create(), Association'Create(), Association'Create(), Association'Create()};
+
+    carts := {};
+    ForEach (a, D1'Cart(ls[1]))
+        ForEach (b, D1'Cart(ls[2]))
+            ForEach (c, D1'Cart(ls[3]))
+                ForEach (d, D1'Cart(ls[4]))
+                    DestructiveAppend(carts, {a, b, c, d});
+    nc := Length(carts);
+
+    // gc[(k * 3 + i) * nc + index], k = 0, 1, 2 for the explicit centres
+    For (k := 1, k <= 3, k++) [
+        D1'Reset();
+        For (i := 1, i <= 3, i++) [
+            n := 0;
+            ForEach (abcd, carts) [
+                x := D1'Deriv(explicit[k], i, abcd);
+                D1'Line("    gc[" : String(((k - 1) * 3 + i - 1) * nc + n) : "] = " : x : ";");
+                n++;
+            ];
+        ];
+        D1'File(name : "_" : String(k));
+        WriteString("// (" : D1'List(ls) : "): the Cartesian derivatives with respect to centre "
+                    : String(explicit[k]) : " (of 1 to 4)," : Nl()
+                    : "// gc[" : String(k - 1) : " * " : String(3 * nc) : " + i * " : String(nc)
+                    : " + index], from the sums of the primitive quartets" : Nl());
+        WriteString("void " : name : "_" : String(k) : "(" : Nl() : D1'ContArgs : Nl() : "{" : Nl());
+        D1'Body({});
+        WriteString("}" : Nl());
+    ];
+
+    // the integrals of each branch first, then the additions to the sums
+    ForEach (b, {"bra", "ket"}) [
+        D1'Reset();
+        x := {{}, {}, {}, {}};
+        For (i := 1, i <= 4, i++)
+            ForEach (c, D1'Need[i])
+                DestructiveAppend(x[i], If (b = "bra", D1'TB(c[1], c[2]), D1'TK(c[1], c[2])));
+        For (i := 1, i <= 4, i++)
+            For (n := 1, n <= Length(x[i]), n++)
+                D1'Line("    w" : String(i - 1) : "[" : String(n - 1) : "] += "
+                        : If (i = 1, "", D1'Use("t" : String(i - 1)) : " * ") : x[i][n] : ";");
+        D1'File(name : "_prim_" : b);
+        WriteString("// (" : D1'List(ls) : "): adds the [e0|f0] of a primitive quartet to the sums, with" : Nl()
+                    : "// the vertical recurrence on the " : b : " pair" : Nl());
+        WriteString("void " : name : "_prim_" : b : "(" : Nl() : D1'PrimArgs : Nl() : "{" : Nl());
+        x := {};
+        ForEach (n, explicit)
+            DestructiveAppend(x, {"ae", "be", "ce", "de"}[n]);
+        D1'Body(x);
+        WriteString("}" : Nl());
+    ];
+
+    D1'File(name);
+    args := "A, B, C, D, w0, w1, w2, w3, gc";
+    For (k := 1, k <= 3, k++)
+        WriteString("void " : name : "_" : String(k) : "(" : Nl() : D1'ContArgs : ";" : Nl());
+    ForEach (b, {"bra", "ket"})
+        WriteString("void " : name : "_prim_" : b : "(" : Nl() : D1'PrimArgs : ";" : Nl());
+    WriteString(Nl() : "// (" : D1'List(ls) : "): the Cartesian derivatives with respect to the centres "
+                : D1'List(explicit) : " (of 1 to 4)" : Nl()
+                : "// from the sums of the primitive quartets; returns the centre whose" : Nl()
+                : "// derivatives are minus the sum of these (of 0 to 3)" : Nl());
+    WriteString("unsigned " : name : "(" : Nl() : D1'ContArgs : Nl() : "{" : Nl());
+    For (k := 1, k <= 3, k++)
+        WriteString("    " : name : "_" : String(k) : "(" : args : ");" : Nl());
+    WriteString("    return " : String(implicit - 1) : ";" : Nl() : "}" : Nl() : Nl());
+    WriteString("// (" : D1'List(ls) : "): adds the [e0|f0] of a primitive quartet to the sums" : Nl());
+    WriteString("void " : name : "_prim(" : Nl() : D1'PrimArgs : Nl() : "{" : Nl());
+    WriteString("    const double ABx = A[0] - B[0], ABy = A[1] - B[1], ABz = A[2] - B[2];" : Nl());
+    WriteString("    const double CDx = C[0] - D[0], CDy = C[1] - D[1], CDz = C[2] - D[2];" : Nl());
+    WriteString("    const double bra = be * be * (ABx * ABx + ABy * ABy + ABz * ABz) + (ae + be) / 2;" : Nl());
+    WriteString("    const double ket = de * de * (CDx * CDx + CDy * CDy + CDz * CDz) + (ce + de) / 2;" : Nl());
+    WriteString("    if (transfer_from_ket(" : String(ls[1] + ls[2] + 1) : ", " : String(ls[3] + ls[4] + 1) : ", bra, ket))" : Nl());
+    WriteString("        " : name : "_prim_ket(ae, A, be, B, ce, C, de, D, bs, w0, w1, w2, w3);" : Nl());
+    WriteString("    else" : Nl());
+    WriteString("        " : name : "_prim_bra(ae, A, be, B, ce, C, de, D, bs, w0, w1, w2, w3);" : Nl());
+    WriteString("}" : Nl());
+    WriteString("//@sizes " : D1'List(MapSingle("Length", D1'Need)) : Nl());
+];

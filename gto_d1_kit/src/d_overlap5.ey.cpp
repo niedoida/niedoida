@@ -151,5 +151,3 @@ void overlap_gradient_11(double ae,
     gz[(Ai + 2) * matrix_size + Bi + 1] += cc * gz001010;
     gz[(Ai + 2) * matrix_size + Bi + 2] += cc * gz001001;
 }
-
-// Automatically generated, do not edit

@@ -9,6 +9,7 @@ project (NIEDOIDA VERSION 26.12.0 DESCRIPTION "General-purpose quantum-chemical 
 option (NIEDOIDA_ENABLE_USER_DOCS "generate user documentation" OFF)
 option (NIEDOIDA_ENABLE_DEV_DOCS "generate developer documentation" OFF)
 option (NIEDOIDA_GENERATE_XC_FUNCTIONALS "re-generate xc functionals" OFF)
+option (NIEDOIDA_GENERATE_GTO_D1 "re-generate the kernels of gto_d1_kit for the derivatives of the electron-repulsion integrals" OFF)
 option (NIEDOIDA_USE_LIBINT "compute one- and two-electron integrals with libint instead of the built-in OS1 engine" OFF)
 option (NIEDOIDA_USE_LIBXC "evaluate xc functionals with libxc instead of the built-in generated code" OFF)
 

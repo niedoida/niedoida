@@ -1,0 +1,527 @@
+Use("ne_coulomb.ys");
+
+100 # dxa(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(Or @ (IsNegativeInteger /@ Concat(ma, mb)))
+ <-- {0,0,0};
+ 
+100 # dxb(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(Or @ (IsNegativeInteger /@ Concat(ma, mb)))
+ <-- {0,0,0};
+ 
+100 # dxc(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(Or @ (IsNegativeInteger /@ Concat(ma, mb)))
+ <-- {0,0,0};
+
+200 # dxa(_v, {0,0,0}, _aa, _xa, {0,0,0}, _ab, _xb, _xpb, _xpc, _xc, _N, _bs) <-- 
+[
+    Local(p,mu,rab2,kab,xab);
+
+    p := aa + ab;
+    mu := aa * ab / p;
+    xab := xa - xb;
+    rab2 := xab[1]*xab[1] + xab[2]*xab[2] + xab[3]*xab[3];
+    kab := Exp(-mu*rab2);
+    
+    -4 * Pi / p * kab * (mu * xab * bs[N] + aa * xpc * bs[N+1]);
+];
+
+200 # dxb(_v, {0,0,0}, _aa, _xa, {0,0,0}, _ab, _xb, _xpb, _xpc, _xc, _N, _bs) <-- 
+[
+    Local(p,mu,rab2,kab,xab);
+
+    p := aa + ab;
+    mu := aa * ab / p;
+    xab := xa -xb;
+    rab2 := xab[1]*xab[1] + xab[2]*xab[2] + xab[3]*xab[3];
+    kab := Exp(-mu*rab2);
+    
+    -4 * Pi / p * kab * (-mu * xab * bs[N] + ab * xpc * bs[N+1]);
+];
+
+200 # dxc(_v, {0,0,0}, _aa, _xa, {0,0,0}, _ab, _xb, _xpb, _xpc, _xc, _N, _bs) <-- 
+[
+    Local(p,mu,rab2,kab,xab);
+
+    p := aa + ab;
+    mu := aa * ab / p;
+    xab := xa - xb;
+    rab2 := xab[1]*xab[1] + xab[2]*xab[2] + xab[3]*xab[3];
+    kab := Exp(-mu*rab2);
+
+    4 * Pi * kab * xpc * bs[N+1];
+];
+
+dxa0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
+    integral'j := v @ {{0,0,0}, aa, xa, mb-vector, ab, xb, xc, N, bs},
+    integral'jN := v @ {{0,0,0}, aa, xa, mb-vector, ab, xb, xc, N+1, bs},
+
+    partial'j := dxa(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'j2 := dxa(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'jN := dxa(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N+1, bs),
+    partial'j2N := dxa(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N+1, bs)
+};
+
+300 # dxa(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[1]>0) <--
+[
+    Local(p,integral'j,partial'j,partial'j2,integral'jN,partial'jN,partial'j2N,vector);
+
+    vector := {1,0,0};	
+    p := aa + ab;
+
+    {integral'j, integral'jN, partial'j, partial'j2, partial'jN, partial'j2N} :=
+		dxa0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+    
+    {
+        aa / p * integral'j
+         + xpb[1] * partial'j[1]
+         + 1 / (2 * p) * (mb[1]-1) * partial'j2[1]
+         - aa / p * integral'jN
+         - xpc[1] * partial'jN[1]
+         - 1 / (2 * p) * (mb[1]-1) * partial'j2N[1],
+        xpb[1] * partial'j[2]
+         + 1 / (2 * p) * (mb[1]-1) * partial'j2[2]
+         - xpc[1] * partial'jN[2]
+         - 1 / (2 * p) * (mb[1]-1) * partial'j2N[2],
+        xpb[1] * partial'j[3]
+         + 1 / (2 * p) * (mb[1]-1) * partial'j2[3]
+         - xpc[1] * partial'jN[3]
+         - 1 / (2 * p) * (mb[1]-1) * partial'j2N[3]
+    };
+];
+
+310 # dxa(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[2]>0) <--
+[
+    Local(p,integral'j,partial'j,partial'j2,integral'jN,partial'jN,partial'j2N,vector);
+
+    vector := {0,1,0};	
+    p := aa + ab;
+
+    {integral'j, integral'jN, partial'j, partial'j2, partial'jN, partial'j2N} :=
+		dxa0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        xpb[2] * partial'j[1]
+         + 1 / (2 * p) * (mb[2]-1) * partial'j2[1]
+         - xpc[2] * partial'jN[1]
+         - 1 / (2 * p) * (mb[2]-1) * partial'j2N[1],
+        aa / p * integral'j
+         + xpb[2] * partial'j[2]
+         + 1 / (2 * p) * (mb[2]-1) * partial'j2[2]
+         - aa / p * integral'jN
+         - xpc[2] * partial'jN[2]
+         - 1 / (2 * p) * (mb[2]-1) * partial'j2N[2],
+        xpb[2] * partial'j[3]
+         + 1 / (2 * p) * (mb[2]-1) * partial'j2[3]
+         - xpc[2] * partial'jN[3]
+         - 1 / (2 * p) * (mb[2]-1) * partial'j2N[3]
+    };
+];
+
+320 # dxa(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[3]>0) <--
+[
+    Local(p,integral'j,partial'j,partial'j2,integral'jN,partial'jN,partial'j2N,vector);
+
+    vector := {0,0,1};	
+    p := aa + ab;
+
+    {integral'j, integral'jN, partial'j, partial'j2, partial'jN, partial'j2N} :=
+		dxa0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        xpb[3] * partial'j[1]
+         + 1 / (2 * p) * (mb[3]-1) * partial'j2[1]
+         - xpc[3] * partial'jN[1]
+         - 1 / (2 * p) * (mb[3]-1) * partial'j2N[1],
+        xpb[3] * partial'j[2]
+         + 1 / (2 * p) * (mb[3]-1) * partial'j2[2]
+         - xpc[3] * partial'jN[2]
+         - 1 / (2 * p) * (mb[3]-1) * partial'j2N[2],
+        aa / p * integral'j
+         + xpb[3] * partial'j[3]
+         + 1 / (2 * p) * (mb[3]-1) * partial'j2[3]
+         - aa / p * integral'jN
+         - xpc[3] * partial'jN[3]
+         - 1 / (2 * p) * (mb[3]-1) * partial'j2N[3]
+    };
+];
+
+dxb0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
+    integral'j := v @ {{0,0,0}, aa, xa, mb-vector, ab, xb, xc, N, bs},
+    integral'jN := v @ {{0,0,0}, aa, xa, mb-vector, ab, xb, xc, N+1, bs},
+
+    partial'j := dxb(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'j2 := dxb(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'jN := dxb(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N+1, bs),
+    partial'j2N := dxb(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N+1, bs)
+};
+
+300 # dxb(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[1]>0) <--
+[
+    Local(p,integral'j,partial'j,partial'j2,integral'jN,partial'jN,partial'j2N,vector);
+
+    vector := {1,0,0};	
+    p := aa + ab;
+
+    {integral'j, integral'jN, partial'j, partial'j2, partial'jN, partial'j2N} :=
+		dxb0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        (ab / p -1) * integral'j
+         + xpb[1] * partial'j[1]
+         + 1 / (2 * p) * (mb[1]-1) * partial'j2[1]
+         - ab / p * integral'jN
+         - xpc[1] * partial'jN[1]
+         - 1 / (2 * p) * (mb[1]-1) * partial'j2N[1],
+        xpb[1] * partial'j[2]
+         + 1 / (2 * p) * (mb[1]-1) * partial'j2[2]
+         - xpc[1] * partial'jN[2]
+         - 1 / (2 * p) * (mb[1]-1) * partial'j2N[2],
+        xpb[1] * partial'j[3]
+         + 1 / (2 * p) * (mb[1]-1) * partial'j2[3]
+         - xpc[1] * partial'jN[3]
+         - 1 / (2 * p) * (mb[1]-1) * partial'j2N[3]
+    };
+];
+
+310 # dxb(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[2]>0) <--
+[
+	Local(p,integral'j,partial'j,partial'j2,integral'jN,partial'jN,partial'j2N,vector);
+
+        vector := {0,1,0};	
+	p := aa + ab;
+	
+	{integral'j, integral'jN, partial'j, partial'j2, partial'jN, partial'j2N} :=
+		dxb0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+        {
+            xpb[2] * partial'j[1]
+             + 1 / (2 * p) * (mb[2]-1) * partial'j2[1]
+             - xpc[2] * partial'jN[1]
+             - 1 / (2 * p) * (mb[2]-1) * partial'j2N[1],
+            (ab / p - 1) * integral'j
+             + xpb[2] * partial'j[2]
+             + 1 / (2 * p) * (mb[2]-1) * partial'j2[2]
+             - ab / p * integral'jN
+             - xpc[2] * partial'jN[2]
+             - 1 / (2 * p) * (mb[2]-1) * partial'j2N[2],
+            xpb[2] * partial'j[3]
+             + 1 / (2 * p) * (mb[2]-1) * partial'j2[3]
+             - xpc[2] * partial'jN[3]
+             - 1 / (2 * p) * (mb[2]-1) * partial'j2N[3]
+        };
+];
+
+320 # dxb(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[3]>0) <--
+[
+	Local(p,integral'j,partial'j,partial'j2,integral'jN,partial'jN,partial'j2N,vector);
+
+        vector := {0,0,1};	
+	p := aa + ab;
+	
+	{integral'j, integral'jN, partial'j, partial'j2, partial'jN, partial'j2N} :=
+		dxb0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+        {
+            xpb[3] * partial'j[1]
+             + 1 / (2 * p) * (mb[3]-1) * partial'j2[1]
+             - xpc[3] * partial'jN[1]
+             - 1 / (2 * p) * (mb[3]-1) * partial'j2N[1],
+            xpb[3] * partial'j[2]
+             + 1 / (2 * p) * (mb[3]-1) * partial'j2[2]
+             - xpc[3] * partial'jN[2]
+             - 1 / (2 * p) * (mb[3]-1) * partial'j2N[2],
+            (ab / p - 1) * integral'j
+             + xpb[3] * partial'j[3]
+             + 1 / (2 * p) * (mb[3]-1) * partial'j2[3]
+             - ab / p * integral'jN
+             - xpc[3] * partial'jN[3]
+             - 1 / (2 * p) * (mb[3]-1) * partial'j2N[3]
+        };
+];
+
+dxc0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
+    integral'jN := v @ {{0,0,0}, aa, xa, mb-vector, ab, xb, xc, N+1, bs},
+	
+    partial'j := dxc(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'j2 := dxc(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'jN := dxc(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N+1, bs),
+    partial'j2N := dxc(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N+1, bs)
+};
+
+300 # dxc(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[1]>0) <--
+[
+    Local(p,partial'j,partial'j2,integral'jN,partial'jN,partial'j2N,vector,list,helper);
+
+    p := aa + ab;
+    vector := {1,0,0};
+	
+	{integral'jN, partial'j, partial'j2, partial'jN, partial'j2N} :=
+		dxc0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        xpb[1] * partial'j[1]
+         + 1 / (2 * p) * (mb[1]-1) * partial'j2[1]
+         + integral'jN
+         - xpc[1] * partial'jN[1]
+         - 1 / (2 * p) * (mb[1]-1) * partial'j2N[1],
+        xpb[1] * partial'j[2]
+         + 1 / (2 * p) * (mb[1]-1) * partial'j2[2]
+         - xpc[1] * partial'jN[2]
+         - 1 / (2 * p) * (mb[1]-1) * partial'j2N[2],
+        xpb[1] * partial'j[3]
+         + 1 / (2 * p) * (mb[1]-1) * partial'j2[3]
+         - xpc[1] * partial'jN[3]
+         - 1 / (2 * p) * (mb[1]-1) * partial'j2N[3]
+    };
+];
+
+310 # dxc(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[2]>0) <--
+[
+	Local(p,partial'j,partial'j2,integral'jN,partial'jN,partial'j2N,vector);
+	
+	p := aa + ab;
+        vector := {0,1,0};
+	
+	{integral'jN, partial'j, partial'j2, partial'jN, partial'j2N} :=
+		dxc0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+        {
+            xpb[2] * partial'j[1]
+             + 1 / (2 * p) * (mb[2]-1) * partial'j2[1]
+             - xpc[2] * partial'jN[1]
+             - 1 / (2 * p) * (mb[2]-1) * partial'j2N[1],
+            xpb[2] * partial'j[2]
+             + 1 / (2 * p) * (mb[2]-1) * partial'j2[2]
+             + integral'jN
+             - xpc[2] * partial'jN[2]
+             - 1 / (2 * p) * (mb[2]-1) * partial'j2N[2],
+            xpb[2] * partial'j[3]
+             + 1 / (2 * p) * (mb[2]-1) * partial'j2[3]
+             - xpc[2] * partial'jN[3]
+             - 1 / (2 * p) * (mb[2]-1) * partial'j2N[3]
+        };
+];
+
+320 # dxc(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[3]>0) <--
+[
+	Local(p,partial'j,partial'j2,integral'jN,partial'jN,partial'j2N,vector);
+	
+	p := aa + ab;
+        vector := {0,0,1};
+	
+	{integral'jN, partial'j, partial'j2, partial'jN, partial'j2N} :=
+		dxc0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+        {
+            xpb[3] * partial'j[1]
+             + 1 / (2 * p) * (mb[3]-1) * partial'j2[1]
+             - xpc[3] * partial'jN[1]
+             - 1 / (2 * p) * (mb[3]-1) * partial'j2N[1],
+            xpb[3] * partial'j[2]
+             + 1 / (2 * p) * (mb[3]-1) * partial'j2[2]
+             - xpc[3] * partial'jN[2]
+             - 1 / (2 * p) * (mb[3]-1) * partial'j2N[2],
+            xpb[3] * partial'j[3]
+             + 1 / (2 * p) * (mb[3]-1) * partial'j2[3]
+             + integral'jN
+             - xpc[3] * partial'jN[3]
+             - 1 / (2 * p) * (mb[3]-1) * partial'j2N[3]
+        };
+];
+
+dxahelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
+    partial'ij := dxa(v, ma-vector, aa, xa, mb+vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'i := dxa(v, ma-vector, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs),
+    integral := v @ {ma-vector, aa, xa, mb, ab, xb, xc, N, bs}
+};
+
+400 # dxa(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(ma[1]>0) <--
+[
+    Local(partial'ij,partial'i,integral,vector,xab);
+
+    xab := xa - xb;
+
+    vector := {1,0,0};
+
+    {partial'ij, partial'i, integral} :=
+		dxahelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        partial'ij[1] - integral - xab[1] * partial'i[1],
+        partial'ij[2] - xab[1] * partial'i[2],
+        partial'ij[3] - xab[1] * partial'i[3]
+    };
+];
+
+410 # dxa(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(ma[2]>0) <--
+[
+    Local(partial'ij,partial'i,integral,vector,xab);
+
+    xab := xa - xb;
+
+    vector := {0,1,0};
+
+    {partial'ij, partial'i, integral} :=
+		dxahelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        partial'ij[1] - xab[2] * partial'i[1],
+        partial'ij[2] - integral - xab[2] * partial'i[2],
+        partial'ij[3] - xab[2] * partial'i[3]
+    };
+];
+
+420 # dxa(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(ma[3]>0) <--
+[
+    Local(partial'ij,partial'i,integral,vector,xab);
+
+    xab := xa - xb;
+
+    vector := {0,0,1};
+
+    {partial'ij, partial'i, integral} :=
+		dxahelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        partial'ij[1] - xab[3] * partial'i[1],
+        partial'ij[2] - xab[3] * partial'i[2],
+        partial'ij[3] - integral - xab[3] * partial'i[3]
+    };
+];
+
+dxbhelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
+    partial'ij := dxb(v, ma-vector, aa, xa, mb+vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'i := dxb(v, ma-vector, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs),
+    integral := v @ {ma-vector, aa, xa, mb, ab, xb, xc, N, bs}
+};
+
+400 # dxb(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(ma[1]>0) <--
+[
+    Local(partial'ij,partial'i,integral,vector,xab);
+
+    xab := xa - xb;
+
+    vector := {1,0,0};
+
+    {partial'ij, partial'i, integral} :=
+		dxbhelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        partial'ij[1] + integral - xab[1] * partial'i[1],
+        partial'ij[2] - xab[1] * partial'i[2],
+        partial'ij[3] - xab[1] * partial'i[3]
+    };
+];
+
+410 # dxb(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(ma[2]>0) <--
+[
+    Local(partial'ij,partial'i,integral,vector,xab);
+
+    xab := xa - xb;
+
+    vector := {0,1,0};
+
+    {partial'ij, partial'i, integral} :=
+		dxbhelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        partial'ij[1] - xab[2] * partial'i[1],
+        partial'ij[2] + integral - xab[2] * partial'i[2],
+        partial'ij[3] - xab[2] * partial'i[3]
+    };
+];
+
+420 # dxb(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(ma[3]>0) <--
+[
+    Local(partial'ij,partial'i,integral,vector,xab);
+
+    xab := xa - xb;
+
+    vector := {0,0,1};
+
+    {partial'ij, partial'i, integral} :=
+		dxbhelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        partial'ij[1] - xab[3] * partial'i[1],
+        partial'ij[2] - xab[3] * partial'i[2],
+        partial'ij[3] + integral - xab[3] * partial'i[3]
+    };
+];
+
+dxchelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
+    partial'ij := dxc(v, ma-vector, aa, xa, mb+vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'i := dxc(v, ma-vector, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs)
+};
+
+400 # dxc(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(ma[1]>0) <--
+[
+    Local(partial'ij,partial'i,vector,xab);
+
+    xab := xa - xb;
+
+    vector := {1,0,0};
+
+    {partial'ij, partial'i} :=
+		dxchelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        partial'ij[1] - xab[1] * partial'i[1],
+        partial'ij[2] - xab[1] * partial'i[2],
+        partial'ij[3] - xab[1] * partial'i[3]
+    };
+];
+
+410 # dxc(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(ma[2]>0) <--
+[
+    Local(partial'ij,partial'i,vector,xab);
+
+    xab := xa - xb;
+
+    vector := {0,1,0};
+
+    {partial'ij, partial'i} :=
+		dxchelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        partial'ij[1] - xab[2] * partial'i[1],
+        partial'ij[2] - xab[2] * partial'i[2],
+        partial'ij[3] - xab[2] * partial'i[3]
+    };
+];
+
+420 # dxc(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(ma[3]>0) <--
+[
+    Local(partial'ij,partial'i,vector,xab);
+
+    xab := xa - xb;
+
+    vector := {0,0,1};
+
+    {partial'ij, partial'i} :=
+		dxchelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector);
+
+    {
+        partial'ij[1] - xab[3] * partial'i[1],
+        partial'ij[2] - xab[3] * partial'i[2],
+        partial'ij[3] - xab[3] * partial'i[3]
+    };
+];
+
+ne'gradient(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xc, _bs, _q) <--
+[
+    Local(xpb, xpb, xpc, p, xp);
+
+    p := aa + ab;
+
+    xp := (aa * xa + ab * xb) / p;
+
+    xpb := xp - xb;
+
+    xpc := xp - xc;
+
+    If(q=1,
+        dxa(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, 0, bs),
+        If(q=2,
+            dxb(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, 0, bs),
+            dxc(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, 0, bs)
+        )
+    );
+];

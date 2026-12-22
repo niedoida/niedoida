@@ -233,7 +233,9 @@ namespace niedoida {
             const core::SignificantShellQuartetIndexGenerator q_end =
                 q_begin.make_end();
 
-            // each task adds to a gradient of its own
+            // each process goes through its share of the quartets, and each
+            // of its tasks adds to a gradient of its own
+            const boost::mpi::communicator comm;
             std::vector<Eigen::MatrixXd> task_gradient(
                 core::no_shell_quartet_tasks(), Eigen::MatrixXd::Zero(atoms.size(), 3));
 
@@ -345,13 +347,9 @@ namespace niedoida {
                     gradient(r, 1) += sy;
                     gradient(r, 2) += sz;
                 }
-            });
+            }, core::shell_quartet_share(comm));
 
-            Eigen::MatrixXd gradient = Eigen::MatrixXd::Zero(atoms.size(), 3);
-            for (const Eigen::MatrixXd& g : task_gradient)
-                gradient += g;
-
-            return gradient;
+            return core::sum_shares(comm, task_gradient);
         }
 
         Eigen::MatrixXd excitation_energy_gradient(

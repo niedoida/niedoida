@@ -51,8 +51,34 @@ General
    * *single_point* (default) - single point calculations for a given geometry
    * *geometry_optimization* - geometry optimization
 
-.. .. yml:item:: symmetry_group:name
-.. symetria nie istnieje
+.. yml:item:: symmetry_group:name
+
+   The point group to use instead of the symmetry group of the molecule; it
+   must be a subgroup of the latter, e.g. ``symmetry_group: Cs`` for water,
+   whose group is C2v. The symmetry of the molecule is detected first (see
+   :yml:item:`tol_dist`), and a group that is not one of its subgroups stops
+   the calculation with an error. The group of the molecule itself changes
+   nothing.
+
+   Otherwise the molecule is moved to the standard orientation of the
+   requested group, which is in general not that of the group of the
+   molecule: water lowered to Cs lies in the xy plane, the plane of Cs,
+   instead of yz. Where the group of the molecule contains several copies of
+   the requested group that are not equivalent, e.g. the C2v subgroups of
+   D2h, with their C2 axis along x, y or z, the copy that leaves the most
+   atoms in place is used: for benzene in C2v, the one whose C2 axis passes
+   through atoms and of which the plane of the ring is a mirror plane. Atoms
+   given in a standard orientation of the requested group stay in it,
+   centred, so the input can pick a copy. The coordinates are symmetrized
+   with the requested group only: a distortion within
+   :yml:item:`tol_dist` that it allows is kept. Geometry optimizations keep
+   the requested group in every step.
+
+   *name* is a Schoenflies symbol, in any case: C1, Cs, Ci, C\ *n*,
+   C\ *n*\ v, C\ *n*\ h, D\ *n*, D\ *n*\ h, D\ *n*\ d (*n* from 2 to
+   8), S4, S6, S8, S10, T, Th, Td, O, Oh, I or Ih, and ``C*v``, ``D*h`` or
+   ``Kh`` for linear molecules and atoms. With ``use_input_coords: true``,
+   only C1 can be given.
 
 .. yml:item:: charge:value
 

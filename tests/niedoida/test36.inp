@@ -1,0 +1,19 @@
+# Water lowered to Cs: the energy of C2v, the molecule in the plane of Cs
+# Energy from the same input without symmetry_group = -76.0257886085 hartrees
+
+title: water molecule, symmetry lowered to Cs
+
+run_type: single_point
+basis_set: cc-pvdz
+theory: hf
+
+symmetry_group: Cs
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O 0.0000 0.0000 0.1141
+ - H 0.0000 0.7803 -0.4563
+ - H 0.0000 -0.7803 -0.4563

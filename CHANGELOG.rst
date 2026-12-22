@@ -229,6 +229,16 @@ New features
   amplitudes. The correlation energies agree with PySCF to 3e-10 hartree
   (water/STO-3G, cc-pVDZ and cc-pVTZ, NH3/6-31G**, N2/aug-cc-pVDZ and
   formaldehyde/def2-SVP, with frozen cores and deleted virtuals).
+* **Lower symmetry on request** (``symmetry_group``): the calculation uses
+  the requested point group, a subgroup of the symmetry group of the
+  molecule, instead of the latter, e.g. Cs for water; a group that is not a
+  subgroup stops it with an error, and the group of the molecule itself
+  changes nothing. The molecule is moved to the standard orientation of the
+  requested group, which is in general not that of the group of the
+  molecule, and its coordinates are symmetrized with the requested group
+  only, so that a distortion within ``tol_dist`` that the group allows is
+  kept; geometry optimizations keep the group. The key was read before, but
+  ignored. The log gives the group found as ``detected_group``.
 
 Other fixes
 ~~~~~~~~~~~

@@ -15,6 +15,14 @@ namespace {
         const symmetry::SymmetryGroup& sg =
             system.symmetry_info->symmetry_group();
 
+        // a lower symmetry requested with symmetry_group
+        if (const auto* info = dynamic_cast<const symmetry::SymmetryInfo*>(
+                system.symmetry_info.get());
+            info && &info->detected_symmetry_group() != &sg)
+            io::Log::instance().write(io::Logger::TERSE,
+                                      "detected_group",
+                                      info->detected_symmetry_group().name());
+
         if (!sg.is_finite()) {
             io::Log::instance().write(io::Logger::TERSE, "group", sg.name());
             io::Log::instance().write(
@@ -60,14 +68,17 @@ namespace {
 }
 
 namespace niedoida {
-    void update_symmetry_info(core::System& system, double eps)
+    void update_symmetry_info(core::System& system,
+                              double eps,
+                              const symmetry::SymmetryGroup* requested)
     {
-        update_symmetry_info(system,
-                             symmetry::SymmetryTolerances::uniform(eps));
+        update_symmetry_info(
+            system, symmetry::SymmetryTolerances::uniform(eps), requested);
     }
 
     void update_symmetry_info(core::System& system,
-                              const symmetry::SymmetryTolerances& tol)
+                              const symmetry::SymmetryTolerances& tol,
+                              const symmetry::SymmetryGroup* requested)
     {
         io::Log::Section s("symmetry");
 
@@ -82,7 +93,12 @@ namespace niedoida {
             q[i] = system.atoms[i]->isotope->element->atomic_number;
         }
 
-        system.symmetry_info.reset(new symmetry::SymmetryInfo(coords, q, tol));
+        if (requested)
+            system.symmetry_info.reset(
+                new symmetry::SymmetryInfo(coords, q, tol, *requested));
+        else
+            system.symmetry_info.reset(
+                new symmetry::SymmetryInfo(coords, q, tol));
 
         write_symmetry_info(system);
 

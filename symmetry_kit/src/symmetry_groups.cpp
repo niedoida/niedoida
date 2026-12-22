@@ -4,6 +4,8 @@
 
 #include "symmetry_kit/symmetry_group.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <stdexcept>
 
 namespace niedoida {
@@ -30,9 +32,31 @@ namespace niedoida {
             iterator i = m_groups.find(symbol);
 
             if (i == m_groups.end())
-                throw std::runtime_error("no such group");
+                throw std::runtime_error("no such group: " + symbol);
 
             return *(*i).second;
+        }
+
+        const SymmetryGroup&
+        SymmetryGroups::find(const std::string& symbol) const
+        {
+            const auto lower = [](std::string s) {
+                std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
+                    return std::tolower(c);
+                });
+                return s;
+            };
+
+            // no two symbols differ in case only
+            std::string known;
+            for (iterator i = begin(); i != end(); ++i) {
+                if (lower(i->first) == lower(symbol))
+                    return *i->second;
+                known += " " + i->first;
+            }
+
+            throw std::runtime_error("unknown symmetry group " + symbol +
+                                     "; the groups are" + known);
         }
 
         SymmetryGroups::iterator SymmetryGroups::begin() const

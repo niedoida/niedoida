@@ -704,3 +704,427 @@ BOOST_AUTO_TEST_CASE(water_orientation)
 }
 
 BOOST_AUTO_TEST_SUITE_END()
+
+// Symmetry lowered on request to a subgroup of that of the molecule
+BOOST_AUTO_TEST_SUITE(lowered_symmetry)
+
+namespace {
+    const FiniteSymmetryGroup& finite_group(const std::string& name)
+    {
+        return dynamic_cast<const FiniteSymmetryGroup&>(SymmetryGroups::instance().get(name));
+    }
+
+    const SymmetryTolerances tol5 =
+        SymmetryTolerances::uniform(5e-3).scaled(misc::angstrom_to_bohr);
+
+    std::vector<const FiniteSymmetryGroup*> finite_groups()
+    {
+        std::vector<const FiniteSymmetryGroup*> groups;
+        for (auto i = SymmetryGroups::instance().begin(); i != SymmetryGroups::instance().end(); ++i)
+            if (i->second->is_finite())
+                groups.push_back(dynamic_cast<const FiniteSymmetryGroup*>(i->second));
+        return groups;
+    }
+
+    // the distinct copies of sub in super: sets of elements R^T s R
+    std::size_t copies(const FiniteSymmetryGroup& sub, const SymmetryGroup& super)
+    {
+        std::vector<std::vector<Eigen::Matrix3d>> sets;
+        for (const Eigen::Matrix3d& R : subgroup_orientations(sub, super)) {
+            std::vector<Eigen::Matrix3d> set;
+            for (const Eigen::MatrixXd& s : sub.elements())
+                set.push_back(R.transpose() * s * R);
+            const auto same = [&](const std::vector<Eigen::Matrix3d>& other) {
+                return std::all_of(set.begin(), set.end(), [&](const Eigen::Matrix3d& g) {
+                    return std::any_of(other.begin(), other.end(), [&](const Eigen::Matrix3d& h) {
+                        return (g - h).cwiseAbs().maxCoeff() < 1e-6;
+                    });
+                });
+            };
+            if (std::none_of(sets.begin(), sets.end(), same))
+                sets.push_back(set);
+        }
+        return sets.size();
+    }
+
+    bool has_identity(const std::vector<Eigen::Matrix3d>& frames)
+    {
+        return std::any_of(frames.begin(), frames.end(), [](const Eigen::Matrix3d& R) {
+            return (R - Eigen::Matrix3d::Identity()).cwiseAbs().maxCoeff() < 1e-10;
+        });
+    }
+
+    const Molecule& molecule(const std::string& label)
+    {
+        static const std::vector<Case> cases = molecule_cases();
+        for (const Case& c : cases)
+            if (c.label == label)
+                return c.m;
+        throw std::runtime_error("no molecule " + label);
+    }
+
+    std::string group_name(const SymmetryInfo& si)
+    {
+        return si.symmetry_group().is_finite() ? si.finite_symmetry_group().name()
+                                               : si.symmetry_group().name();
+    }
+
+    // the input moved at random
+    Eigen::MatrixXd moved(const Molecule& m, std::mt19937& gen)
+    {
+        Eigen::MatrixXd x = random_rotation(gen) * m.coords();
+        x.colwise() += Eigen::Vector3d(1.3, -0.7, 2.1);
+        return x;
+    }
+
+    // the properties every result has: a proper rotation, symmetrized
+    // coordinates that the elements permute as perm_rep says, close to the
+    // input in the standard frame
+    void check_info(const SymmetryInfo& si, const Eigen::MatrixXd& x,
+                    const std::vector<unsigned>& q, const std::string& context,
+                    double max_displacement = 1e-8)
+    {
+        const Eigen::MatrixXd& R = si.rotation_to_std_frame();
+        BOOST_CHECK_MESSAGE((R.transpose() * R - Eigen::Matrix3d::Identity()).norm() < 1e-10 &&
+                                std::abs(R.determinant() - 1) < 1e-10,
+                            context << ": not a proper rotation\n"
+                                    << R);
+        const FiniteSymmetryGroup& g = si.finite_symmetry_group();
+        BOOST_REQUIRE_EQUAL(si.perm_rep().size(), g.rank());
+        const Eigen::MatrixXd& sc = si.symmetrized_coords();
+        double asym = 0;
+        for (std::size_t e = 0; e < g.rank(); ++e)
+            for (std::size_t a = 0; a < q.size(); ++a) {
+                const unsigned b = si.perm_rep()[e][a];
+                BOOST_CHECK_MESSAGE(q[b] == q[a], context << ": perm_rep maps different elements");
+                asym = std::max(asym, (g.elements()[e] * sc.row(a).transpose() -
+                                       sc.row(b).transpose())
+                                          .norm());
+            }
+        BOOST_CHECK_MESSAGE(asym < 1e-10, context << ": symmetrized coordinates off by " << asym);
+        const Eigen::MatrixXd xs = R * (x.colwise() - si.translation_to_std_frame());
+        const double disp = (xs - sc.transpose()).colwise().norm().maxCoeff();
+        BOOST_CHECK_MESSAGE(disp < max_displacement,
+                            context << ": the atoms moved by " << disp);
+    }
+
+    // the number of atoms within 1e-8 of the line along u
+    unsigned on_line(const SymmetryInfo& si, const Eigen::Vector3d& u)
+    {
+        unsigned n = 0;
+        for (Eigen::Index a = 0; a < si.symmetrized_coords().rows(); ++a)
+            if (u.cross(Eigen::Vector3d(si.symmetrized_coords().row(a))).norm() < 1e-8)
+                ++n;
+        return n;
+    }
+
+    // whether all the atoms are within 1e-8 of the plane normal to u
+    bool in_plane(const SymmetryInfo& si, const Eigen::Vector3d& u)
+    {
+        return (si.symmetrized_coords() * u).cwiseAbs().maxCoeff() < 1e-8;
+    }
+}
+
+// every orientation found is a proper rotation that takes sub into super;
+// a group is a subgroup of itself in its own standard orientation
+BOOST_AUTO_TEST_CASE(orientations_valid)
+{
+    for (const FiniteSymmetryGroup* sup : finite_groups())
+        for (const FiniteSymmetryGroup* sub : finite_groups()) {
+            const std::vector<Eigen::Matrix3d> frames = subgroup_orientations(*sub, *sup);
+            for (const Eigen::Matrix3d& R : frames) {
+                BOOST_CHECK_SMALL((R.transpose() * R - Eigen::Matrix3d::Identity()).norm(), 1e-12);
+                BOOST_CHECK_SMALL(R.determinant() - 1, 1e-12);
+                for (const Eigen::MatrixXd& s : sub->elements())
+                    BOOST_CHECK_MESSAGE(sup->contains(R.transpose() * s * R, 1e-8),
+                                        sub->name() << " in " << sup->name());
+            }
+            if (sub == sup)
+                BOOST_CHECK_MESSAGE(has_identity(frames), sub->name() << " in itself");
+            if (sub->rank() > sup->rank() || sup->rank() % sub->rank())
+                BOOST_CHECK_MESSAGE(frames.empty(), sub->name() << " in " << sup->name());
+        }
+}
+
+// every copy of the subgroup is found
+BOOST_AUTO_TEST_CASE(copies_of_subgroups)
+{
+    const struct {
+        const char* sub;
+        const char* super;
+        std::size_t n;
+    } cases[] = {
+        {"C2v", "D2h", 3}, {"Cs", "C2v", 2},  {"C1", "C2v", 1},  {"C2v", "C2v", 1},
+        {"C3v", "Td", 4},  {"D2d", "Td", 3},  {"S4", "Td", 3},   {"D2", "Td", 1},
+        {"Cs", "Td", 6},   {"C2v", "Td", 3},  {"Cs", "D6h", 7},  {"C2v", "D6h", 9},
+        {"C2h", "D6h", 7}, {"D2h", "D6h", 3}, {"D3h", "D6h", 2}, {"D3d", "D6h", 2},
+        {"C6v", "D6h", 1}, {"C2", "Oh", 9},   {"C3", "Oh", 4},   {"C4", "Oh", 3},
+        {"D3d", "Oh", 4},  {"D4h", "Oh", 3},  {"Td", "Oh", 1},   {"Th", "Oh", 1},
+        {"C5v", "Ih", 6},  {"D5d", "Ih", 6},  {"D3d", "Ih", 10}, {"D2h", "Ih", 5},
+        {"Th", "Ih", 5},   {"T", "I", 5},     {"Ci", "D3d", 1},  {"D4d", "D8h", 2},
+        {"S8", "D4d", 1},  {"C4h", "D4h", 1}, {"S6", "Th", 4},   {"C3h", "D6h", 1}};
+    for (const auto& c : cases)
+        BOOST_CHECK_MESSAGE(copies(finite_group(c.sub), finite_group(c.super)) == c.n,
+                            c.sub << " in " << c.super << ": "
+                                  << copies(finite_group(c.sub), finite_group(c.super))
+                                  << " copies, expected " << c.n);
+
+    const std::pair<const char*, const char*> not_subgroups[] = {
+        {"C3v", "D2h"}, {"Th", "Td"},  {"Td", "Th"},  {"D5h", "Ih"}, {"D3h", "Oh"},
+        {"O", "I"},     {"Td", "Ih"},  {"D4d", "D4h"}, {"C2h", "C2v"}, {"Ci", "C2v"},
+        {"S4", "C4v"},  {"C4h", "D4d"}, {"D6", "Oh"},  {"C5v", "Oh"}, {"S6", "Td"}};
+    for (const auto& [sub, super] : not_subgroups)
+        BOOST_CHECK_MESSAGE(subgroup_orientations(finite_group(sub), finite_group(super)).empty(),
+                            sub << " is not a subgroup of " << super);
+}
+
+// subgroups of the groups of linear molecules and atoms
+BOOST_AUTO_TEST_CASE(infinite_groups)
+{
+    const SymmetryGroups& groups = SymmetryGroups::instance();
+    const SymmetryGroup& dinfh = groups.get("D*h");
+    const SymmetryGroup& cinfv = groups.get("C*v");
+    const SymmetryGroup& kh = groups.get("Kh");
+
+    for (const char* g : {"C2v", "D2h", "D6h", "D8d", "C2h", "S10", "Ci", "Cs"})
+        BOOST_CHECK_MESSAGE(has_identity(subgroup_orientations(finite_group(g), dinfh)), g);
+    for (const char* g : {"Td", "Oh", "T", "Ih"})
+        BOOST_CHECK_MESSAGE(subgroup_orientations(finite_group(g), dinfh).empty(), g);
+    for (const char* g : {"C2v", "C3v", "C8v", "C5"})
+        BOOST_CHECK_MESSAGE(has_identity(subgroup_orientations(finite_group(g), cinfv)), g);
+    // the plane of Cs contains the axis, never perpendicular as in Cs itself
+    const std::vector<Eigen::Matrix3d> cs = subgroup_orientations(finite_group("Cs"), cinfv);
+    BOOST_CHECK(!cs.empty() && !has_identity(cs));
+    for (const char* g : {"Ci", "C2h", "D2", "S4"})
+        BOOST_CHECK_MESSAGE(subgroup_orientations(finite_group(g), cinfv).empty(), g);
+    for (const FiniteSymmetryGroup* g : finite_groups())
+        BOOST_CHECK_MESSAGE(has_identity(subgroup_orientations(*g, kh)), g->name());
+
+    BOOST_CHECK_EQUAL(groups.find("c2V").name(), "C2v");
+    BOOST_CHECK_EQUAL(groups.find("d*H").name(), "D*h");
+    BOOST_CHECK_THROW(groups.find("C9v"), std::runtime_error);
+}
+
+// with its own group, the result is the same as without a request
+BOOST_AUTO_TEST_CASE(own_group_unchanged)
+{
+    std::mt19937 gen(20261222);
+    for (const Case& c : molecule_cases()) {
+        const Eigen::MatrixXd x = moved(c.m, gen);
+        const SymmetryInfo plain(x, c.m.q, tol5);
+        std::vector<std::string> names = {c.expected};
+        if (!plain.symmetry_group().is_finite())
+            names.push_back(plain.finite_symmetry_group().name());
+        for (const std::string& name : names) {
+            const SymmetryInfo si(x, c.m.q, tol5, SymmetryGroups::instance().get(name));
+            BOOST_CHECK_MESSAGE(&si.symmetry_group() == &plain.symmetry_group() &&
+                                    &si.finite_symmetry_group() == &plain.finite_symmetry_group() &&
+                                    si.rotation_to_std_frame() == plain.rotation_to_std_frame() &&
+                                    si.symmetrized_coords() == plain.symmetrized_coords() &&
+                                    si.perm_rep() == plain.perm_rep() &&
+                                    si.unique_atoms() == plain.unique_atoms(),
+                                c.label << " with " << name);
+        }
+    }
+}
+
+// a group that is not a subgroup of that of the molecule
+BOOST_AUTO_TEST_CASE(too_high)
+{
+    std::mt19937 gen(5);
+    const std::pair<const char*, const char*> cases[] = {
+        {"water", "D2h"},    {"water", "C3v"},   {"water", "Ci"},    {"water", "D*h"},
+        {"benzene", "Oh"},   {"benzene", "D6d"}, {"ethylene", "D2d"}, {"methane", "Oh"},
+        {"methane", "Th"},   {"methane", "S6"},  {"CO2", "Td"},      {"CO2", "Kh"},
+        {"HCN", "D*h"},      {"HCN", "Ci"},      {"HCN", "C2h"},     {"C60", "Oh"},
+        {"C60", "D5h"},      {"CHFClBr", "Cs"}};
+    for (const auto& [label, group] : cases) {
+        const Molecule& m = molecule(label);
+        BOOST_CHECK_THROW(SymmetryInfo(moved(m, gen), m.q, tol5,
+                                       SymmetryGroups::instance().get(group)),
+                          std::runtime_error);
+    }
+}
+
+// lowered symmetry of real molecules, from inputs in random orientations
+BOOST_AUTO_TEST_CASE(molecules)
+{
+    std::mt19937 gen(1221);
+    const Eigen::Vector3d x = Eigen::Vector3d::UnitX();
+    const Eigen::Vector3d y = Eigen::Vector3d::UnitY();
+    const Eigen::Vector3d z = Eigen::Vector3d::UnitZ();
+
+    const auto lowered = [&](const std::string& label, const std::string& group) {
+        const Molecule& m = molecule(label);
+        const Eigen::MatrixXd coords = moved(m, gen);
+        const SymmetryInfo si(coords, m.q, tol5, SymmetryGroups::instance().get(group));
+        const std::string context = label + " in " + group;
+        BOOST_CHECK_MESSAGE(group_name(si) == group, context << ": " << group_name(si));
+        check_info(si, coords, m.q, context);
+        return si;
+    };
+
+    for (const char* g : {"C2", "Cs", "C1"})
+        BOOST_CHECK_EQUAL(lowered("water", g).detected_symmetry_group().name(), "C2v");
+    // the mirror plane of the molecule, which leaves all the atoms in place
+    BOOST_CHECK(in_plane(lowered("water", "Cs"), z));
+    BOOST_CHECK_EQUAL(on_line(lowered("water", "C2"), z), 1u);
+
+    for (const char* g : {"Cs", "C2h"})
+        BOOST_CHECK_MESSAGE(in_plane(lowered("benzene", g), z), g);
+    for (const char* g : {"D6", "C6v", "C6h", "D3d", "D2h", "D2", "C2", "C3", "S6"})
+        lowered("benzene", g);
+    // C2' through atoms
+    BOOST_CHECK_EQUAL(on_line(lowered("benzene", "D3h"), x), 4u);
+    {
+        // C2 through atoms, the plane of the molecule a mirror plane
+        const SymmetryInfo si = lowered("benzene", "C2v");
+        BOOST_CHECK_EQUAL(on_line(si, z), 4u);
+        BOOST_CHECK(in_plane(si, x) || in_plane(si, y));
+    }
+
+    {
+        const SymmetryInfo si = lowered("methane", "C3v");
+        BOOST_CHECK_EQUAL(on_line(si, z), 2u);
+        BOOST_CHECK_SMALL(si.symmetrized_coords().row(0).norm(), 1e-10);
+    }
+    for (const char* g : {"D2d", "S4", "C2v", "Cs", "C3", "D2", "T", "C2", "C1"})
+        lowered("methane", g);
+
+    // C2 along C=C, the plane of the molecule a mirror plane
+    BOOST_CHECK_EQUAL(on_line(lowered("ethylene", "C2v"), z), 2u);
+    BOOST_CHECK(in_plane(lowered("ethylene", "C2h"), z));
+    lowered("ethylene", "D2");
+
+    for (const char* g : {"D2h", "C2v", "D6h", "D4d", "C2h", "S10"})
+        BOOST_CHECK_MESSAGE(on_line(lowered("CO2", g), z) == 3u, "CO2 in " << g);
+    BOOST_CHECK(in_plane(lowered("CO2", "Cs"), z));
+    BOOST_CHECK_EQUAL(lowered("CO2", "C*v").finite_symmetry_group().name(), "C4v");
+    BOOST_CHECK(in_plane(lowered("HCN", "Cs"), z));
+    BOOST_CHECK_EQUAL(on_line(lowered("HCN", "C3v"), z), 3u);
+
+    for (const char* g : {"Oh", "Td", "C2v", "C1"})
+        lowered("argon", g);
+    BOOST_CHECK_EQUAL(lowered("argon", "D*h").finite_symmetry_group().name(), "D4h");
+
+    for (const char* g : {"Th", "D5d", "D3d", "D2h", "C5v", "I", "Ci"})
+        lowered("C60", g);
+    for (const char* g : {"D4h", "D3d", "Td", "C4v", "D2d"})
+        lowered("SF6", g);
+}
+
+// coordinates already in a standard orientation of the requested group stay
+// where they are (centred), so that the input can pick one copy of it
+BOOST_AUTO_TEST_CASE(input_orientation_kept)
+{
+    const Eigen::Vector3d t(0.4, -1.1, 0.2);
+    for (const auto& [label, group] :
+         {std::pair<const char*, const char*>{"benzene", "C2v"},
+          {"methane", "D2d"},
+          {"methane", "C1"},
+          {"ethylene", "C2v"},
+          {"CO2", "D2h"}}) {
+        const Molecule& m = molecule(label);
+        Eigen::MatrixXd coords = m.coords();
+        coords.colwise() += t;
+        const SymmetryInfo si(coords, m.q, tol5, SymmetryGroups::instance().get(group));
+        BOOST_CHECK_EQUAL(group_name(si), group);
+        BOOST_CHECK_MESSAGE((si.rotation_to_std_frame() - Eigen::Matrix3d::Identity()).norm() < 1e-10,
+                            label << " in " << group << ":\n"
+                                  << si.rotation_to_std_frame());
+        check_info(si, coords, m.q, std::string(label) + " in " + group);
+    }
+    // the C2 perpendicular to the ring, not through atoms
+    const Molecule& benzene = molecule("benzene");
+    const SymmetryInfo si(benzene.coords(), benzene.q, tol5, SymmetryGroups::instance().get("C2v"));
+    BOOST_CHECK_EQUAL(on_line(si, Eigen::Vector3d::UnitZ()), 0u);
+}
+
+// the symmetrized coordinates of a lowered symmetry, given again as in a
+// step of a geometry optimization, keep their frame
+BOOST_AUTO_TEST_CASE(stable_frame)
+{
+    std::mt19937 gen(77);
+    const SymmetryTolerances step_tol = SymmetryTolerances::uniform(1e-3);
+    for (const auto& [label, group] :
+         {std::pair<const char*, const char*>{"water", "Cs"},
+          {"benzene", "C2v"},
+          {"benzene", "D3h"},
+          {"methane", "C3v"},
+          {"ethylene", "C2h"},
+          {"CO2", "Cs"},
+          {"C60", "D3d"}}) {
+        const Molecule& m = molecule(label);
+        const SymmetryGroup& g = SymmetryGroups::instance().get(group);
+        const SymmetryInfo first(moved(m, gen), m.q, tol5, g);
+        const Eigen::MatrixXd x = first.symmetrized_coords().transpose();
+        const SymmetryInfo next(x, m.q, step_tol, g);
+        BOOST_CHECK_EQUAL(group_name(next), group);
+        BOOST_CHECK_MESSAGE((next.rotation_to_std_frame() - Eigen::Matrix3d::Identity()).norm() < 1e-10,
+                            label << " in " << group);
+        BOOST_CHECK_MESSAGE((next.symmetrized_coords() - first.symmetrized_coords()).norm() < 1e-10,
+                            label << " in " << group);
+    }
+}
+
+// a distortion within tol_dist that the requested group allows is kept
+BOOST_AUTO_TEST_CASE(symmetrized_with_requested_group_only)
+{
+    const double r1 = 0.960, r2 = 0.962, a = 104.5 * std::numbers::pi / 180;
+    Molecule m;
+    m.add(8, {0, 0, 0})
+        .add(1, {r1 * std::sin(a / 2), 0, r1 * std::cos(a / 2)})
+        .add(1, {-r2 * std::sin(a / 2), 0, r2 * std::cos(a / 2)});
+    const auto bond = [](const SymmetryInfo& si, int h) {
+        return (si.symmetrized_coords().row(h) - si.symmetrized_coords().row(0)).norm() /
+               misc::angstrom_to_bohr;
+    };
+
+    const SymmetryInfo full(m.coords(), m.q, tol5);
+    BOOST_CHECK_EQUAL(full.finite_symmetry_group().name(), "C2v");
+    BOOST_CHECK_SMALL(bond(full, 1) - bond(full, 2), 1e-10);
+
+    const SymmetryInfo low(m.coords(), m.q, tol5, SymmetryGroups::instance().get("Cs"));
+    BOOST_CHECK_EQUAL(low.finite_symmetry_group().name(), "Cs");
+    BOOST_CHECK_SMALL(bond(low, 1) - r1, 1e-10);
+    BOOST_CHECK_SMALL(bond(low, 2) - r2, 1e-10);
+}
+
+// every predefined group requested for molecules of every predefined
+// symmetry: used if it is a subgroup, an error otherwise
+BOOST_AUTO_TEST_CASE(survey_of_subgroups)
+{
+    std::mt19937 gen(31);
+    std::size_t n_lowered = 0, n_refused = 0;
+    std::vector<Case> cases = generic_cases();
+    for (const char* label : {"CO2", "HCN", "argon"})
+        for (const Case& c : molecule_cases())
+            if (c.label == label)
+                cases.push_back(c);
+
+    for (const Case& c : cases) {
+        const SymmetryGroup& molecular = SymmetryGroups::instance().get(c.expected);
+        const Eigen::MatrixXd x = moved(c.m, gen);
+        for (const FiniteSymmetryGroup* g : finite_groups()) {
+            const std::string context = c.label + " in " + g->name();
+            if (!subgroup_orientations(*g, molecular).empty()) {
+                try {
+                    const SymmetryInfo si(x, c.m.q, tol5, *g);
+                    BOOST_CHECK_MESSAGE(&si.finite_symmetry_group() == g,
+                                        context << ": " << si.finite_symmetry_group().name());
+                    BOOST_CHECK_EQUAL(si.detected_symmetry_group().name(), c.expected);
+                    check_info(si, x, c.m.q, context);
+                    ++n_lowered;
+                } catch (const std::exception& e) {
+                    BOOST_ERROR(context << ": " << e.what());
+                }
+            } else {
+                BOOST_CHECK_THROW(SymmetryInfo(x, c.m.q, tol5, *g), std::runtime_error);
+                ++n_refused;
+            }
+        }
+    }
+    BOOST_TEST_MESSAGE("lowered " << n_lowered << ", refused " << n_refused);
+}
+
+BOOST_AUTO_TEST_SUITE_END()

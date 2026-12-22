@@ -34,6 +34,7 @@ set (SRCS
     src/o_symmetry_group.cpp
     src/oh_symmetry_group.cpp
     src/sn_symmetry_group.cpp
+    src/subgroup_orientations.cpp
     src/symmetry_info.cpp
     src/symmetry_operation_info.cpp
     src/t_symmetry_group.cpp

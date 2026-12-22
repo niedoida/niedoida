@@ -148,6 +148,27 @@ noted.
   pair of water is now 1b1 and its lowest excited singlet 1B1 (b2 and B2
   before), and the highest pi orbital of benzene, whose C2' axes pass
   through the atoms, is b2g (b1g before). Only the labels change.
+* **Gradients with unrestricted references.** The ground-state gradient
+  ignored the spin: it built a closed-shell density from the occupied alpha
+  orbitals, so geometry optimizations with ``scf: method: uhf`` (UHF and
+  UKS) of open-shell molecules followed a wrong gradient, 0.33 hartree/bohr
+  off for triplet CH2 with UHF/cc-pVDZ. The gradient now takes the alpha and
+  beta density matrices and the energy-weighted density matrix of both
+  spins: the Coulomb term of the total density, the Fock exchange of each
+  spin, and, for UKS, the spin-polarized exchange-correlation term with the
+  grid response. UHF gradients agree with PySCF within 5e-8 hartree/bohr
+  (triplet CH2 and the formyl radical, cc-pVDZ). UKS gradients agree with
+  central differences of the energy on a ``simple`` grid, whose angular
+  grids do not change with the geometry, within 7e-8 (CH2, PBE) and,
+  extrapolated, 3e-10 (formyl, B3LYP); with SVWN, PBE, PBE0 and B3LYP they
+  agree with PySCF (grid level 9) within 1e-5 for CH2 and 7e-5 for the
+  formyl radical with the default grid, and within 3e-6 with 150 radial
+  shells. Closed-shell gradients do not change. A geometry optimization
+  with ``scf: method: rohf`` now stops before the SCF: niedoida's ROHF, the
+  Longuet-Higgins and Pople approximation, diagonalizes the average of the
+  alpha and beta Fock matrices, and its energy is not stationary in all
+  orbital rotations (for triplet CH2/cc-pVDZ it is 0.020 hartree above that
+  of PySCF's ROHF), so the gradient formula does not apply to it.
 
 New features
 ~~~~~~~~~~~~
@@ -272,6 +293,19 @@ Other fixes
   X3460; 27% and 29% on a Xeon Silver 4310), building the grid 10% less,
   and the largest memory use of these runs drops from 467 MB to 197 MB and
   from 669 MB to 215 MB. The energies and gradients do not change.
+* **Two-electron gradient.** The derivatives of the electron repulsion
+  integrals come from new generated kernels that take a contracted shell
+  quartet at once: the work that depends on the exponents is done for each
+  primitive quartet and summed in four sums, and the horizontal recursion
+  and the derivatives with respect to all four centres follow once per
+  contracted quartet. Pairs of primitives whose overlap factor is below
+  exp(-60) are left out. The gradient of cysteine with HF/cc-pVDZ takes
+  218 s instead of 2871 s after the SCF on one core (Xeon X3460), and the
+  CIS gradient of water 0.53 s instead of 3.0 s. Per shell quartet, the
+  kernels are 1.03 to 2.8 times as fast as libint 2.12 for quartets with d
+  shells; libint is faster only for the smallest ones, (ss|ss) to (pp|ps)
+  with one primitive per shell, by up to 2.3 times, and contracted (ss|ss)
+  and (ps|ss), by at most 15%. The gradients do not change (within 1e-8).
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the
@@ -357,6 +391,14 @@ Other fixes
 Build and dependencies
 ~~~~~~~~~~~~~~~~~~~~~~
 
+* The kernels of the derivatives of the electron repulsion integrals
+  (``gto_d1_kit``) have a generator in the source tree,
+  ``gto_d1_kit/generator``, with the history of the old ones. With
+  ``NIEDOIDA_GENERATE_GTO_D1`` the build makes them again, in 20 seconds,
+  and checks them against the committed ones. The 329 files of the old
+  kernels, and their templates and scripts, are gone; the library is 7.2 MB
+  instead of 9.1 MB. ``gto_d1_kit_test`` passes, so CI no longer counts it
+  as a known failure.
 * The built-in functionals are generated as a graph of their
   subexpressions, shared by the energy and all its derivatives. Generating
   each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes at most 2
@@ -376,7 +418,8 @@ Known issues
 * The ``fragments`` input key does not work.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.
-* Excited states cannot be computed from an ROHF reference.
+* Excited states cannot be computed from an ROHF reference, and geometry
+  optimizations cannot use one either.
   Excited-state geometry optimization needs an RHF reference with all
   orbitals active, and with DFT it is available for singlets only.
 * Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) crashes in

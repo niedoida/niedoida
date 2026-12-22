@@ -130,6 +130,27 @@ namespace {
         return 0;
     }
 
+    const ErrorInfo* check_geometry_optimization(const niedoida::InputData& id,
+                                                 const niedoida::Config&)
+    {
+        // the analytic gradient assumes an energy stationary with respect
+        // to all orbital rotations; niedoida's rohf (the Longuet-Higgins
+        // and Pople approximation) diagonalizes the average of the alpha
+        // and beta Fock matrices, and its energy is not stationary in the
+        // rotations of the singly occupied orbitals
+        static const ErrorInfo rohf = {
+            true,
+            "geometry optimization needs an rhf or uhf reference, not rohf"};
+
+        if (id.run_type != niedoida::InputData::RUN_TYPE_GEOMETRY_OPTIMIZATION)
+            return 0;
+
+        if (id.scf_params.method == niedoida::InputData::SCFParams::METHOD_ROHF)
+            return &rohf;
+
+        return 0;
+    }
+
     const ErrorInfo* check_coupled_cluster(const niedoida::InputData& id,
                                            const niedoida::Config&)
     {
@@ -226,6 +247,7 @@ namespace {
         &check_multiplicity,
         &check_rhf,
         &check_td,
+        &check_geometry_optimization,
         &check_coupled_cluster,
         &check_basis_set,
         &check_thresholds,

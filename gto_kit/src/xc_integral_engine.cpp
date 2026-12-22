@@ -528,7 +528,10 @@ namespace niedoida {
                     _queue.blocks.pop();
                 }
 
-                gradient_update_block_unpolarized(b);
+                if (_polarized)
+                    gradient_update_block_polarized(b);
+                else
+                    gradient_update_block_unpolarized(b);
             }
         }
 
@@ -1088,23 +1091,185 @@ namespace niedoida {
                 }
             }
 
+            add_block_gradient(*block, dc, e);
+        }
+
+        // For a spin-polarized density, with rho_s = sum_kl P_s,kl phi_k
+        // phi_l and gamma_st = grad rho_s . grad rho_t, the same steps give
+        //
+        //   dE/dR_b = sum_p w_p sum_s (de/drho_s drho_s/dR_b
+        //                              + u_s . d grad rho_s/dR_b),
+        //   u_a = 2 de/dgamma_aa grad rho_a + de/dgamma_ab grad rho_b,
+        //   d grad rho_s/dR_b = -2 sum_{k in b} (G_s,pk hess phi_k
+        //                                     + grad phi_k H_s,pk),
+        //
+        // with u_b likewise, G_s = C P_s and H_s,j = D_j P_s, which for
+        // P_a = P_b is the closed-shell expression above.
+        void XCIntegralEngine::Integrator::gradient_update_block_polarized(
+            std::size_t b)
+        {
+            std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
+
+            const bool gga = static_cast<bool>(_gga_functional);
+
+            std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
+                data = get_block_data(b, block, gga ? 2 : 1);
+
+            const std::size_t no_points = block->size;
+            const std::size_t no_block_contractions =
+                data->no_contractions / no_points;
+
+            if (!no_block_contractions)
+                return;
+
+            for (std::size_t c = 0; c < no_block_contractions; ++c)
+                _block_data.b2g_map[c] = data->indices[c];
+
+            for (int s = 0; s < 2; ++s)
+                gather_block_matrix(_P[s],
+                                    data->indices.get(),
+                                    Eigen::Index(no_block_contractions),
+                                    _block_data.P[s]);
+
+            const Eigen::MatrixXd* const P = _block_data.P;
+
+            auto ao_matrix = [&](const std::unique_ptr<double[]>& v) {
+                return AOMatrix(v.get(), no_points, no_block_contractions);
+            };
+
+            const AOMatrix C = ao_matrix(data->values);
+            const AOMatrix D[3] = {ao_matrix(data->derivs_x),
+                                   ao_matrix(data->derivs_y),
+                                   ao_matrix(data->derivs_z)};
+
+            const RowMatrix G[2] = {C * P[0], C * P[1]};
+
+            // the spin densities and their gradients
+            Eigen::VectorXd rho[2];
+            Eigen::MatrixXd grad_rho[2];
+
+            for (int s = 0; s < 2; ++s) {
+                rho[s] = row_dots(G[s], C);
+
+                if (gga) {
+                    grad_rho[s].resize(no_points, 3);
+                    for (int j = 0; j < 3; ++j)
+                        grad_rho[s].col(j) = 2 * row_dots(G[s], D[j]);
+                }
+            }
+
+            // functional: e, w de/drho_s and w u_s
+            Eigen::VectorXd e(no_points);
+            Eigen::VectorXd v_rho[2] = {Eigen::VectorXd(no_points),
+                                        Eigen::VectorXd(no_points)};
+            Eigen::MatrixXd u[2];
+            if (gga) {
+                u[0].resize(no_points, 3);
+                u[1].resize(no_points, 3);
+            }
+
+            for (std::size_t p = 0; p < no_points; ++p) {
+                const double rho_a = std::max(rho[0](p), 0.0);
+                const double rho_b = std::max(rho[1](p), 0.0);
+                const double w = block->weights[p];
+
+                xc::XCFunctionalData functional;
+                if (gga) {
+                    const auto ga = grad_rho[0].row(p);
+                    const auto gb = grad_rho[1].row(p);
+
+                    functional = _gga_functional(rho_a,
+                                                 rho_b,
+                                                 ga.squaredNorm(),
+                                                 ga.dot(gb),
+                                                 gb.squaredNorm(),
+                                                 1);
+
+                    u[0].row(p) = w * (2 * functional.de_dgaa * ga +
+                                       functional.de_dgab * gb);
+                    u[1].row(p) = w * (2 * functional.de_dgbb * gb +
+                                       functional.de_dgab * ga);
+                } else {
+                    functional = _lda_functional(rho_a, rho_b, 1);
+                }
+
+                e(p) = functional.e;
+                v_rho[0](p) = functional.de_dra * w;
+                v_rho[1](p) = functional.de_drb * w;
+            }
+
+            // derivatives of the energy with respect to the centres of the
+            // contractions, 3 x no_block_contractions
+            Eigen::MatrixXd dc =
+                Eigen::MatrixXd::Zero(3, no_block_contractions);
+
+            for (int s = 0; s < 2; ++s) {
+                const RowMatrix vG = v_rho[s].asDiagonal() * G[s];
+                for (int x = 0; x < 3; ++x)
+                    dc.row(x) -= 2 * vG.cwiseProduct(D[x]).colwise().sum();
+            }
+
+            if (gga) {
+                const AOMatrix D2[6] = {ao_matrix(data->derivs_xx),
+                                        ao_matrix(data->derivs_xy),
+                                        ao_matrix(data->derivs_xz),
+                                        ao_matrix(data->derivs_yy),
+                                        ao_matrix(data->derivs_yz),
+                                        ao_matrix(data->derivs_zz)};
+
+                // index of d_x d_y phi in D2
+                static const int xy[3][3] = {{0, 1, 2}, {1, 3, 4}, {2, 4, 5}};
+
+                for (int s = 0; s < 2; ++s) {
+                    // u_s . H_s,pk
+                    RowMatrix t =
+                        RowMatrix::Zero(no_points, no_block_contractions);
+                    for (int j = 0; j < 3; ++j)
+                        t += u[s].col(j).asDiagonal() * (D[j] * P[s]);
+
+                    for (int x = 0; x < 3; ++x) {
+                        // hess phi_k u_s
+                        RowMatrix h =
+                            RowMatrix::Zero(no_points, no_block_contractions);
+                        for (int j = 0; j < 3; ++j)
+                            h += u[s].col(j).asDiagonal() * D2[xy[x][j]];
+
+                        dc.row(x) -= 2 * (G[s].cwiseProduct(h).colwise().sum() +
+                                          t.cwiseProduct(D[x]).colwise().sum());
+                    }
+                }
+            }
+
+            add_block_gradient(*block, dc, e);
+        }
+
+        // Adds the derivatives dc (3 x the contractions of the block) with
+        // respect to the centres of the contractions to the gradient,
+        // together with the grid response: the movement of the points of
+        // the block and the derivatives of their weights, e being the
+        // energy density at the points.
+        void XCIntegralEngine::Integrator::add_block_gradient(
+            const core::Grid::Block& block,
+            const Eigen::MatrixXd& dc,
+            const Eigen::VectorXd& e)
+        {
             // all atoms of the system; set up by
             // XCIntegralEngine::energy_gradient before the integrators run
             const Eigen::Index no_atoms = _result.energy_gradient.cols();
 
             Eigen::MatrixXd de = Eigen::MatrixXd::Zero(3, no_atoms);
 
-            for (std::size_t k = 0; k < no_block_contractions; ++k)
+            for (Eigen::Index k = 0; k < dc.cols(); ++k)
                 de.col(_contraction_atoms[_block_data.b2g_map[k]]) += dc.col(k);
 
             if (_grid_response && _grid.has_weight_gradient() &&
-                block->atom != core::Grid::NO_ATOM) {
+                block.atom != core::Grid::NO_ATOM) {
                 // movement of the points
                 const Eigen::Vector3d total = de.rowwise().sum();
-                de.col(block->atom) -= total;
+                de.col(block.atom) -= total;
 
                 // derivatives of the weights
-                _grid.add_weight_gradient(*block, e.data(), de);
+                _grid.add_weight_gradient(block, e.data(), de);
             }
 
             // propagate the block integrals to global matrices
@@ -1116,11 +1281,6 @@ namespace niedoida {
         Eigen::MatrixXd
         XCIntegralEngine::energy_gradient(const std::vector<unsigned>& atoms)
         {
-            if (m_polarized)
-                throw std::logic_error(
-                    "exchange-correlation energy gradient of a spin-polarized "
-                    "density not implemented");
-
             const std::size_t no_atoms = m_system->atoms.size();
 
             m_result.energy_gradient = Eigen::MatrixXd::Zero(3, no_atoms);

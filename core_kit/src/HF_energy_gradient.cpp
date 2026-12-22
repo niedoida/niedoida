@@ -5,12 +5,8 @@
 #include "core_kit/fock_matrix_generator.hpp"
 #include "core_kit/os1_integral_gradient_engine.hpp"
 
-#include "scf_kit/scf_utils.hpp"
-
+#include <algorithm>
 #include <cmath>
-
-
-#include "misc_kit/special_functions.hpp"
 
 #include "core_kit/basis_set_info.hpp"
 #include "core_kit/shell_quartet.hpp"
@@ -48,119 +44,113 @@ namespace {
 
 namespace niedoida {
     namespace core {
-        Eigen::MatrixXd HFFockMatrixGenerator::energy_gradient(
+        Eigen::MatrixXd FockMatrixGenerator::energy_gradient(
             std::shared_ptr<const System> system,
             const Eigen::MatrixXd& C,
             const Eigen::VectorXd& eps,
             const std::vector<unsigned>& atoms) const
         {
+            const Eigen::Index no_occ = system->no_electrons(SPIN_ALPHA);
+
+            const Eigen::MatrixXd C_occ = C.leftCols(no_occ);
+
+            const Eigen::MatrixXd P = C_occ * C_occ.transpose();
+            const Eigen::MatrixXd W =
+                2 * C_occ * eps.head(no_occ).asDiagonal() * C_occ.transpose();
+
+            return energy_gradient(system, P, P, W, atoms);
+        }
+
+        Eigen::MatrixXd HFFockMatrixGenerator::energy_gradient(
+            std::shared_ptr<const System> system,
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            const Eigen::MatrixXd& W,
+            const std::vector<unsigned>& atoms) const
+        {
+            return one_electron_energy_gradient(
+                       system, P_alpha + P_beta, W, atoms) +
+                   two_electron_energy_gradient(
+                       system, P_alpha, P_beta, 1, atoms);
+        }
+
+        // E = E_nn + tr(P h) with the derivatives of the overlap matrix S
+        // entering through the orthonormality of the orbitals as
+        // -tr(W dS/dR).
+        Eigen::MatrixXd
+        one_electron_energy_gradient(std::shared_ptr<const System> system,
+                                     const Eigen::MatrixXd& P,
+                                     const Eigen::MatrixXd& W,
+                                     const std::vector<unsigned>& atoms)
+        {
             const std::size_t n = atoms.size();
+            const std::size_t no_atoms = system->atoms.size();
+
             Eigen::MatrixXd g = Eigen::MatrixXd::Zero(n, 3);
 
-            //  1-el gradient + Pulay term + nuclear gradient
+            const OS1OneElectronIntegralGradientEngine gradient_engine(system);
+
             for (std::size_t index = 0; index < n; ++index) {
                 const std::size_t a = atoms[index];
 
-                OS1OneElectronIntegralGradientEngine gradient_engine(system);
+                // nuclear repulsion
+                Eigen::Vector3d e_gradient = Eigen::Vector3d::Zero();
 
-                Eigen::MatrixXd dsx;
-                Eigen::MatrixXd dsy;
-                Eigen::MatrixXd dsz;
-
-                Eigen::MatrixXd dTx;
-                Eigen::MatrixXd dTy;
-                Eigen::MatrixXd dTz;
-
-                Eigen::MatrixXd dVnex;
-                Eigen::MatrixXd dVney;
-                Eigen::MatrixXd dVnez;
-
-                Eigen::VectorXd eps_occ = eps;
-                const std::size_t lumo_idx = system->no_electrons(SPIN_ALPHA);
-                std::fill_n(
-                    eps_occ.begin() + lumo_idx, eps_occ.size() - lumo_idx, 0);
-
-                const Eigen::MatrixXd P_eps = scf::density_matrix(C, eps_occ);
-
-                const Eigen::MatrixXd P = scf::density_matrix(C, lumo_idx);
-
-                const std::size_t no_atoms = system->atoms.size();
-
-                Eigen::VectorXd e_gradient = Eigen::VectorXd::Zero(3);
-
-                Eigen::VectorXd ra = Eigen::VectorXd::Zero(3);
-                ra(0) = system->atoms[a]->coords[0];
-                ra(1) = system->atoms[a]->coords[1];
-                ra(2) = system->atoms[a]->coords[2];
+                const Eigen::Vector3d ra(system->atoms[a]->coords[0],
+                                         system->atoms[a]->coords[1],
+                                         system->atoms[a]->coords[2]);
                 const double qa =
                     system->atoms[a]->isotope->element->atomic_number;
 
                 for (std::size_t b = 0; b < no_atoms; ++b) {
                     if (b == a)
                         continue;
-                    Eigen::VectorXd rb = Eigen::VectorXd::Zero(3);
-                    rb(0) = system->atoms[b]->coords[0];
-                    rb(1) = system->atoms[b]->coords[1];
-                    rb(2) = system->atoms[b]->coords[2];
+                    const Eigen::Vector3d rb(system->atoms[b]->coords[0],
+                                             system->atoms[b]->coords[1],
+                                             system->atoms[b]->coords[2]);
                     const double qb =
                         system->atoms[b]->isotope->element->atomic_number;
-                    const Eigen::VectorXd rab = rb - ra;
+                    const Eigen::Vector3d rab = rb - ra;
 
-                    const double nrab = la::norm2(rab);
-                    const double nrab3 = nrab * nrab * nrab;
-                    e_gradient += qa * qb * rab / nrab3;
+                    const double nrab = rab.norm();
+                    e_gradient += qa * qb * rab / (nrab * nrab * nrab);
                 }
 
-                const std::size_t size = system->basis_set.real_size();
+                Eigen::MatrixXd dT[3];
+                Eigen::MatrixXd dVne[3];
+                Eigen::MatrixXd dS[3];
 
-                double trT_x = 0;
-                double trT_y = 0;
-                double trT_z = 0;
+                gradient_engine.kinetic_gradient(a, dT[0], dT[1], dT[2]);
+                gradient_engine.ne_gradient(a, dVne[0], dVne[1], dVne[2]);
+                gradient_engine.overlap_gradient(a, dS[0], dS[1], dS[2]);
 
-                double pulay_x = 0;
-                double pulay_y = 0;
-                double pulay_z = 0;
+                for (int x = 0; x < 3; ++x) {
+                    // the derivatives of the kinetic energy and the
+                    // nuclear attraction
+                    const Eigen::MatrixXd dh = dT[x] - dVne[x];
 
-                gradient_engine.kinetic_gradient(a, dTx, dTy, dTz);
+                    e_gradient(x) += P.cwiseProduct(dh).sum() -
+                                     W.cwiseProduct(dS[x].transpose()).sum();
+                }
 
-                gradient_engine.ne_gradient(a, dVnex, dVney, dVnez);
-
-                // summing up T and Vne gradient matrices
-                dTx -= dVnex;
-                dTy -= dVney;
-                dTz -= dVnez;
-
-                for (std::size_t i = 0; i < size; ++i)
-                    for (std::size_t j = 0; j < size; ++j) {
-                        trT_x += P(i, j) * dTx(i, j);
-                        trT_y += P(i, j) * dTy(i, j);
-                        trT_z += P(i, j) * dTz(i, j);
-                    }
-
-                gradient_engine.overlap_gradient(a, dsx, dsy, dsz);
-
-                pulay_x = (P_eps * dsx).trace();
-                pulay_y = (P_eps * dsy).trace();
-                pulay_z = (P_eps * dsz).trace();
-
-                double z_overlap = -2 * pulay_z;
-                double z_1e = 2 * trT_z;
-
-                double x_overlap = -2 * pulay_x;
-                double x_1e = 2 * trT_x;
-
-                double y_overlap = -2 * pulay_y;
-                double y_1e = 2 * trT_y;
-
-                e_gradient(0) += x_overlap + x_1e;
-                e_gradient(1) += y_overlap + y_1e;
-                e_gradient(2) += z_overlap + z_1e;
-
-                for (std::size_t i = 0; i < 3; i++)
-                    g(index, i) += e_gradient(i);
+                g.row(index) = e_gradient.transpose();
             }
 
-            // 2-el gradient
+            return g;
+        }
+
+        // E = 1/2 sum_ijkl (ij|kl) (P_ij P_kl - c sum_s P_s,ik P_s,jl), P =
+        // P_alpha + P_beta, c = exchange_factor, differentiated at fixed
+        // density matrices over the unique shell quartets (the eight
+        // permutations of (ij|kl) give the factors 4 and 2 below).
+        Eigen::MatrixXd
+        two_electron_energy_gradient(std::shared_ptr<const System> system,
+                                     const Eigen::MatrixXd& P_alpha,
+                                     const Eigen::MatrixXd& P_beta,
+                                     double exchange_factor,
+                                     const std::vector<unsigned>& atoms)
+        {
+            const std::size_t n = atoms.size();
 
             OS1TwoElectronIntegralGradientEngine gradient_engine2(system);
 
@@ -177,12 +167,30 @@ namespace niedoida {
             std::vector<double> g2z;
             std::vector<double> g2;
 
-            const std::size_t lumo_idx = system->no_electrons(SPIN_ALPHA);
-            const Eigen::MatrixXd P = scf::density_matrix(C, lumo_idx);
+            const Eigen::MatrixXd& Pa = P_alpha;
+            const Eigen::MatrixXd& Pb = P_beta;
+            const Eigen::MatrixXd P = P_alpha + P_beta;
+
+            const double c = exchange_factor;
+
+            // the weight of d(ij|kl)/dR in the energy gradient
+            auto weight = [&](std::size_t i,
+                              std::size_t j,
+                              std::size_t k,
+                              std::size_t l) {
+                double w = 4 * P(i, j) * P(k, l);
+                if (c != 0)
+                    w -= 2 * c *
+                         (Pa(i, k) * Pa(j, l) + Pa(i, l) * Pa(j, k) +
+                          Pb(i, k) * Pb(j, l) + Pb(i, l) * Pb(j, k));
+                return w;
+            };
 
             const std::size_t no_shells = bs_info.m_shell_sizes.size();
 
-            // shell compressed density matrices
+            // shell compressed density matrices: the largest element of
+            // the spin density matrices, of which max_P2 is a bound of the
+            // weights
             Eigen::MatrixXd max_P_shells =
                 Eigen::MatrixXd::Zero(no_shells, no_shells);
             for (std::size_t i = 0; i < no_shells; ++i)
@@ -196,8 +204,8 @@ namespace niedoida {
                     const std::size_t n2 = bs_info.m_shell_sizes[j];
                     for (std::size_t k = b1; k < b1 + n1; ++k)
                         for (std::size_t l = b2; l < b2 + n2; ++l)
-                            if (std::abs(P(k, l)) > max)
-                                max = std::abs(P(k, l));
+                            max = std::max(
+                                {max, std::abs(Pa(k, l)), std::abs(Pb(k, l))});
 
                     max_P_shells(i, j) = max;
                     max_P_shells(j, i) = max;
@@ -215,9 +223,6 @@ namespace niedoida {
             }
 
             Eigen::MatrixXd e_gradient = Eigen::MatrixXd::Zero(n, 3);
-
-            Eigen::MatrixXd trJ = Eigen::MatrixXd::Zero(n, 3);
-            Eigen::MatrixXd trK = Eigen::MatrixXd::Zero(n, 3);
 
             const SignificantShellQuartetIndexGenerator sq_end =
                 sq_begin.make_end();
@@ -283,8 +288,8 @@ namespace niedoida {
                     gradient_engine2.calc(I, J, K, L, g2.data());
                 }
 
-                for (std::size_t i = 0; i < unique.size(); ++i) {
-                    const std::size_t a = unique[i];
+                for (std::size_t u = 0; u < unique.size(); ++u) {
+                    const std::size_t a = unique[u];
                     g2x.assign(nI * nJ * nK * nL, 0);
                     g2y.assign(nI * nJ * nK * nL, 0);
                     g2z.assign(nI * nJ * nK * nL, 0);
@@ -292,50 +297,40 @@ namespace niedoida {
                     gradient_engine2.atom_gradient(
                         atoms[a], I, J, K, L, g2.data(), g2x.data(), g2y.data(), g2z.data());
 
+                    // adds f d(ij|kl)/dR_a, f being 1/2 for each pair of
+                    // equal indices counted once by the loops below
+                    auto add = [&](std::size_t i,
+                                   std::size_t j,
+                                   std::size_t k,
+                                   std::size_t l,
+                                   double f) {
+                        const std::size_t q =
+                            (((i - bI) * nJ + (j - bJ)) * nK + (k - bK)) * nL +
+                            (l - bL);
+
+                        const double gx = g2x[q];
+                        const double gy = g2y[q];
+                        const double gz = g2z[q];
+
+                        if (std::abs(gx) < current_threshold &&
+                            std::abs(gy) < current_threshold &&
+                            std::abs(gz) < current_threshold)
+                            return;
+
+                        const double w = f * weight(i, j, k, l);
+
+                        e_gradient(a, 0) += w * gx;
+                        e_gradient(a, 1) += w * gy;
+                        e_gradient(a, 2) += w * gz;
+                    };
+
                     switch (type) {
                     case SHELL_QUARTET_TYPE_ABCD: {
                         for (std::size_t i = bI; i < bI + nI; ++i)
                             for (std::size_t j = bJ; j < bJ + nJ; ++j)
                                 for (std::size_t k = bK; k < bK + nK; ++k)
-                                    for (std::size_t l = bL; l < bL + nL; ++l) {
-                                        double gx =
-                                            g2x[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gy =
-                                            g2y[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gz =
-                                            g2z[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-
-                                        if (std::abs(gx) < current_threshold &&
-                                            std::abs(gy) < current_threshold &&
-                                            std::abs(gz) < current_threshold)
-                                            continue;
-
-                                        trJ(a, 0) +=
-                                            16 * gx * P(k, l) * P(i, j);
-                                        trJ(a, 1) +=
-                                            16 * gy * P(k, l) * P(i, j);
-                                        trJ(a, 2) +=
-                                            16 * gz * P(k, l) * P(i, j);
-
-                                        trK(a, 0) -= 4 * gx * P(j, l) * P(i, k);
-                                        trK(a, 0) -= 4 * gx * P(i, l) * P(j, k);
-                                        trK(a, 1) -= 4 * gy * P(j, l) * P(i, k);
-                                        trK(a, 1) -= 4 * gy * P(i, l) * P(j, k);
-                                        trK(a, 2) -= 4 * gz * P(j, l) * P(i, k);
-                                        trK(a, 2) -= 4 * gz * P(i, l) * P(j, k);
-                                    }
+                                    for (std::size_t l = bL; l < bL + nL; ++l)
+                                        add(i, j, k, l, 1);
                         break;
                     }
                     case SHELL_QUARTET_TYPE_AACD: {
@@ -343,51 +338,8 @@ namespace niedoida {
                             for (std::size_t j = std::max(i, bJ); j < bJ + nJ;
                                  ++j)
                                 for (std::size_t k = bK; k < bK + nK; ++k)
-                                    for (std::size_t l = bL; l < bL + nL; ++l) {
-                                        double gx =
-                                            g2x[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gy =
-                                            g2y[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gz =
-                                            g2z[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-
-                                        if (std::abs(gx) < current_threshold &&
-                                            std::abs(gy) < current_threshold &&
-                                            std::abs(gz) < current_threshold)
-                                            continue;
-
-                                        if (i == j) {
-                                            gx *= 0.5;
-                                            gy *= 0.5;
-                                            gz *= 0.5;
-                                        }
-
-                                        trJ(a, 0) +=
-                                            16 * gx * P(k, l) * P(i, j);
-                                        trJ(a, 1) +=
-                                            16 * gy * P(k, l) * P(i, j);
-                                        trJ(a, 2) +=
-                                            16 * gz * P(k, l) * P(i, j);
-
-                                        trK(a, 0) -= 4 * gx * P(j, l) * P(i, k);
-                                        trK(a, 0) -= 4 * gx * P(i, l) * P(j, k);
-                                        trK(a, 1) -= 4 * gy * P(j, l) * P(i, k);
-                                        trK(a, 1) -= 4 * gy * P(i, l) * P(j, k);
-                                        trK(a, 2) -= 4 * gz * P(j, l) * P(i, k);
-                                        trK(a, 2) -= 4 * gz * P(i, l) * P(j, k);
-                                    }
+                                    for (std::size_t l = bL; l < bL + nL; ++l)
+                                        add(i, j, k, l, i == j ? 0.5 : 1);
                         break;
                     }
                     case SHELL_QUARTET_TYPE_ABCC: {
@@ -396,57 +348,14 @@ namespace niedoida {
                                 for (std::size_t k = bK; k < bK + nK; ++k)
                                     for (std::size_t l = std::max(k, bL);
                                          l < bL + nL;
-                                         ++l) {
-                                        double gx =
-                                            g2x[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gy =
-                                            g2y[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gz =
-                                            g2z[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-
-                                        if (std::abs(gx) < current_threshold &&
-                                            std::abs(gy) < current_threshold &&
-                                            std::abs(gz) < current_threshold)
-                                            continue;
-
-                                        if (k == l) {
-                                            gx *= 0.5;
-                                            gy *= 0.5;
-                                            gz *= 0.5;
-                                        }
-
-                                        trJ(a, 0) +=
-                                            16 * gx * P(k, l) * P(i, j);
-                                        trJ(a, 1) +=
-                                            16 * gy * P(k, l) * P(i, j);
-                                        trJ(a, 2) +=
-                                            16 * gz * P(k, l) * P(i, j);
-
-                                        trK(a, 0) -= 4 * gx * P(j, l) * P(i, k);
-                                        trK(a, 0) -= 4 * gx * P(i, l) * P(j, k);
-                                        trK(a, 1) -= 4 * gy * P(j, l) * P(i, k);
-                                        trK(a, 1) -= 4 * gy * P(i, l) * P(j, k);
-                                        trK(a, 2) -= 4 * gz * P(j, l) * P(i, k);
-                                        trK(a, 2) -= 4 * gz * P(i, l) * P(j, k);
-                                    }
+                                         ++l)
+                                        add(i, j, k, l, k == l ? 0.5 : 1);
                         break;
                     }
                     default: {
                         for (std::size_t i = bI; i < bI + nI; ++i)
                             for (std::size_t j = std::max(i, bJ); j < bJ + nJ;
-                                 ++j) {
+                                 ++j)
                                 for (std::size_t k = std::max(i, bK);
                                      k < bK + nK;
                                      ++k) {
@@ -454,73 +363,23 @@ namespace niedoida {
                                         k == i ? std::max(j, bL)
                                                : std::max(k, bL);
                                     for (std::size_t l = l0; l < bL + nL; ++l) {
-                                        double gx =
-                                            g2x[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gy =
-                                            g2y[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gz =
-                                            g2z[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-
-                                        if (std::abs(gx) < current_threshold &&
-                                            std::abs(gy) < current_threshold &&
-                                            std::abs(gz) < current_threshold)
-                                            continue;
-
-                                        if (i == j) {
-                                            gx *= 0.5;
-                                            gy *= 0.5;
-                                            gz *= 0.5;
-                                        }
-                                        if (k == l) {
-                                            gx *= 0.5;
-                                            gy *= 0.5;
-                                            gz *= 0.5;
-                                        }
-                                        if (i == k && j == l) {
-                                            gx *= 0.5;
-                                            gy *= 0.5;
-                                            gz *= 0.5;
-                                        }
-
-                                        trJ(a, 0) +=
-                                            16 * gx * P(k, l) * P(i, j);
-                                        trJ(a, 1) +=
-                                            16 * gy * P(k, l) * P(i, j);
-                                        trJ(a, 2) +=
-                                            16 * gz * P(k, l) * P(i, j);
-
-                                        trK(a, 0) -= 4 * gx * P(j, l) * P(i, k);
-                                        trK(a, 0) -= 4 * gx * P(i, l) * P(j, k);
-                                        trK(a, 1) -= 4 * gy * P(j, l) * P(i, k);
-                                        trK(a, 1) -= 4 * gy * P(i, l) * P(j, k);
-                                        trK(a, 2) -= 4 * gz * P(j, l) * P(i, k);
-                                        trK(a, 2) -= 4 * gz * P(i, l) * P(j, k);
+                                        double f = 1;
+                                        if (i == j)
+                                            f *= 0.5;
+                                        if (k == l)
+                                            f *= 0.5;
+                                        if (i == k && j == l)
+                                            f *= 0.5;
+                                        add(i, j, k, l, f);
                                     }
                                 }
-                            }
                         break;
                     }
                     }
                 }
             }
 
-            e_gradient += trJ + trK;
-
-            g += e_gradient;
-
-            return g;
+            return e_gradient;
         }
     }
 }

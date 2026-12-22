@@ -1,0 +1,26 @@
+# ground-state gradient with an unrestricted reference: step 0 of a
+# geometry optimization of triplet methylene
+title: triplet methylene uhf gradient
+
+run_type: geometry_optimization
+basis_set: cc-pvdz
+theory: hf
+use_input_coords: true
+multiplicity: 3
+
+geometry_optimization:
+  max_no_steps: 1
+
+scf:
+  method: uhf
+  energy_threshold: 1e-11
+  density_threshold: 1e-10
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C     0.010000     0.020000 -0.020583
+ - H    -0.808840     0.717900  0.030292
+ - H     0.848840     0.697900  0.000292

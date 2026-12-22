@@ -287,6 +287,9 @@ Geometry optimization
    the largest component of the gradient is below 4.5e-4 hartree/bohr and
    the gradient, the step and the energy change meet the criteria DL-FIND
    derives from it.
+   The analytic gradient needs an RHF or a UHF reference (with DFT, RKS or
+   UKS); an ROHF reference, whose energy in the Longuet-Higgins and Pople
+   approximation is not stationary in all orbital rotations, is rejected.
 
    .. yml:item:: method:name
 

@@ -282,12 +282,23 @@ namespace niedoida {
         const std::size_t no_unique_atoms = unique_atoms.size();
         Eigen::MatrixXd unique_atoms_gradient;
         {
+            // the energy-weighted density matrix of the canonical orbitals
+            // of each spin (RHF and UHF; ROHF is rejected by check_input)
+            Eigen::MatrixXd W =
+                Eigen::MatrixXd::Zero(ctx->P[core::SPIN_ALPHA].rows(),
+                                      ctx->P[core::SPIN_ALPHA].cols());
+            for (core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA})
+                W += scf::density_matrix(
+                    scf0->mo_coefficients(s),
+                    scf0->mo_occupations(s).cwiseProduct(scf0->mo_energies(s)));
+
             std::unique_ptr<core::FockMatrixGenerator> FMG =
                 ctx->fmg_factory->make(new_system);
             unique_atoms_gradient =
                 FMG->energy_gradient(new_system,
-                                     scf0->mo_coefficients(core::SPIN_ALPHA),
-                                     scf0->mo_energies(core::SPIN_ALPHA),
+                                     ctx->P[core::SPIN_ALPHA],
+                                     ctx->P[core::SPIN_BETA],
+                                     W,
                                      unique_atoms);
         }
 

@@ -293,6 +293,14 @@ Other fixes
   X3460; 27% and 29% on a Xeon Silver 4310), building the grid 10% less,
   and the largest memory use of these runs drops from 467 MB to 197 MB and
   from 669 MB to 215 MB. The energies and gradients do not change.
+* **Two-electron gradient kernels.** The generated kernels of the
+  derivatives of the electron repulsion integrals computed many
+  subexpressions more than once. They are now optimized as whole functions
+  and have 26% fewer operations. Most of them are 1.4 to 2 times faster;
+  the largest ones gain less, (dd|dd) at most 5%. The two-electron gradient
+  of methanol with cc-pVDZ takes 11 s instead of 17 s on one core. The code
+  compiles in 56% of the CPU time, and its slowest file takes 44 s instead
+  of 319 s. The gradients do not change.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

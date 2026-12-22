@@ -30,89 +30,39 @@ void eri_gradient_0000_1(const double ae,
                          double* const gy,
                          double* const gz)
 {
-    double vrx[1];
-    double vry[1];
-    double vrz[1];
-    double g[1];
-    eri_gradient_0000_1_vr(ae,
-                           xA,
-                           yA,
-                           zA,
-                           be,
-                           xB,
-                           yB,
-                           zB,
-                           ce,
-                           xC,
-                           yC,
-                           zC,
-                           de,
-                           xD,
-                           yD,
-                           zD,
-                           bs,
-                           g,
-                           vrx,
-                           vry,
-                           vrz);
-    double etx[1];
-    double ety[1];
-    double etz[1];
-    eri_gradient_0000_1_et(ae,
-                           xA,
-                           yA,
-                           zA,
-                           be,
-                           xB,
-                           yB,
-                           zB,
-                           ce,
-                           xC,
-                           yC,
-                           zC,
-                           de,
-                           xD,
-                           yD,
-                           zD,
-                           bs,
-                           g,
-                           vrx,
-                           vry,
-                           vrz,
-                           etx,
-                           ety,
-                           etz);
-    double hrx[1];
-    double hry[1];
-    double hrz[1];
-    eri_gradient_0000_1_hr(ae,
-                           xA,
-                           yA,
-                           zA,
-                           be,
-                           xB,
-                           yB,
-                           zB,
-                           ce,
-                           xC,
-                           yC,
-                           zC,
-                           de,
-                           xD,
-                           yD,
-                           zD,
-                           bs,
-                           g,
-                           etx,
-                           ety,
-                           etz,
-                           hrx,
-                           hry,
-                           hrz);
-    const double C40 = hrx[0];
-    const double C44 = hry[0];
-    const double C46 = hrz[0];
-    gx[0] += C40;
-    gy[0] += C44;
-    gz[0] += C46;
+    const double p = ae + be;
+    const double q = ce + de;
+    const double C67 = p * q;
+    const double C68 = p + q;
+    const double cnst0 = 1 / (C67 * (std::sqrt(C68)));
+    const double C98 = 4 * (std::pow(Pi, 2.5));
+    const double cnst1 = 1 / p;
+    const double xAB = xA - xB;
+    const double cnst3 = 1 / q;
+    const double zCD = zC - zD;
+    const double xCD = xC - xD;
+    const double yCD = yC - yD;
+    const double cnst9 =
+        -(((ce * de) * cnst3) * (((xCD * xCD) + (yCD * yCD)) + (zCD * zCD)));
+    const double kcd = std::exp(cnst9);
+    const double C90 = ae * be;
+    const double zAB = zA - zB;
+    const double yAB = yA - yB;
+    const double kab = std::exp(
+        (-((C90 * cnst1) * (((xAB * xAB) + (yAB * yAB)) + (zAB * zAB)))));
+    const double C102 = (bs[0]) * (kcd * (kab * C90));
+    const double cnst18 = 1 / (p * C68);
+    const double cnst25 =
+        (((ae * xA) + (be * xB)) * cnst1) - (((ce * xC) + (de * xD)) * cnst3);
+    const double C103 = ((bs[1]) * (kcd * (kab * C67))) * ae;
+    gx[0] += -(((((xAB * C102) * cnst1) + ((cnst25 * C103) * cnst18)) * C98) *
+               cnst0);
+    const double cnst39 =
+        (((ae * yA) + (be * yB)) * cnst1) - (((ce * yC) + (de * yD)) * cnst3);
+    gy[0] += -(((((yAB * C102) * cnst1) + ((cnst39 * C103) * cnst18)) * C98) *
+               cnst0);
+    const double cnst53 =
+        (((ae * zA) + (be * zB)) * cnst1) - (((ce * zC) + (de * zD)) * cnst3);
+    gz[0] += -(((((zAB * C102) * cnst1) + ((cnst53 * C103) * cnst18)) * C98) *
+               cnst0);
 }

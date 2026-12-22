@@ -6,6 +6,7 @@
 
 #include "core_kit/shell_quartet_index_generator.hpp"
 #include <cassert>
+#include <mutex>
 
 #include <boost/multi_array.hpp>
 
@@ -122,14 +123,14 @@ namespace niedoida {
             const SignificantShellQuartetIndexGenerator sq_end =
                 sq_begin.make_end();
 
-            // each task adds to derivatives of its own, the first to m_dJ
-            std::vector<std::vector<la::Tensor3>> task_dJ(
-                no_shell_quartet_tasks() - 1, m_dJ);
+            // the tasks add what a quartet adds to the derivatives with respect
+            // to an atom to m_dJ holding the atom's mutex
+            std::vector<SpinMutex> atom_mutex(atoms.size());
 
             for_each_shell_quartet(sq_begin, sq_end, [&](const ShellQuartetIndex& sq,
-                                                         const std::size_t t) {
-                std::vector<la::Tensor3>& dJ = t == 0 ? m_dJ : task_dJ[t - 1];
+                                                         std::size_t) {
                 thread_local std::vector<double> g2x, g2y, g2z, g2;
+                thread_local ShellQuartetBlocks dJ({&ShellQuartetBlocks::coulomb()});
 
                 const double max_P = max_P2(sq, max_P_shells);
                 const double max_integral =
@@ -203,201 +204,214 @@ namespace niedoida {
                     m_gradient_engine2.atom_gradient(
                         atoms[a], I, J, K, L, g2.data(), g2x.data(), g2y.data(), g2z.data());
 
-                    switch (type) {
-                    case SHELL_QUARTET_TYPE_ABCD: {
-                        for (std::size_t i = bI; i < bI + nI; ++i)
-                            for (std::size_t j = bJ; j < bJ + nJ; ++j)
-                                for (std::size_t k = bK; k < bK + nK; ++k)
-                                    for (std::size_t l = bL; l < bL + nL; ++l) {
-                                        double gx =
-                                            g2x[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gy =
-                                            g2y[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gz =
-                                            g2z[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
+                    // the few contributions of a small quartet are added to the
+                    // derivative directly, holding the atom's mutex meanwhile;
+                    // those of a larger one are gathered in blocks first, not
+                    // to hold the mutex for long
+                    const auto contract = [&](auto& d) {
+                        switch (type) {
+                        case SHELL_QUARTET_TYPE_ABCD: {
+                            for (std::size_t i = bI; i < bI + nI; ++i)
+                                for (std::size_t j = bJ; j < bJ + nJ; ++j)
+                                    for (std::size_t k = bK; k < bK + nK; ++k)
+                                        for (std::size_t l = bL; l < bL + nL; ++l) {
+                                            double gx =
+                                                g2x[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
+                                            double gy =
+                                                g2y[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
+                                            double gz =
+                                                g2z[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
 
-                                        if (std::abs(gx) < current_threshold &&
-                                            std::abs(gy) < current_threshold &&
-                                            std::abs(gz) < current_threshold)
-                                            continue;
-                                        contract_d_integral(
-                                            dJ, gx, P, i, j, k, l, a, 0);
-                                        contract_d_integral(
-                                            dJ, gy, P, i, j, k, l, a, 1);
-                                        contract_d_integral(
-                                            dJ, gz, P, i, j, k, l, a, 2);
-                                    }
-                        break;
-                    }
-                    case SHELL_QUARTET_TYPE_AACD: {
-                        for (std::size_t i = bI; i < bI + nI; ++i)
-                            for (std::size_t j = std::max(i, bJ); j < bJ + nJ;
-                                 ++j)
-                                for (std::size_t k = bK; k < bK + nK; ++k)
-                                    for (std::size_t l = bL; l < bL + nL; ++l) {
-                                        double gx =
-                                            g2x[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gy =
-                                            g2y[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gz =
-                                            g2z[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-
-                                        if (std::abs(gx) < current_threshold &&
-                                            std::abs(gy) < current_threshold &&
-                                            std::abs(gz) < current_threshold)
-                                            continue;
-
-                                        if (i == j) {
-                                            gx *= 0.5;
-                                            gy *= 0.5;
-                                            gz *= 0.5;
+                                            if (std::abs(gx) < current_threshold &&
+                                                std::abs(gy) < current_threshold &&
+                                                std::abs(gz) < current_threshold)
+                                                continue;
+                                            contract_d_integral(
+                                                d, gx, P, i, j, k, l, 0);
+                                            contract_d_integral(
+                                                d, gy, P, i, j, k, l, 1);
+                                            contract_d_integral(
+                                                d, gz, P, i, j, k, l, 2);
                                         }
-                                        contract_d_integral(
-                                            dJ, gx, P, i, j, k, l, a, 0);
-                                        contract_d_integral(
-                                            dJ, gy, P, i, j, k, l, a, 1);
-                                        contract_d_integral(
-                                            dJ, gz, P, i, j, k, l, a, 2);
-                                    }
-                        break;
-                    }
-                    case SHELL_QUARTET_TYPE_ABCC: {
-                        for (std::size_t i = bI; i < bI + nI; ++i)
-                            for (std::size_t j = bJ; j < bJ + nJ; ++j)
-                                for (std::size_t k = bK; k < bK + nK; ++k)
-                                    for (std::size_t l = std::max(k, bL);
-                                         l < bL + nL;
-                                         ++l) {
-                                        double gx =
-                                            g2x[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gy =
-                                            g2y[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gz =
-                                            g2z[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
+                            break;
+                        }
+                        case SHELL_QUARTET_TYPE_AACD: {
+                            for (std::size_t i = bI; i < bI + nI; ++i)
+                                for (std::size_t j = std::max(i, bJ); j < bJ + nJ;
+                                     ++j)
+                                    for (std::size_t k = bK; k < bK + nK; ++k)
+                                        for (std::size_t l = bL; l < bL + nL; ++l) {
+                                            double gx =
+                                                g2x[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
+                                            double gy =
+                                                g2y[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
+                                            double gz =
+                                                g2z[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
 
-                                        if (std::abs(gx) < current_threshold &&
-                                            std::abs(gy) < current_threshold &&
-                                            std::abs(gz) < current_threshold)
-                                            continue;
+                                            if (std::abs(gx) < current_threshold &&
+                                                std::abs(gy) < current_threshold &&
+                                                std::abs(gz) < current_threshold)
+                                                continue;
 
-                                        if (k == l) {
-                                            gx *= 0.5;
-                                            gy *= 0.5;
-                                            gz *= 0.5;
+                                            if (i == j) {
+                                                gx *= 0.5;
+                                                gy *= 0.5;
+                                                gz *= 0.5;
+                                            }
+                                            contract_d_integral(
+                                                d, gx, P, i, j, k, l, 0);
+                                            contract_d_integral(
+                                                d, gy, P, i, j, k, l, 1);
+                                            contract_d_integral(
+                                                d, gz, P, i, j, k, l, 2);
                                         }
-                                        contract_d_integral(
-                                            dJ, gx, P, i, j, k, l, a, 0);
-                                        contract_d_integral(
-                                            dJ, gy, P, i, j, k, l, a, 1);
-                                        contract_d_integral(
-                                            dJ, gz, P, i, j, k, l, a, 2);
-                                    }
-                        break;
-                    }
-                    default: {
-                        for (std::size_t i = bI; i < bI + nI; ++i)
-                            for (std::size_t j = std::max(i, bJ); j < bJ + nJ;
-                                 ++j) {
-                                for (std::size_t k = std::max(i, bK);
-                                     k < bK + nK;
-                                     ++k) {
-                                    const std::size_t l0 =
-                                        k == i ? std::max(j, bL)
-                                               : std::max(k, bL);
-                                    for (std::size_t l = l0; l < bL + nL; ++l) {
-                                        double gx =
-                                            g2x[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gy =
-                                            g2y[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
-                                        double gz =
-                                            g2z[((((i - bI) * nJ + (j - bJ)) *
-                                                      nK +
-                                                  (k - bK)) *
-                                                 nL) +
-                                                (l - bL)];
+                            break;
+                        }
+                        case SHELL_QUARTET_TYPE_ABCC: {
+                            for (std::size_t i = bI; i < bI + nI; ++i)
+                                for (std::size_t j = bJ; j < bJ + nJ; ++j)
+                                    for (std::size_t k = bK; k < bK + nK; ++k)
+                                        for (std::size_t l = std::max(k, bL);
+                                             l < bL + nL;
+                                             ++l) {
+                                            double gx =
+                                                g2x[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
+                                            double gy =
+                                                g2y[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
+                                            double gz =
+                                                g2z[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
 
-                                        if (std::abs(gx) < current_threshold &&
-                                            std::abs(gy) < current_threshold &&
-                                            std::abs(gz) < current_threshold)
-                                            continue;
+                                            if (std::abs(gx) < current_threshold &&
+                                                std::abs(gy) < current_threshold &&
+                                                std::abs(gz) < current_threshold)
+                                                continue;
 
-                                        if (i == j) {
-                                            gx *= 0.5;
-                                            gy *= 0.5;
-                                            gz *= 0.5;
+                                            if (k == l) {
+                                                gx *= 0.5;
+                                                gy *= 0.5;
+                                                gz *= 0.5;
+                                            }
+                                            contract_d_integral(
+                                                d, gx, P, i, j, k, l, 0);
+                                            contract_d_integral(
+                                                d, gy, P, i, j, k, l, 1);
+                                            contract_d_integral(
+                                                d, gz, P, i, j, k, l, 2);
                                         }
-                                        if (k == l) {
-                                            gx *= 0.5;
-                                            gy *= 0.5;
-                                            gz *= 0.5;
+                            break;
+                        }
+                        default: {
+                            for (std::size_t i = bI; i < bI + nI; ++i)
+                                for (std::size_t j = std::max(i, bJ); j < bJ + nJ;
+                                     ++j) {
+                                    for (std::size_t k = std::max(i, bK);
+                                         k < bK + nK;
+                                         ++k) {
+                                        const std::size_t l0 =
+                                            k == i ? std::max(j, bL)
+                                                   : std::max(k, bL);
+                                        for (std::size_t l = l0; l < bL + nL; ++l) {
+                                            double gx =
+                                                g2x[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
+                                            double gy =
+                                                g2y[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
+                                            double gz =
+                                                g2z[((((i - bI) * nJ + (j - bJ)) *
+                                                          nK +
+                                                      (k - bK)) *
+                                                     nL) +
+                                                    (l - bL)];
+
+                                            if (std::abs(gx) < current_threshold &&
+                                                std::abs(gy) < current_threshold &&
+                                                std::abs(gz) < current_threshold)
+                                                continue;
+
+                                            if (i == j) {
+                                                gx *= 0.5;
+                                                gy *= 0.5;
+                                                gz *= 0.5;
+                                            }
+                                            if (k == l) {
+                                                gx *= 0.5;
+                                                gy *= 0.5;
+                                                gz *= 0.5;
+                                            }
+                                            if (i == k && j == l) {
+                                                gx *= 0.5;
+                                                gy *= 0.5;
+                                                gz *= 0.5;
+                                            }
+                                            contract_d_integral(
+                                                d, gx, P, i, j, k, l, 0);
+                                            contract_d_integral(
+                                                d, gy, P, i, j, k, l, 1);
+                                            contract_d_integral(
+                                                d, gz, P, i, j, k, l, 2);
                                         }
-                                        if (i == k && j == l) {
-                                            gx *= 0.5;
-                                            gy *= 0.5;
-                                            gz *= 0.5;
-                                        }
-                                        contract_d_integral(
-                                            dJ, gx, P, i, j, k, l, a, 0);
-                                        contract_d_integral(
-                                            dJ, gy, P, i, j, k, l, a, 1);
-                                        contract_d_integral(
-                                            dJ, gz, P, i, j, k, l, a, 2);
                                     }
                                 }
-                            }
-                        break;
-                    }
+                            break;
+                        }
+                        }
+                    };
+
+                    if (nI * nJ * nK * nL < ShellQuartetBlocks::min_quartet_size) {
+                        DerivativeTensors d(m_dJ[a]);
+                        const std::lock_guard<SpinMutex> lock(atom_mutex[a]);
+                        contract(d);
+                    } else {
+                        dJ.reset({bI, bJ, bK, bL}, {nI, nJ, nK, nL});
+                        contract(dJ);
+                        const std::lock_guard<SpinMutex> lock(atom_mutex[a]);
+                        dJ.add_to(m_dJ[a]);
                     }
                 }
             });
-
-            for (const std::vector<la::Tensor3>& dJ : task_dJ)
-                for (std::size_t a = 0; a < m_dJ.size(); ++a)
-                    m_dJ[a] += dJ[a];
         }
 
         void StandardJMatrixCoreGradientGenerator::set_max_P_shells(

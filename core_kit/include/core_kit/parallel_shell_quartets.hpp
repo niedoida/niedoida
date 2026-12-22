@@ -6,10 +6,16 @@
 #define NIEDOIDA_CORE_KIT_PARALLEL_SHELL_QUARTETS_HPP
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <exception>
 #include <mutex>
+#include <thread>
 #include <vector>
+
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+#include <immintrin.h>
+#endif
 
 #include "core_kit/shell_quartet.hpp"
 #include "misc_kit/threadpool.hpp"
@@ -36,11 +42,15 @@ namespace niedoida {
         // exception is rethrown here.
         //
         // body runs in several threads at once, so it may change only what
-        // belongs to its task: accumulators of its own, say, to be added up
-        // when this returns; the sums then differ from those of one task,
-        // and from run to run, by rounding.  Not to be called from a task of
-        // the global thread pool, whose wait() would then wait for its
-        // caller.
+        // belongs to its task (accumulators of its own, say, to be added up
+        // when this returns) or what a mutex guards; sums then differ from
+        // those of one task, and from run to run, by rounding.  Accumulators
+        // of each task cost memory the size of the result times the number
+        // of tasks, so large results, such as the derivatives of the J and K
+        // matrices with respect to every atom, are better added to holding
+        // a SpinMutex (see core_kit/shell_quartet_blocks.hpp).  Not to be called
+        // from a task of the global thread pool, whose wait() would then
+        // wait for its caller.
         template <typename Iterator, typename Body>
         void for_each_shell_quartet(Iterator first,
                                     const Iterator last,
@@ -93,6 +103,45 @@ namespace niedoida {
             if (error)
                 std::rethrow_exception(error);
         }
+
+        // A mutex for the tasks of for_each_shell_quartet to hold while they
+        // add to what they share, for much less time than it takes a thread
+        // to go to sleep and wake up again, which is what a std::mutex makes
+        // a thread that finds it locked do.  A thread waits for a SpinMutex
+        // by spinning, yielding now and then in case the holder is not
+        // running.  Each takes a cache line of its own, so that mutexes of
+        // neighbouring atoms, say, do not share one.
+        class alignas(64) SpinMutex {
+        public:
+            void lock() noexcept
+            {
+                while (m_locked.exchange(true, std::memory_order_acquire))
+                    for (unsigned n = 1; m_locked.load(std::memory_order_relaxed); ++n) {
+                        if (n % 1024 == 0)
+                            std::this_thread::yield();
+                        else
+                            pause();
+                    }
+            }
+
+            bool try_lock() noexcept
+            {
+                return !m_locked.load(std::memory_order_relaxed) &&
+                       !m_locked.exchange(true, std::memory_order_acquire);
+            }
+
+            void unlock() noexcept { m_locked.store(false, std::memory_order_release); }
+
+        private:
+            static void pause() noexcept
+            {
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+                _mm_pause();
+#endif
+            }
+
+            std::atomic<bool> m_locked{false};
+        };
     }
 }
 

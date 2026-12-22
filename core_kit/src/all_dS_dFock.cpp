@@ -16,6 +16,7 @@
 //#include "misc/math_consts.hpp"
 
 #include <cmath>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -233,12 +234,11 @@ namespace niedoida {
             const core::SignificantShellQuartetIndexGenerator sq_end =
                 sq_begin.make_end();
 
-            // each task adds to matrices of its own, the first to dFock_x,
-            // dFock_y and dFock_z, and has its own dJx to dKz
+            // each task has its own dJx to dKz, and adds to dFock_x, dFock_y
+            // and dFock_z holding the mutex of the atom the derivative is
+            // with respect to
             const std::size_t no_tasks = core::no_shell_quartet_tasks();
-            std::vector<std::vector<Eigen::MatrixXd>> task_dFock_x(no_tasks - 1, dFock_x);
-            std::vector<std::vector<Eigen::MatrixXd>> task_dFock_y(no_tasks - 1, dFock_y);
-            std::vector<std::vector<Eigen::MatrixXd>> task_dFock_z(no_tasks - 1, dFock_z);
+            std::vector<core::SpinMutex> atom_mutex(n);
             struct Scratch {
                 Eigen::MatrixXd dJx, dJy, dJz, dKx, dKy, dKz;
             };
@@ -247,9 +247,6 @@ namespace niedoida {
 
             core::for_each_shell_quartet(sq_begin, sq_end, [&](const core::ShellQuartetIndex& sq,
                                                                const std::size_t t) {
-                std::vector<Eigen::MatrixXd>& dF_x = t == 0 ? dFock_x : task_dFock_x[t - 1];
-                std::vector<Eigen::MatrixXd>& dF_y = t == 0 ? dFock_y : task_dFock_y[t - 1];
-                std::vector<Eigen::MatrixXd>& dF_z = t == 0 ? dFock_z : task_dFock_z[t - 1];
                 Eigen::MatrixXd& dJx = scratch[t].dJx;
                 Eigen::MatrixXd& dJy = scratch[t].dJy;
                 Eigen::MatrixXd& dJz = scratch[t].dJz;
@@ -300,7 +297,10 @@ namespace niedoida {
                     gradient_engine2.calc(I, J, K, L, g2.data());
                 }
 
-                for (std::size_t i = 0; i < unique.size(); ++i) {
+                // the tasks go through the atoms from different ones, not to
+                // wait for the same mutexes
+                for (std::size_t ii = 0; ii < unique.size(); ++ii) {
+                    const std::size_t i = (ii + t) % unique.size();
                     const std::size_t a = unique[i];
 
                     g2x.assign(nI * nJ * nK * nL, 0);
@@ -581,21 +581,18 @@ namespace niedoida {
                     }
                     }
 
-                    dF_x[i] += (la::symmatu(dJx) + la::symmatl(dJx)) +
-                              (la::symmatu(dKx) + la::symmatl(dKx));
-                    dF_y[i] += (la::symmatu(dJy) + la::symmatl(dJy)) +
-                              (la::symmatu(dKy) + la::symmatl(dKy));
-                    dF_z[i] += (la::symmatu(dJz) + la::symmatl(dJz)) +
-                              (la::symmatu(dKz) + la::symmatl(dKz));
+                    // the quartet adds F + F^T, F = dJ + dK, to the
+                    // derivatives of the Fock matrix
+                    dJx += dKx;
+                    dJy += dKy;
+                    dJz += dKz;
+
+                    const std::lock_guard<core::SpinMutex> lock(atom_mutex[i]);
+                    dFock_x[i] += dJx + dJx.transpose();
+                    dFock_y[i] += dJy + dJy.transpose();
+                    dFock_z[i] += dJz + dJz.transpose();
                 }
             });
-
-            for (std::size_t t = 1; t < no_tasks; ++t)
-                for (std::size_t a = 0; a < n; ++a) {
-                    dFock_x[a] += task_dFock_x[t - 1][a];
-                    dFock_y[a] += task_dFock_y[t - 1][a];
-                    dFock_z[a] += task_dFock_z[t - 1][a];
-                }
 
             for (std::size_t atomIt = 0; atomIt < n; atomIt++) {
                 // std::size_t atomInd = atoms[ atomIt ];

@@ -40,6 +40,28 @@ noted.
   oscillator strengths now agree with PySCF to 4e-5 eV and 1e-5 (water,
   6-31G, SVWN, PBE and B3LYP) and to 0.1 cm⁻¹ (divinylbenzene, STO-3G,
   B3LYP).
+* **Dressed TDA.** The coupling of a single excitation i -> a with the doubly
+  excited configuration j,j -> b,b was that of one spin component instead of
+  the singlet combination, sqrt(2) times too small, so the dressing was half
+  as strong as it should be; the coupling of j -> b itself was left out.
+  All earlier releases are affected: the 2 1Ag state of trans-butadiene
+  (B3LYP/6-31G), 7.21 eV without dressing, is now at 5.54 eV instead of
+  6.26 eV. Also:
+
+  - with ``no_frozen`` or ``no_deleted`` the couplings were put in the wrong
+    elements of the matrix;
+  - ``dress_state`` counted the pairs of a state and a configuration, not the
+    states;
+  - when the dressing moved the state out of the ``no_states`` lowest ones,
+    it went on with the energy of an unrelated state;
+  - the oscillator strength of the dressed state did not account for the
+    weight of the double excitation in it.
+
+  The log gives the dressed state, the weight of the double excitation and
+  whether the dressing converged. The converged energies agree to 4e-6
+  hartree, and the oscillator strengths to 1e-5, with a reference made of the
+  TDA matrix of PySCF and matrix elements between determinants, which were
+  checked against full CI.
 * **B88 exchange far from the nuclei.** The built-in GGA functionals set their
   derivatives with respect to gamma_aa, gamma_ab and gamma_bb to zero wherever
   that gamma was below machine epsilon, i.e. where the density gradient is
@@ -259,6 +281,8 @@ Other fixes
   reference, dressing with ``type: rpa`` or a UHF reference, and
   excited-state geometry optimizations the gradient does not cover (a UHF
   reference, frozen or deleted orbitals, dressing, and DFT triplets).
+* Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) works: it
+  crashed in the first dressing iteration, in all earlier releases.
 * The threshold of the Davidson diagonalization of the ``td`` section is now
   spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
   still works and gives a deprecation warning.
@@ -432,8 +456,6 @@ Known issues
   optimizations cannot use one either.
   Excited-state geometry optimization needs an RHF reference with all
   orbitals active, and with DFT it is available for singlets only.
-* Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) crashes in
-  the first dressing iteration.
 * Coupled cluster needs a closed-shell RHF reference without density
   fitting and runs in single-point calculations only. All integrals over the
   active orbitals are kept in memory, the four-virtual block among them

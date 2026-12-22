@@ -13,6 +13,8 @@ class NiedoidaTestCase37(NiedoidaTestCase):
         self.assertAlmostEqual(self.data.scfenergies[-1], -56.1957086543 * 27.21139613182, 3)
 
     def test_group(self):
+        # the start is D3h, the last geometry only C3v
+        self.assertEqual(self.data.metadata["symmetry_detected"], "c3v")
         self.assertEqual(self.data.metadata["symmetry_used"], "c3v")
 
     def test_pyramidal(self):

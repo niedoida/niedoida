@@ -13,6 +13,7 @@ class NiedoidaTestCase36(NiedoidaTestCase):
         self.assertAlmostEqual(self.data.scfenergies[0], -76.0257886085 * 27.21139613182, 4)
 
     def test_group(self):
+        self.assertEqual(self.data.metadata["symmetry_detected"], "c2v")
         self.assertEqual(self.data.metadata["symmetry_used"], "cs")
         self.assertEqual(len(set(self.data.mosyms[0])), 2)
 

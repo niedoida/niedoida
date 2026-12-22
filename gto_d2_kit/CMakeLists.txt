@@ -152,7 +152,13 @@ set (SRCS
     src/d2_ne_ss_CB.cpp
     src/d2_ne_ss_CC.ey.cpp
     src/d2_overlap.ey.cpp
-    src/eri_hessian.cpp)
+    src/eri_hessian.cpp
+    src/eri_hessian_stages.hpp
+    src/eri_hessian_unrolled.hpp)
+
+# the stages of eri_hessian written out for some types of quartets
+include (eri_hessian_unrolled.cmake)
+list (APPEND SRCS ${ERI_HESSIAN_UNROLLED_SRCS})
 
 add_library (gto_d2_kit ${SRCS} ${HDRS})
 target_include_directories (gto_d2_kit PUBLIC include)

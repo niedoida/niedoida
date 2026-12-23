@@ -62,9 +62,13 @@ namespace niedoida {
         std::array<Eigen::MatrixXd, 2> P = {
             guess.density_matrix(core::SPIN_ALPHA),
             guess.density_matrix(core::SPIN_BETA)};
-        if (system.scf_symmetry)
+        // the average over G if the SCF uses it, over H otherwise, so that
+        // the first J and K builds can use the group
+        if (system.scf_symmetry) {
+            const core::SymmetryData& sd = *system.scf_symmetry;
             for (Eigen::MatrixXd& p : P)
-                p = system.scf_symmetry->symmetrize(p);
+                p = sd.full_group() ? sd.full_group()->symmetrize(p) : sd.symmetrize(p);
+        }
         return P;
     }
 }

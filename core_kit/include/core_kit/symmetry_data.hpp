@@ -179,10 +179,11 @@ namespace niedoida {
 
         /**
          * Replaces the exchange-correlation matrices V[0] and V[1] (alpha,
-         * beta) by their averages over H, when symmetry is given and both
-         * spin densities are invariant under H; does nothing otherwise.
+         * beta) by their averages over G or H, the group choose_reduction
+         * gives for both spin densities on this process; does nothing
+         * without symmetry or when they are not invariant under H.
          *
-         * The integration grid is not invariant under H, so neither is
+         * The integration grid is not invariant under G, so neither is
          * V_xc, by about the grid error. Its average is the gradient of
          * E_xc with respect to the invariant densities, which keeps an SCF
          * in the symmetry blocks variational.

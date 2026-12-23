@@ -422,17 +422,35 @@ namespace {
     void test_symmetrize_xc()
     {
         std::mt19937 rng(3);
-        const std::shared_ptr<core::System> system = create_system(molecules()[4]);
-        const std::shared_ptr<const core::SymmetryData> sd = core::SymmetryData::abelian(*system);
+        // methane: G = Td, H = D2
+        const std::shared_ptr<core::System> system = create_system(molecules()[3]);
+        const std::shared_ptr<const core::SymmetryData> sd =
+            core::SymmetryData::create(*system, core::SymmetryData::Level::full);
         BOOST_REQUIRE(sd);
+        BOOST_REQUIRE(sd->full_group());
+        const core::AOGroupAction& G = *sd->full_group();
         const std::size_t n = sd->no_aos();
         const Eigen::MatrixXd A = random_symmetric(n, rng);
-        const Eigen::MatrixXd P = sd->symmetrize(random_symmetric(n, rng));
+        const Eigen::MatrixXd P = G.symmetrize(random_symmetric(n, rng));
+        const Eigen::MatrixXd Q = sd->symmetrize(random_symmetric(n, rng));
 
+        // invariant under G: the average over G
         Eigen::MatrixXd V[2] = {A, 2 * A};
         core::symmetrize_xc(sd.get(), P, P, V);
-        BOOST_TEST((V[0] - sd->symmetrize(A)).cwiseAbs().maxCoeff() < 1e-15);
-        BOOST_TEST((V[1] - sd->symmetrize(2 * A)).cwiseAbs().maxCoeff() < 1e-15);
+        BOOST_TEST((V[0] - G.symmetrize(A)).cwiseAbs().maxCoeff() < 1e-15);
+        BOOST_TEST((V[1] - G.symmetrize(2 * A)).cwiseAbs().maxCoeff() < 1e-15);
+
+        // one spin invariant under H only: the average over H
+        Eigen::MatrixXd U[2] = {A, 2 * A};
+        core::symmetrize_xc(sd.get(), P, Q, U);
+        BOOST_TEST((U[0] - sd->symmetrize(A)).cwiseAbs().maxCoeff() < 1e-15);
+        BOOST_TEST((U[1] - sd->symmetrize(2 * A)).cwiseAbs().maxCoeff() < 1e-15);
+
+        // the abelian level: the average over H
+        const std::shared_ptr<const core::SymmetryData> sh = core::SymmetryData::abelian(*system);
+        Eigen::MatrixXd X[2] = {A, A};
+        core::symmetrize_xc(sh.get(), P, P, X);
+        BOOST_TEST((X[0] - sh->symmetrize(A)).cwiseAbs().maxCoeff() < 1e-15);
 
         // a density that is not invariant, or no symmetry: unchanged
         Eigen::MatrixXd W[2] = {A, A};

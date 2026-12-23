@@ -383,11 +383,15 @@ namespace niedoida {
                            const Eigen::MatrixXd& P_beta,
                            Eigen::MatrixXd V[2])
         {
-            if (!symmetry || !symmetry->is_invariant(P_alpha) ||
-                !symmetry->is_invariant(P_beta))
+            if (!symmetry)
                 return;
-            V[0] = symmetry->symmetrize(V[0]);
-            V[1] = symmetry->symmetrize(V[1]);
+            const AOGroupAction* group = reduction_group(
+                symmetry,
+                reduction(*symmetry, asymmetries(*symmetry, {&P_alpha, &P_beta}), 1e-10));
+            if (!group)
+                return;
+            V[0] = group->symmetrize(V[0]);
+            V[1] = group->symmetrize(V[1]);
         }
     }
 }

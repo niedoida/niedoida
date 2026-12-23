@@ -57,6 +57,14 @@ class NiedoidaTestCase(unittest.TestCase):
         return None
 
     @staticmethod
+    def log_values(log_fname, key):
+        """The values of all the "KEY: value" lines of the niedoida log
+        LOG_FNAME, in order."""
+        with open(log_fname) as f:
+            return [line.split(':', 1)[1].strip() for line in f
+                    if line.startswith(key + ':')]
+
+    @staticmethod
     def excitation_energies_ev(data):
         """cclib's excitation energies (cm-1) in eV"""
         return [utils.convertor(x, 'wavenumber', 'eV')

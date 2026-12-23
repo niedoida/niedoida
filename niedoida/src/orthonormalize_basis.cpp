@@ -23,13 +23,24 @@ namespace niedoida {
         if (level != InputData::SCFParams::SYMMETRY_LEVEL_NONE) {
             io::Log::Section section("SCF symmetry");
             std::string why_not;
-            system.scf_symmetry = core::SymmetryData::abelian(system, &why_not);
+            system.scf_symmetry = core::SymmetryData::create(
+                system,
+                level == InputData::SCFParams::SYMMETRY_LEVEL_FULL
+                    ? core::SymmetryData::Level::full
+                    : core::SymmetryData::Level::abelian,
+                &why_not);
             if (system.scf_symmetry) {
                 const core::SymmetryData& sd = *system.scf_symmetry;
                 io::Log::instance().write(
                     io::Logger::TERSE, "point group", sd.full_group_name());
                 io::Log::instance().write(
                     io::Logger::TERSE, "abelian subgroup", sd.group_name());
+                if (sd.full_group())
+                    io::Log::instance().write(
+                        io::Logger::TERSE, "reduction group", sd.full_group()->name());
+                else if (!sd.why_no_full_group().empty())
+                    io::Log::instance().write(
+                        io::Logger::TERSE, "point group not used", sd.why_no_full_group());
             } else
                 io::Log::instance().write(
                     io::Logger::TERSE, "not used", why_not);

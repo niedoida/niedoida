@@ -86,7 +86,11 @@ namespace niedoida {
                 SYMMETRY_LEVEL_NONE,
                 // the abelian subgroup of the point group whose elements
                 // are diagonal in the standard frame (see core::SymmetryData)
-                SYMMETRY_LEVEL_ABELIAN
+                SYMMETRY_LEVEL_ABELIAN,
+                // the blocks of the abelian subgroup, and J, K, V_xc and
+                // the initial guess averaged over the whole point group
+                // when the densities allow it
+                SYMMETRY_LEVEL_FULL
             };
             InitialGuess initial_guess=INITIAL_GUESS_FRAGMENTS; // fill-strategy: optional-scalar, yaml-key: "initial_guess"
             std::string initial_guess_fname; // fill-strategy: optional-scalar, yaml-key: "initial_guess_filename"

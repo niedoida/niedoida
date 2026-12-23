@@ -245,6 +245,7 @@ namespace YAML {
 
             if( s == "none" ) v = niedoida::InputData::SCFParams::SYMMETRY_LEVEL_NONE;
             else if( s == "abelian" || s == "simple" ) v = niedoida::InputData::SCFParams::SYMMETRY_LEVEL_ABELIAN;
+            else if( s == "full" ) v = niedoida::InputData::SCFParams::SYMMETRY_LEVEL_FULL;
             else return false;
 
             return true;

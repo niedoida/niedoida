@@ -4,20 +4,10 @@
 
 #include "grid_kit/pruned_grid.hpp"
 
+#include <algorithm>
 #include <limits>
 
 namespace {
-    std::size_t
-    adjust_angular_size(std::size_t requested_size,
-                        const std::vector<std::size_t>& allowed_sizes)
-    {
-        for (std::size_t i = 0; i < allowed_sizes.size(); ++i)
-            if (allowed_sizes[i] >= requested_size)
-                return i;
-
-        return allowed_sizes.size() - 1;
-    }
-
     struct PruningParams {
         double hard_core_limit;
         double middle_core_limit;
@@ -82,14 +72,16 @@ namespace niedoida {
                                std::unique_ptr<SphericalGrid> sg,
                                std::shared_ptr<const core::AOValueEngineFactory>
                                    ao_value_engine_factory,
-                               std::size_t spherical_grid_size) :
+                               std::size_t spherical_grid_size,
+                               std::size_t max_spherical_grid_size) :
             ProductGrid(system,
                         std::move(pf),
                         std::move(rg),
                         std::move(sg),
                         ao_value_engine_factory),
             _system(system),
-            _spherical_grid_size(spherical_grid_size)
+            _spherical_grid_size(spherical_grid_size),
+            _max_spherical_grid_size(max_spherical_grid_size)
         {
         }
 
@@ -123,7 +115,8 @@ namespace niedoida {
             const std::size_t spherical_grid_size = std::max(
                 static_cast<std::size_t>(t), static_cast<std::size_t>(12));
 
-            return adjust_angular_size(spherical_grid_size, sg.allowed_sizes());
+            return sg.size_index(
+                std::min(spherical_grid_size, _max_spherical_grid_size));
         }
     }
 }

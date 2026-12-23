@@ -271,7 +271,7 @@
         - { cpp-type: RadialMapping, cpp-name: radial_mapping, cpp-init: =LOGM_RADIAL_MAPPING, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: accuracy, cpp-init: =1e-7, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: max_no_radial_points, cpp-init: =75, fill-strategy: optional-scalar}
-        - { cpp-type: unsigned, cpp-name: max_no_angular_points, cpp-init: =1500, fill-strategy: optional-scalar}
+        - { cpp-type: 'std::optional<unsigned>', cpp-name: max_no_angular_points, fill-strategy: optional-scalar}
         - { cpp-type: 'std::size_t', cpp-name: cache_size, cpp-init: =64, fill-strategy: optional-scalar}
         - { cpp-type: bool, cpp-name: weights_gradient, cpp-init: =true, fill-strategy: optional-scalar}
   enums:

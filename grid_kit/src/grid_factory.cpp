@@ -18,7 +18,6 @@
 
 #include "io_kit/log.hpp"
 
-#include <algorithm>
 #include <functional>
 #include <vector>
 
@@ -98,7 +97,7 @@ namespace niedoida {
             AngularGridType angular_grid_type,
             double accuracy,
             unsigned max_no_radial_points,
-            unsigned max_no_angular_points,
+            std::optional<unsigned> max_no_angular_points,
             RadialMappingType radial_mapping) :
             _aove_factory(aove_factory),
             _shell_range(shell_range),
@@ -121,7 +120,7 @@ namespace niedoida {
             AngularGridType angular_grid_type,
             double accuracy,
             unsigned max_no_radial_points,
-            unsigned max_no_angular_points,
+            std::optional<unsigned> max_no_angular_points,
             RadialMappingType radial_mapping) :
             _aove_factory(aove_factory),
             _shell_range(shell_range),
@@ -178,6 +177,18 @@ namespace niedoida {
                                       "max_no_radial_points",
                                       _max_no_radial_points);
 
+            // By default the grids are those of the time when the Lebedev
+            // grids stopped at 974 points and max_no_angular_points was
+            // 1500: the pruned grid (which the atoms of the promolecule
+            // get, too) takes the sizes near the nuclei as fractions of
+            // 1500, and no Lebedev grid has more than 974 points.
+            const unsigned no_angular_points =
+                _max_no_angular_points.value_or(1500);
+            unsigned max_no_angular_points = no_angular_points;
+            if (!_max_no_angular_points &&
+                _angular_grid_type == LEBEDEV_LAIKOV_ANGULAR_GRID)
+                max_no_angular_points = 974;
+
             std::unique_ptr<SphericalGrid> spherical_grid;
             switch (_angular_grid_type) {
             case GAUSS_LEGENDRE_ANGULAR_GRID:
@@ -195,20 +206,15 @@ namespace niedoida {
             }
             io::Log::instance().write(io::Logger::NORMAL,
                                       "max_no_angular_points",
-                                      _max_no_angular_points);
+                                      max_no_angular_points);
 
             // the size max_no_angular_points comes to: the smallest
-            // angular grid with at least that many points, or the largest
-            // one (Lebedev grids stop at 974 points, below the default)
-            {
-                const std::vector<std::size_t> sizes =
-                    spherical_grid->allowed_sizes();
-                const auto i = std::lower_bound(
-                    sizes.begin(), sizes.end(), _max_no_angular_points);
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "largest angular grid",
-                                          i != sizes.end() ? *i : sizes.back());
-            }
+            // angular grid with at least that many points
+            io::Log::instance().write(
+                io::Logger::NORMAL,
+                "largest angular grid",
+                spherical_grid->allowed_sizes()[spherical_grid->size_index(
+                    max_no_angular_points)]);
 
             GridType grid_type = _grid_type;
 
@@ -227,7 +233,7 @@ namespace niedoida {
                                                   std::move(radial_grid),
                                                   std::move(spherical_grid),
                                                   _aove_factory,
-                                                  _max_no_angular_points));
+                                                  max_no_angular_points));
                 break;
 
             case PRUNED_GRID:
@@ -238,7 +244,8 @@ namespace niedoida {
                                                   std::move(radial_grid),
                                                   std::move(spherical_grid),
                                                   _aove_factory,
-                                                  _max_no_angular_points));
+                                                  no_angular_points,
+                                                  max_no_angular_points));
                 break;
 
             case ANGULAR_S_ADAPTIVE_GRID:
@@ -254,7 +261,7 @@ namespace niedoida {
                                                      _aove_factory,
                                                      _accuracy,
                                                      _max_no_radial_points,
-                                                     _max_no_angular_points));
+                                                     max_no_angular_points));
                 break;
 
             case ANGULAR_RHO0_ADAPTIVE_GRID:
@@ -271,7 +278,7 @@ namespace niedoida {
                                          _aove_factory,
                                          _accuracy,
                                          _max_no_radial_points,
-                                         _max_no_angular_points));
+                                         max_no_angular_points));
                 break;
 
             case ANGULAR_VXC0_ADAPTIVE_GRID:
@@ -290,7 +297,7 @@ namespace niedoida {
                                              _aove_factory,
                                              _accuracy,
                                              _max_no_radial_points,
-                                             _max_no_angular_points));
+                                             max_no_angular_points));
                 else
                     product_grid.reset(
                         new Vxc0AdaptiveGrid(system,
@@ -301,7 +308,7 @@ namespace niedoida {
                                              _aove_factory,
                                              _accuracy,
                                              _max_no_radial_points,
-                                             _max_no_angular_points));
+                                             max_no_angular_points));
                 break;
             case FULL_RHO0_ADAPTIVE_GRID:
                 io::Log::instance().write(
@@ -316,7 +323,7 @@ namespace niedoida {
                                                     _aove_factory->make(system),
                                                     _accuracy,
                                                     _max_no_radial_points,
-                                                    _max_no_angular_points));
+                                                    max_no_angular_points));
                 break;
             }
 

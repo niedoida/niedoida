@@ -463,6 +463,25 @@ Other fixes
   keep to the geometry of the first one: a rounding difference between them,
   which the threads of the gradient bring about, made the excited-state
   solver fail. The user's guide describes how to run on several nodes.
+* **Geometry optimization with density fitting.** Every geometry optimization
+  with ``aux_basis_set`` ended in a segmentation fault at the first gradient,
+  and RI-MP2 (``posthf_aux_basis_set``) after an optimization in one, too: the
+  copies of the molecule at the new geometries had no auxiliary basis sets.
+  The gradient is now that of the fitted energy. The only one there was, with
+  exact Coulomb integrals, differs from it by up to 8e-5 hartree/bohr in
+  triplet CH2 (UHF, cc-pVDZ with cc-pVDZ-RI). It agrees with finite
+  differences of density-fitted PySCF energies within 5e-9 hartree/bohr for
+  HF and, with 150 radial shells and an accuracy of 1e-10, within 3e-6 for
+  PBE and B3LYP. The auxiliary functions may have any angular momentum, the
+  regular ones up to d, as before. Functionals without exact exchange need no
+  derivatives of four-centre integrals: the gradient of cysteine
+  (PBE/cc-pVDZ, df-weigend) takes 7 s instead of 71 s after the SCF on a
+  4-core Xeon X3460. The optimization of an excited state with density fitting
+  now stops before the SCF.
+* **Basis sets for density fitting.** *df-demon*, *df-dgauss-a1*,
+  *df-dgauss-a2* and *df-weigend*, listed in the user's guide and installed
+  with the program, were missing from ``niedoida.cfg``, so the program did
+  not know them.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the
@@ -578,7 +597,8 @@ Known issues
 * Excited states cannot be computed from an ROHF reference, and geometry
   optimizations cannot use one either.
   Excited-state geometry optimization needs an RHF reference with all
-  orbitals active, and with DFT it is available for singlets only.
+  orbitals active and without density fitting, and with DFT it is available
+  for singlets only.
 * Coupled cluster needs a closed-shell RHF reference without density
   fitting and runs in single-point calculations only. All integrals over the
   active orbitals are kept in memory, the four-virtual block among them

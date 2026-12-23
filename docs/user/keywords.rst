@@ -206,8 +206,20 @@ General
 
 .. yml:item:: aux_basis_set:name
 
-   Specifies name of a basis set used during density fitting process. If not specified 
-   no density fitting is performed.
+   Specifies the auxiliary basis set of density fitting in the SCF. If it is not
+   specified, no density fitting is performed.
+
+   Only the Coulomb matrix is fitted. The exact exchange of Hartree-Fock and of
+   hybrid functionals still comes from the four-centre integrals, so it is the
+   functionals without it that become much faster. *df-weigend*, *df-ahlrichs*,
+   *df-demon*, *df-dgauss-a1* and *df-dgauss-a2* are meant for fitting the Coulomb
+   matrix.
+
+   The geometry optimization of the ground state uses the gradient of the fitted
+   energy. What follows the SCF, i.e. excitation energies, MP2 (see
+   :yml:item:`posthf_aux_basis_set`) and polarizabilities, takes its orbitals but
+   uses exact integrals. Neither geometry optimization of excited states nor
+   :yml:section:`coupled_cluster` is available with it.
 
 .. yml:item:: posthf_aux_basis_set:name
 

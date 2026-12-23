@@ -124,6 +124,9 @@ iteration, at the end of the `restricted dressed cis` section. This happens
 with the Phase 1 binary too. Dressed TDA (DFT) runs, and Phase 2 leaves its
 results unchanged. No regression test covers dressing.
 
+*(Resolved.)* Dressed CIS and dressed TDA now share one class, which uses
+`ResponseBuilder`; `smoke-methods-dressed*` cover them.
+
 ---
 
 ## 3. Phases

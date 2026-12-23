@@ -5,53 +5,30 @@
 #ifndef NIEDOIDA_TD_KIT_DRESSED_CIS_HPP
 #define NIEDOIDA_TD_KIT_DRESSED_CIS_HPP
 
-#include "core_kit/system.hpp"
-#include "core_kit/fock_matrix_generator_factory.hpp"
-#include "td_kit/restricted_td.hpp"
-#include "core_kit/pseudo_fock_matrix_generator.hpp"
-#include "td_kit/dress.hpp"
+#include "td_kit/tdks_dressed_tda.hpp"
 
 namespace niedoida {
     namespace td {
-        class RDressedCIS: public RestrictedTD {
-
-        typedef RestrictedTD Base;
-
+        /**
+         * One iteration of dressed CIS: TDKS_DressedTDA with the exact
+         * exchange and without an XC kernel.
+         */
+        class RDressedCIS: public TDKS_DressedTDA {
         public:
             RDressedCIS(
-                Multiplicity multiplicity,
                 std::shared_ptr<const core::System> system,
                 const Eigen::MatrixXd C,
                 const Eigen::VectorXd eps,
                 std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory,
                 unsigned no_frozen,
                 unsigned no_deleted,
-                unsigned min_no_results,
+                unsigned no_states,
                 unsigned no_iterations,
                 double diagonalization_threshold,
-                const std::vector <Dress_matrix>& dress,
+                double integral_threshold,
+                const Dress& dress,
                 Eigen::MatrixXd v_0);
-
-        private:
-            class Sigma: public Base::Sigma {
-            public:
-                Sigma(
-                    std::shared_ptr<const core::System> system,
-                    const Eigen::MatrixXd& mo_coeffs,
-                    const Eigen::VectorXd& eps,
-                    std::size_t no_frozen,
-                    std::size_t no_deleted,
-                    Multiplicity mult,
-                    core::PseudoFockMatrixGenerator& fm,
-                    const std::vector <Dress_matrix>& dress);
-
-            protected:
-                Eigen::MatrixXd calc(const Eigen::MatrixXd&) const;
-                core::PseudoFockMatrixGenerator* m_fock_matrix_generator;
-                const std::vector <Dress_matrix> m_dress;    
-            };
         };
-        
     }
 }
 

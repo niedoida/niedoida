@@ -1,0 +1,25 @@
+title: dressed TDA of trans-butadiene
+basis_set: 6-31g
+theory: b3lyp
+td:
+  type: tda
+  multiplicity: 1
+  no_states: 5
+  diagonalization_threshold: 1e-5
+  dress_diagonalization_threshold: 1e-5
+  dress_delta_energy: 0.2
+  max_no_dressing_iterations: 60
+units:
+  length: angstrom
+  energy: hartree
+atoms:
+ - c 0.733500 0.000000 0.000000
+ - c -0.733500 0.000000 0.000000
+ - c 1.461000 1.128900 0.000000
+ - c -1.461000 -1.128900 0.000000
+ - h 1.230200 -0.974800 0.000000
+ - h -1.230200 0.974800 0.000000
+ - h 2.554700 1.104100 0.000000
+ - h -2.554700 -1.104100 0.000000
+ - h 0.986600 2.114700 0.000000
+ - h -0.986600 -2.114700 0.000000

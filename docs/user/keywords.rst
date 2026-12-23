@@ -963,11 +963,22 @@ Grid
       Type of grid to be used during calculations. Valid *name* values are:
 
       * *simple* - simple grid (radial shells with equal number of angular points)
-      * *pruned* - simple grid modified with the vicinity of atomic nucleus (less angular points in this area)
+      * *pruned* - simple grid with fewer angular points near the nuclei: 26 in the core, and a quarter and a half of *max_no_angular_points* farther out
       * *angular_s_adaptive* - adaptive angular grid designed to reproduce S matrix
       * *angular_rho0_adaptive* (default) - adaptive angular grid designed to reproduce density of promolecule
       * *angular_vxc0_adaptive* - adaptive angular grid designed to reproduce exchange-correlation potential of promolecule
       * *full_rho0_adaptive* - full adaptive grid (angular and radial) designed to reproduce density of promolecule
+
+      The *pruned*, *angular_rho0_adaptive* and *angular_vxc0_adaptive* grids
+      use at most 26 angular points in the core, within 0.2 bohr of a nucleus
+      (0.1 bohr for the d and f elements), where the density is nearly
+      spherical. Around the core of the d and f elements, up to 3 bohr, they
+      use at least 194 and 302 points, unless *max_no_angular_points* is
+      lower: the promolecule is made of spherical atoms and does not show the
+      partly filled d and f shells. A single atom gets the *pruned* grid
+      instead of one adapted to its promolecule. All types but
+      *full_rho0_adaptive* leave out the radial shells that no basis function
+      reaches.
 
    .. yml:item:: angular:name
 

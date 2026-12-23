@@ -50,6 +50,18 @@ namespace niedoida {
             break;
         }
 
+        grid::GridFactory::RadialMappingType radial_mapping =
+            grid::GridFactory::LOGM_RADIAL_MAPPING;
+
+        switch (input_data.grid_params.radial_mapping) {
+        case InputData::LOGM_RADIAL_MAPPING:
+            radial_mapping = grid::GridFactory::LOGM_RADIAL_MAPPING;
+            break;
+        case InputData::KOESTER_RADIAL_MAPPING:
+            radial_mapping = grid::GridFactory::KOESTER_RADIAL_MAPPING;
+            break;
+        }
+
         if (std::get_if<xc::LocalXCFunctional>(&xc_functional)) {
             grid_factory.reset(new grid::GridFactory(
                 ao_value_engine_factory,
@@ -59,7 +71,8 @@ namespace niedoida {
                 angular_grid_type,
                 input_data.grid_params.accuracy,
                 input_data.grid_params.max_no_radial_points,
-                input_data.grid_params.max_no_angular_points));
+                input_data.grid_params.max_no_angular_points,
+                radial_mapping));
 
         } else if (std::get_if<xc::GGAXCFunctional>(&xc_functional)) {
             grid_factory.reset(new grid::GridFactory(
@@ -70,7 +83,8 @@ namespace niedoida {
                 angular_grid_type,
                 input_data.grid_params.accuracy,
                 input_data.grid_params.max_no_radial_points,
-                input_data.grid_params.max_no_angular_points));
+                input_data.grid_params.max_no_angular_points,
+                radial_mapping));
         }
 
         return grid_factory;

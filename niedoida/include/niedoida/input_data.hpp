@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Mon Dec 21 08:44:38 2026
+ * File generation date: Wed Dec 23 09:42:00 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -321,7 +321,7 @@ namespace niedoida {
         struct GridParams {
             GridType grid_type=ANGULAR_RHO0_ADAPTIVE_GRID; // fill-strategy: optional-scalar, yaml-key: "type"
             AngularGridType angular_grid_type=LEBEDEV_LAIKOV_ANGULAR_GRID; // fill-strategy: optional-scalar, yaml-key: "angular"
-            RadialMapping radial_mapping; // fill-strategy: optional-scalar, yaml-key: "radial_mapping"
+            RadialMapping radial_mapping=LOGM_RADIAL_MAPPING; // fill-strategy: optional-scalar, yaml-key: "radial_mapping"
             double accuracy=1e-7; // fill-strategy: optional-scalar, yaml-key: "accuracy"
             unsigned max_no_radial_points=75; // fill-strategy: optional-scalar, yaml-key: "max_no_radial_points"
             unsigned max_no_angular_points=1500; // fill-strategy: optional-scalar, yaml-key: "max_no_angular_points"

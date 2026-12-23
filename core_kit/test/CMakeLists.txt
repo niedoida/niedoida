@@ -25,7 +25,16 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/integral_gradient_test.cpp
     src/xc_gradient_test.cpp
     src/threaded_gradient_test.cpp
-    src/grid_test.cpp)
+    src/grid_test.cpp
+    src/radial_grid_test.cpp
+    src/radial_mapping_keyword_test.cpp
+    # radial_mapping_keyword_test reads an input
+    ${PROJECT_SOURCE_DIR}/niedoida/src/parse_input.cpp
+    ${PROJECT_SOURCE_DIR}/niedoida/src/create_grid_factory.cpp)
+
+target_include_directories (core_kit_test PRIVATE
+    ${PROJECT_SOURCE_DIR}/niedoida/include
+    ${PROJECT_SOURCE_DIR}/yaml_inputter/include)
 
 add_test (NAME core_kit_test COMMAND core_kit_test)
 

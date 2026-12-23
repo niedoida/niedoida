@@ -268,7 +268,7 @@
       fields:
         - { cpp-type: GridType, cpp-name: grid_type, cpp-init: =ANGULAR_RHO0_ADAPTIVE_GRID, fill-strategy: optional-scalar, input-key: type}
         - { cpp-type: AngularGridType, cpp-name: angular_grid_type, cpp-init: =LEBEDEV_LAIKOV_ANGULAR_GRID, fill-strategy: optional-scalar, input-key: angular}
-        - { cpp-type: RadialMapping, cpp-name: radial_mapping, fill-strategy: optional-scalar}
+        - { cpp-type: RadialMapping, cpp-name: radial_mapping, cpp-init: =LOGM_RADIAL_MAPPING, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: accuracy, cpp-init: =1e-7, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: max_no_radial_points, cpp-init: =75, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: max_no_angular_points, cpp-init: =1500, fill-strategy: optional-scalar}

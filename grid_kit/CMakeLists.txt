@@ -31,6 +31,7 @@ set (SRCS
     src/grid_factory.cpp
     src/grid_integral_implementation.cpp
     src/grid_orientation.cpp
+    src/koester_radial_grid.cpp
     src/lindh_radial_grid.cpp
     src/ll_spherical_grid.cpp
     src/log3_radial_grid.cpp
@@ -40,6 +41,7 @@ set (SRCS
     src/product_grid.cpp
     src/pruned_grid.cpp
     src/r_adaptive_product_grid.cpp
+    src/radial_mapping.cpp
     src/rho0_adaptive_grid.cpp
     src/s_adaptive_grid.cpp
     src/sds_adaptive_grid.cpp

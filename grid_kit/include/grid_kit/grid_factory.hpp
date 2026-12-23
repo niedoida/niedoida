@@ -34,6 +34,11 @@ namespace niedoida {
                 LEBEDEV_LAIKOV_ANGULAR_GRID
             };
 
+            enum RadialMappingType {
+                LOGM_RADIAL_MAPPING,
+                KOESTER_RADIAL_MAPPING
+            };
+
             GridFactory(
                 std::shared_ptr<const core::AOValueEngineFactory> aove_factory,
                 std::function<double (const core::Shell&, double)> shell_range,
@@ -42,7 +47,8 @@ namespace niedoida {
                 AngularGridType angular_grid_type,
                 double accuracy,
                 unsigned max_no_radial_points,
-                unsigned max_no_angular_points);
+                unsigned max_no_angular_points,
+                RadialMappingType radial_mapping = LOGM_RADIAL_MAPPING);
 
             GridFactory(
                 std::shared_ptr<const core::AOValueEngineFactory> aove_factory,
@@ -52,7 +58,8 @@ namespace niedoida {
                 AngularGridType angular_grid_type,
                 double accuracy,
                 unsigned max_no_radial_points,
-                unsigned max_no_angular_points);
+                unsigned max_no_angular_points,
+                RadialMappingType radial_mapping = LOGM_RADIAL_MAPPING);
 
             Product make(std::shared_ptr<const core::System>) const override;
 
@@ -68,6 +75,7 @@ namespace niedoida {
             xc::GGAXCFunctional _gga;
             GridType _grid_type;
             AngularGridType _angular_grid_type;
+            RadialMappingType _radial_mapping;
             double _accuracy;
             unsigned _max_no_radial_points;
             unsigned _max_no_angular_points;

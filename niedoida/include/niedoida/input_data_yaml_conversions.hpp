@@ -6,6 +6,8 @@
 #define INPUT_DATA_YAML_CONVERSIONS_HPP
 
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include<yaml-cpp/yaml.h>
 
 #include<niedoida/input_data.hpp>
@@ -502,7 +504,9 @@ namespace YAML {
 
             if( s == "logm" ) v = niedoida::InputData::LOGM_RADIAL_MAPPING;
             else if( s == "koester" ) v = niedoida::InputData::KOESTER_RADIAL_MAPPING;
-            else return false;
+            else throw std::runtime_error(
+                "grid: unknown radial_mapping \"" + s +
+                "\", the values are logm and koester");
 
             return true;
         }

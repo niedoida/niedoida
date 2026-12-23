@@ -100,11 +100,11 @@ set (SRCS
     src/HF_energy_gradient.cpp
     src/all_dS_dFock.cpp
     src/energy_hessian_HF.cpp
-#    src/hessian_engine.cpp
-#    src/integral_hessian_engine_kinetic.cpp
-#    src/integral_hessian_engine_ne.cpp
-#    src/integral_hessian_engine_overlap.cpp
-#    src/two_electron_hessian_engine.cpp
+    src/hessian_engine.cpp
+    src/integral_hessian_engine_kinetic.cpp
+    src/integral_hessian_engine_ne.cpp
+    src/integral_hessian_engine_overlap.cpp
+    src/two_electron_hessian_engine.cpp
     src/u_matrices_from_cphf.cpp
     src/spectroscopic_properties.cpp
     src/dS_dFock.cpp
@@ -113,7 +113,6 @@ set (SRCS
 add_library (core_kit ${SRCS} ${HDRS})
 
 target_include_directories (core_kit PUBLIC include)
-#target_link_libraries(core_kit io_kit misc_kit symmetry_kit scf_kit gto_d1_kit gto_d2_kit cphf_kit)
-target_link_libraries(core_kit io_kit misc_kit symmetry_kit scf_kit gto_d1_kit cphf_kit)
+target_link_libraries(core_kit io_kit misc_kit symmetry_kit scf_kit gto_d1_kit gto_d2_kit cphf_kit)
 enable_testing ()
 add_subdirectory (test)

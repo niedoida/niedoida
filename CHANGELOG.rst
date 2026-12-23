@@ -349,7 +349,16 @@ New features
   1e-8 hartree printed, for benzene (RHF, D2h), triplet O2 (UHF, D2h),
   triplet methylene (ROHF, C2v), ammonia (B3LYP, Cs) and water (CAM-B3LYP,
   C2v), and at every step of a geometry optimization of water; benzene and
-  O2 agree with PySCF to 4e-9 hartree. The SCF is not faster yet.
+  O2 agree with PySCF to 4e-9 hartree. The Coulomb and exchange matrices
+  are built from one shell quartet of each orbit of the subgroup, times the
+  size of the orbit, and then averaged over the subgroup (the skeleton
+  matrices of Dupuis and King), whenever the density is invariant under it:
+  they take 3.5 to 4 times less time for benzene and naphthalene
+  (HF/cc-pVTZ), coronene (HF/cc-pVDZ) and adamantane (B3LYP/cc-pVDZ, D2),
+  and 7 times less for C60 (HF/6-31G*), with the same energies. Each time
+  the matrices are formed, the log says ``symmetry: D2h`` (the subgroup)
+  or ``C1``, for a density that is not invariant, such as the transition
+  densities of TD.
   The ``SCF symmetry`` section of the log gives the subgroup and the number
   of orbitals of each irreducible representation, or why symmetry is not
   used (external charges, an electric field, ``use_input_coords``, no

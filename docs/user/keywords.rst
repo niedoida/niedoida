@@ -450,13 +450,24 @@ Integration params
 
    .. yml:item:: cache_size:value
      
-      Cache size used for two-electron integrals. Default *value* is *64*.
-      The range-separated hybrids have another cache of this size, for the
-      integrals of their exact exchange.
+      Memory for two-electron integrals, in the storage units of the
+      ``units`` section (megabytes by default). The integrals are kept as
+      they are computed, as long as they fit, and used again in the later
+      SCF iterations, by the default MP2 method and by the excited states;
+      the log gives the fraction found in the memory (``integral cache hit
+      ratio``). Default *value* is *256*, in the same units. In megabytes
+      this holds the integrals of benzene with cc-pVDZ; a larger molecule
+      gains from more.
+
+      This is a limit: a small molecule takes less. Every MPI process has a
+      cache of its own, and the range-separated hybrids have another one of
+      this size, for the integrals of their exact exchange. The memory of a
+      geometry is freed before the next one of a geometry optimization.
 
    .. yml:item:: aux_cache_size:value
 
-      Cache size used during density fitting. Default *value* is *64*.
+      The same for the three-centre integrals of density fitting, which have
+      a cache of their own. Default *value* is *256*.
 
    .. yml:item:: storage:name
  

@@ -528,7 +528,7 @@ namespace {
             const grid::GridFactory factory(
                 aove_factory,
                 &gto::gto_shell_range,
-                &xc::blyp_xc_functional,
+                xc::find_xc_method("blyp")->functional,
                 grid::GridFactory::SIMPLE_GRID,
                 grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
                 1e-6,
@@ -537,7 +537,7 @@ namespace {
             gto::XCIntegralEngine engine(atom,
                                          factory.make(atom),
                                          aove_factory,
-                                         &xc::blyp_xc_functional,
+                                         xc::find_xc_method("blyp")->functional,
                                          0,
                                          false);
             engine.set_density_matrix(P, P);

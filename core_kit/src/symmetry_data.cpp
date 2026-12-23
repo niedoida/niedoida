@@ -58,31 +58,16 @@ namespace niedoida {
                     throw std::logic_error("diagonal_group_name: not a group");
                 }
             }
-
-            bool same_shells(const AtomicBasisSet& a, const AtomicBasisSet& b)
-            {
-                if (a.valence_shells().size() != b.valence_shells().size())
-                    return false;
-                for (std::size_t s = 0; s < a.valence_shells().size(); ++s) {
-                    const Shell& x = *a.valence_shells()[s];
-                    const Shell& y = *b.valence_shells()[s];
-                    if (x.l() != y.l() ||
-                        x.primitive_exps().size() != y.primitive_exps().size() ||
-                        x.contraction_coeffs().rows() != y.contraction_coeffs().rows() ||
-                        x.contraction_coeffs().cols() != y.contraction_coeffs().cols())
-                        return false;
-                    if ((x.primitive_exps() - y.primitive_exps()).cwiseAbs().maxCoeff() >
-                            1e-12 * x.primitive_exps().cwiseAbs().maxCoeff() ||
-                        (x.contraction_coeffs() - y.contraction_coeffs()).cwiseAbs().maxCoeff() >
-                            1e-12 * x.contraction_coeffs().cwiseAbs().maxCoeff())
-                        return false;
-                }
-                return true;
-            }
         }
 
         std::shared_ptr<const SymmetryData>
         SymmetryData::abelian(const System& system, std::string* why_not)
+        {
+            return create(system, Level::abelian, why_not);
+        }
+
+        std::shared_ptr<const SymmetryData>
+        SymmetryData::create(const System& system, Level level, std::string* why_not)
         {
             const auto refuse = [why_not](const std::string& why) {
                 if (why_not)
@@ -252,6 +237,30 @@ namespace niedoida {
             }
             if (total != no_aos)
                 throw std::logic_error("SymmetryData: the SOs do not span the AOs");
+
+            d->m_subgroup =
+                std::make_shared<AOGroupAction>(system, d->m_elements, d->m_group_name);
+
+            if (level != Level::full || elements.size() == order)
+                return d;
+
+            // G, if the atoms it relates have the same shells
+            for (std::size_t e = 0; e < elements.size(); ++e)
+                for (std::size_t a = 0; a < no_atoms; ++a) {
+                    const std::size_t b = perm_rep[e][a];
+                    if (!same_shells(*abs[a], *abs[b])) {
+                        d->m_why_no_full_group =
+                            "atoms " + std::to_string(a + 1) + " and " +
+                            std::to_string(b + 1) + " are related by " +
+                            fsg.name() + " but have different basis sets";
+                        return d;
+                    }
+                }
+            std::vector<std::size_t> all(elements.size());
+            for (std::size_t e = 0; e < all.size(); ++e)
+                all[e] = e;
+            d->m_full_group = std::make_shared<AOGroupAction>(
+                system, all, fsg.name(), d->m_subgroup);
 
             return d;
         }

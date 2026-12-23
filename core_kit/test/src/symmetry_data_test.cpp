@@ -19,6 +19,12 @@
 // - the skeleton J and K of the distinct quartets equal those of all the
 //   quartets for invariant densities, and the builders fall back to all
 //   the quartets for densities that are not.
+// - the whole point group G acts on the AOs (up to g functions) as an
+//   orthogonal representation that leaves S and T invariant, and its
+//   average by the cosets of H is the plain average;
+// - the pairs, the distinct quartets and the skeleton J and K work for G
+//   as for H, and the builders and core::symmetrize_xc reduce with G, H
+//   or nothing, as the densities allow.
 
 #include <boost/test/unit_test.hpp>
 
@@ -48,8 +54,9 @@ using namespace boost::unit_test;
 using namespace niedoida;
 
 namespace {
-    // s, sp, d and f shells on the heavy atoms, s and p on hydrogen
-    std::string basis_entry(const std::string& symbol)
+    // s, sp, d and f shells (and g, with_g) on the heavy atoms, s and p
+    // on hydrogen
+    std::string basis_entry(const std::string& symbol, bool with_g = false)
     {
         std::ostringstream b;
         b << symbol << "     0 \n";
@@ -72,6 +79,9 @@ namespace {
               << "      0.9000000              1.0000000 \n"
               << "F   1   1.00 \n"
               << "      1.1000000              1.0000000 \n";
+            if (with_g)
+                b << "G   1   1.00 \n"
+                  << "      1.3000000              1.0000000 \n";
         }
         b << "****\n";
         return b.str();
@@ -82,6 +92,8 @@ namespace {
         std::string abelian_subgroup;
         std::vector<std::string> symbols;
         std::vector<Eigen::VectorXd> coords; // bohr
+        // the point group the SCF may reduce with
+        std::string point_group = "";
     };
 
     Eigen::VectorXd xyz(double x, double y, double z)
@@ -106,47 +118,87 @@ namespace {
         std::vector<Molecule> ms;
 
         ms.push_back({"water", "C2v", {"O", "H", "H"},
-                      {xyz(0, 0, 0), xyz(0, 1.43, 1.11), xyz(0, -1.43, 1.11)}});
+                      {xyz(0, 0, 0), xyz(0, 1.43, 1.11), xyz(0, -1.43, 1.11)}, "C2v"});
 
-        Molecule nh3{"ammonia", "Cs", {"N"}, {xyz(0, 0, 0.13)}};
+        Molecule nh3{"ammonia", "Cs", {"N"}, {xyz(0, 0, 0.13)}, "C3v"};
         ring(nh3, "H", 3, 1.77, -0.6);
         ms.push_back(nh3);
 
-        Molecule bf3{"BF3", "C2v", {"B"}, {xyz(0, 0, 0)}};
+        Molecule bf3{"BF3", "C2v", {"B"}, {xyz(0, 0, 0)}, "D3h"};
         ring(bf3, "F", 3, 2.48);
         ms.push_back(bf3);
 
         const double a = 1.19;
         ms.push_back({"methane", "D2", {"C", "H", "H", "H", "H"},
                       {xyz(0, 0, 0), xyz(a, a, a), xyz(a, -a, -a),
-                       xyz(-a, a, -a), xyz(-a, -a, a)}});
+                       xyz(-a, a, -a), xyz(-a, -a, a)}, "Td"});
 
         ms.push_back({"ethylene", "D2h", {"C", "C", "H", "H", "H", "H"},
                       {xyz(1.26, 0, 0), xyz(-1.26, 0, 0), xyz(2.33, 1.75, 0),
                        xyz(2.33, -1.75, 0), xyz(-2.33, 1.75, 0),
-                       xyz(-2.33, -1.75, 0)}});
+                       xyz(-2.33, -1.75, 0)}, "D2h"});
 
-        Molecule benzene{"benzene", "D2h", {}, {}};
+        Molecule benzene{"benzene", "D2h", {}, {}, "D6h"};
         ring(benzene, "C", 6, 2.64);
         ring(benzene, "H", 6, 4.68);
         ms.push_back(benzene);
 
         ms.push_back({"CO2", "D2h", {"C", "O", "O"},
-                      {xyz(0, 0, 0), xyz(0, 0, 2.2), xyz(0, 0, -2.2)}});
+                      {xyz(0, 0, 0), xyz(0, 0, 2.2), xyz(0, 0, -2.2)}, "D4h"});
+
+        return ms;
+    }
+
+    // molecules of larger point groups, for G only
+    std::vector<Molecule> more_molecules()
+    {
+        std::vector<Molecule> ms;
+
+        const double f = 2.95;
+        ms.push_back({"SF6", "D2h", {"S", "F", "F", "F", "F", "F", "F"},
+                      {xyz(0, 0, 0), xyz(f, 0, 0), xyz(-f, 0, 0), xyz(0, f, 0),
+                       xyz(0, -f, 0), xyz(0, 0, f), xyz(0, 0, -f)}, "Oh"});
+
+        // staggered
+        Molecule ethane{"ethane", "C2h", {"C", "C"}, {xyz(0, 0, 1.445), xyz(0, 0, -1.445)}, "D3d"};
+        ring(ethane, "H", 3, 1.92, 2.13);
+        ring(ethane, "H", 3, 1.92, -2.13, M_PI / 3);
+        ms.push_back(ethane);
+
+        // eclipsed rings about an iron atom
+        Molecule fe{"Fe(C5)2", "C2v", {"Fe"}, {xyz(0, 0, 0)}, "D5h"};
+        ring(fe, "C", 5, 2.29, 3.14);
+        ring(fe, "C", 5, 2.29, -3.14);
+        ms.push_back(fe);
+
+        // a dodecahedron
+        Molecule c20{"C20", "D2h", {}, {}, "Ih"};
+        const double phi = (1 + std::sqrt(5.0)) / 2;
+        const double s = 2.217;
+        for (int i : {-1, 1})
+            for (int j : {-1, 1}) {
+                for (int k : {-1, 1})
+                    c20.coords.push_back(s * xyz(i, j, k));
+                c20.coords.push_back(s * xyz(0, i / phi, j * phi));
+                c20.coords.push_back(s * xyz(i / phi, j * phi, 0));
+                c20.coords.push_back(s * xyz(i * phi, 0, j / phi));
+            }
+        c20.symbols.assign(20, "C");
+        ms.push_back(c20);
 
         return ms;
     }
 
     // the system in the standard frame of its point group, as
     // niedoida::update_symmetry_info leaves it
-    std::shared_ptr<core::System> create_system(const Molecule& m)
+    std::shared_ptr<core::System> create_system(const Molecule& m, bool with_g = false)
     {
         std::stringstream basis;
         basis << "BASIS=\"test\" \n";
         std::vector<std::string> done;
         for (const std::string& s : m.symbols)
             if (std::find(done.begin(), done.end(), s) == done.end()) {
-                basis << basis_entry(s);
+                basis << basis_entry(s, with_g);
                 done.push_back(s);
             }
         std::vector<std::string> labels;
@@ -638,6 +690,147 @@ namespace {
             }
         }
     }
+
+    // a sparse R(g): column mu is the image of AO mu
+    Eigen::SparseMatrix<double> ao_matrix(const core::System& system,
+                                          const core::AOGroupAction& G, std::size_t g)
+    {
+        const core::BasisSetInfo bs(system.basis_set);
+        std::vector<Eigen::Triplet<double>> t;
+        for (std::size_t s = 0; s < bs.m_no_shells; ++s) {
+            const Eigen::MatrixXd D = G.shell_block(g, s);
+            const std::size_t from = bs.m_first_contraction_in_shell[s];
+            const std::size_t to = bs.m_first_contraction_in_shell[G.shell_image(g, s)];
+            for (Eigen::Index j = 0; j < D.cols(); ++j)
+                for (Eigen::Index i = 0; i < D.rows(); ++i)
+                    if (D(i, j) != 0)
+                        t.emplace_back(to + i, from + j, D(i, j));
+        }
+        Eigen::SparseMatrix<double> R(bs.m_no_contractions, bs.m_no_contractions);
+        R.setFromTriplets(t.begin(), t.end());
+        return R;
+    }
+
+    // G acts on the AOs (with g functions) as an orthogonal representation
+    // that leaves S and T invariant; its average by the cosets of H is
+    // the plain one, and its asymmetry by the generators beyond H vanishes
+    // exactly with the plain one
+    void test_full_group()
+    {
+        std::mt19937 rng(5);
+        std::vector<Molecule> ms = molecules();
+        for (const Molecule& m : more_molecules())
+            ms.push_back(m);
+        for (const Molecule& m : ms) {
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const std::shared_ptr<core::System> system = create_system(m, true);
+                std::string why;
+                const std::shared_ptr<const core::SymmetryData> sd =
+                    core::SymmetryData::create(*system, core::SymmetryData::Level::full, &why);
+                BOOST_REQUIRE_MESSAGE(sd, why);
+                BOOST_TEST(sd->group_name() == m.abelian_subgroup);
+                BOOST_TEST(sd->why_no_full_group().empty());
+                const core::AOGroupAction& H = sd->subgroup();
+                BOOST_TEST(H.signed_permutation());
+                BOOST_TEST(H.name() == m.abelian_subgroup);
+                // the abelian level has no G
+                BOOST_TEST(!core::SymmetryData::abelian(*system)->full_group());
+                if (m.point_group == m.abelian_subgroup) {
+                    BOOST_TEST(!sd->full_group());
+                    continue;
+                }
+                BOOST_REQUIRE(sd->full_group());
+                const core::AOGroupAction& G = *sd->full_group();
+                BOOST_TEST(G.name() == m.point_group);
+                BOOST_TEST(G.order() ==
+                           system->symmetry_info->finite_symmetry_group().elements().size());
+                BOOST_TEST(!G.signed_permutation());
+                BOOST_TEST(G.subgroup() == &H);
+                const std::size_t order = G.order();
+                const std::size_t n = G.no_aos();
+
+                // the group: products, inverses, the elements of H, cosets
+                for (std::size_t g = 0; g < order; ++g) {
+                    BOOST_TEST(G.product(0, g) == g);
+                    BOOST_TEST(G.product(g, 0) == g);
+                    BOOST_TEST(G.product(g, G.inverse(g)) == 0u);
+                }
+                std::vector<int> coset(order, -1);
+                for (std::size_t c = 0; c < G.coset_representatives().size(); ++c)
+                    for (std::size_t h = 0; h < H.order(); ++h) {
+                        std::size_t hh = 0;
+                        while (G.element(hh) != H.element(h))
+                            ++hh;
+                        const std::size_t x = G.product(G.coset_representatives()[c], hh);
+                        BOOST_TEST(coset[x] == -1);
+                        coset[x] = c;
+                    }
+                BOOST_TEST(G.coset_representatives().size() * H.order() == order);
+                BOOST_TEST(G.coset_representatives().front() == 0u);
+                BOOST_TEST(!G.generators().empty());
+                BOOST_TEST(G.generators().size() <= 2u);
+
+                // an orthogonal representation: R(g) R(h) = R(gh) for every
+                // g and every h of a generating set (H and the generators)
+                std::vector<Eigen::SparseMatrix<double>> R;
+                for (std::size_t g = 0; g < order; ++g)
+                    R.push_back(ao_matrix(*system, G, g));
+                Eigen::SparseMatrix<double> I(n, n);
+                I.setIdentity();
+                BOOST_TEST(Eigen::MatrixXd(R[0] - I).cwiseAbs().maxCoeff() < 1e-14);
+                std::vector<std::size_t> generating = G.generators();
+                for (std::size_t g = 0; g < order; ++g)
+                    if (coset[g] == 0)
+                        generating.push_back(g);
+                for (std::size_t g = 0; g < order; ++g) {
+                    BOOST_TEST(Eigen::MatrixXd(R[g].transpose() * R[g] - I).cwiseAbs().maxCoeff() < 1e-12);
+                    for (std::size_t h : generating)
+                        BOOST_TEST(Eigen::MatrixXd(R[g] * R[h] - R[G.product(g, h)])
+                                       .cwiseAbs().maxCoeff() < 1e-12);
+                }
+
+                // apply is R A R^T, and S and T are invariant
+                const Eigen::MatrixXd A = random_symmetric(n, rng);
+                for (std::size_t g : {std::size_t(1), order / 2, order - 1})
+                    BOOST_TEST((G.apply(g, A) - R[g] * A * R[g].transpose())
+                                   .cwiseAbs().maxCoeff() < 1e-12);
+                const auto one_e = gto::OS1OneElectronIntegralEngineFactory(1e-14).make(system);
+                const Eigen::MatrixXd& S = one_e->overlap_matrix();
+                const Eigen::MatrixXd& T = one_e->kinetic_matrix();
+                double max_S = 0, max_T = 0;
+                for (std::size_t g = 0; g < order; ++g) {
+                    max_S = std::max(max_S, (G.apply(g, S) - S).cwiseAbs().maxCoeff());
+                    max_T = std::max(max_T, (G.apply(g, T) - T).cwiseAbs().maxCoeff());
+                }
+                BOOST_TEST(max_S < 1e-11);
+                BOOST_TEST(max_T < 1e-10);
+                BOOST_TEST(G.asymmetry(S) < 1e-11);
+
+                // the average by the cosets is the plain one, and a
+                // projection
+                Eigen::MatrixXd plain = Eigen::MatrixXd::Zero(n, n);
+                for (std::size_t g = 0; g < order; ++g)
+                    plain += G.apply(g, A);
+                plain /= double(order);
+                const Eigen::MatrixXd B = G.symmetrize(A);
+                BOOST_TEST((B - plain).cwiseAbs().maxCoeff() < 1e-13);
+                BOOST_TEST((G.symmetrize(B) - B).cwiseAbs().maxCoeff() < 1e-13);
+                BOOST_TEST(G.asymmetry(B) < 1e-13);
+                BOOST_TEST(G.is_invariant(B));
+
+                // invariant under H only: the generators see it
+                const Eigen::MatrixXd C = H.symmetrize(A);
+                double max_all = 0;
+                for (std::size_t g = 0; g < order; ++g)
+                    max_all = std::max(max_all, (G.apply(g, C) - C).cwiseAbs().maxCoeff());
+                BOOST_TEST(H.asymmetry(C) < 1e-15);
+                BOOST_TEST(G.generator_asymmetry(C) > 1e-3);
+                BOOST_TEST(G.asymmetry(C) <= max_all + 1e-14);
+                BOOST_TEST(!G.is_invariant(C));
+            }
+        }
+    }
 }
 
 test_suite* test_symmetry_data_suite()
@@ -650,5 +843,6 @@ test_suite* test_symmetry_data_suite()
     ts->add(BOOST_TEST_CASE(&test_symmetrize_xc));
     ts->add(BOOST_TEST_CASE(&test_symmetric_shell_pairs));
     ts->add(BOOST_TEST_CASE(&test_skeleton_jk));
+    ts->add(BOOST_TEST_CASE(&test_full_group));
     return ts;
 }

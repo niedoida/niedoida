@@ -12,6 +12,10 @@
 #include <string>
 #include <vector>
 
+#include <boost/mpi/communicator.hpp>
+
+#include "core_kit/ao_group_action.hpp"
+
 namespace niedoida {
     namespace core {
 
@@ -38,9 +42,17 @@ namespace niedoida {
          * images, with coefficients +-1/sqrt(m) for its m distinct images,
          * and the SOs of all the irreps together form an orthogonal
          * matrix.
+         *
+         * With the level full, the data also hold the point group G of
+         * the molecule acting on the AOs (full_group()), when G is larger
+         * than H. The SCF keeps the blocks of H; the J and K builders,
+         * V_xc and the initial guess average over G when the densities
+         * allow it.
          */
         class SymmetryData {
         public:
+            enum class Level { abelian, full };
+
             /**
              * The data of H for the system. nullptr, with the reason in
              * why_not, when there is nothing to use or symmetry must not
@@ -54,6 +66,16 @@ namespace niedoida {
              */
             static std::shared_ptr<const SymmetryData>
             abelian(const System& system, std::string* why_not = nullptr);
+
+            /**
+             * The data of H, and with the level full also those of G,
+             * for the system; nullptr as for abelian(). Without G
+             * (full_group() is nullptr) when G is H, and when atoms that
+             * G relates carry different basis sets (the reason in
+             * why_no_full_group()).
+             */
+            static std::shared_ptr<const SymmetryData>
+            create(const System& system, Level level, std::string* why_not = nullptr);
 
             // the name of H: C1, Cs, Ci, C2, C2v, C2h, D2 or D2h
             const std::string& group_name() const { return m_group_name; }
@@ -107,6 +129,17 @@ namespace niedoida {
                 return m_so_basis[irrep];
             }
 
+            /// H acting on the AOs
+            const AOGroupAction& subgroup() const { return *m_subgroup; }
+
+            /// G acting on the AOs, with H as its subgroup; nullptr without
+            /// the level full, or when G is H
+            const AOGroupAction* full_group() const { return m_full_group.get(); }
+
+            /// why there is no full_group() with the level full, if G is
+            /// larger than H; empty otherwise
+            const std::string& why_no_full_group() const { return m_why_no_full_group; }
+
         private:
             SymmetryData() = default;
 
@@ -120,6 +153,9 @@ namespace niedoida {
             Eigen::MatrixXi m_characters;
             std::vector<std::string> m_irrep_labels;
             std::vector<Eigen::SparseMatrix<double>> m_so_basis;
+            std::shared_ptr<const AOGroupAction> m_subgroup;
+            std::shared_ptr<const AOGroupAction> m_full_group;
+            std::string m_why_no_full_group;
         };
 
         /**

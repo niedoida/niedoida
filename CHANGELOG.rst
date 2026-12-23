@@ -13,8 +13,9 @@ TDA-TDDFT exchange-correlation kernel changes every TDA excitation energy
 computed with a functional, and a fix of the built-in GGA functionals changes
 diffuse virtual orbitals and the excited states made of them. DFT gradients
 include the derivatives of the grid weights. Closed-shell CCSD and CCSD(T)
-are new, and so are meta-GGA functionals: ``theory`` has 57 more functionals,
-from BP86 to MN15 and the r2SCAN double hybrids.
+are new, and so are meta-GGA functionals and range-separated hybrids:
+``theory`` has 63 more functionals, from BP86 to CAM-B3LYP, MN15 and the r2SCAN
+double hybrids.
 
 Results that change
 ~~~~~~~~~~~~~~~~~~~
@@ -231,6 +232,22 @@ New features
   The functionals are now one list, from which the build, the libxc back end
   and the tests are made; ``docs/dev/xc-functionals.md`` tells how to add one.
   The libxc back end needs libxc 5.1 or newer (5.0 before), for r2SCAN.
+* **Range-separated hybrids** (``theory``): CAM-B3LYP, LC-BLYP, HSE06,
+  ωB97, ωB97X and ωB97X-D3, with the exact exchange of electrons that repel each
+  other with (α + β erf(ωr)) / r. Energies, with density fitting of the Coulomb
+  part too, ground-state gradients, TDA and RPA excitation energies, of closed
+  and open shells, dressed TDA and geometry optimization of excited states are
+  available with them; the coupled-perturbed properties are not. The electron
+  repulsion integrals and their derivatives are computed for this operator by
+  the default engine, and the integrals by libint too. An SCF calculation makes
+  the Coulomb and the exchange matrix of different integrals: that of benzene
+  with 6-31G* takes 1.4 times as long with CAM-B3LYP as with B3LYP, on 8 cores.
+  The energy densities agree with libxc 7.2.1 to 1e-9 relative; the energies,
+  gradients and excitation energies of water and NH2 agree with PySCF to 2e-7
+  hartree, 1e-5 hartree/bohr and 2e-5 eV with the same number of grid points.
+  The energies with HSE06 depend on the grid more, by 1e-5 hartree for water
+  with the default 75 radial shells, and agree with PySCF to 1e-7 with 800: the
+  functional jumps where the reduced gradient of the density is 1.
 * **Full TDHF and TDDFT** (``td: type: rpa``): the random phase
   approximation (Casida's equations) for closed-shell RHF and RKS references,
   singlets and triplets, with LDA, GGA and hybrid functionals, solved by the

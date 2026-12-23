@@ -200,8 +200,9 @@ XC functionals
 ~~~~~~~~~~~~~~
 
 By default niedoida evaluates exchange-correlation functionals with its own
-code, generated with yacas: LDA, GGA and meta-GGA functionals and the hybrids
-and double hybrids made of them, listed under ``theory`` in the user guide.
+code, generated with yacas: LDA, GGA and meta-GGA functionals and the hybrids,
+range-separated hybrids and double hybrids made of them, listed under
+``theory`` in the user guide.
 ``docs/dev/xc-functionals.md`` tells how to add one. Configured with ``NIEDOIDA_USE_LIBXC=ON`` it uses
 `libxc <https://libxc.gitlab.io>`_ (5.1 or newer) instead; the functionals
 offered in the input are the same, each built from the libxc functional that
@@ -221,7 +222,8 @@ build on ``CMAKE_PREFIX_PATH``) works too: pass ``-DNIEDOIDA_USE_LIBXC=ON``
 to CMake. TDDFT gradients need third derivatives of the functionals, which
 libxc only has when built with them (``-DMAXORDER=3`` or more for libxc 7,
 ``-DDISABLE_KXC=OFF`` for older versions; the recipe in this repository builds
-them), and the Debian and Ubuntu packages do not have them. Everything else needs at most second
+them), and the Debian and Ubuntu packages do not have them. No libxc has those
+of the exchange of HSE06. Everything else needs at most second
 derivatives.
 
 libxc is licensed under the MPL-2.0, like niedoida.

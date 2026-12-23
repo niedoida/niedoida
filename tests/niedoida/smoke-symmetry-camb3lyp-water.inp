@@ -1,0 +1,20 @@
+# A range-separated hybrid with symmetry: water, CAM-B3LYP/cc-pVDZ (C2v).
+title: water cam-b3lyp with symmetry
+
+run_type: single_point
+basis_set: cc-pvdz
+theory: cam-b3lyp
+
+scf:
+  symmetry: abelian
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O   0.0000000000  0.0000000000  0.1173000000
+ - H   0.0000000000  0.7572000000 -0.4692000000
+ - H   0.0000000000 -0.7572000000 -0.4692000000

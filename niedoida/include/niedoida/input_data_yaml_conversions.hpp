@@ -244,7 +244,7 @@ namespace YAML {
             const std::string s = n.as<std::string>();
 
             if( s == "none" ) v = niedoida::InputData::SCFParams::SYMMETRY_LEVEL_NONE;
-            else if( s == "simple" ) v = niedoida::InputData::SCFParams::SYMMETRY_LEVEL_SIMPLE;
+            else if( s == "abelian" || s == "simple" ) v = niedoida::InputData::SCFParams::SYMMETRY_LEVEL_ABELIAN;
             else return false;
 
             return true;

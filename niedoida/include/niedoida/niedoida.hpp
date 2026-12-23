@@ -225,6 +225,15 @@ namespace niedoida {
                           const scf::SCF& scf );
 
     Eigen::MatrixXd orthonormalize_basis( const Eigen::MatrixXd&, double threshold );
+    /**
+     * Sets the symmetry the SCF uses (system.scf_symmetry) and the
+     * orthonormal basis it diagonalizes the Fock matrix in
+     * (system.basis_set.the_basis, in symmetry blocks with symmetry), from
+     * the overlap matrix already in system.basis_set.
+     */
+    void prepare_scf_basis( core::System& system,
+                            double threshold_linear_independence,
+                            InputData::SCFParams::SymmetryLevel level );
     void print_job_info( const Config& config, const InputData& input_data );
     void print_basis_set( io::Logger& log, const core::BasisSet& bs );
     void print_population_analysis(

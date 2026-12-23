@@ -376,10 +376,29 @@ SCF
       Then electrons are distributed with respect to the Fermi-Dirac statistics with :math:`kT=value`. 
       Fermi level is set to :math:`(E_{HOMO} + E_{LUMO})/2`. The default *value* is *0.001*.
 
-   .. .. yml:item:: symmetry:name
+   .. yml:item:: symmetry:name
 
-      none (default)
-      simple
+      Whether the SCF uses the point-group symmetry of the molecule. Valid
+      *names* are:
+
+      * *none* (default) - no symmetry
+      * *abelian* - the symmetry of the largest subgroup of the point group
+        whose operations reverse coordinate axes of the standard frame
+        (D2h or one of its subgroups: C2v for water and for BF3, D2h for
+        benzene, Cs for ammonia). The Fock matrix is diagonalized in
+        symmetry blocks, one per irreducible representation of the subgroup,
+        and every orbital belongs to one of them. *simple* is accepted for
+        the same.
+
+      With *abelian* the orbitals keep that symmetry, so a solution of lower
+      symmetry, such as a symmetry-broken UHF state, cannot be reached; use
+      *none* for it. When an orbital level of the point group is partly
+      filled, the orbitals occupied are the components of the level that
+      come first in the blocks. Symmetry is not used, and a note in the
+      output says why, when the molecule is kept in the input frame
+      (``use_input_coords: true``), when external charges or a uniform
+      electric field are present, or when the subgroup has no operation
+      besides the identity (C3, for instance).
 
    .. yml:item:: shift_1:value
       

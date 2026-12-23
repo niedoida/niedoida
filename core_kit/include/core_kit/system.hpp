@@ -82,6 +82,12 @@ namespace niedoida {
 
             std::shared_ptr<const Promolecule> promolecule;
 
+            // An atom of a promolecule, whose electrons are spread evenly
+            // over its degenerate orbitals (AtomicFragment), so that the
+            // density is spherical.  That of an atom which is itself the
+            // subject of a calculation need not be.
+            bool atomic_fragment = false;
+
             mutable std::shared_ptr<IntegralCache> integral_cache;
             mutable std::shared_ptr<ACDIntegralCache> acd_integral_cache;   
         };

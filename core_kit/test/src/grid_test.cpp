@@ -736,6 +736,78 @@ namespace {
         BOOST_CHECK(no_new > 0);
     }
 
+    // The atoms of a promolecule get a small angular grid, exact for the
+    // products of two basis functions; an atom that is the subject of a
+    // calculation, whose density need not be spherical, does not, also when
+    // both grids come from the same GridFactory.
+    void test_atomic_fragment_grid()
+    {
+        auto oxygen = [](bool fragment) {
+            std::vector<std::string> symbols{"O"};
+            std::vector<Eigen::VectorXd> coords{
+                Eigen::VectorXd{{0.0, 0.0, 0.0}}};
+            std::vector<std::string> labels{"O1"};
+            std::stringstream basis;
+            basis << "BASIS=\"test\" \n"
+                  << "O     0 \n"
+                  << "S   1   1.00 \n"
+                  << "      7.0000000              1.0 \n"
+                  << "S   1   1.00 \n"
+                  << "      0.3000000              1.0 \n"
+                  << "P   1   1.00 \n"
+                  << "      0.4000000              1.0 \n"
+                  << "D   1   1.00 \n"
+                  << "      0.8000000              1.0 \n"
+                  << "F   1   1.00 \n"
+                  << "      1.0000000              1.0 \n"
+                  << "****\n";
+            std::shared_ptr<core::System> s =
+                create_simple_system(symbols, coords, labels, basis);
+            s->atomic_fragment = fragment;
+            return s;
+        };
+
+        std::shared_ptr<const core::AOValueEngineFactory> aove_factory(
+            new gto::GTOValueEngineFactory);
+        const grid::GridFactory factory(
+            aove_factory,
+            &gto::gto_shell_range,
+            &xc::svwn_xc_functional,
+            grid::GridFactory::ANGULAR_RHO0_ADAPTIVE_GRID,
+            grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
+            1e-7,
+            75,
+            974);
+
+        const std::shared_ptr<core::System> fragment = oxygen(true);
+        const std::shared_ptr<core::System> atom = oxygen(false);
+        const std::shared_ptr<const core::Grid> fragment_grid(
+            factory.make(fragment));
+        const std::shared_ptr<const core::Grid> atom_grid(factory.make(atom));
+
+        BOOST_TEST_MESSAGE("points of O: " << no_points(*fragment_grid)
+                                           << " in a promolecule, "
+                                           << no_points(*atom_grid)
+                                           << " alone");
+        BOOST_CHECK(no_points(*fragment_grid) <= 75 * 50);
+        BOOST_CHECK(no_points(*atom_grid) > 5 * no_points(*fragment_grid));
+
+        // the overlap matrix on the grid
+        const Eigen::MatrixXd S =
+            gto::OS1OneElectronIntegralEngineFactory(1e-14)
+                .make(fragment)
+                ->overlap_matrix();
+        for (Eigen::Index i = 0; i < S.rows(); ++i)
+            for (Eigen::Index j = 0; j <= i; ++j) {
+                Eigen::MatrixXd P = Eigen::MatrixXd::Zero(S.rows(), S.cols());
+                P(i, j) += 0.5;
+                P(j, i) += 0.5;
+                BOOST_CHECK_SMALL(
+                    integrate_density(fragment, *fragment_grid, P) - S(i, j),
+                    1e-8);
+            }
+    }
+
     // The adaptive grids choose their angular grids at the first geometry
     // of a system a GridFactory sees and keep them at the later ones (new
     // System objects with the same atoms and basis set, as a geometry
@@ -845,6 +917,7 @@ test_suite* test_grid_suite()
     ts->add(BOOST_TEST_CASE(&test_angular_bounds));
     ts->add(BOOST_TEST_CASE(&test_angular_sizes));
     ts->add(BOOST_TEST_CASE(&test_shells_out_of_range));
+    ts->add(BOOST_TEST_CASE(&test_atomic_fragment_grid));
 
     return ts;
 }

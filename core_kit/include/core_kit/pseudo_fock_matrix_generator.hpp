@@ -121,7 +121,6 @@ namespace niedoida {
             // of the integrals of the exchange operator, if it is not 1 / r
             // (those of 1 / r are in the cache of the system)
             std::shared_ptr<IntegralCache> m_exchange_cache;
-            std::mutex m_cache_mutex;
 
             struct Batch {
                 Batch(unsigned long no_shells):
@@ -146,7 +145,6 @@ namespace niedoida {
                     // the Coulomb matrix
                     std::unique_ptr<TwoElectronIntegralEngine> exchange_ie,
                     IntegralCache* exchange_cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const la::Tensor3* const P,
                     const Eigen::MatrixXd& max_P_shells,
@@ -182,15 +180,12 @@ namespace niedoida {
 
                 BasisSetInfo m_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
                 std::unique_ptr<TwoElectronIntegralEngine> m_exchange_2ie;
                 std::size_t m_max_no_requests;
 
                 IntegralCache* m_cache;
                 IntegralCache* m_exchange_cache;
-                std::mutex& m_cache_mutex;
 
                 bool m_polarized;
                 bool m_incremental;

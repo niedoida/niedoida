@@ -187,8 +187,6 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            std::mutex m_cache_mutex;
-
             unsigned long m_no_shell_quartets;
 
             Eigen::MatrixXd m_prev_P;
@@ -225,7 +223,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<TwoElectronIntegralEngine> ie,
                     IntegralCache& cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd& P,
                     const Eigen::MatrixXd& delta_P,
@@ -258,12 +255,9 @@ namespace niedoida {
 
                 BasisSetInfo m_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
 
                 IntegralCache& m_cache;
-                std::mutex& m_cache_mutex;
 
                 bool m_incremental;
                 const Prescreening& m_prescreening;
@@ -345,8 +339,6 @@ namespace niedoida {
             };
 
             Prescreening m_prescreening;
-
-            std::mutex m_cache_mutex;
 
             unsigned long m_no_shell_quartets;
 
@@ -446,10 +438,8 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            // that of the system for 1 / r, which the Coulomb matrix
-            // generators share, otherwise one of its own
+            // that of the system for the operator
             std::shared_ptr<IntegralCache> m_cache;
-            std::mutex m_cache_mutex;
 
             unsigned long m_no_shell_quartets;
 
@@ -488,7 +478,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<TwoElectronIntegralEngine> ie,
                     IntegralCache& cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd * const P,
                     const Eigen::MatrixXd * const delta_P,
@@ -536,12 +525,9 @@ namespace niedoida {
 
                 BasisSetInfo m_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
 
                 IntegralCache& m_cache;
-                std::mutex& m_cache_mutex;
 
                 bool m_polarized;
                 bool m_incremental;
@@ -652,8 +638,6 @@ namespace niedoida {
             };
 
             Prescreening m_prescreening;
-
-            std::mutex m_cache_mutex;
 
             unsigned long m_no_shell_quartets;
 
@@ -767,8 +751,6 @@ namespace niedoida {
             unsigned long m_no_shell_pairs;
             unsigned long m_no_shell_ACDs;
 
-            unsigned m_cycle;
-
             ShellPairIndexGenerator m_spig;
             ShellACDIndexGenerator m_saig;
 
@@ -784,8 +766,6 @@ namespace niedoida {
             };
 
             Prescreening m_prescreening;
-
-            std::mutex m_cache_mutex;
 
             struct W_Batch {
 
@@ -848,7 +828,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
                     ACDIntegralCache& aux_cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd * const P,
                     const Eigen::MatrixXd& max_P_shells,
@@ -856,7 +835,6 @@ namespace niedoida {
                     c_Batch& batch,
                     const BasisSetInfo& bs_info,
                     const BasisSetInfo& aux_bs_info,
-                    const unsigned cycle,
                     const bool unpolarized );
 
                 void run();
@@ -875,12 +853,9 @@ namespace niedoida {
                 BasisSetInfo m_bs_info;
                 BasisSetInfo m_aux_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<QuasiTwoElectronIntegralEngine> m_q_2ie;
 
                 ACDIntegralCache& m_aux_cache;
-                std::mutex& m_aux_cache_mutex;
 
                 bool m_unpolarized;
                 const Prescreening& m_prescreening;
@@ -901,15 +876,13 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
                     ACDIntegralCache& aux_cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::VectorXd& d,
                     const Eigen::VectorXd& max_d_shells,
                     const Eigen::VectorXd& max_W_shells,
                     c_Batch& batch,
                     const BasisSetInfo& bs_info,
-                    const BasisSetInfo& aux_bs_info,
-                    const unsigned cycle );
+                    const BasisSetInfo& aux_bs_info );
 
                 void run();
 
@@ -925,12 +898,9 @@ namespace niedoida {
                 BasisSetInfo m_bs_info;
                 BasisSetInfo m_aux_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<QuasiTwoElectronIntegralEngine> m_q_2ie;
 
                 ACDIntegralCache& m_aux_cache;
-                std::mutex& m_aux_cache_mutex;
 
                 const Prescreening& m_prescreening;
                 std::size_t m_max_no_ACD_requests;
@@ -985,8 +955,6 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            std::mutex m_cache_mutex;
-
             unsigned long m_no_shell_quartets;
 
             Eigen::MatrixXd m_prev_P[2];
@@ -1025,7 +993,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<TwoElectronIntegralEngine> ie,
                     IntegralCache& cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd * const P,
                     const Eigen::MatrixXd * const delta_P,
@@ -1072,12 +1039,9 @@ namespace niedoida {
 
                 BasisSetInfo m_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
 
                 IntegralCache& m_cache;
-                std::mutex& m_cache_mutex;
 
                 bool m_polarized;
                 bool m_incremental;
@@ -1231,8 +1195,6 @@ namespace niedoida {
             };
 
             Prescreening m_prescreening;
-
-            std::mutex m_cache_mutex;
 
             unsigned long m_no_shell_quartets;
 

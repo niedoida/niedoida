@@ -363,6 +363,23 @@ Other fixes
   first SCF cycle and approached 1 however few blocks the cache held; it is
   now the fraction of the blocks found there. The documentation of ``grid:
   cache_size`` gives its unit and what a larger cache saves.
+* **Two-electron integral cache.** ``cache_size`` and ``aux_cache_size`` of
+  ``integration_params`` were taken in bytes, not in the storage units of the
+  ``units`` section, so that the default of 64 held 8 integrals instead of
+  64 MB, in all earlier releases. The default is now 256 MB. The integrals
+  are kept as they are computed, in every SCF iteration instead of the first
+  one only, where the superposition of atomic densities leaves most of the
+  four-centre integrals out; the memory is taken as it is needed, and the
+  index of the integrals counts towards the limit. The exchange of
+  range-separated hybrids has one cache, which the excited states use again,
+  and the default MP2 method no longer reads its cache while another thread
+  writes to it. The log gives the hit ratio of the molecule (``integral cache
+  hit ratio``), not only those of the atoms of the promolecule. With the
+  default input and 4 cores of a Xeon X3460, HF/cc-pVDZ of benzene takes
+  2.2 s instead of 8.3 s, HSE06/cc-pVDZ 14 s instead of 26 s, B3LYP/def2-SVP
+  of cysteine 22 s instead of 30 s, PBE/cc-pVDZ of C10H22 with density
+  fitting 41 s instead of 55 s, and HF/def2-SVP of C10H22 54 s instead of
+  60 s, or 41 s with ``cache_size: 1024``. The energies do not change.
 * **Grid construction for large molecules.** The Stratmann-Scuseria-Frisch
   partition weight of a point looped over all the atoms of the molecule. It
   now stops at the neighbours beyond the cut-off of the partition, where

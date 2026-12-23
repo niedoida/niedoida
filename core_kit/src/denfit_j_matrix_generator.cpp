@@ -48,7 +48,6 @@ namespace niedoida {
             std::shared_ptr<const System> system,
             std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
             ACDIntegralCache& aux_cache,
-            std::mutex& cache_mutex,
             const Prescreening& prescreening,
             const Eigen::MatrixXd* const P,
             const Eigen::MatrixXd& max_P_shells,
@@ -56,14 +55,11 @@ namespace niedoida {
             c_Batch& batch,
             const BasisSetInfo& bs_info,
             const BasisSetInfo& aux_bs_info,
-            const unsigned cycle,
             const bool unpolarized) :
             m_bs_info(bs_info),
             m_aux_bs_info(aux_bs_info),
-            m_cycle(cycle),
             m_q_2ie(std::move(q_ie)),
             m_aux_cache(aux_cache),
-            m_aux_cache_mutex(cache_mutex),
             m_unpolarized(unpolarized),
             m_prescreening(prescreening),
             m_P(P),
@@ -94,21 +90,17 @@ namespace niedoida {
             std::shared_ptr<const System> system,
             std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
             ACDIntegralCache& aux_cache,
-            std::mutex& cache_mutex,
             const Prescreening& prescreening,
             const Eigen::VectorXd& d,
             const Eigen::VectorXd& max_d_shells,
             const Eigen::VectorXd& max_W_shells,
             c_Batch& batch,
             const BasisSetInfo& bs_info,
-            const BasisSetInfo& aux_bs_info,
-            const unsigned cycle) :
+            const BasisSetInfo& aux_bs_info) :
             m_bs_info(bs_info),
             m_aux_bs_info(aux_bs_info),
-            m_cycle(cycle),
             m_q_2ie(std::move(q_ie)),
             m_aux_cache(aux_cache),
-            m_aux_cache_mutex(cache_mutex),
             m_prescreening(prescreening),
             m_d(d),
             m_max_d_shells(max_d_shells),
@@ -138,7 +130,6 @@ namespace niedoida {
             m_bs_info(system->basis_set),
             m_aux_bs_info(*system->aux_basis_set),
             m_q_2ie_factory(quasi_two_e_ie_factory),
-            m_cycle(0),
             m_spig(m_aux_bs_info.m_no_shells),
             m_saig(m_bs_info.m_no_shells, m_aux_bs_info.m_no_shells),
             m_prescreening(threshold, *system),
@@ -205,8 +196,6 @@ namespace niedoida {
             const Eigen::MatrixXd& P_alpha, const Eigen::MatrixXd& P_beta, bool incremental)
         {
             niedoida::io::Log::Section section("DF-J");
-
-            m_cycle += 1;
 
             m_P[SPIN_ALPHA] = P_alpha;
             m_P[SPIN_BETA] = P_beta;
@@ -433,7 +422,6 @@ namespace niedoida {
                 c_workhorses.emplace_back(m_system,
                                     m_q_2ie_factory->make(m_system),
                                     *m_system->acd_integral_cache,
-                                    m_cache_mutex,
                                     m_prescreening,
                                     m_P,
                                     m_max_P_shells,
@@ -441,7 +429,6 @@ namespace niedoida {
                                     m_c_batch,
                                     m_bs_info,
                                     m_aux_bs_info,
-                                    m_cycle,
                                     m_unpolarized);
             m_c[SPIN_ALPHA].setZero();
             m_c[SPIN_BETA].setZero();
@@ -558,20 +545,8 @@ namespace niedoida {
                     }
                 }
 
-                // try to get the integrals from cache
-                if (m_cycle > 1)
-                    for (ACDRequest& r : m_ACD_requests)
-                        m_aux_cache.retrieve(r);
-
-                // calc remaining ones
-                m_q_2ie->calc_ACD(m_ACD_requests);
-
-                // try to cache integrals
-                if (m_cycle <= 1) {
-                    std::unique_lock<std::mutex> lock(m_aux_cache_mutex);
-                    for (ACDRequest& r : m_ACD_requests)
-                        m_aux_cache.store(r);
-                }
+                // get the integrals, from the cache if they are there
+                m_aux_cache.calc_ACD(*m_q_2ie, m_ACD_requests);
 
                 for (unsigned r = 0; r < m_ACD_requests.size(); ++r) {
 
@@ -713,15 +688,13 @@ namespace niedoida {
                 d_workhorses.emplace_back(m_system,
                                     m_q_2ie_factory->make(m_system),
                                     *m_system->acd_integral_cache,
-                                    m_cache_mutex,
                                     m_prescreening,
                                     d_total,
                                     m_max_d_shells,
                                     m_max_W_shells,
                                     m_d_batch,
                                     m_bs_info,
-                                    m_aux_bs_info,
-                                    m_cycle);
+                                    m_aux_bs_info);
             m_J.setZero();
             {
                 std::unique_ptr<niedoida::misc::Dispatcher> d(
@@ -818,20 +791,8 @@ namespace niedoida {
                     }
                 }
 
-                // try to get the integrals from cache
-                if (m_cycle > 1)
-                    for (ACDRequest& r : m_ACD_requests)
-                        m_aux_cache.retrieve(r);
-
-                // calc remaining ones
-                m_q_2ie->calc_ACD(m_ACD_requests);
-
-                // try to cache integrals
-                if (m_cycle <= 1) {
-                    std::unique_lock<std::mutex> lock(m_aux_cache_mutex);
-                    for (ACDRequest& r : m_ACD_requests)
-                        m_aux_cache.store(r);
-                }
+                // get the integrals, from the cache if they are there
+                m_aux_cache.calc_ACD(*m_q_2ie, m_ACD_requests);
 
                 for (unsigned r = 0; r < m_ACD_requests.size(); ++r) {
 

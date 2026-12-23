@@ -8,6 +8,7 @@
 // What the generated code of the functionals uses.
 
 #include "xc_kit/xc_functionals.hpp"
+#include "xc_special_functions.hpp"
 
 #include <algorithm>
 #include <cmath>

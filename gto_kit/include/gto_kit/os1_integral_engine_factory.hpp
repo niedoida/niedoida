@@ -27,6 +27,8 @@ namespace niedoida {
             OS1TwoElectronIntegralEngineFactory(double threshold);
 
             Product make(std::shared_ptr<const core::System>) const;
+            Product make(std::shared_ptr<const core::System>,
+                         const core::TwoElectronOperator&) const override;
 
         private:
             double _threshold;

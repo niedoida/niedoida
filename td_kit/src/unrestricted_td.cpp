@@ -249,7 +249,7 @@ namespace niedoida {
             double diagonalization_threshold,
             double integral_threshold,
             std::shared_ptr<XCMultiKernelGenerator> kernel_generator,
-            double hf_exchange_contribution,
+            const core::TwoElectronOperator& hf_exchange,
             bool rpa) :
             m_rpa(rpa),
             m_no_frozen(no_frozen)
@@ -281,7 +281,10 @@ namespace niedoida {
                 no_states = no_roots;
 
             core::PseudoFockMultiMatrixGenerator fm_gen(
-                system, ie_factory, integral_threshold);
+                system,
+                ie_factory,
+                integral_threshold,
+                hf_exchange.integral_operator());
 
             const Builder builder(mo_coeffs,
                                   eps,
@@ -291,7 +294,7 @@ namespace niedoida {
                                   m_no_virt,
                                   fm_gen,
                                   kernel_generator,
-                                  hf_exchange_contribution);
+                                  hf_exchange.factor());
 
             // the unit vectors of the lowest orbital energy differences of
             // both spins

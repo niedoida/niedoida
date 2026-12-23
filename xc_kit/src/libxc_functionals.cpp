@@ -45,6 +45,12 @@ namespace niedoida {
                     _flags = xc_func_get_info(&_func)->flags;
                 }
 
+                // a functional of short-range exchange
+                LibxcFunctional(int id, double omega) : LibxcFunctional(id)
+                {
+                    xc_func_set_ext_params_name(&_func, "_omega", omega);
+                }
+
                 LibxcFunctional(const LibxcFunctional&) = delete;
                 LibxcFunctional& operator=(const LibxcFunctional&) = delete;
 
@@ -343,13 +349,13 @@ namespace niedoida {
         // former.  The built-in vwn_rpa_c, with the same parameters,
         // interpolates between the spin polarizations as vwn_c does.
 
-#define XC_DEFINE_LDA(name, id)                                                \
+#define XC_DEFINE_LDA(name, f)                                                 \
     XCFunctionalData name(double rhoa, double rhob, unsigned n)                \
     {                                                                          \
-        return lda(functional<id>(), rhoa, rhob, n);                           \
+        return lda(f,                rhoa, rhob, n);                           \
     }
 
-#define XC_DEFINE_GGA(name, id)                                                \
+#define XC_DEFINE_GGA(name, f)                                                 \
     XCFunctionalData name(double rhoa,                                         \
                           double rhob,                                         \
                           double gammaaa,                                      \
@@ -357,7 +363,7 @@ namespace niedoida {
                           double gammabb,                                      \
                           unsigned n)                                          \
     {                                                                          \
-        return gga(functional<id>(),                                           \
+        return gga(f,                                                          \
                    rhoa,                                                       \
                    rhob,                                                       \
                    gammaaa,                                                    \
@@ -366,7 +372,7 @@ namespace niedoida {
                    n);                                                         \
     }
 
-#define XC_DEFINE_MGGA(name, id)                                               \
+#define XC_DEFINE_MGGA(name, f)                                                \
     XCFunctionalData name(double rhoa,                                         \
                           double rhob,                                         \
                           double gammaaa,                                      \
@@ -376,7 +382,7 @@ namespace niedoida {
                           double taub,                                         \
                           unsigned n)                                          \
     {                                                                          \
-        return mgga(functional<id>(),                                          \
+        return mgga(f,                                                         \
                     rhoa,                                                      \
                     rhob,                                                      \
                     gammaaa,                                                   \
@@ -388,7 +394,16 @@ namespace niedoida {
     }
 
 #define XC_FUNCTIONAL(family, name, formula, libxc_id)                         \
-    XC_DEFINE_##family(name##_functional, libxc_id)
+    XC_DEFINE_##family(name##_functional, functional<libxc_id>())
+
+#define XC_SHORT_RANGE_FUNCTIONAL(family, name, formula, libxc_id, omega)      \
+    static const LibxcFunctional& name##_libxc()                               \
+    {                                                                          \
+        static const LibxcFunctional f(libxc_id, omega);                       \
+        return f;                                                              \
+    }                                                                          \
+    XC_DEFINE_##family(name##_functional, name##_libxc())
+
 #include "xc_kit/xc_functionals.def"
     }
 }

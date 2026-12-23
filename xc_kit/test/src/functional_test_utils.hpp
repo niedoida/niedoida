@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdint>
 #include <ostream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -79,6 +80,19 @@ namespace xc_test {
         return std::all_of(d.variables.begin(),
                            d.variables.end(),
                            [&](Variable v) { return depends_on(f, v); });
+    }
+
+    // The highest order of the derivatives of f that there are: libxc has no
+    // third ones of omega-PBEh, and may have been built without them.
+    inline unsigned highest_order(const XCFunctional& f)
+    {
+        for (unsigned n = f.max_order(); n > 0; --n)
+            try {
+                f({0.3, 0.3, 0.05, 0.03, 0.05, 1, 1}, n);
+                return n;
+            } catch (const std::runtime_error&) {
+            }
+        return 0;
     }
 
     // The tests are built with -ffast-math, under which the compiler may take

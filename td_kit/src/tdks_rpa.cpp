@@ -31,7 +31,7 @@ namespace niedoida {
             double diagonalization_threshold,
             double integral_threshold,
             std::shared_ptr<XCMultiKernelGenerator> generator,
-            double hf_exchange_contribution) :
+            const core::TwoElectronOperator& hf_exchange) :
             RestrictedTD(system, eps, no_frozen, no_deleted, no_roots)
         {
             assert(no_iterations >= 1);
@@ -44,7 +44,10 @@ namespace niedoida {
                 no_roots = m_n;
 
             core::PseudoFockMultiMatrixGenerator fm_gen(
-                system, ie_factory, integral_threshold);
+                system,
+                ie_factory,
+                integral_threshold,
+                hf_exchange.integral_operator());
 
             const ResponseBuilder builder(system,
                                           mo_coeffs,
@@ -54,7 +57,7 @@ namespace niedoida {
                                           multiplicity,
                                           fm_gen,
                                           generator,
-                                          hf_exchange_contribution);
+                                          hf_exchange.factor());
 
             // the unit vectors of the lowest orbital energy differences; the
             // first subspace diagonalization makes them the best

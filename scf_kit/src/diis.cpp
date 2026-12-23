@@ -8,10 +8,21 @@
 
 #include <boost/numeric/ublas/lu.hpp>
 
-#include <numeric>
+#include <algorithm>
+#include <cmath>
+#include <vector>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
+
+namespace {
+    // The least part of an error vector, relative to its length, that the
+    // newer ones must lack for it to be used.  The parts are 3e-3 or more in
+    // the SCF calculations of molecules.  In those of atoms, with their few
+    // degrees of freedom, they go down to the rounding errors, and so would
+    // the coefficients of the extrapolation be made of them.
+    const double dependence_threshold = 1e-5;
+}
 
 namespace niedoida {
     namespace scf {
@@ -19,6 +30,63 @@ namespace niedoida {
             threshold_(threshold),
             real_diis_enabled_(false)
         {
+        }
+
+        void DIIS::remove(std::size_t i)
+        {
+            err_vecs_alpha.erase(err_vecs_alpha.begin() + i);
+            fock_matrices_alpha.erase(fock_matrices_alpha.begin() + i);
+            err_vecs_beta.erase(err_vecs_beta.begin() + i);
+            fock_matrices_beta.erase(fock_matrices_beta.begin() + i);
+        }
+
+        void DIIS::remove_dependent()
+        {
+            // The coefficients of the extrapolation add up to 1, so they are
+            // determined as long as the differences between the error vectors
+            // and the newest of them are linearly independent: in a space of
+            // k dimensions, for up to k + 1 vectors.  The factor L of the
+            // Cholesky decomposition of the matrix of their scalar products,
+            // from the newest to the oldest, shows how much each of them
+            // adds to the newer ones.
+            const std::size_t newest = err_vecs_alpha.size() - 1;
+            const Eigen::VectorXd& e_alpha = err_vecs_alpha[newest];
+            const Eigen::VectorXd& e_beta = err_vecs_beta[newest];
+
+            std::vector<std::size_t> kept;
+            Eigen::MatrixXd L = Eigen::MatrixXd::Zero(newest, newest);
+
+            for (std::size_t i = newest; i-- > 0;) {
+                auto product = [&](std::size_t j) {
+                    return (err_vecs_alpha[i] - e_alpha)
+                               .dot(err_vecs_alpha[j] - e_alpha) +
+                           (err_vecs_beta[i] - e_beta)
+                               .dot(err_vecs_beta[j] - e_beta);
+                };
+
+                const std::size_t k = kept.size();
+                const double norm = product(i);
+                double rest = norm;
+                for (std::size_t j = 0; j < k; ++j) {
+                    L(k, j) = (product(kept[j]) -
+                               L.row(k).head(j).dot(L.row(j).head(j))) /
+                              L(j, j);
+                    rest -= L(k, j) * L(k, j);
+                }
+
+                if (rest > dependence_threshold * dependence_threshold * norm) {
+                    L(k, k) = std::sqrt(rest);
+                    kept.push_back(i);
+                }
+            }
+
+            for (std::size_t i = newest; i-- > 0;)
+                if (std::find(kept.begin(), kept.end(), i) == kept.end()) {
+                    io::Log::instance().write(io::Logger::DEBUG,
+                                              "diis removing linear dependence",
+                                              i);
+                    remove(i);
+                }
         }
 
         std::pair<Eigen::MatrixXd, Eigen::MatrixXd> DIIS::apply(const Eigen::MatrixXd& S,
@@ -127,6 +195,8 @@ namespace niedoida {
                 fock_matrices_beta.pop_back();
             }
 
+            remove_dependent();
+
             Eigen::VectorXd c;
             bool solved;
 
@@ -165,19 +235,12 @@ namespace niedoida {
                     ublas::lu_factorize(LU, pivot);
 
                 if (singular) {
-                    ublas::vector<std::size_t> indices(pivot.size());
-                    std::iota(indices.begin(), indices.end(), 0);
-                    ublas::swap_rows(pivot, indices);
-                    singular = indices(singular);
-                    io::Log::instance().write(io::Logger::DEBUG,
-                                              "diis removing linear dependence",
-                                              singular);
-                    err_vecs_alpha.erase(err_vecs_alpha.begin() + singular);
-                    fock_matrices_alpha.erase(fock_matrices_alpha.begin() +
-                                              singular);
-                    err_vecs_beta.erase(err_vecs_beta.begin() + singular);
-                    fock_matrices_beta.erase(fock_matrices_beta.begin() +
-                                             singular);
+                    // the newest vector stays: without it the extrapolated
+                    // matrix may repeat the previous one, which looks like
+                    // convergence
+                    io::Log::instance().write(
+                        io::Logger::DEBUG, "diis singular matrix", no_err_vecs);
+                    remove(0);
                     solved = false;
                 } else {
                     ublas::vector<double> x = b;

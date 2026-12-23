@@ -58,6 +58,13 @@ namespace niedoida {
                     double E);
 
         private:
+            // forgets the i-th of the stored iterations
+            void remove(std::size_t i);
+
+            // forgets the iterations whose error vectors depend linearly on
+            // the newer ones; the newest always stays
+            void remove_dependent();
+
             double threshold_;
             bool real_diis_enabled_;
             std::vector<Eigen::VectorXd> err_vecs_alpha;

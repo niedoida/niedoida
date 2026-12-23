@@ -19,6 +19,7 @@ set (HDRS
     include/core_kit/dispersion.hpp
     include/core_kit/efield.hpp
     include/core_kit/factory.hpp
+    include/core_kit/fitted_coulomb_gradient.hpp
     include/core_kit/fock_matrix_generator_factory.hpp
     include/core_kit/fock_matrix_generator.hpp
     include/core_kit/fragment.hpp
@@ -63,6 +64,7 @@ set (SRCS
     src/core_utils.cpp
     src/denfit_j_matrix_generator.cpp
     src/efield.cpp
+    src/fitted_coulomb_gradient.cpp
     src/fock_matrix_generator_factory.cpp
     src/grimme_d3.cpp
     src/hf_fock_matrix_generator.cpp

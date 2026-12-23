@@ -61,6 +61,19 @@ namespace niedoida {
         class JMatrixGenerator: virtual public MatrixGenerator {
         public:
             virtual const Eigen::MatrixXd& coulomb_matrix() const = 0;
+
+            // The part of FockMatrixGenerator::energy_gradient due to the
+            // repulsion of the electrons: the derivatives, at fixed density
+            // matrices, of the Coulomb energy that belongs to the Coulomb
+            // matrices of this generator and of the exchange energy with the
+            // operator exchange.  Unless overridden, those of
+            // core::two_electron_energy_gradient, all from exact integrals.
+            virtual Eigen::MatrixXd two_electron_energy_gradient(
+                std::shared_ptr<const System> system,
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const TwoElectronOperator& exchange,
+                const std::vector<unsigned>& atoms );
         };
 
         class JMatrixCoreGradientGenerator: virtual public MatrixCoreGradientGenerator {
@@ -114,6 +127,17 @@ namespace niedoida {
             const Eigen::MatrixXd& exchange_matrix( Spin s ) const
             {
                 return _k->exchange_matrix( s );
+            }
+
+            Eigen::MatrixXd two_electron_energy_gradient(
+                std::shared_ptr<const System> system,
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const TwoElectronOperator& exchange,
+                const std::vector<unsigned>& atoms ) override
+            {
+                return _j->two_electron_energy_gradient(
+                    system, P_alpha, P_beta, exchange, atoms );
             }
 
         private:
@@ -713,7 +737,19 @@ namespace niedoida {
 
             const Eigen::VectorXd& d_beta() const;
 
+            // with the fitted Coulomb energy
+            Eigen::MatrixXd two_electron_energy_gradient(
+                std::shared_ptr<const System> system,
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const TwoElectronOperator& exchange,
+                const std::vector<unsigned>& atoms ) override;
+
         private:
+
+            // sets d_alpha() and d_beta()
+            void fit_density_matrix( const Eigen::MatrixXd& P_alpha,
+                                     const Eigen::MatrixXd& P_beta );
 
             void set_max_P_shells( const Eigen::MatrixXd P[2] );
 
@@ -1341,6 +1377,14 @@ namespace niedoida {
         // place of the electron repulsion 1 / r (a number is a fraction of
         // the Hartree-Fock exchange energy).
         Eigen::MatrixXd two_electron_energy_gradient(
+            std::shared_ptr<const System> system,
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            const TwoElectronOperator& exchange,
+            const std::vector<unsigned>& atoms);
+
+        // the exchange energy alone
+        Eigen::MatrixXd exchange_energy_gradient(
             std::shared_ptr<const System> system,
             const Eigen::MatrixXd& P_alpha,
             const Eigen::MatrixXd& P_beta,

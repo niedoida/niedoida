@@ -51,11 +51,9 @@ namespace niedoida {
 
         {
             io::Log::Section scf_section("scf");
-            std::unique_ptr<core::InitialGuess> ig =
-                initial_guess_factory->make(system);
-            scf->set_initial_density_matrix(
-                ig->density_matrix(core::SPIN_ALPHA),
-                ig->density_matrix(core::SPIN_BETA));
+            const std::array<Eigen::MatrixXd, 2> P0 = initial_density_matrices(
+                *system, *initial_guess_factory->make(system));
+            scf->set_initial_density_matrix(P0[0], P0[1]);
 
             const double energy_unit = output_energy_unit(input_data);
 

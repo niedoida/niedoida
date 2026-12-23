@@ -5,6 +5,7 @@
 #ifndef NIEDOIDA_NIEDOIDA_HPP
 #define NIEDOIDA_NIEDOIDA_HPP
 
+#include <array>
 #include <exception>
 #include <optional>
 #include <memory>
@@ -234,6 +235,14 @@ namespace niedoida {
     void prepare_scf_basis( core::System& system,
                             double threshold_linear_independence,
                             InputData::SCFParams::SymmetryLevel level );
+    /**
+     * The densities of the initial guess, averaged over the symmetry the
+     * SCF uses, if any. A guess from atomic fragments is invariant only as
+     * far as their SCF converged, and the first J and K use the symmetry
+     * only for invariant densities.
+     */
+    std::array<Eigen::MatrixXd, 2> initial_density_matrices(
+        const core::System& system, const core::InitialGuess& guess );
     void print_job_info( const Config& config, const InputData& input_data );
     void print_basis_set( io::Logger& log, const core::BasisSet& bs );
     void print_population_analysis(

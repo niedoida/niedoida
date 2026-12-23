@@ -62,8 +62,8 @@ namespace niedoida {
                 system->atoms[a]->isotope->element->atomic_number);
         }
 
-        std::unique_ptr<core::InitialGuess> ig =
-            initial_guess_factory->make(system);
+        const std::array<Eigen::MatrixXd, 2> P0 = initial_density_matrices(
+            *system, *initial_guess_factory->make(system));
 
         GeometryOptimizationMonitorContext mctx = {system};
 
@@ -87,8 +87,7 @@ namespace niedoida {
                 nullptr,
                 0,
                 system,
-                {ig->density_matrix(core::SPIN_ALPHA),
-                 ig->density_matrix(core::SPIN_BETA)},
+                {P0[0], P0[1]},
                 input_data.scf_params,
                 energy_unit,
             };
@@ -127,8 +126,7 @@ namespace niedoida {
                    xcmkg_factory,
                    exact_exchange_operator(input_data.theory.method()),
                    system,
-                   {ig->density_matrix(core::SPIN_ALPHA),
-                    ig->density_matrix(core::SPIN_BETA)},
+                   {P0[0], P0[1]},
                    input_data.scf_params,
                    energy_unit};
         }

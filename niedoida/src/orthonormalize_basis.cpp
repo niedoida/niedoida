@@ -55,4 +55,16 @@ namespace niedoida {
         system.basis_set.the_basis_blocks = std::move(basis.block_sizes);
         system.basis_set.the_basis_block_labels = std::move(basis.block_labels);
     }
+
+    std::array<Eigen::MatrixXd, 2> initial_density_matrices(
+        const core::System& system, const core::InitialGuess& guess)
+    {
+        std::array<Eigen::MatrixXd, 2> P = {
+            guess.density_matrix(core::SPIN_ALPHA),
+            guess.density_matrix(core::SPIN_BETA)};
+        if (system.scf_symmetry)
+            for (Eigen::MatrixXd& p : P)
+                p = system.scf_symmetry->symmetrize(p);
+        return P;
+    }
 }

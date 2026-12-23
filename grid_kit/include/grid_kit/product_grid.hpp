@@ -30,17 +30,27 @@ namespace niedoida {
                 double r,
                 std::size_t no_points,
                 double threshold) const = 0;
+
+            // Whether any shell of basis functions may exceed threshold
+            // somewhere on the sphere of radius r around atom a; if not,
+            // operator () gives a block without shells there.
+            virtual bool
+            in_range(std::size_t a, double r, double threshold) const = 0;
         };
 
         // The angular grid of every radial shell of every atom of a
         // product grid: angular_indices[a][i] indexes
-        // SphericalGrid::allowed_sizes() for radial shell i of atom a.
+        // SphericalGrid::allowed_sizes() for radial shell i of atom a, or is
+        // no_angular_grid for a shell that no basis function has reached at
+        // any geometry so far, which has no points.
         // GridFactory has the grid of the first geometry of a system
         // record it and the grids of later geometries reuse it, so that the
         // adaptive grids do not choose their angular grids anew while the
         // atoms move; the energy on the grid then changes smoothly with the
         // geometry, and the analytic gradient is its derivative.
         struct AngularLayout {
+            static constexpr std::size_t no_angular_grid = std::size_t(-1);
+
             std::vector<std::vector<std::size_t>> angular_indices;
 
             // every atom has been recorded
@@ -59,7 +69,9 @@ namespace niedoida {
             // Before the grid is built: if layout is complete, the grid
             // takes its angular grids from it instead of choosing them
             // with spherical_grid_size; otherwise the grid records the ones
-            // it chooses in it.
+            // it chooses in it.  A grid adds to a complete layout the
+            // radial shells that come into the range of a basis function
+            // for the first time.
             void set_angular_layout(std::shared_ptr<AngularLayout> layout);
 
         protected:

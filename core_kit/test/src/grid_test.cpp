@@ -4,13 +4,15 @@
 
 // Construction of molecular grids: the packed AO products, the atoms a grid
 // covers, the shells the angular grids consider significant at a point, and
-// the integration of a density on the grids.
+// the integration of a density on the grids, and the radial shells left out of
+// them.
 
 #include <boost/test/unit_test.hpp>
 
 #include "core_kit/core_kit.hpp"
 #include "grid_kit/grid_integral_implementation.hpp"
 #include "grid_kit/grid_kit.hpp"
+#include "grid_kit/grid_utils.hpp"
 #include "gto_kit/gto_utils.hpp"
 #include "gto_kit/gto_value_engine.hpp"
 #include "gto_kit/os1_integral_engine_factory.hpp"
@@ -21,6 +23,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <numeric>
 #include <set>
 #include <sstream>
@@ -416,6 +419,144 @@ namespace {
         BOOST_CHECK(no_points(*grid1) < no_points(*reference));
     }
 
+    typedef std::vector<std::pair<double, std::size_t>> ShellSizes;
+
+    // the radii and the numbers of angular points of the radial shells of
+    // the atoms of a grid built from the angular layout, by increasing
+    // radius; 0 points for the shells without an angular grid
+    std::vector<ShellSizes> shell_sizes(const core::System& system,
+                                        const grid::RadialGrid& rg,
+                                        const grid::SphericalGrid& sg,
+                                        const grid::AngularLayout& layout)
+    {
+        std::vector<ShellSizes> result(system.atoms.size());
+        for (std::size_t a = 0; a < system.atoms.size(); ++a) {
+            const misc::Quadrature q =
+                rg(*system.basis_set.atomic_basis_sets()[a]);
+            BOOST_REQUIRE_EQUAL(layout.angular_indices[a].size(), q.size());
+            for (std::size_t i = 0; i < q.size(); ++i) {
+                const std::size_t k = layout.angular_indices[a][i];
+                result[a].emplace_back(
+                    q[i].first,
+                    k == grid::AngularLayout::no_angular_grid
+                        ? 0
+                        : sg.allowed_sizes()[k]);
+            }
+            std::sort(result[a].begin(), result[a].end());
+        }
+        return result;
+    }
+
+    // Builds the grid of type Grid for the system with angular grids of up
+    // to max_size points, of layout if given; returns its shell_sizes.
+    template <typename Grid, typename... Args>
+    std::vector<ShellSizes>
+    pruned_shell_sizes(std::shared_ptr<const core::System> system,
+                       std::shared_ptr<grid::AngularLayout> layout,
+                       Args... args)
+    {
+        std::shared_ptr<const core::AOValueEngineFactory> aove_factory(
+            new gto::GTOValueEngineFactory);
+        const grid::LogmRadialGrid rg(misc::gauss_chebyshev_0_quadrature, 75);
+        const grid::LLSphericalGrid sg(system, &gto::gto_shell_range);
+
+        Grid grid(system,
+                  std::make_unique<grid::SSPartitionFunction>(system),
+                  std::make_unique<grid::LogmRadialGrid>(
+                      misc::gauss_chebyshev_0_quadrature, 75),
+                  std::make_unique<grid::LLSphericalGrid>(
+                      system, &gto::gto_shell_range),
+                  aove_factory,
+                  args...);
+        if (!layout)
+            layout = std::make_shared<grid::AngularLayout>();
+        grid.set_angular_layout(layout);
+        BOOST_CHECK(grid.no_blocks() > 0);
+        BOOST_CHECK(layout->complete);
+
+        return shell_sizes(*system, rg, sg, *layout);
+    }
+
+    // The radial shells beyond the range of all basis functions, and those
+    // so close to the nucleus that their weight is negligible, get no
+    // angular grid, and only they do.  When a basis function reaches one of
+    // them at a later geometry it gets its grid then.
+    void test_shells_out_of_range()
+    {
+        // two H atoms at the distance d
+        auto h2 = [](double d) {
+            std::shared_ptr<core::System> s = create_system_H2_3_21G();
+            s->atoms[1]->coords = s->atoms[0]->coords;
+            s->atoms[1]->coords(2) += d;
+            return s;
+        };
+
+        // whether a function of a shell of the system may exceed the
+        // threshold of ProductGrid at the distance r from atom 0, for the
+        // basis functions on both atoms
+        auto reached = [](const core::System& s, double r, double w_r) {
+            const std::unique_ptr<core::AOValueEngine> ao =
+                gto::GTOValueEngineFactory().make(
+                    std::shared_ptr<const core::System>(&s, [](auto*) {}));
+            const double threshold =
+                grid::xc_ao_threshold /
+                (10 * grid::max_ao_value(s, *ao) * 4 * std::numbers::pi * r * r *
+                 w_r);
+            const double d = (s.atoms[1]->coords - s.atoms[0]->coords).norm();
+            for (const core::Shell* shell :
+                 s.basis_set.atomic_basis_sets()[0]->valence_shells()) {
+                const double range = gto::gto_shell_range(*shell, threshold);
+                if (r < range || std::abs(d - r) < range)
+                    return true;
+            }
+            return false;
+        };
+
+        const grid::LogmRadialGrid rg(misc::gauss_chebyshev_0_quadrature, 75);
+
+        auto check = [&](const core::System& s, const grid::AngularLayout& l) {
+            const misc::Quadrature q =
+                rg(*s.basis_set.atomic_basis_sets()[0]);
+            std::size_t no_skipped = 0;
+            for (std::size_t i = 0; i < q.size(); ++i) {
+                const bool skipped = l.angular_indices[0][i] ==
+                                     grid::AngularLayout::no_angular_grid;
+                BOOST_CHECK_EQUAL(skipped,
+                                  !reached(s, q[i].first, q[i].second));
+                no_skipped += skipped;
+            }
+            return no_skipped;
+        };
+
+        const std::shared_ptr<core::System> near = h2(1.4);
+        const std::shared_ptr<core::System> far = h2(30);
+
+        std::shared_ptr<grid::AngularLayout> layout(new grid::AngularLayout);
+        pruned_shell_sizes<grid::SimpleGrid>(near, layout, std::size_t(302));
+        const std::size_t no_skipped_near = check(*near, *layout);
+        BOOST_CHECK(no_skipped_near > 0);
+        const grid::AngularLayout layout_near = *layout;
+
+        // the same layout for the later geometry
+        pruned_shell_sizes<grid::SimpleGrid>(far, layout, std::size_t(302));
+        std::size_t no_new = 0;
+        const misc::Quadrature q = rg(*far->basis_set.atomic_basis_sets()[0]);
+        for (std::size_t i = 0; i < q.size(); ++i) {
+            const std::size_t before = layout_near.angular_indices[0][i];
+            const std::size_t after = layout->angular_indices[0][i];
+            if (before != grid::AngularLayout::no_angular_grid) {
+                BOOST_CHECK_EQUAL(after, before);
+            } else if (reached(*far, q[i].first, q[i].second)) {
+                BOOST_CHECK(after != grid::AngularLayout::no_angular_grid);
+                no_new += 1;
+            }
+        }
+        BOOST_TEST_MESSAGE("radial shells of H out of range: "
+                           << no_skipped_near << ", " << no_new
+                           << " of them reached at the second geometry");
+        BOOST_CHECK(no_new > 0);
+    }
+
     // The adaptive grids choose their angular grids at the first geometry
     // of a system a GridFactory sees and keep them at the later ones (new
     // System objects with the same atoms and basis set, as a geometry
@@ -522,6 +663,7 @@ test_suite* test_grid_suite()
     ts->add(BOOST_TEST_CASE(&test_lebedev_significant_shells));
     ts->add(BOOST_TEST_CASE(&test_s_adaptive_grid));
     ts->add(BOOST_TEST_CASE(&test_frozen_angular_grids));
+    ts->add(BOOST_TEST_CASE(&test_shells_out_of_range));
 
     return ts;
 }

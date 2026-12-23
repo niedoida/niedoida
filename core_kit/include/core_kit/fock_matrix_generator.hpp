@@ -20,6 +20,7 @@
 #include "core_kit/efield.hpp"
 #include "core_kit/shell_quartet_index_generator.hpp"
 #include "core_kit/significant_shell_quartet_index_generator.hpp"
+#include "core_kit/symmetric_shell_pairs.hpp"
 #include "core_kit/shell_ACD_index_generator.hpp"
 #include "core_kit/shell_quartet_petite_list.hpp"
 #include "core_kit/schwartz_estimator.hpp"
@@ -189,6 +190,10 @@ namespace niedoida {
 
             const Eigen::MatrixXd& coulomb_matrix() const;
 
+            /// whether the last density matrix used the distinct shell
+            /// quartets of the symmetry of the SCF
+            bool used_distinct_quartets() const { return m_distinct; }
+
         private:
             void update( bool incremental );
             void set_max_P_shells( const std::size_t no_shells,
@@ -211,8 +216,6 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            unsigned long m_no_shell_quartets;
-
             Eigen::MatrixXd m_prev_P;
             Eigen::MatrixXd m_P;
             Eigen::MatrixXd m_delta_P;
@@ -223,18 +226,24 @@ namespace niedoida {
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
-            SignificantShellPairsGenerator m_sspg;
+            // the significant shell pairs, in orbits when the SCF uses
+            // symmetry
+            SymmetricShellPairs m_pairs;
+
+            // whether this density matrix uses the distinct quartets of the
+            // symmetry (see use_distinct_quartets())
+            bool m_distinct = false;
 
             struct Batch {
 
-                Batch( SignificantShellPairsGenerator sspg ):
-                    sq( sspg ), begin( 0 ), end( std::distance( sq, sq.make_end() ) )
+                explicit Batch( const SymmetricShellPairs& pairs ):
+                    sq( pairs, false ), begin( 0 ), end( sq.count() )
                 {
                 }
 
                 std::mutex mutex;
 
-                SignificantShellQuartetIndexGenerator sq;
+                DistinctShellQuartetIndexGenerator sq;
                 unsigned long begin;
                 unsigned long end;
             };
@@ -267,7 +276,8 @@ namespace niedoida {
                 void partial_update(
                     const Eigen::MatrixXd& P,
                     const Request& request,
-                    double max_P );
+                    double max_P,
+                    double weight );
 
                 void contract_integral(
                     const Eigen::MatrixXd& P,
@@ -291,6 +301,8 @@ namespace niedoida {
                 std::vector<Request> m_requests;
                 boost::multi_array<double, 2> m_buf;
                 std::unique_ptr<double[] > m_max_P;
+                // the weights of the quartets of m_requests
+                std::unique_ptr<double[] > m_weight;
                 const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
             };
@@ -439,6 +451,10 @@ namespace niedoida {
 
             const Eigen::MatrixXd& exchange_matrix( Spin ) const;
 
+            /// whether the last density matrix used the distinct shell
+            /// quartets of the symmetry of the SCF
+            bool used_distinct_quartets() const { return m_distinct; }
+
         private:
             void update( bool incremental, bool polarized );
             void set_max_P_shells( const std::size_t no_shells,
@@ -465,8 +481,6 @@ namespace niedoida {
             // that of the system for the operator
             std::shared_ptr<IntegralCache> m_cache;
 
-            unsigned long m_no_shell_quartets;
-
             Eigen::MatrixXd m_prev_P[2];
             Eigen::MatrixXd m_P[2];
             Eigen::MatrixXd m_delta_P[2];
@@ -478,18 +492,24 @@ namespace niedoida {
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
-            SignificantShellPairsGenerator m_sspg;
+            // the significant shell pairs, in orbits when the SCF uses
+            // symmetry
+            SymmetricShellPairs m_pairs;
+
+            // whether this density matrix uses the distinct quartets of the
+            // symmetry (see use_distinct_quartets())
+            bool m_distinct = false;
 
             struct Batch {
 
-                Batch( SignificantShellPairsGenerator sspg ):
-                    sq( sspg ), begin( 0 ), end( std::distance( sq, sq.make_end() ) )
+                explicit Batch( const SymmetricShellPairs& pairs ):
+                    sq( pairs, false ), begin( 0 ), end( sq.count() )
                 {
                 }
 
                 std::mutex mutex;
 
-                SignificantShellQuartetIndexGenerator sq;
+                DistinctShellQuartetIndexGenerator sq;
                 unsigned long begin;
                 unsigned long end;
             };
@@ -524,12 +544,14 @@ namespace niedoida {
                 void partial_update_polarized(
                     const Eigen::MatrixXd P[2],
                     const Request& request,
-                    double max_P );
+                    double max_P,
+                    double weight );
 
                 void partial_update_unpolarized(
                     const Eigen::MatrixXd& P,
                     const Request& request,
-                    double max_P );
+                    double max_P,
+                    double weight );
 
                 void contract_integral_polarized(
                     const Eigen::MatrixXd P[2],
@@ -562,6 +584,8 @@ namespace niedoida {
                 std::vector<Request> m_requests;
                 boost::multi_array<double, 2> m_buf;
                 std::unique_ptr<double[] > m_max_P;
+                // the weights of the quartets of m_requests
+                std::unique_ptr<double[] > m_weight;
                 const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
             };
@@ -967,6 +991,10 @@ namespace niedoida {
             const Eigen::MatrixXd& coulomb_matrix() const;
             const Eigen::MatrixXd& exchange_matrix( Spin ) const;
 
+            /// whether the last density matrix used the distinct shell
+            /// quartets of the symmetry of the SCF
+            bool used_distinct_quartets() const { return m_distinct; }
+
         private:
             void update( bool incremental, bool polarized );
             void reduce( bool polarized );
@@ -991,8 +1019,6 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            unsigned long m_no_shell_quartets;
-
             Eigen::MatrixXd m_prev_P[2];
             Eigen::MatrixXd m_P[2];
             Eigen::MatrixXd m_delta_P[2];
@@ -1005,18 +1031,24 @@ namespace niedoida {
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
-            SignificantShellPairsGenerator m_sspg;
+            // the significant shell pairs, in orbits when the SCF uses
+            // symmetry
+            SymmetricShellPairs m_pairs;
+
+            // whether this density matrix uses the distinct quartets of the
+            // symmetry (see use_distinct_quartets())
+            bool m_distinct = false;
 
             struct Batch {
 
-                Batch( SignificantShellPairsGenerator sspg ):
-                    sq( sspg ), begin( 0 ), end( std::distance( sq, sq.make_end() ) )
+                explicit Batch( const SymmetricShellPairs& pairs ):
+                    sq( pairs, false ), begin( 0 ), end( sq.count() )
                 {
                 }
 
                 std::mutex mutex;
 
-                SignificantShellQuartetIndexGenerator sq;
+                DistinctShellQuartetIndexGenerator sq;
                 unsigned long begin;
                 unsigned long end;
             };
@@ -1050,12 +1082,14 @@ namespace niedoida {
                 void partial_update_polarized(
                     const Eigen::MatrixXd P[2],
                     const Request& request,
-                    double max_P );
+                    double max_P,
+                    double weight );
 
                 void partial_update_unpolarized(
                     const Eigen::MatrixXd& P,
                     const Request& request,
-                    double max_P );
+                    double max_P,
+                    double weight );
 
                 void contract_integral_polarized(
                     const Eigen::MatrixXd P[2],
@@ -1088,6 +1122,8 @@ namespace niedoida {
                 std::vector<Request> m_requests;
                 boost::multi_array<double, 2> m_buf;
                 std::unique_ptr<double[] > m_max_P;
+                // the weights of the quartets of m_requests
+                std::unique_ptr<double[] > m_weight;
                 const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
             };

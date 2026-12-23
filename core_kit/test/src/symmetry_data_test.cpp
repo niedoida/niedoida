@@ -16,6 +16,9 @@
 // - core::SymmetricShellPairs closes the significant shell pairs under the
 //   group, and its distinct quartets, with their weights, stand for every
 //   quartet of the pairs exactly once.
+// - the skeleton J and K of the distinct quartets equal those of all the
+//   quartets for invariant densities, and the builders fall back to all
+//   the quartets for densities that are not.
 
 #include <boost/test/unit_test.hpp>
 
@@ -34,6 +37,7 @@
 #include "core_kit/symmetric_shell_pairs.hpp"
 #include "core_kit/symmetry_data.hpp"
 #include "core_kit/basis_set_info.hpp"
+#include "core_kit/fock_matrix_generator.hpp"
 #include "core_kit/significant_shell_quartet_index_generator.hpp"
 #include "gto_kit/os1_integral_engine_factory.hpp"
 #include "scf_kit/diagonalize_fock_matrix.hpp"
@@ -529,6 +533,111 @@ namespace {
             }
         }
     }
+
+    double max_difference(const Eigen::MatrixXd& a, const Eigen::MatrixXd& b)
+    {
+        return (a - b).cwiseAbs().maxCoeff() / std::max(1.0, b.cwiseAbs().maxCoeff());
+    }
+
+    // J and K of the distinct quartets against those of all the quartets,
+    // of CombinedJK, StandardJ and StandardK (also with an erf operator),
+    // for densities invariant under the group, and the fallback to all the
+    // quartets for those that are not
+    void test_skeleton_jk()
+    {
+        const double threshold = 1e-14;
+        const std::size_t cache_size = 64 << 20;
+        const core::TwoElectronOperator cam(0.19, 0.46, 0.33);
+
+        for (const Molecule& m : molecules()) {
+            if (m.name == "benzene" || m.name == "BF3" || m.name == "CO2")
+                continue;
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const auto sys = create_scf_system(m, true);
+                const auto sys_c1 = create_scf_system(m, false);
+                const core::SymmetryData& sd = *sys->scf_symmetry;
+                const std::size_t n = sys->basis_set.real_size();
+
+                core::CombinedJKMatrixGenerator jk(sys, ie_factory(), threshold, cache_size,
+                                                   std::make_unique<core::NoSymmetryPetiteList>());
+                core::CombinedJKMatrixGenerator jk_c1(sys_c1, ie_factory(), threshold, cache_size,
+                                                      std::make_unique<core::NoSymmetryPetiteList>());
+                core::StandardJMatrixGenerator j(sys, ie_factory(), threshold, cache_size,
+                                                 std::make_unique<core::NoSymmetryPetiteList>());
+                core::StandardJMatrixGenerator j_c1(sys_c1, ie_factory(), threshold, cache_size,
+                                                    std::make_unique<core::NoSymmetryPetiteList>());
+                core::StandardKMatrixGenerator k(sys, ie_factory(), threshold, cache_size,
+                                                 std::make_unique<core::NoSymmetryPetiteList>());
+                core::StandardKMatrixGenerator k_c1(sys_c1, ie_factory(), threshold, cache_size,
+                                                    std::make_unique<core::NoSymmetryPetiteList>());
+                core::StandardKMatrixGenerator kr(sys, ie_factory(), threshold, cache_size,
+                                                  std::make_unique<core::NoSymmetryPetiteList>(), cam);
+                core::StandardKMatrixGenerator kr_c1(sys_c1, ie_factory(), threshold, cache_size,
+                                                     std::make_unique<core::NoSymmetryPetiteList>(), cam);
+
+                std::mt19937 rng(17);
+                // invariant: polarized, then incremental, then closed-shell
+                // and incremental; then not invariant, and incremental again
+                struct Step {
+                    bool invariant;
+                    bool closed_shell;
+                    bool incremental;
+                };
+                const Step steps[] = {{true, false, false},
+                                      {true, false, true},
+                                      {true, true, true},
+                                      {false, false, true},
+                                      {true, false, true},
+                                      {true, false, false}};
+                for (std::size_t i = 0; i < std::size(steps); ++i) {
+                    const Step& step = steps[i];
+                    Eigen::MatrixXd Pa = 0.1 * random_symmetric(n, rng);
+                    Eigen::MatrixXd Pb = 0.1 * random_symmetric(n, rng);
+                    if (step.invariant) {
+                        Pa = sd.symmetrize(Pa);
+                        Pb = sd.symmetrize(Pb);
+                    }
+                    if (step.closed_shell)
+                        Pb = Pa;
+
+                    jk.set_density_matrix(Pa, Pb, step.incremental);
+                    jk_c1.set_density_matrix(Pa, Pb, step.incremental);
+                    j.set_density_matrix(Pa, Pb, step.incremental);
+                    j_c1.set_density_matrix(Pa, Pb, step.incremental);
+                    k.set_density_matrix(Pa, Pb, step.incremental);
+                    k_c1.set_density_matrix(Pa, Pb, step.incremental);
+                    kr.set_density_matrix(Pa, Pb, step.incremental);
+                    kr_c1.set_density_matrix(Pa, Pb, step.incremental);
+
+                    // the step after a density that is not invariant is
+                    // incremental, so it cannot use the symmetry either
+                    const bool expected =
+                        step.invariant &&
+                        (!step.incremental || i == 0 || steps[i - 1].invariant);
+                    BOOST_TEST(jk.used_distinct_quartets() == expected);
+                    BOOST_TEST(j.used_distinct_quartets() == expected);
+                    BOOST_TEST(k.used_distinct_quartets() == expected);
+                    BOOST_TEST(kr.used_distinct_quartets() == expected);
+                    BOOST_TEST(!jk_c1.used_distinct_quartets());
+
+                    const double tol = 1e-11;
+                    BOOST_TEST(max_difference(jk.coulomb_matrix(), jk_c1.coulomb_matrix()) < tol);
+                    BOOST_TEST(max_difference(j.coulomb_matrix(), j_c1.coulomb_matrix()) < tol);
+                    for (core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+                        BOOST_TEST(max_difference(jk.exchange_matrix(s), jk_c1.exchange_matrix(s)) < tol);
+                        BOOST_TEST(max_difference(k.exchange_matrix(s), k_c1.exchange_matrix(s)) < tol);
+                        BOOST_TEST(max_difference(kr.exchange_matrix(s), kr_c1.exchange_matrix(s)) < tol);
+                    }
+                    // the results of the symmetric densities are symmetric
+                    if (expected) {
+                        BOOST_TEST(sd.asymmetry(jk.coulomb_matrix()) < 1e-13 * std::max(1.0, jk.coulomb_matrix().cwiseAbs().maxCoeff()));
+                        BOOST_TEST(sd.asymmetry(k.exchange_matrix(core::SPIN_BETA)) < 1e-13 * std::max(1.0, k.exchange_matrix(core::SPIN_BETA).cwiseAbs().maxCoeff()));
+                    }
+                }
+            }
+        }
+    }
 }
 
 test_suite* test_symmetry_data_suite()
@@ -540,5 +649,6 @@ test_suite* test_symmetry_data_suite()
     ts->add(BOOST_TEST_CASE(&test_refusals));
     ts->add(BOOST_TEST_CASE(&test_symmetrize_xc));
     ts->add(BOOST_TEST_CASE(&test_symmetric_shell_pairs));
+    ts->add(BOOST_TEST_CASE(&test_skeleton_jk));
     return ts;
 }

@@ -3,10 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // Auto-generated file, do not modify
-#include "xc_kit/xc_functionals.hpp"
-
-#include <cmath>
-#include <limits>
+#include "xc_functional_math.hpp"
 
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this

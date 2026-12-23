@@ -14,31 +14,15 @@
 
 namespace YAML {
     template<>
-    struct convert<niedoida::InputData::Theory> {
-        static bool decode( const Node& n, niedoida::InputData::Theory& v )
+    struct convert<niedoida::Theory> {
+        static bool decode( const Node& n, niedoida::Theory& v )
         {
-            const std::string s = n.as<std::string>();
+            const std::optional<niedoida::Theory> t = niedoida::Theory::from_name( n.as<std::string>() );
 
-            if( s == "hf" ) v = niedoida::InputData::THEORY_HF;
-            else if( s == "hfvwn" ) v = niedoida::InputData::THEORY_HFVWN;
-            else if( s == "slater" ) v = niedoida::InputData::THEORY_SLATER;
-            else if( s == "svwn" ) v = niedoida::InputData::THEORY_SVWN;
-            else if( s == "slyp" ) v = niedoida::InputData::THEORY_SLYP;
-            else if( s == "becke" ) v = niedoida::InputData::THEORY_BECKE;
-            else if( s == "blyp" ) v = niedoida::InputData::THEORY_BLYP;
-            else if( s == "pw91" ) v = niedoida::InputData::THEORY_PW91;
-            else if( s == "pbe" ) v = niedoida::InputData::THEORY_PBE;
-            else if( s == "b3lyp" ) v = niedoida::InputData::THEORY_B3LYP;
-            else if( s == "pbe0" ) v = niedoida::InputData::THEORY_PBE0;
-            else if( s == "mpw91" ) v = niedoida::InputData::THEORY_MPW91;
-            else if( s == "mpw91lyp" ) v = niedoida::InputData::THEORY_MPW91LYP;
-            else if( s == "mb3lyp" ) v = niedoida::InputData::THEORY_mB3LYP;
-            else if( s == "b3lyp5" ) v = niedoida::InputData::THEORY_B3LYP5;
-            else if( s == "b3pw91" ) v = niedoida::InputData::THEORY_B3PW91;
-            else if( s == "b2plyp" ) v = niedoida::InputData::THEORY_B2PLYP;
-            else if( s == "mpw2plyp" ) v = niedoida::InputData::THEORY_mPW2PLYP;
-            else if( s == "eh" ) v = niedoida::InputData::THEORY_EH;
-            else return false;
+            if( !t )
+                return false;
+
+            v = *t;
 
             return true;
         }

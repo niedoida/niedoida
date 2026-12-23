@@ -22,7 +22,8 @@
 // V itself is checked first as the derivative of the XC energy. The
 // system is water with d functions on O and p functions on H, and the
 // densities are built from the orbitals of the core Hamiltonian; the
-// functionals are SVWN, PBE and the XC part of B3LYP.
+// functionals are SVWN, PBE, the XC part of B3LYP and, but for the last
+// two, the meta-GGA TPSS and r2SCAN and the XC part of M06-2X.
 
 #include <boost/test/unit_test.hpp>
 
@@ -30,6 +31,7 @@
 #include <cmath>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -44,7 +46,7 @@
 #include "gto_kit/xc_integral_engine_factory.hpp"
 #include "misc_kit/linear_algebra.hpp"
 #include "td_kit/xc_kernel_generator.hpp"
-#include "xc_kit/xc_functionals.hpp"
+#include "xc_kit/xc_methods.hpp"
 
 #include "test_systems.hpp"
 
@@ -65,10 +67,25 @@ namespace {
     // 1.3e-7 with B3LYP).
     std::vector<Functional> functionals()
     {
-        return {
-            {"SVWN", xc::LocalXCFunctional(&xc::svwn_xc_functional), 1e-6},
-            {"PBE", xc::GGAXCFunctional(&xc::pbe_xc_functional), 1e-6},
-            {"B3LYP", xc::GGAXCFunctional(&xc::b3lyp_xc_functional), 1e-6}};
+        std::vector<Functional> f;
+        for (const char* const name :
+             {"svwn", "pbe", "b3lyp", "tpss", "r2scan", "m06-2x"}) {
+            const xc::XCMethod* const m = xc::find_xc_method(name);
+            BOOST_REQUIRE(m);
+            f.push_back({m->display_name, m->functional, 1e-6});
+        }
+        return f;
+    }
+
+    // the LDA and GGA functionals among them, the only ones with the terms of
+    // excited-state gradients
+    std::vector<Functional> functionals_with_excitation_terms()
+    {
+        std::vector<Functional> f = functionals();
+        std::erase_if(f, [](const Functional& x) {
+            return x.xc_functional.needs_tau();
+        });
+        return f;
     }
 
     // water (bohr), with no atom on a symmetry element; 3-21G with a d
@@ -183,21 +200,11 @@ namespace {
             using XCIEFactory = gto::XCIntegralEngineFactory;
             using KernelFactory = td::XCMultiKernelGeneratorFactory;
 
-            if (const auto* lda =
-                    std::get_if<xc::LocalXCFunctional>(&xc_functional)) {
-                m_grid_factory = std::make_shared<grid::GridFactory>(
-                    m_aove_factory, &gto::gto_shell_range, *lda, grid_type,
-                    angular_grid_type, 1e-6, 50, 302);
-                m_xc_ie_factory = std::make_shared<XCIEFactory>(
-                    m_grid_factory, m_aove_factory, *lda, 64);
-            } else {
-                const auto gga = std::get<xc::GGAXCFunctional>(xc_functional);
-                m_grid_factory = std::make_shared<grid::GridFactory>(
-                    m_aove_factory, &gto::gto_shell_range, gga, grid_type,
-                    angular_grid_type, 1e-6, 50, 302);
-                m_xc_ie_factory = std::make_shared<XCIEFactory>(
-                    m_grid_factory, m_aove_factory, gga, 64);
-            }
+            m_grid_factory = std::make_shared<grid::GridFactory>(
+                m_aove_factory, &gto::gto_shell_range, xc_functional,
+                grid_type, angular_grid_type, 1e-6, 50, 302);
+            m_xc_ie_factory = std::make_shared<XCIEFactory>(
+                m_grid_factory, m_aove_factory, xc_functional, 64);
 
             m_kernel_factory = std::make_shared<KernelFactory>(
                 m_grid_factory, m_aove_factory, xc_functional, 64,
@@ -431,7 +438,7 @@ namespace {
     {
         const double h = 1e-5;
 
-        for (const auto& f : functionals()) {
+        for (const auto& f : functionals_with_excitation_terms()) {
             const Setup s(f.xc_functional);
             const Eigen::MatrixXd D = 2 * s.density(no_occ);
             const Eigen::MatrixXd X = s.transition_density(no_occ, 0.9);
@@ -455,7 +462,7 @@ namespace {
         const double h = 1e-4;
         const std::vector<unsigned> atoms = {0, 1, 2};
 
-        for (const auto& f : functionals()) {
+        for (const auto& f : functionals_with_excitation_terms()) {
             Setup s(f.xc_functional, grid_response);
             const Eigen::MatrixXd D = 2 * s.density(no_occ);
             const Eigen::MatrixXd X = s.transition_density(no_occ, 1.3);
@@ -508,6 +515,19 @@ namespace {
 
     void test_excitation_gradient() { check_excitation_gradient(false); }
 
+    // there are no such terms for meta-GGA functionals
+    void test_excitation_terms_of_mgga()
+    {
+        const Setup s(xc::find_xc_method("tpss")->functional);
+        const Eigen::MatrixXd D = 2 * s.density(no_occ);
+        const Eigen::MatrixXd X = s.transition_density(no_occ, 0.9);
+        BOOST_CHECK_THROW(s.kernel_generator()->excitation_potential(D, X),
+                          std::logic_error);
+        BOOST_CHECK_THROW(
+            s.kernel_generator()->excitation_gradient(D, D, X, {0}),
+            std::logic_error);
+    }
+
     void test_excitation_gradient_grid_response()
     {
         check_excitation_gradient(true);
@@ -522,6 +542,7 @@ test_suite* test_xc_kernel_suite()
     ts->add(BOOST_TEST_CASE(&test_spin_resolved_kernel));
     ts->add(BOOST_TEST_CASE(&test_excitation_potential));
     ts->add(BOOST_TEST_CASE(&test_excitation_gradient));
+    ts->add(BOOST_TEST_CASE(&test_excitation_terms_of_mgga));
     ts->add(BOOST_TEST_CASE(&test_excitation_gradient_grid_response));
     return ts;
 }

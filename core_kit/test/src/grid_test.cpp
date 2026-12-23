@@ -15,7 +15,7 @@
 #include "gto_kit/gto_value_engine.hpp"
 #include "gto_kit/os1_integral_engine_factory.hpp"
 #include "gto_kit/xc_integral_engine.hpp"
-#include "xc_kit/xc_functionals.hpp"
+#include "xc_kit/xc_methods.hpp"
 
 #include "test_systems.hpp"
 
@@ -81,7 +81,7 @@ namespace {
 
         const grid::GridFactory grid_factory(aove_factory,
                                              &gto::gto_shell_range,
-                                             &xc::svwn_xc_functional,
+                                             xc::find_xc_method("svwn")->functional,
                                              type,
                                              angular,
                                              accuracy,
@@ -433,7 +433,7 @@ namespace {
             return std::make_shared<const grid::GridFactory>(
                 aove_factory,
                 &gto::gto_shell_range,
-                &xc::blyp_xc_functional,
+                xc::find_xc_method("blyp")->functional,
                 grid::GridFactory::ANGULAR_S_ADAPTIVE_GRID,
                 grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
                 1e-4,
@@ -459,7 +459,7 @@ namespace {
             gto::XCIntegralEngine engine(s,
                                          factory.make(s),
                                          aove_factory,
-                                         &xc::blyp_xc_functional,
+                                         xc::find_xc_method("blyp")->functional,
                                          64 << 20,
                                          true);
             engine.set_density_matrix(P, P);

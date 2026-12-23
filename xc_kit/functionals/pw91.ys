@@ -1,0 +1,89 @@
+// J. P. Perdew et al., Phys. Rev. B 46, 6671 (1992): PW91
+
+XC'XPW91'FX(s) :=
+   (1+0.19645*s*ArcSinh(7.7956*s)+(0.2743-0.1508*Exp(-100*s^2))*s^2) *
+   (1+0.19645*s*ArcSinh(7.7956*s)+0.004*s^4)^(-1);
+
+XC'XPW91(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+   XC'IfDensity(rhoa, rhoa*XC'eX(2*rhoa)*XC'XPW91'FX(XC'S(2*rhoa,4*gammaaa))) +
+   XC'IfDensity(rhob, rhob*XC'eX(2*rhob)*XC'XPW91'FX(XC'S(2*rhob,4*gammabb)));
+
+// C. Adamo, V. Barone, J. Chem. Phys. 108, 664 (1998): mPW91.  b, c and d are
+// its parameters.
+XC'XmPW91'FX(x, b, c, d) :=
+   (b*x^2-(b-5.*(36.*Pi)^(-5./3.))*x^2*Exp(-c*x^2)-0.000001*x^d) *
+   (1+6*b*x*ArcSinh(x)+0.000001*x^d*2.*(4*Pi)^(1./3.)/(3.^(4./3.)))^(-1);
+
+XC'XmPW91'Spins(rhoa, rhob, gammaaa, gammabb, b, c, d) :=
+   XC'XSlater(rhoa, rhob)-
+   XC'IfDensity(rhoa, rhoa^(4./3.)*XC'XmPW91'FX(XC'x(rhoa,gammaaa), b, c, d))-
+   XC'IfDensity(rhob, rhob^(4./3.)*XC'XmPW91'FX(XC'x(rhob,gammabb), b, c, d));
+
+XC'XmPW91(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+   XC'XmPW91'Spins(rhoa, rhob, gammaaa, gammabb, 0.00426, 1.6455, 3.72);
+
+XC'CPW91'Ec(rho,z) := [
+   Local(Ac,EcP,EcF,d2fz0);
+   Ac  :=  XC'Gc(XC'PBE'PW91rs(rho),0.016887, 0.11125,10.357, 3.6231,0.88026,0.49671);
+   EcP :=  XC'Gc(XC'PBE'PW91rs(rho),0.031091, 0.21370,7.5957, 3.5876, 1.6382,0.49294);
+   EcF :=  XC'Gc(XC'PBE'PW91rs(rho),0.015545, 0.20548,14.1189,6.1977, 3.3662,0.62517);
+   // FIXME:
+   //d2fz0 := XC'd2fz0;
+   d2fz0 := 1.709921;
+   EcP - (Ac*XC'fz(z)*XC'1mz4(z))/d2fz0 + (EcF-EcP)*XC'fz(z)*z^4;
+];
+
+XC'CPW91'alpha := 0.09;
+
+XC'CPW91'Cc0 := 0.004235;
+
+XC'CPW91'Cx := -0.001667;
+
+XC'CPW91'nu := N(16 * (3*Pi^2)^(1./3.)/Pi);
+
+XC'CPW91'beta := XC'CPW91'nu * XC'CPW91'Cc0;
+
+XC'CPW91'A(rho,z) :=
+   2 * XC'CPW91'alpha /
+   XC'CPW91'beta/
+   XC'Expm1(-2*XC'CPW91'alpha*XC'CPW91'Ec(rho,z)/(XC'phi(z)^3*XC'CPW91'beta^2));
+
+XC'CPW91'Cc(rho) := [
+   Local(r);
+   r:=XC'rs(rho);
+   (2.568+23.266*r+0.007389*r^2)/(1000*(1+8.723*r+0.472*r^2+0.073890*r^3)) - XC'CPW91'Cx;
+];
+
+XC'CPW91'H0(rho,sigma,z) := [
+   Local(phi3,T2,A);
+   phi3 := XC'phi(z)^3;
+   T2 := XC'T2(rho,sigma,z);
+   A := XC'CPW91'A(rho,z);
+
+   1./2.*phi3*XC'CPW91'beta^2*
+   XC'Log1p((2*XC'CPW91'alpha*T2*(1+A*T2))*(XC'CPW91'beta*(1+A*T2+(A*T2)^2))^(-1)) /
+   XC'CPW91'alpha;
+];
+
+XC'CPW91'H1(rho,sigma,z) := [
+   Local(phi3,phi4,T2);
+   phi3 := XC'phi(z)^3;
+   phi4 := XC'phi(z)^4;
+   T2 := XC'T2(rho,sigma,z);
+
+   XC'CPW91'nu*(XC'CPW91'Cc(rho)-XC'CPW91'Cc0-3./7.*XC'CPW91'Cx)*
+   phi3*T2*
+   Exp(-100*phi4*XC'ks(rho)^2*T2/XC'kF(rho)^2);
+];
+
+XC'CPW91'H(rho,sigma,z) := XC'CPW91'H0(rho,sigma,z) + XC'CPW91'H1(rho,sigma,z);
+
+XC'CPW91(rhoa, rhob, gammaaa, gammaab, gammabb) := [
+   Local(rho,z,sigma);
+
+   rho := rhoa + rhob;
+   z := XC'Zeta(rhoa, rhob);
+   sigma := gammaaa+2*gammaab+gammabb;
+
+   rho * (XC'CPW91'Ec(rho,z) + XC'CPW91'H(rho,sigma,z));
+];

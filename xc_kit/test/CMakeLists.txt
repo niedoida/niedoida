@@ -26,6 +26,9 @@ add_executable (
     src/check_vwn_c_functional.cpp
     src/check_vwn_rpa_c_functional.cpp
     src/check_accuracy.cpp
+    src/check_reference.cpp
+    src/functional_test_utils.hpp
+    src/reference_points.hpp
     src/xc_kit_test_suite.cpp
 )
 
@@ -48,8 +51,12 @@ target_link_libraries (
 
 if (NIEDOIDA_USE_LIBXC)
     # Checks the libxc-backed functionals: derivatives against finite
-    # differences, energies against the built-in implementation.
+    # differences.
     add_executable (xc_kit_libxc_test src/libxc_test.cpp)
     target_link_libraries (xc_kit_libxc_test xc_kit ${BOOST_TEST_LIBRARIES})
     add_test (NAME xc_kit_libxc_test COMMAND xc_kit_libxc_test --log_level=message)
+
+    # prints src/reference_data.inc
+    add_executable (xc_kit_generate_reference EXCLUDE_FROM_ALL src/generate_reference.cpp)
+    target_link_libraries (xc_kit_generate_reference xc_kit ${NIEDOIDA_LIBXC_TARGET})
 endif ()

@@ -98,6 +98,8 @@ namespace niedoida {
              * point; points with a ground-state density below 1e-10 are
              * skipped.
              *
+             * Neither is available for meta-GGA functionals.
+             *
              * With grid_response (and a grid whose weights can be
              * differentiated), excitation_gradient is the derivative of
              * the terms integrated on a grid whose points move with their
@@ -219,19 +221,7 @@ namespace niedoida {
             private:
                 void update_block(std::size_t b);
 
-                void update_block_lda_unpolarized(
-                    const core::Grid::Block&, 
-                    const BlockAOData& data);
-
-                void update_block_gga_unpolarized(
-                    const core::Grid::Block&, 
-                    const BlockAOData& data);
-
-                void update_block_lda_polarized(
-                    const core::Grid::Block&, 
-                    const BlockAOData& data);
-
-                void update_block_gga_polarized(
+                void integrate_block(
                     const core::Grid::Block&, 
                     const BlockAOData& data);
 

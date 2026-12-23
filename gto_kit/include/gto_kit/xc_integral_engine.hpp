@@ -31,15 +31,7 @@ namespace niedoida {
                 std::shared_ptr<const core::System> system,
                 std::unique_ptr<core::Grid> grid,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
-                xc::LocalXCFunctional xc_functional,
-                std::size_t max_cache_size,
-                bool grid_response = true);
-
-            XCIntegralEngine(
-                std::shared_ptr<const core::System> system,
-                std::unique_ptr<core::Grid> grid,
-                std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
-                xc::GGAXCFunctional xc_functional,
+                const xc::XCFunctional& xc_functional,
                 std::size_t max_cache_size,
                 bool grid_response = true);
 
@@ -127,6 +119,7 @@ namespace niedoida {
             std::shared_ptr<const core::System> m_system;
             core::BasisSetInfo m_bs_info;
             std::unique_ptr<core::Grid> m_grid;
+            const xc::XCFunctional m_xc_functional;
 
             Eigen::MatrixXd m_P[2];
             Eigen::MatrixXd m_P_for_CPHF[2];
@@ -152,8 +145,7 @@ namespace niedoida {
                 Integrator(
                     std::shared_ptr<const core::System> system, 
                     const core::Grid& grid,
-                    xc::LocalXCFunctional lda_functional,
-                    xc::GGAXCFunctional gga_functional,
+                    const xc::XCFunctional& functional,
                     std::unique_ptr<core::AOValueEngine> ao_value_engine,
                     Cache& cache,
                     Queue& queue,
@@ -162,8 +154,7 @@ namespace niedoida {
                     bool grid_response):
                     grid::GridIntegralImplementation(system, std::move(ao_value_engine)),
                     _grid(grid),
-                    _lda_functional(lda_functional),
-                    _gga_functional(gga_functional),
+                    _functional(functional),
                     _block_data(bs_info.m_no_contractions),
                     _cache(cache),
                     _queue(queue),
@@ -210,8 +201,7 @@ namespace niedoida {
                     unsigned deriv_order);
 
                 const core::Grid& _grid;
-                xc::LocalXCFunctional _lda_functional;
-                xc::GGAXCFunctional _gga_functional;
+                const xc::XCFunctional _functional;
                 BlockData _block_data;
                 Cache& _cache;
                 Queue& _queue;

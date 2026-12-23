@@ -243,12 +243,11 @@ namespace {
         std::shared_ptr<const core::AOValueEngineFactory>
             ao_value_engine_factory,
         std::shared_ptr<const grid::GridFactory> grid_factory,
-        std::shared_ptr<const DFTMethod> dft_method,
         const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes)
     {
         const InputData::TDParams& tp = input_data.td_params;
 
-        const bool hf = input_data.theory == InputData::THEORY_HF;
+        const xc::XCMethod& xc_method = input_data.theory.method();
         const bool rpa = tp.type == InputData::TDParams::RPA;
 
         const std::array<Eigen::MatrixXd, 2> C = {
@@ -275,12 +274,12 @@ namespace {
                 std::to_string(max_no_states));
 
         std::shared_ptr<td::XCMultiKernelGenerator> xc_kernel_gen;
-        if (!hf)
+        if (xc_method.functional)
             xc_kernel_gen = std::make_shared<td::XCMultiKernelGenerator>(
                 system,
                 grid_factory->make(system),
                 ao_value_engine_factory,
-                dft_method->xc_functional,
+                xc_method.functional,
                 1024);
 
         io::Log::Section section("excited states");
@@ -297,7 +296,7 @@ namespace {
                                      tp.diagonalization_threshold,
                                      tp.integral_threshold,
                                      xc_kernel_gen,
-                                     hf ? 1.0 : dft_method->fock_exchange_contrib,
+                                     xc_method.exact_exchange,
                                      rpa);
 
         const Eigen::VectorXd& energies = utd.energies();
@@ -431,7 +430,6 @@ namespace niedoida {
                std::shared_ptr<const core::AOValueEngineFactory>
                    ao_value_engine_factory,
                std::shared_ptr<const grid::GridFactory> grid_factory,
-               std::shared_ptr<const DFTMethod> dft_method,
                std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen,
                const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& degeneracy,
                const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
@@ -446,7 +444,6 @@ namespace niedoida {
                                two_e_ie_factory,
                                ao_value_engine_factory,
                                grid_factory,
-                               dft_method,
                                cc_sizes);
             return;
         }
@@ -472,26 +469,25 @@ namespace niedoida {
         const double dress_delta_energy = tp.dress_double_config_energy_range;
 
         // {HF, DFT} x {TDA, RPA}: CIS, TDA-TDKS, TDHF and TDDFT
-        const bool hf = input_data.theory == InputData::THEORY_HF;
+        const xc::XCMethod& xc_method = input_data.theory.method();
+        const bool hf = input_data.theory.is_hf();
         const bool rpa = tp.type == InputData::TDParams::RPA;
 
         if (tp.type != InputData::TDParams::TDA && !rpa)
             throw std::logic_error("do_td: unknown td type");
 
         // the XC kernel generator serves both the singlet and the triplet
-        // states; the generator takes the functional variant as is (LDA or
-        // GGA)
+        // states
         std::shared_ptr<td::XCMultiKernelGenerator> xc_kernel_gen;
-        if (!hf)
+        if (xc_method.functional)
             xc_kernel_gen = std::make_shared<td::XCMultiKernelGenerator>(
                 system,
                 grid_factory->make(system),
                 ao_value_engine_factory,
-                dft_method->xc_functional,
+                xc_method.functional,
                 1024);
 
-        const double hf_exchange_contrib =
-            hf ? 1.0 : dft_method->fock_exchange_contrib;
+        const double hf_exchange_contrib = xc_method.exact_exchange;
 
         const Eigen::MatrixXd C = scf->mo_coefficients(core::SPIN_ALPHA);
         const Eigen::VectorXd eps = scf->mo_energies(core::SPIN_ALPHA);

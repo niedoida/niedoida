@@ -1,0 +1,23 @@
+// J. P. Perdew, Phys. Rev. B 33, 8822 (1986), 34, 7406 (1986): correlation,
+// on top of PZ81
+
+XC'CP86'C(rs) :=
+    0.001667 + (0.002568 + 0.023266 * rs + 7.389e-6 * rs^2) *
+               (1 + 8.723 * rs + 0.472 * rs^2 + 7.389e-2 * rs^3)^(-1);
+
+XC'CP86(rhoa, rhob, gammaaa, gammaab, gammabb) := [
+    Local(rho, z, sigma, C, Phi, H);
+
+    rho := rhoa + rhob;
+    z := XC'Zeta(rhoa, rhob);
+    sigma := gammaaa + 2 * gammaab + gammabb;
+
+    C := XC'CP86'C(XC'rs(rho));
+    // the exponential takes the length of the gradient, whose derivative
+    // diverges where it vanishes, although that of gamma Exp(-Phi) does not
+    Phi := XC'Select(sigma, XC'EpsGamma,
+                     N(1.745 * 0.11 * (0.001667 + 0.002568)) * Sqrt(sigma) * rho^(-7./6.) / C, 0);
+    H := sigma * rho^(-4./3.) * C * Exp(-Phi) / Sqrt(XC'ds(z));
+
+    rho * XC'CPZ81'Ec(rho, z) + H;
+];

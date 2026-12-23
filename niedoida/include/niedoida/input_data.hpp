@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Mon Dec 21 08:44:38 2026
+ * File generation date: Wed Dec 23 10:22:01 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -19,33 +19,13 @@
 #include <Eigen/Dense> // user request header
 #include <core_kit/periodic_table.hpp> // user request header
 #include <io_kit/logger.hpp> // user request header
+#include <niedoida/theory.hpp> // user request header
 
 namespace niedoida {
     struct InputData {
         enum RunType {
             RUN_TYPE_SINGLE_POINT,
             RUN_TYPE_GEOMETRY_OPTIMIZATION
-        };
-        enum Theory {
-            THEORY_HF,
-            THEORY_HFVWN,
-            THEORY_SLATER,
-            THEORY_SVWN,
-            THEORY_SLYP,
-            THEORY_BECKE,
-            THEORY_BLYP,
-            THEORY_PW91,
-            THEORY_PBE,
-            THEORY_B3LYP,
-            THEORY_PBE0,
-            THEORY_MPW91,
-            THEORY_MPW91LYP,
-            THEORY_mB3LYP,
-            THEORY_B3LYP5,
-            THEORY_B3PW91,
-            THEORY_B2PLYP,
-            THEORY_mPW2PLYP,
-            THEORY_EH
         };
         enum DispersionCorrection {
             DISPERSION_CORRECTION_NONE,
@@ -346,7 +326,7 @@ namespace niedoida {
         CDFTParams cdft_params; // fill-strategy: delegated, yaml-key: "cdft"
         Units units; // fill-strategy: delegated, yaml-key: "units"
         IntegrationParams integration_params; // fill-strategy: delegated, yaml-key: "integration_params"
-        Theory theory=THEORY_HF; // fill-strategy: optional-scalar, yaml-key: "theory"
+        Theory theory; // fill-strategy: optional-scalar, yaml-key: "theory"
         DispersionCorrection dispersion_correction=DISPERSION_CORRECTION_NONE; // fill-strategy: optional-scalar, yaml-key: "dispersion"
         MollerPlessetParams moller_plesset_params; // fill-strategy: delegated, yaml-key: "moller_plesset"
         CoupledClusterParams coupled_cluster_params; // fill-strategy: delegated, yaml-key: "coupled_cluster"

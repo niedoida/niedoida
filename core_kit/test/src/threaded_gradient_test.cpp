@@ -147,7 +147,7 @@ namespace {
             new gto::OS1TwoElectronIntegralEngineFactory(1e-6));
         std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory(
             new gto::GTOValueEngineFactory);
-        const xc::LocalXCFunctional functional = &xc::slater_x_functional;
+        const xc::XCFunctional functional = &xc::slater_x_functional;
         std::shared_ptr<const grid::GridFactory> grid_factory(
             new grid::GridFactory(ao_value_engine_factory,
                                   &gto::gto_shell_range,

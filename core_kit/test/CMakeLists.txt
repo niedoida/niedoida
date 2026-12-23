@@ -26,7 +26,11 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/xc_gradient_test.cpp
     src/threaded_gradient_test.cpp
     src/range_separated_test.cpp
-    src/grid_test.cpp)
+    src/grid_test.cpp
+    src/atomic_fragment_test.cpp)
+
+target_compile_definitions (core_kit_test PRIVATE
+    NIEDOIDA_BASIS_SETS_DIR="${CMAKE_SOURCE_DIR}/data/basis_sets")
 
 add_test (NAME core_kit_test COMMAND core_kit_test)
 

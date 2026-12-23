@@ -70,7 +70,7 @@ namespace niedoida {
                 std::unique_ptr<core::FockMatrixGenerator> fock_matrix_generator = 
                     _fmg_factory->make(system);
 
-                std::unique_ptr<const DiagonalizeFockMatrix> diagonalize_fock_matrix(new LinIndDiagonalizeFockMatrix(*(system->basis_set.the_basis)));
+                std::unique_ptr<const DiagonalizeFockMatrix> diagonalize_fock_matrix(new LinIndDiagonalizeFockMatrix(*(system->basis_set.the_basis), system->basis_set.the_basis_blocks));
 
                 std::unique_ptr<ConvergenceAccelerator> convergence_accelerator = 
                     _ca_factory->make(system);
@@ -123,7 +123,7 @@ namespace niedoida {
                 std::unique_ptr<core::FockMatrixGenerator> fock_matrix_generator = 
                     _fmg_factory->make(system);
 
-                std::unique_ptr<const DiagonalizeFockMatrix> diagonalize_fock_matrix(new LinIndDiagonalizeFockMatrix(*(system->basis_set.the_basis)));
+                std::unique_ptr<const DiagonalizeFockMatrix> diagonalize_fock_matrix(new LinIndDiagonalizeFockMatrix(*(system->basis_set.the_basis), system->basis_set.the_basis_blocks));
 
                 std::unique_ptr<ConvergenceAccelerator> convergence_accelerator = 
                     _ca_factory->make(system);
@@ -176,7 +176,7 @@ namespace niedoida {
                 std::unique_ptr<core::FockMatrixGenerator> fock_matrix_generator = 
                     _fmg_factory->make(system);
 
-                std::unique_ptr<const DiagonalizeFockMatrix> diagonalize_fock_matrix(new LinIndDiagonalizeFockMatrix(*(system->basis_set.the_basis)));
+                std::unique_ptr<const DiagonalizeFockMatrix> diagonalize_fock_matrix(new LinIndDiagonalizeFockMatrix(*(system->basis_set.the_basis), system->basis_set.the_basis_blocks));
 
                 std::unique_ptr<ConvergenceAccelerator> convergence_accelerator = 
                     _ca_factory->make(system);

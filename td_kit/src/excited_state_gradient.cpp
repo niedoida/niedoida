@@ -177,7 +177,8 @@ namespace niedoida {
         two_electron_gradient(std::shared_ptr<const core::System> system,
                               const std::vector<unsigned>& atoms,
                               const std::vector<DensityProduct>& terms,
-                              double threshold)
+                              double threshold,
+                              const core::TwoElectronOperator& op)
         {
             const core::BasisSetInfo bs_info(system->basis_set);
             const core::SchwartzEstimator& schwartz =
@@ -225,7 +226,7 @@ namespace niedoida {
                 }
             max_shells = max_shells.cwiseMax(max_shells.transpose()).eval();
 
-            core::OS1TwoElectronIntegralGradientEngine engine(system);
+            core::OS1TwoElectronIntegralGradientEngine engine(system, op);
 
             const core::SignificantShellPairsGenerator sspg(
                 no_shells, schwartz, threshold * 0.01);
@@ -362,7 +363,7 @@ namespace niedoida {
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
                 ie_factory,
             std::shared_ptr<XCMultiKernelGenerator> kernel_generator,
-            double hf_exchange_contribution,
+            const core::TwoElectronOperator& hf_exchange,
             const std::vector<unsigned>& atoms,
             double integral_threshold,
             double z_vector_threshold,
@@ -385,7 +386,11 @@ namespace niedoida {
             assert(X.rows() == no && X.cols() == nv);
             assert(Y.rows() == no && Y.cols() == nv);
 
-            const double cx = hf_exchange_contribution;
+            // the factor of the exchange matrices and integrals below, which
+            // are those of this operator
+            const double cx = hf_exchange.factor();
+            const core::TwoElectronOperator exchange_operator =
+                hf_exchange.integral_operator();
 
             const Eigen::MatrixXd Co = mo_coeffs.leftCols(no);
             const Eigen::MatrixXd Cv = mo_coeffs.rightCols(nv);
@@ -419,7 +424,7 @@ namespace niedoida {
             const double threshold = std::min(integral_threshold, 1e-12);
 
             core::PseudoFockMultiMatrixGenerator fm_gen(
-                system, ie_factory, threshold);
+                system, ie_factory, threshold, exchange_operator);
 
             const Potentials pot = potentials(
                 {T, Xps, Xma}, fm_gen, kernel_generator.get(), P0, cx != 0);
@@ -540,14 +545,27 @@ namespace niedoida {
                 {DensityProduct::COULOMB, 1, D, P}};
             if (singlet)
                 terms.push_back({DensityProduct::COULOMB, 2, Xps, Xps});
-            if (cx != 0) {
-                terms.push_back({DensityProduct::EXCHANGE, -0.5 * cx, D, P});
-                terms.push_back({DensityProduct::EXCHANGE, -cx, Xps, Xps});
-                terms.push_back({DensityProduct::EXCHANGE, -cx, Xma, Xma});
+            std::vector<DensityProduct> exchange_terms;
+            if (cx != 0)
+                exchange_terms = {{DensityProduct::EXCHANGE, -0.5 * cx, D, P},
+                                  {DensityProduct::EXCHANGE, -cx, Xps, Xps},
+                                  {DensityProduct::EXCHANGE, -cx, Xma, Xma}};
+
+            // the integrals are common to all the terms, unless the exchange
+            // is range-separated
+            if (!hf_exchange.range_separated()) {
+                terms.insert(
+                    terms.end(), exchange_terms.begin(), exchange_terms.end());
+                exchange_terms.clear();
             }
 
-            gradient += two_electron_gradient(
-                system, atoms, terms, threshold);
+            gradient += two_electron_gradient(system, atoms, terms, threshold);
+            if (!exchange_terms.empty())
+                gradient += two_electron_gradient(system,
+                                                  atoms,
+                                                  exchange_terms,
+                                                  threshold,
+                                                  exchange_operator);
 
             // XC terms: d/dx of dE_xc[D + e P]/de and of
             // 2 d^2E_xc[D + e Xps]/de^2 (singlets) at e = 0

@@ -68,6 +68,12 @@ namespace {
                id.theory.method().functional.needs_tau();
     }
 
+    bool is_range_separated(const niedoida::InputData& id)
+    {
+        return !id.theory.is_extended_hueckel() &&
+               id.theory.method().long_range.exact_exchange != 0;
+    }
+
     const ErrorInfo* check_dispersion(const niedoida::InputData& id,
                                       const niedoida::Config&)
     {
@@ -195,6 +201,12 @@ namespace {
             true,
             "polarizabilities and atom_atom_10N with meta-gga functionals "
             "are available only in the sos approximation (only_sos)"};
+        // the equations have the exchange of 1 / r only
+        static const ErrorInfo range_separated = {
+            true,
+            "polarizabilities and atom_atom_10N with range-separated hybrid "
+            "functionals are available only in the sos approximation "
+            "(only_sos)"};
 
         const auto& p = id.properties.electric;
 
@@ -202,7 +214,14 @@ namespace {
         const bool response = p.polarizability || p.atom_atom_10N_mulliken ||
                               p.atom_atom_10N_lowdin;
 
-        return needs_tau(id) && response && !p.only_sos ? &mgga : 0;
+        if (!response || p.only_sos)
+            return 0;
+        if (needs_tau(id))
+            return &mgga;
+        if (is_range_separated(id))
+            return &range_separated;
+
+        return 0;
     }
 
     const ErrorInfo* check_coupled_cluster(const niedoida::InputData& id,

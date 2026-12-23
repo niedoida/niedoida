@@ -41,7 +41,8 @@ namespace niedoida {
                 std::shared_ptr<XCMultiKernelGenerator> generator,
                 const Dress& dress,
                 Eigen::MatrixXd v_0,
-                double hf_exchange_contribution = 0.0);
+                // the operator of the exact exchange, or its fraction
+                const core::TwoElectronOperator& hf_exchange = 0.0);
         };
     }
 }

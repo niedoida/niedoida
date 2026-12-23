@@ -423,7 +423,7 @@ int main(int argc, char* argv[])
                                           two_e_ie_factory,
                                           xc_ie_factory,
                                           quasi_two_e_ie_factory,
-                                          xc_method.exact_exchange);
+                                          exact_exchange_operator(xc_method));
 
             {
                 io::Log::Section s("promolecule");

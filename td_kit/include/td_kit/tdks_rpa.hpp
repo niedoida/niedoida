@@ -40,7 +40,8 @@ namespace niedoida {
                 double diagonalization_threshold,
                 double integral_threshold,
                 std::shared_ptr<XCMultiKernelGenerator> generator,
-                double hf_exchange_contribution);
+                // the operator of the exact exchange, or its fraction
+                const core::TwoElectronOperator& hf_exchange);
 
             Eigen::MatrixXd y_coefficients(bool all = false) const;
 

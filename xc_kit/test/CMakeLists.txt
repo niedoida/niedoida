@@ -36,6 +36,10 @@ if (NOT NIEDOIDA_USE_LIBXC)
     # derivatives of the built-in functionals against finite differences,
     # also in the tail of a density (xc_kit_libxc_test checks libxc's)
     target_sources (xc_kit_test PRIVATE src/check_derivatives.cpp)
+
+    # the functions their code calls
+    target_sources (xc_kit_test PRIVATE src/check_special_functions.cpp)
+    target_include_directories (xc_kit_test PRIVATE ../src)
 endif ()
 
 add_test (NAME xc_kit_test COMMAND xc_kit_test)

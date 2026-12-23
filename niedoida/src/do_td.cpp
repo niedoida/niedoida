@@ -296,7 +296,7 @@ namespace {
                                      tp.diagonalization_threshold,
                                      tp.integral_threshold,
                                      xc_kernel_gen,
-                                     xc_method.exact_exchange,
+                                     exact_exchange_operator(xc_method),
                                      rpa);
 
         const Eigen::VectorXd& energies = utd.energies();
@@ -487,7 +487,8 @@ namespace niedoida {
                 xc_method.functional,
                 1024);
 
-        const double hf_exchange_contrib = xc_method.exact_exchange;
+        const core::TwoElectronOperator hf_exchange =
+            exact_exchange_operator(xc_method);
 
         const Eigen::MatrixXd C = scf->mo_coefficients(core::SPIN_ALPHA);
         const Eigen::VectorXd eps = scf->mo_energies(core::SPIN_ALPHA);
@@ -522,7 +523,7 @@ namespace niedoida {
                     tp.diagonalization_threshold,
                     tp.integral_threshold,
                     xc_kernel_gen,
-                    hf_exchange_contrib);
+                    hf_exchange);
             if (hf)
                 return std::make_unique<td::RCIS>(multiplicity,
                                                   system,
@@ -549,7 +550,7 @@ namespace niedoida {
                                                   tp.diagonalization_threshold,
                                                   tp.integral_threshold,
                                                   xc_kernel_gen,
-                                                  hf_exchange_contrib);
+                                                  hf_exchange);
         };
 
         const symmetry::FiniteSymmetryGroup& fsg =
@@ -632,7 +633,7 @@ namespace niedoida {
                         xc_kernel_gen,
                         dresser,
                         v_0,
-                        hf_exchange_contrib);
+                        hf_exchange);
 
                 energies = rtd->energies();
                 dresser.update_dress(rtd->energies(true),

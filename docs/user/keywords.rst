@@ -77,6 +77,16 @@ General
    * *b97* - 19.43%, Becke's 1997 functional :cite:`becke1997`
    * *b97-1* [d3], *b97-2* [d3], *b97-3* - 21%, 21% and 26.93%, its reparametrizations :cite:`hamprecht1998,wilson2001,keal2005`
 
+   Range-separated hybrids, whose fraction of the exact exchange changes from the
+   first of the given values for electrons close to each other to the second for
+   distant ones, as erf(ωr) does
+
+   * *cam-b3lyp* [d3] - 19% and 65%, ω = 0.33, B3LYP for charge-transfer and Rydberg excitations :cite:`yanai2004`
+   * *lc-blyp* - 0% and 100%, ω = 0.33, BLYP with the long-range correction :cite:`iikura2001,tawada2004`
+   * *hse06* [d3] - 25% and 0%, ω = 0.11, PBE0 with the exact exchange screened :cite:`heyd2003,krukau2006`; with the exchange hole and the scaling of the reduced gradient of :cite:`ernzerhof1998,henderson2009`, as in other programs
+   * *wb97*, *wb97x* - ωB97, 0% and 100%, ω = 0.4, and ωB97X, 15.77% and 100%, ω = 0.3 :cite:`chai2008`
+   * *wb97x-d3* [d3] - ωB97X-D3, 19.57% and 100%, ω = 0.25, fitted together with the D3 correction, which has to be turned on with :yml:item:`dispersion` :cite:`lin2013`
+
    Hybrid meta-GGA
 
    * *tpssh* [d3], *tpss0* [d3] - TPSS with 10% :cite:`staroverov2003` and 25% :cite:`grimme2005` exact exchange
@@ -105,8 +115,12 @@ General
    * *pbe-qidh* - 69.3% and 33.3% :cite:`bremond2014`
    * *r2scan0-dh*, *r2scan-cidh*, *r2scan-qidh* - r\ :sup:`2`\ SCAN double hybrids with 50%, 55.0% and 69.3% exact exchange and 12.5%, 16.7% and 33.3% MP2 correlation :cite:`wittmann2023`
 
-   Geometry optimization of excited states and the coupled-perturbed
-   properties (polarizabilities) are not available with meta-GGA functionals.
+   Geometry optimization of excited states is not available with meta-GGA
+   functionals, and the coupled-perturbed properties (polarizabilities) are
+   available neither with these nor with range-separated hybrids.
+
+   With an auxiliary basis set (:yml:item:`aux_basis_set`) the Coulomb part is
+   fitted, and the exact exchange of all hybrids is computed exactly.
 
 .. yml:item:: dispersion:name
 
@@ -437,6 +451,8 @@ Integration params
    .. yml:item:: cache_size:value
      
       Cache size used for two-electron integrals. Default *value* is *64*.
+      The range-separated hybrids have another cache of this size, for the
+      integrals of their exact exchange.
 
    .. yml:item:: aux_cache_size:value
 
@@ -1080,7 +1096,9 @@ Grid
       is too few for some meta-GGA functionals: for water with 6-31G* the
       energy is then 1.1e-3 hartree off with SCAN, 6e-5 with r2SCAN, 1e-5 with
       M06-2X and 2e-6 with TPSSh. With *150* the errors are 2e-5 with SCAN and
-      below 1e-5 with the others.
+      below 1e-5 with the others. The energy with HSE06, which jumps where the
+      reduced gradient of the density is 1, has an error of about 1e-5 hartree
+      with *75* and of less than 1e-6 with *300*.
 
    .. yml:item:: max_no_angular_points:value
 

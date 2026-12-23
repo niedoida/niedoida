@@ -72,13 +72,17 @@ namespace niedoida {
         const InputData& input_data,
         const std::shared_ptr<const core::InitialGuessFactory> initial_guess_factory );
 
+    // the operator of the exact exchange of the method: that of its fraction at
+    // short range and, for a range-separated hybrid, what is added at long range
+    core::TwoElectronOperator exact_exchange_operator(const xc::XCMethod&);
+
     std::shared_ptr<const core::FockMatrixGeneratorFactory> create_fm_gen_factory(
         const Config&,
         const InputData&,
         std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
         std::shared_ptr<const core::QuasiOneElectronIntegralEngineFactory> xc_ie_factory,
         std::shared_ptr<const core::QuasiTwoElectronIntegralEngineFactory> quasi_two_e_ie_factory,
-        double dft_fock_exchange_contrib );
+        const core::TwoElectronOperator& dft_fock_exchange );
 
     std::shared_ptr<const scf::SCFFactory> create_scf_factory(
         const Config&,
@@ -145,7 +149,7 @@ namespace niedoida {
         std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory;
         std::shared_ptr<const scf::SCFFactory> scf_factory;
         std::shared_ptr<const td::XCMultiKernelGeneratorFactory> xcmkfg_factory;
-        double fock_exchange_contrib;
+        core::TwoElectronOperator fock_exchange;
         std::shared_ptr<const core::System> system;
         Eigen::MatrixXd P[2];
         InputData::SCFParams scf_params;

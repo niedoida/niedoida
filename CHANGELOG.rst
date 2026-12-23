@@ -126,14 +126,20 @@ noted.
   the points of a block when its contribution stayed below 1e-10 at all of
   them, and the dropped contributions add up over the points: with 974
   angular points on 150 radial shells the energies of HCl and H2S were 2.1
-  and 1.3 microhartree off. The threshold is now 1e-12, which leaves them
-  3e-8 hartree off, and the grids choose the functions that reach each
-  radial shell from the same threshold instead of a far smaller one (near
-  1e-19) for all shells. The range of a shell of basis functions is now the
-  distance at which its functions fall below the threshold (it was up to 2.8
-  times larger for p to f shells, and slightly too small for s and p
-  shells). Energies with the default grid change by less than 1e-8 hartree;
-  a calculation on C10H22 takes 3% longer.
+  and 1.3 microhartree off, and the finer the grid, the larger the error.
+  The threshold is now 1e-8 divided by the number of points of the atom,
+  about 1e-12 on the default grid, so that what is dropped does not grow
+  with the number of points. The same rule gives the smallest weight of a
+  grid point that is kept. The energies of HCl and H2S are now within
+  1e-9 hartree of those without cut-offs on that grid, and with 400 radial
+  shells and 974 to 5810 angular points those of HCl, HBr and HI are within
+  5e-9 hartree. The grids choose the functions that reach each radial shell
+  from the same threshold instead of a far smaller one (near 1e-19) for all
+  shells. The range of a shell of basis functions is now the distance at
+  which its functions fall below the threshold (it was up to 2.8 times
+  larger for p to f shells, and slightly too small for s and p shells).
+  Energies of molecules of light elements with the default grid change by
+  less than 1e-8 hartree; a calculation on C10H22 takes 3% longer.
 * **max_no_angular_points above 974.** The Lebedev grids stopped at 974
   points, which any larger value gave without a message. Now a value from 975
   to 5810 gives the grid asked for, rounded up to the next size (see New
@@ -312,12 +318,7 @@ New features
   ``grid: max_no_angular_points`` takes values up to 5810. In B3LYP/def2-SVP
   with the ``simple`` grid, 974 points already give water to 5e-9 hartree
   (400 radial points) and benzene to 2e-7 hartree (150 radial points), and
-  from 1454 points on benzene stays within 7e-8 hartree. The cut-offs for
-  small weights and small basis function values act on single points, which
-  limits very fine grids: with 400 radial points the energy of HCl is 7e-8
-  hartree too high with 974 angular points and 2e-6 hartree with 5810.
-  Without these cut-offs water and HCl stay within 2e-9 hartree from 1202
-  points on.
+  from 1454 points on benzene stays within 7e-8 hartree.
 * **Coupled cluster** (``coupled_cluster: method: ccsd`` or ``ccsd(t)``):
   CCSD and CCSD(T) energies from a closed-shell RHF reference, with frozen
   occupied (``no_frozen``) and deleted virtual (``no_deleted``) orbitals.

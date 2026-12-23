@@ -42,13 +42,14 @@ namespace niedoida {
             std::unique_ptr<SphericalGrid> sg,
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory) :
-            AtomicGrid(system, std::move(pf)),
+            AtomicGrid(system,
+                       std::move(pf),
+                       max_ao_value(*system,
+                                    *ao_value_engine_factory->make(system))),
             _system(system),
             _rg(std::move(rg)),
             _sg(std::move(sg)),
-            _ao_value_engine_factory(ao_value_engine_factory),
-            _max_ao_value(
-                max_ao_value(*_system, *_ao_value_engine_factory->make(system)))
+            _ao_value_engine_factory(ao_value_engine_factory)
         {
         }
 
@@ -93,7 +94,7 @@ namespace niedoida {
             }
 
             // safety factor of the AO threshold below
-            const double margin = 10;
+            const double margin = 1000;
 
             std::vector<std::shared_ptr<Block>> ag;
             ag.reserve(rg.size());
@@ -114,15 +115,17 @@ namespace niedoida {
                 }
 
                 // The points of this shell keep the shells whose
-                // functions may exceed ao_threshold there.  A point p of
-                // the shell has the weight w_p <= 4 pi r^2 w_r, and the XC
+                // functions may exceed ao_threshold there.  The XC
                 // integrators drop the values below
-                // xc_ao_threshold / (w_p max_k |phi_k(p)|) anyway (see
-                // xc_ao_threshold), so the functions dropped here are
-                // dropped there too.  The threshold was that of the
-                // outermost shells for all of them, near 1e-19.
+                // xc_ao_threshold(N) / (w_p max_k |phi_k(p)|) anyway, N
+                // the points of the atom, and a point p of a shell with n
+                // points has the weight w_p of about 4 pi r^2 w_r / n.
+                // N / n is the number of radial shells when all have the
+                // same angular grid.  The margin leaves room for shells
+                // with fewer points than the average, and for the
+                // derivatives, which the integrators compare as well.
                 const double ao_threshold =
-                    xc_ao_threshold /
+                    xc_ao_threshold(rg.size()) /
                     (margin * _max_ao_value * 4 * std::numbers::pi * r2 * r_w);
 
                 const std::shared_ptr<core::Grid::Block> block =

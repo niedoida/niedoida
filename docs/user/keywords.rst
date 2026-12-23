@@ -1145,12 +1145,12 @@ Grid
       and 1568 with *gauss_legendre*, and the *pruned* grid takes the smaller
       ones as fractions of 1500 points.
 
-      A finer grid is not always better. The cut-offs for small weights and
-      small basis function values act on single points, and the more points
-      there are, the more is dropped near the heavier nuclei: in
+      Points with negligible weights and negligible values of the basis
+      functions are left out. The cut-offs follow the number of points of each
+      atom, so that what they leave out does not grow with the grid: in
       B3LYP/def2-SVP with the *simple* grid and 400 radial points, the energy
-      of HCl is 7e-8 hartree too high with 974 angular points and 2e-6 hartree
-      with 5810.
+      of HCl is within 5e-9 hartree of that without cut-offs from 974 to 5810
+      angular points.
 
    .. yml:item:: vv10_max_no_radial_points:value
 

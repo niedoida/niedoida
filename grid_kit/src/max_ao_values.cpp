@@ -4,6 +4,9 @@
 
 #include "grid_kit/grid_utils.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <memory>
 #include <numeric>
 
 namespace niedoida {
@@ -31,8 +34,10 @@ namespace niedoida {
                 // FIXME: check only shells located on given atom
                 ao_value_engine.calc(
                     system.atoms[a]->coords, all_shells, buf.get());
-                results.push_back(
-                    *std::max_element(buf.get(), buf.get() + no_contractions));
+                double max_value = 0;
+                for (std::size_t i = 0; i < no_contractions; ++i)
+                    max_value = std::max(max_value, std::abs(buf[i]));
+                results.push_back(max_value);
             }
 
             return results;

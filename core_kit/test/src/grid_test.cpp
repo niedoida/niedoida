@@ -482,6 +482,145 @@ namespace {
         }
     }
 
+    // What the XC integrators leave out does not grow with the number of
+    // points.  On a sphere around the only atom a density of s functions is
+    // constant, so every angular grid integrates it exactly, and the
+    // energies on the same radial grid differ by the cut-offs alone.  With
+    // fixed cut-offs, 1e-12 for the values and 2.2e-16 for the weights,
+    // the energy with 5810 points on 200 radial shells was 2.6e-7 hartree
+    // off, and 15 times less with 974 points.
+    void test_cutoffs_and_number_of_points()
+    {
+        // the s functions of the 6-31G basis set of Cl
+        std::stringstream basis;
+        basis << "BASIS=\"test\" \n"
+              << "Cl     0 \n"
+              << "S   6   1.00 \n"
+              << "  25180.1000000              0.0018330 \n"
+              << "   3780.3500000              0.0140340 \n"
+              << "    860.4740000              0.0690970 \n"
+              << "    242.1450000              0.2374520 \n"
+              << "     77.3349000              0.4830340 \n"
+              << "     26.2470000              0.3398560 \n"
+              << "S   6   1.00 \n"
+              << "    491.7650000             -0.0022974 \n"
+              << "    116.9840000             -0.0307140 \n"
+              << "     37.4153000             -0.1125280 \n"
+              << "     13.7834000              0.0450160 \n"
+              << "      5.4521500              0.5893530 \n"
+              << "      2.2258800              0.4652060 \n"
+              << "S   3   1.00 \n"
+              << "      3.1864900             -0.2518300 \n"
+              << "      1.1442700              0.0615890 \n"
+              << "      0.4203770              1.0601800 \n"
+              << "S   1   1.00 \n"
+              << "      0.1426570              1.0000000 \n"
+              << "****\n";
+        const std::shared_ptr<const core::System> atom = create_simple_system(
+            {"Cl"}, {Eigen::VectorXd{{0.0, 0.0, 0.0}}}, {"Cl1"}, basis);
+        const Eigen::MatrixXd P = density_matrix(atom);
+
+        std::shared_ptr<const core::AOValueEngineFactory> aove_factory(
+            new gto::GTOValueEngineFactory);
+
+        auto energy = [&](unsigned no_radial_points,
+                          unsigned no_angular_points) {
+            const grid::GridFactory factory(
+                aove_factory,
+                &gto::gto_shell_range,
+                &xc::blyp_xc_functional,
+                grid::GridFactory::SIMPLE_GRID,
+                grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
+                1e-6,
+                no_radial_points,
+                no_angular_points);
+            gto::XCIntegralEngine engine(atom,
+                                         factory.make(atom),
+                                         aove_factory,
+                                         &xc::blyp_xc_functional,
+                                         0,
+                                         false);
+            engine.set_density_matrix(P, P);
+            return engine.energy();
+        };
+
+        for (const unsigned no_radial_points : {50, 200}) {
+            const double reference = energy(no_radial_points, 110);
+            for (const unsigned no_angular_points : {974, 5810}) {
+                const double e = energy(no_radial_points, no_angular_points);
+                BOOST_TEST_MESSAGE(no_radial_points
+                                   << " radial shells: E = " << reference
+                                   << " with 110 points, E("
+                                   << no_angular_points
+                                   << ") - E(110) = " << e - reference);
+                BOOST_CHECK_SMALL(e - reference, 5e-9);
+            }
+        }
+    }
+
+    // For a contraction and the grid of an atom, the products
+    // w_p |phi(p)| max_k |phi_k(p)| at the points where the XC integrators
+    // drop its values sum to less than xc_ao_error, also in a molecule and
+    // however many points there are.
+    void test_dropped_values()
+    {
+        std::shared_ptr<core::System> system = create_system_H2O2_3_21G();
+        const std::size_t no_atoms = system->atoms.size();
+        const std::size_t no_contractions = system->basis_set.real_size();
+        const grid::GridIntegralImplementation gi(
+            system, gto::GTOValueEngineFactory().make(system));
+
+        for (const auto& [no_radial_points, no_angular_points] :
+             {std::pair(30u, 110u), std::pair(75u, 302u), std::pair(150u, 974u)}) {
+            const std::shared_ptr<const core::Grid> grid =
+                make_grid(system,
+                          grid::GridFactory::SIMPLE_GRID,
+                          grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
+                          no_radial_points,
+                          no_angular_points);
+
+            Eigen::MatrixXd dropped =
+                Eigen::MatrixXd::Zero(no_contractions, no_atoms);
+            std::vector<std::size_t> atom_points(no_atoms, 0);
+            std::vector<std::size_t> no_atom_points(no_atoms, 0);
+            for (std::size_t b = 0; b < grid->no_blocks(); ++b) {
+                const std::shared_ptr<const core::Grid::Block> block =
+                    grid->get_block(b);
+                atom_points[block->atom] += block->size;
+                if (no_atom_points[block->atom] == 0)
+                    no_atom_points[block->atom] = block->no_atom_points;
+                BOOST_REQUIRE_EQUAL(block->no_atom_points,
+                                    no_atom_points[block->atom]);
+
+                const auto kept = gi.block_ao_data(
+                    *block, grid::xc_ao_threshold(block->no_atom_points), 0);
+                const std::size_t nk = kept->no_contractions / block->size;
+                const std::set<std::size_t> indices(kept->indices.get(),
+                                                    kept->indices.get() + nk);
+
+                const auto all = gi.block_ao_data(*block, 1e-30, 0);
+                const std::size_t n = all->no_contractions / block->size;
+                for (std::size_t i = 0; i < n; ++i) {
+                    const std::size_t c = all->indices[i];
+                    if (indices.contains(c))
+                        continue;
+                    for (std::size_t p = 0; p < block->size; ++p)
+                        dropped(Eigen::Index(c), Eigen::Index(block->atom)) +=
+                            block->weights[Eigen::Index(p)] *
+                            std::abs(all->values[p * n + i]) *
+                            all->point_ao_data[p].max_value;
+                }
+            }
+
+            BOOST_TEST_MESSAGE(no_points(*grid)
+                               << " points: at most " << dropped.maxCoeff()
+                               << " dropped of a contraction");
+            BOOST_CHECK(atom_points == no_atom_points);
+            BOOST_CHECK(dropped.maxCoeff() > 0);
+            BOOST_CHECK(dropped.maxCoeff() < grid::xc_ao_error);
+        }
+    }
+
     // The shells a spherical grid finds in range of a point are those
     // whose range includes the point, as found by testing every shell, and
     // a block lists only shells in range of some point.
@@ -722,6 +861,8 @@ test_suite* test_grid_suite()
     ts->add(BOOST_TEST_CASE(&test_lebedev_grids));
     ts->add(BOOST_TEST_CASE(&test_angular_grid_sizes));
     ts->add(BOOST_TEST_CASE(&test_few_radial_shells));
+    ts->add(BOOST_TEST_CASE(&test_cutoffs_and_number_of_points));
+    ts->add(BOOST_TEST_CASE(&test_dropped_values));
     ts->add(BOOST_TEST_CASE(&test_gauss_legendre_significant_shells));
     ts->add(BOOST_TEST_CASE(&test_lebedev_significant_shells));
     ts->add(BOOST_TEST_CASE(&test_s_adaptive_grid));

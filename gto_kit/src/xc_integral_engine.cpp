@@ -20,8 +20,6 @@
 namespace la = niedoida::la;
 
 namespace {
-    const double threshold = niedoida::grid::xc_ao_threshold;
-
     typedef Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
         RowMatrix;
 
@@ -1000,6 +998,9 @@ namespace niedoida {
             std::shared_ptr<const core::Grid::Block> block,
             unsigned deriv_order)
         {
+            const double threshold =
+                grid::xc_ao_threshold(block->no_atom_points);
+
             // fast path for all cycles except the first one
             if (_cycle > 1) {
                 // retrieve or create block AO data, cache if possible

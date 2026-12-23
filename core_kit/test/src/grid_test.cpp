@@ -4,8 +4,8 @@
 
 // Construction of molecular grids: the packed AO products, the atoms a grid
 // covers, the shells the angular grids consider significant at a point, and
-// the integration of a density on the grids, and the radial shells left out of
-// them.
+// the integration of a density on the grids, and the angular grids and radial
+// shells the pruning leaves.
 
 #include <boost/test/unit_test.hpp>
 
@@ -13,16 +13,20 @@
 #include "grid_kit/grid_integral_implementation.hpp"
 #include "grid_kit/grid_kit.hpp"
 #include "grid_kit/grid_utils.hpp"
+#include "grid_kit/rho0_adaptive_grid.hpp"
 #include "gto_kit/gto_utils.hpp"
 #include "gto_kit/gto_value_engine.hpp"
+#include "gto_kit/os1_efield.hpp"
 #include "gto_kit/os1_integral_engine_factory.hpp"
 #include "gto_kit/xc_integral_engine.hpp"
 #include "xc_kit/xc_functionals.hpp"
 
+#include "test_Fock_Matrices.hpp"
 #include "test_systems.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <numeric>
 #include <set>
@@ -477,6 +481,181 @@ namespace {
         return shell_sizes(*system, rg, sg, *layout);
     }
 
+    // CuH in the STO-3G basis; the promolecule is made with Hartree-Fock
+    // atoms
+    std::shared_ptr<core::System> create_system_CuH()
+    {
+        std::vector<std::string> symbols{"Cu", "H"};
+        std::vector<Eigen::VectorXd> coords{Eigen::VectorXd{{0.0, 0.0, 0.0}},
+                                            Eigen::VectorXd{{0.0, 0.0, 2.8}}};
+        std::vector<std::string> labels{"Cu1", "H1"};
+        std::stringstream basis;
+
+        basis << "BASIS=\"STO-3G\" \n"
+              << "H     0 \n"
+              << "S   3   1.00 \n"
+              << "      3.42525091             0.15432897  \n"
+              << "      0.62391373             0.53532814  \n"
+              << "      0.16885540             0.44463454  \n"
+              << "****\n"
+              << "Cu     0 \n"
+              << "S   3   1.00 \n"
+              << "   1801.8067300              0.1543289673 \n"
+              << "    328.2013450              0.5353281423 \n"
+              << "     88.82409228             0.4446345422 \n"
+              << "SP   3   1.00 \n"
+              << "    144.1212184             -0.0999672292           0.1559162750 \n"
+              << "     33.49067173             0.3995128261           0.6076837186 \n"
+              << "     10.89220588             0.7001154689           0.3919573931 \n"
+              << "SP   3   1.00 \n"
+              << "     11.30775402            -0.2277635023           0.0049515112 \n"
+              << "      3.449225397            0.2175436044           0.5777664691 \n"
+              << "      1.330818388            0.9166769611           0.4846460366 \n"
+              << "SP   3   1.00 \n"
+              << "      0.6309328384          -0.3088441215          -0.1215468600 \n"
+              << "      0.2328538976           0.0196064117           0.5715227604 \n"
+              << "      0.1028307363           1.1310344420           0.5498949471 \n"
+              << "D   3   1.00 \n"
+              << "      9.647911930            0.2197679508 \n"
+              << "      2.942920654            0.6555473627 \n"
+              << "      1.135470278            0.2865732590 \n"
+              << "****\n";
+
+        return create_simple_system(symbols, coords, labels, basis);
+    }
+
+    // the promolecule of a system, of Hartree-Fock atoms
+    void make_promolecule(std::shared_ptr<core::System> system)
+    {
+        const std::shared_ptr<const core::FockMatrixGeneratorFactory>
+            fmg_factory = create_simple_HF_Matrix_Generator(system);
+
+        std::shared_ptr<core::TotalEFieldPotentialFactory> potential(
+            new core::TotalEFieldPotentialFactory);
+        potential->contributions.push_back(
+            std::make_shared<gto::OS1NucPotentialFactory>());
+        std::shared_ptr<core::TotalEFieldEnergyFactory> energy(
+            new core::TotalEFieldEnergyFactory);
+        energy->contributions.push_back(
+            std::make_shared<core::Nuc2EnergyFactory>());
+
+        system->promolecule = std::make_shared<const core::Promolecule>(
+            system,
+            std::make_shared<gto::OS1OneElectronIntegralEngineFactory>(1e-12),
+            std::make_shared<gto::OS1TwoElectronIntegralEngineFactory>(1e-12),
+            potential,
+            energy,
+            fmg_factory);
+    }
+
+    // The bounds on the angular grid of a radial shell: 26 points in the
+    // core of every element, a minimum around the core of the d and f
+    // elements, whose promolecular density does not show their open shells,
+    // and none elsewhere.
+    void test_angular_bounds()
+    {
+        const std::size_t unlimited = std::numeric_limits<std::size_t>::max();
+
+        for (const unsigned z : {1, 6, 8, 17, 20, 31, 35, 53}) {
+            for (const double r : {1e-9, 0.01, 0.199}) {
+                BOOST_CHECK(grid::angular_bounds(z, r).fixed());
+                BOOST_CHECK_EQUAL(grid::angular_bounds(z, r).max, 26u);
+            }
+            for (const double r : {0.2, 1.0, 5.0, 100.0}) {
+                BOOST_CHECK_EQUAL(grid::angular_bounds(z, r).min, 0u);
+                BOOST_CHECK_EQUAL(grid::angular_bounds(z, r).max, unlimited);
+            }
+        }
+
+        // the open shells reach further into the core
+        for (const unsigned z : {21, 29, 30, 39, 48, 72, 80, 57, 71, 92}) {
+            const bool f = z == 57 || z == 71 || z == 92;
+            BOOST_CHECK_EQUAL(grid::angular_bounds(z, 0.099).max, 26u);
+            for (const double r : {0.1, 0.5, 2.9}) {
+                BOOST_CHECK_EQUAL(grid::angular_bounds(z, r).min,
+                                  f ? 302u : 194u);
+                BOOST_CHECK_EQUAL(grid::angular_bounds(z, r).max, unlimited);
+            }
+            BOOST_CHECK_EQUAL(grid::angular_bounds(z, 3.0).min, 0u);
+        }
+
+        const std::vector<std::size_t> sizes = {14, 26, 38};
+        BOOST_CHECK_EQUAL(grid::angular_grid_index(1, sizes), 0u);
+        BOOST_CHECK_EQUAL(grid::angular_grid_index(14, sizes), 0u);
+        BOOST_CHECK_EQUAL(grid::angular_grid_index(15, sizes), 1u);
+        BOOST_CHECK_EQUAL(grid::angular_grid_index(1000, sizes), 2u);
+    }
+
+    // The angular grids of a grid respect the bounds: 26 points in the core
+    // (fewer only in grids that are coarse throughout), at least the minimum
+    // around it, and max_size in the valence region.
+    void check_angular_sizes(const core::System& system,
+                             const std::vector<ShellSizes>& atoms,
+                             std::size_t max_size)
+    {
+        for (std::size_t a = 0; a < atoms.size(); ++a) {
+            const unsigned z = system.atoms[a]->isotope->element->atomic_number;
+            std::size_t no_core_shells = 0;
+            std::size_t largest = 0;
+            for (const auto& [r, size] : atoms[a]) {
+                if (size == 0)
+                    continue;
+                const grid::AngularBounds bounds = grid::angular_bounds(z, r);
+                const std::size_t min_size =
+                    bounds.fixed() && max_size < 302
+                        ? 14
+                        : std::min(bounds.min, max_size);
+                BOOST_CHECK_MESSAGE(
+                    size >= min_size && size <= std::min(bounds.max, max_size),
+                    size << " points at " << r << " bohr from atom " << a);
+                no_core_shells += bounds.fixed();
+                largest = std::max(largest, size);
+            }
+            BOOST_CHECK(no_core_shells > 10);
+            BOOST_CHECK_EQUAL(largest, max_size);
+        }
+    }
+
+    void test_angular_sizes()
+    {
+        const std::shared_ptr<core::System> h2o2 = create_system_H2O2_3_21G();
+        const std::shared_ptr<core::System> cuh = create_system_CuH();
+        make_promolecule(h2o2);
+        make_promolecule(cuh);
+
+        for (const std::shared_ptr<core::System>& system : {h2o2, cuh}) {
+            check_angular_sizes(
+                *system,
+                pruned_shell_sizes<grid::PrunedGrid>(
+                    system, nullptr, std::size_t(974)),
+                974);
+            // the minimum is no larger than the requested size
+            check_angular_sizes(
+                *system,
+                pruned_shell_sizes<grid::PrunedGrid>(
+                    system, nullptr, std::size_t(110)),
+                110);
+            check_angular_sizes(*system,
+                                pruned_shell_sizes<grid::Rho0AdaptiveGrid>(
+                                    system,
+                                    nullptr,
+                                    1e-7,
+                                    std::size_t(75),
+                                    std::size_t(974)),
+                                974);
+        }
+
+        // without the bound the promolecule asks for fewer points around
+        // the core of Cu than the partly filled 3d shell needs
+        const std::vector<ShellSizes> sizes =
+            pruned_shell_sizes<grid::Rho0AdaptiveGrid>(
+                cuh, nullptr, 1e-7, std::size_t(75), std::size_t(974));
+        BOOST_CHECK(std::any_of(
+            sizes[0].begin(), sizes[0].end(), [](const auto& shell) {
+                return shell.first > 0.1 && shell.second == 194;
+            }));
+    }
+
     // The radial shells beyond the range of all basis functions, and those
     // so close to the nucleus that their weight is negligible, get no
     // angular grid, and only they do.  When a basis function reaches one of
@@ -663,6 +842,8 @@ test_suite* test_grid_suite()
     ts->add(BOOST_TEST_CASE(&test_lebedev_significant_shells));
     ts->add(BOOST_TEST_CASE(&test_s_adaptive_grid));
     ts->add(BOOST_TEST_CASE(&test_frozen_angular_grids));
+    ts->add(BOOST_TEST_CASE(&test_angular_bounds));
+    ts->add(BOOST_TEST_CASE(&test_angular_sizes));
     ts->add(BOOST_TEST_CASE(&test_shells_out_of_range));
 
     return ts;

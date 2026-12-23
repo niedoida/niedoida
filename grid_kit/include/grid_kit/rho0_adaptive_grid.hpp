@@ -51,6 +51,7 @@ namespace niedoida {
                             const GridIntegralImplementation& integrals) const;
 
             const Eigen::MatrixXd _density_matrix;
+            std::vector<unsigned> _atomic_numbers;
 
             double _accuracy;
             std::size_t _max_spherical_grid_size;

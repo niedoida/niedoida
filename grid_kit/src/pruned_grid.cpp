@@ -4,20 +4,12 @@
 
 #include "grid_kit/pruned_grid.hpp"
 
+#include "grid_kit/angular_pruning.hpp"
+
+#include <algorithm>
 #include <limits>
 
 namespace {
-    std::size_t
-    adjust_angular_size(std::size_t requested_size,
-                        const std::vector<std::size_t>& allowed_sizes)
-    {
-        for (std::size_t i = 0; i < allowed_sizes.size(); ++i)
-            if (allowed_sizes[i] >= requested_size)
-                return i;
-
-        return allowed_sizes.size() - 1;
-    }
-
     struct PruningParams {
         double hard_core_limit;
         double middle_core_limit;
@@ -120,10 +112,20 @@ namespace niedoida {
                 t = _spherical_grid_size;
             }
 
-            const std::size_t spherical_grid_size = std::max(
+            std::size_t spherical_grid_size = std::max(
                 static_cast<std::size_t>(t), static_cast<std::size_t>(12));
 
-            return adjust_angular_size(spherical_grid_size, sg.allowed_sizes());
+            // the core takes no more points than it needs; the lower bound
+            // elsewhere does not go beyond the requested size
+            const AngularBounds bounds = angular_bounds(atom_no_electrons, r);
+            if (bounds.fixed())
+                spherical_grid_size = std::min(spherical_grid_size, bounds.max);
+            else
+                spherical_grid_size =
+                    std::max(spherical_grid_size,
+                             std::min(bounds.min, _spherical_grid_size));
+
+            return angular_grid_index(spherical_grid_size, sg.allowed_sizes());
         }
     }
 }

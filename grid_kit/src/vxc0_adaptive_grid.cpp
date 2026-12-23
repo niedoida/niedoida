@@ -5,21 +5,10 @@
 #include "grid_kit/vxc0_adaptive_grid.hpp"
 
 #include "core_kit/promolecule.hpp"
+#include "grid_kit/angular_pruning.hpp"
 
+#include <algorithm>
 #include <limits>
-
-namespace {
-    std::size_t
-    adjust_angular_size(std::size_t requested_size,
-                        const std::vector<std::size_t>& allowed_sizes)
-    {
-        for (std::size_t i = 0; i < allowed_sizes.size(); ++i)
-            if (allowed_sizes[i] >= requested_size)
-                return i;
-
-        return allowed_sizes.size() - 1;
-    }
-}
 
 namespace niedoida {
     namespace grid {
@@ -57,6 +46,9 @@ namespace niedoida {
 
             _density_matrix[core::SPIN_BETA] =
                 system->promolecule->average_density_matrix(core::SPIN_BETA);
+
+            for (const core::Atom* atom : system->atoms)
+                _atomic_numbers.push_back(atom->isotope->element->atomic_number);
         }
 
         Vxc0AdaptiveGrid::Vxc0AdaptiveGrid(
@@ -94,6 +86,9 @@ namespace niedoida {
 
             _density_matrix[core::SPIN_BETA] =
                 system->promolecule->average_density_matrix(core::SPIN_BETA);
+
+            for (const core::Atom* atom : system->atoms)
+                _atomic_numbers.push_back(atom->isotope->element->atomic_number);
         }
 
         std::size_t
@@ -104,21 +99,31 @@ namespace niedoida {
         {
             const double r2 = r * r;
 
-            const std::size_t n = adjust_angular_size(_max_spherical_grid_size,
-                                                      sg.allowed_sizes());
+            const std::vector<std::size_t> sizes = sg.allowed_sizes();
+            const std::size_t n =
+                angular_grid_index(_max_spherical_grid_size, sizes);
+
+            const AngularBounds bounds = angular_bounds(_atomic_numbers[a], r);
+            const std::size_t min_index =
+                std::min(angular_grid_index(bounds.min, sizes), n);
+            if (bounds.fixed())
+                return min_index;
+
+            // the first size that can be chosen is start + 1
+            const std::size_t start = min_index > 0 ? min_index - 1 : 0;
 
             // the smallest size whose XC energy agrees within accuracy with
             // those of the next smaller and the next larger size (two
             // consecutive sizes alone can agree by chance)
             double vxc_2 = 0, vxc_1 = 0;
-            for (std::size_t i = 0; i <= n; ++i) {
+            for (std::size_t i = start; i <= n; ++i) {
                 std::shared_ptr<Grid::Block> block =
                     sg(a, r, i, _accuracy / 1e6);
                 pf(a, block->size, block->coords.data(), block->weights.data());
                 block->weights *= r2;
 
                 const double vxc = _vxc(*block);
-                if (i >= 2 && std::abs(vxc - vxc_1) < _accuracy &&
+                if (i >= start + 2 && std::abs(vxc - vxc_1) < _accuracy &&
                     std::abs(vxc_1 - vxc_2) < _accuracy)
                     return i - 1;
                 vxc_2 = vxc_1;

@@ -5,6 +5,7 @@
 #ifndef GRID_KIT_HPP
 #define GRID_KIT_HPP
 
+#include "grid_kit/angular_pruning.hpp"
 #include "grid_kit/gl_spherical_grid.hpp"
 #include "grid_kit/ll_spherical_grid.hpp"
 #include "grid_kit/radial_grids.hpp"

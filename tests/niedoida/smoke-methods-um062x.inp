@@ -1,0 +1,19 @@
+title: NH2 radical, unrestricted M06-2X
+
+basis_set: 6-31g*
+theory: m06-2x
+multiplicity: 2
+scf:
+  method: uhf
+
+grid:
+  max_no_radial_points: 150
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - N  0.0000  0.0000  0.0000
+ - H  0.0000  0.8036 -0.6345
+ - H  0.0000 -0.8036 -0.6345

@@ -19,6 +19,7 @@ namespace niedoida {
 #include "xc_kit/xc_functionals.def"
 
                 typedef D3Parameters D3;
+                const std::nullopt_t none = std::nullopt;
 
                 // The Slater exchange and the B88 correction of B3LYP and
                 // B3PW91, with the coefficients 0.80 and 0.72.
@@ -32,7 +33,9 @@ namespace niedoida {
                 const double cidh = 0.5503212081491045;
 
                 // name, name in the output, functional, fraction of the
-                // exact exchange, fraction of the MP2 correlation, D3
+                // exact exchange, fraction of the MP2 correlation, D3,
+                // fraction of the exact exchange added at long range and
+                // its omega
                 return {
                     {"hf", "HF", {}, 1, 0, D3{1.158, 1.746}},
 
@@ -114,6 +117,24 @@ namespace niedoida {
                     {"b97-2", "B97-2", b97_2_xc, 0.21, 0,
                      D3{1.7066, 2.4661}},
                     {"b97-3", "B97-3", b97_3_xc, 0.269288},
+
+                    // range-separated hybrid GGA
+                    {"cam-b3lyp", "CAM-B3LYP",
+                     0.35 * becke88_x + 0.46 * becke88_sr033_x +
+                         0.19 * vwn_c + 0.81 * lyp_c,
+                     0.19, 0,
+                     D3{1.378, 1.217}, {0.46, 0.33}},
+                    {"lc-blyp", "LC-BLYP", becke88_sr033_x + lyp_c, 0, 0,
+                     none, {1, 0.33}},
+                    {"hse06", "HSE06",
+                     wpbeh_x + (-0.25) * wpbeh_sr011_x + pbe_c, 0.25, 0,
+                     D3{1.129, 0.109}, {-0.25, 0.11}},
+                    {"wb97", "wB97", wb97_xc, 0, 0,
+                     none, {1, 0.4}},
+                    {"wb97x", "wB97X", wb97x_xc, 0.157706, 0,
+                     none, {1 - 0.157706, 0.3}},
+                    {"wb97x-d3", "wB97X-D3", wb97x_d3_xc, 0.195728, 0,
+                     D3{1.281, 1.0, 1, 1.094}, {1 - 0.195728, 0.25}},
 
                     // meta-GGA
                     {"tpss", "TPSS", tpss_x + tpss_c, 0, 0,

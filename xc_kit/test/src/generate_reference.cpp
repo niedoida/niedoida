@@ -59,6 +59,12 @@ namespace {
         {"b97-1", {XC_HYB_GGA_XC_B97_1}},
         {"b97-2", {XC_HYB_GGA_XC_B97_2}},
         {"b97-3", {XC_HYB_GGA_XC_B97_3}},
+        {"cam-b3lyp", {XC_HYB_GGA_XC_CAM_B3LYP}},
+        {"lc-blyp", {XC_HYB_GGA_XC_LC_BLYP}},
+        {"hse06", {XC_HYB_GGA_XC_HSE06}},
+        {"wb97", {XC_HYB_GGA_XC_WB97}},
+        {"wb97x", {XC_HYB_GGA_XC_WB97X}},
+        {"wb97x-d3", {XC_HYB_GGA_XC_WB97X_D3}},
         {"tpss", {XC_MGGA_X_TPSS, XC_MGGA_C_TPSS}},
         {"revtpss", {XC_MGGA_X_REVTPSS, XC_MGGA_C_REVTPSS}},
         {"scan", {XC_MGGA_X_SCAN, XC_MGGA_C_SCAN}},
@@ -132,6 +138,9 @@ int main()
         "//   XC_FUNCTIONAL_REFERENCE(functional, ...)\n"
         "//   XC_METHOD_REFERENCE(method, fraction of the exact exchange, "
         "...)\n"
+        "//   XC_RANGE_SEPARATED_METHOD_REFERENCE(method,\n"
+        "//       fractions of the exact exchange at short and at long range, "
+        "omega, ...)\n"
         "//\n"
         "// at the points of reference_points.hpp.\n\n",
         xc_library_name());
@@ -147,6 +156,9 @@ int main()
 
     for (const Method& m : methods) {
         double exact_exchange = 0;
+        // of a range-separated hybrid
+        double long_range = 0;
+        double omega = 0;
         std::vector<double> e(xc_test::reference_points.size());
 
         for (const int id : m.ids) {
@@ -155,13 +167,28 @@ int main()
                 throw std::runtime_error(std::string("not in libxc: ") +
                                          m.name);
             // 0 for a functional that is not a hybrid
-            exact_exchange += xc_hyb_exx_coef(&f);
+            if (xc_func_get_info(&f)->flags & XC_FLAGS_HYB_CAM) {
+                double beta;
+                xc_hyb_cam_coef(&f, &omega, &long_range, &beta);
+                exact_exchange += long_range + beta;
+            } else
+                exact_exchange += xc_hyb_exx_coef(&f);
             for (std::size_t i = 0; i < e.size(); ++i)
                 e[i] += energy(f, xc_test::reference_points[i]);
             xc_func_end(&f);
         }
 
-        std::printf("XC_METHOD_REFERENCE(\"%s\", %.10g", m.name, exact_exchange);
+        if (omega > 0)
+            std::printf("XC_RANGE_SEPARATED_METHOD_REFERENCE(\"%s\", %.10g, "
+                        "%.10g, %.10g",
+                        m.name,
+                        exact_exchange,
+                        long_range,
+                        omega);
+        else
+            std::printf("XC_METHOD_REFERENCE(\"%s\", %.10g",
+                        m.name,
+                        exact_exchange);
         for (const double v : e)
             std::printf(",\n    %.16e", v);
         std::printf(")\n");

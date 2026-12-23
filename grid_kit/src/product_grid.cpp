@@ -30,7 +30,8 @@ namespace niedoida {
                     "an angular grid of " + std::to_string(no_points) +
                     " points was requested, but the largest one has " +
                     std::to_string(sizes.back()) +
-                    " (grid: max_no_angular_points)");
+                    " (grid: max_no_angular_points, or "
+                    "vv10_max_no_angular_points for the grid of VV10)");
             return std::size_t(i - sizes.begin());
         }
 

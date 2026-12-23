@@ -58,6 +58,7 @@ General
    * *m06-l* [d3] - Zhao and Truhlar :cite:`zhao2006:m06-l`
    * *revm06-l* - revised M06-L :cite:`wang2017`
    * *mn15-l* [d3] - Yu, He and Truhlar :cite:`yu2016:mn15-l`
+   * *b97m-v* - B97M-V, with the non-local correlation VV10 :cite:`mardirossian2015`
 
    Hybrids, which contain the given fraction of the Hartree-Fock (exact) exchange
 
@@ -86,6 +87,8 @@ General
    * *hse06* [d3] - 25% and 0%, ω = 0.11, PBE0 with the exact exchange screened :cite:`heyd2003,krukau2006`; with the exchange hole and the scaling of the reduced gradient of :cite:`ernzerhof1998,henderson2009`, as in other programs
    * *wb97*, *wb97x* - ωB97, 0% and 100%, ω = 0.4, and ωB97X, 15.77% and 100%, ω = 0.3 :cite:`chai2008`
    * *wb97x-d3* [d3] - ωB97X-D3, 19.57% and 100%, ω = 0.25, fitted together with the D3 correction, which has to be turned on with :yml:item:`dispersion` :cite:`lin2013`
+   * *wb97x-v* - ωB97X-V, 16.7% and 100%, ω = 0.3, with the non-local correlation VV10 :cite:`mardirossian2014`
+   * *wb97m-v* - ωB97M-V, 15% and 100%, ω = 0.3, a meta-GGA with the non-local correlation VV10 :cite:`mardirossian2016`
 
    Hybrid meta-GGA
 
@@ -115,9 +118,21 @@ General
    * *pbe-qidh* - 69.3% and 33.3% :cite:`bremond2014`
    * *r2scan0-dh*, *r2scan-cidh*, *r2scan-qidh* - r\ :sup:`2`\ SCAN double hybrids with 50%, 55.0% and 69.3% exact exchange and 12.5%, 16.7% and 33.3% MP2 correlation :cite:`wittmann2023`
 
-   Geometry optimization of excited states is not available with meta-GGA
-   functionals, and the coupled-perturbed properties (polarizabilities) are
-   available neither with these nor with range-separated hybrids.
+   The non-local correlation VV10 :cite:`vydrov2010` of *b97m-v*, *wb97x-v* and
+   *wb97m-v*, with *b* = 6 and *C* = 0.01, describes the dispersion interaction
+   from the density itself, so these need no :yml:item:`dispersion` correction,
+   and have none. It is a double integral over a grid of its own, see
+   :yml:item:`vv10_max_no_radial_points` in the grid section. The energy, the
+   potential and the gradient of the ground state include it, and the log gives
+   it as ``vv10_energy`` in the section ``vv10``. The TDA and RPA equations leave
+   its kernel out, as PySCF does by default: VV10 enters the excitation energies
+   through the orbitals and their energies only, and the log says so. In water
+   the kernel would raise the singlets by 1e-3 eV; triplets do not depend on it.
+
+   Geometry optimization of excited states is available neither with meta-GGA
+   functionals nor with VV10, and the coupled-perturbed properties
+   (polarizabilities) are available neither with these nor with range-separated
+   hybrids.
 
    With an auxiliary basis set (:yml:item:`aux_basis_set`) the Coulomb part is
    fitted, and the exact exchange of all hybrids is computed exactly.
@@ -1124,6 +1139,23 @@ Grid
       of HCl is 7e-8 hartree too high with 974 angular points and 2e-6 hartree
       with 5810.
 
+   .. yml:item:: vv10_max_no_radial_points:value
+
+      Maximal number of radial shells on the second grid, that of the
+      non-local correlation VV10 of the functionals *b97m-v*, *wb97x-v* and
+      *wb97m-v*. Default *value* is *50*. With it and 194 angular points the
+      energies of water, HCl, benzene and the dimers of water and of methane
+      (def2-SVP) are within 2e-6 hartree of those with 99 shells of 590
+      points. The time of VV10 grows with the square of the number of points:
+      the SCF calculation of C10H22 with def2-SVP takes twice as long with
+      ωB97X-V as with ωB97X.
+
+   .. yml:item:: vv10_max_no_angular_points:value
+
+      Maximal number of angular points on a shell of the grid of VV10, as
+      :yml:item:`max_no_angular_points`. Default *value* is *194*. The rest of
+      the parameters of this grid is that of the main one.
+
    .. yml:item:: cache_size:value
 
       Memory for the values of the basis functions on the grid, in the
@@ -1133,7 +1165,8 @@ Grid
       (``ao_cache_hit_ratio``). Default *value* is *64*, which holds a small
       part of them for a molecule of a few dozen atoms. All the values of
       C10H22 with B3LYP/def2-SVP take about 1.7 GB, and with them the grid
-      integration of the SCF takes 38% less time.
+      integration of the SCF takes 38% less time. The grid of VV10 has a
+      cache of its own, of the same size.
 
    .. yml:item:: weights_gradient:logical_value
 

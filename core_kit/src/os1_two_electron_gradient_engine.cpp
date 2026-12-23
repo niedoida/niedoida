@@ -15,7 +15,9 @@ namespace niedoida {
     namespace core {
         OS1TwoElectronIntegralGradientEngine::
             OS1TwoElectronIntegralGradientEngine(
-                std::shared_ptr<const System> system) :
+                std::shared_ptr<const System> system,
+                const TwoElectronOperator& op) :
+            _operator(op),
             _r(Eigen::MatrixXd::Zero(system->atoms.size(), 3))
         {
             const unsigned no_atoms = system->atoms.size();
@@ -272,7 +274,8 @@ namespace niedoida {
                         PQ2 += (ab.P[x] - cd.P[x]) * (ab.P[x] - cd.P[x]);
                     const double p = ab.p;
                     const double q = cd.p;
-                    misc::fast_boys.generalized_boys(N + 1, p * q / (p + q) * PQ2, ab.c * cd.c, bs);
+                    const double rho = p * q / (p + q);
+                    _operator.boys(N + 1, rho, rho * PQ2, ab.c * cd.c, bs);
                     eri.add(ab.e1, ab.e2, cd.e1, cd.e2, bs);
                 }
 

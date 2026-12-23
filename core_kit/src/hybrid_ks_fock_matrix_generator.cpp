@@ -14,16 +14,19 @@ namespace niedoida {
             std::shared_ptr<const System> system,
             std::unique_ptr<JKMatrixGenerator> jk_matrix_generator,
             std::unique_ptr<QuasiOneElectronIntegralEngine> xc_integral_engine,
-            double fock_exchange_contrib,
+            const TwoElectronOperator& fock_exchange,
             double xc_contrib) :
             m_system(system),
             m_jk_matrix_generator(std::move(jk_matrix_generator)),
             m_xc_integral_engine(std::move(xc_integral_engine)),
-            m_fock_exchange_contrib(fock_exchange_contrib),
+            m_fock_exchange(fock_exchange),
             m_xc_contrib(xc_contrib)
         {
-            assert(m_fock_exchange_contrib >= 0);
-            assert(m_fock_exchange_contrib <= 1);
+            // at the short and at the long range
+            assert(m_fock_exchange.coulomb >= 0);
+            assert(m_fock_exchange.coulomb <= 1);
+            assert(m_fock_exchange.coulomb + m_fock_exchange.erf >= -1e-12);
+            assert(m_fock_exchange.coulomb + m_fock_exchange.erf <= 1 + 1e-12);
             assert(m_xc_contrib >= 0);
             assert(m_xc_contrib <= 1);
 
@@ -47,12 +50,12 @@ namespace niedoida {
 
             // hybrid exchange-correlation potential
             m_K[SPIN_ALPHA] =
-                m_fock_exchange_contrib *
+                m_fock_exchange.factor() *
                     m_jk_matrix_generator->exchange_matrix(SPIN_ALPHA) +
                 m_xc_contrib * m_xc_integral_engine->integrals(SPIN_ALPHA);
 
             m_K[SPIN_BETA] =
-                m_fock_exchange_contrib *
+                m_fock_exchange.factor() *
                     m_jk_matrix_generator->exchange_matrix(SPIN_BETA) +
                 m_xc_contrib * m_xc_integral_engine->integrals(SPIN_BETA);
         }
@@ -75,7 +78,7 @@ namespace niedoida {
                 one_electron_energy_gradient(
                     system, P_alpha + P_beta, W, atoms) +
                 two_electron_energy_gradient(
-                    system, P_alpha, P_beta, m_fock_exchange_contrib, atoms);
+                    system, P_alpha, P_beta, m_fock_exchange, atoms);
 
             m_xc_integral_engine->set_density_matrix(P_alpha, P_beta);
 

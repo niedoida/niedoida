@@ -20,14 +20,23 @@ namespace niedoida {
     namespace grid {
         // The exchange-correlation integrators (gto::XCIntegralEngine)
         // drop the value of a contraction phi at the points of a block
-        // when w_p |phi(p)| max_k |phi_k(p)| is below this threshold at
-        // every point p of the block, w_p the weight of the point.  The
-        // errors of the dropped values add up over the points: with
-        // 1e-10, 974-point angular grids on 150 radial shells shifted the
-        // energies of HCl and H2S by 2.1 and 1.3 microhartree.  With 1e-12
-        // they are 3e-8 hartree off the unscreened energies; a calculation
-        // on C10H22 takes 3% longer than with 1e-10 (6% with 1e-13).
-        inline constexpr double xc_ao_threshold = 1e-12;
+        // when w_p |phi(p)| max_k |phi_k(p)| is below a threshold at every
+        // point p of the block, w_p the weight of the point.  What is
+        // dropped adds up over the points, and the finer the grid, the
+        // smaller the weights: a fixed threshold drops more and more near
+        // the nuclei.  The threshold is therefore xc_ao_error divided by
+        // the number of points of the atom's grid.  The products
+        // w_p |phi(p)| max_k |phi_k(p)| dropped for a contraction then sum
+        // to at most xc_ao_error per atom, and as w_p times the number of
+        // points does not depend on that number, about the same regions of
+        // space are left out on any grid.
+        inline constexpr double xc_ao_error = 1e-8;
+
+        // the threshold for the grid of an atom with no_points points
+        inline double xc_ao_threshold(std::size_t no_points)
+        {
+            return xc_ao_error / double(no_points);
+        }
 
         void calc_overlap(
             const std::size_t n,

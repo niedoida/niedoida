@@ -7,6 +7,9 @@ Use("xc_dag.ys");
 50 # CppForm(XC'1pcz(_a, _b, _c), _p) <-- CppForm(XC'1pcz'Explicit(a, b, c), p);
 50 # CppForm(XC'Log1p(_x), _p) <-- ConcatStrings("std::log1p(", CppForm(x, CppFormMaxPrec()), ")");
 50 # CppForm(XC'Expm1(_x), _p) <-- ConcatStrings("std::expm1(", CppForm(x, CppFormMaxPrec()), ")");
+50 # CppForm(XC'Attenuation(_n, _a), _p) <-- ConcatStrings("attenuation(", CppFormArgs({n, a}), ")");
+50 # CppForm(XC'Erfcx(_x), _p) <-- ConcatStrings("erfcx(", CppForm(x, CppFormMaxPrec()), ")");
+50 # CppForm(XC'wPBEh'Moment(_i, _a), _p) <-- ConcatStrings("wpbeh_moment(", CppFormArgs({i, a}), ")");
 50 # CppForm(XC'IfDensity(_r, _x), _p) <--
     ConcatStrings("(", CppForm(r, CppFormMaxPrec()), " >= eps ? ", CppForm(x, CppFormMaxPrec()), " : 0.)");
 50 # CppForm(XC'Select(_a, _b, _x, _y), _p) <--
@@ -27,15 +30,16 @@ Use("xc_dag.ys");
 
 // Write the C++ function fname, which evaluates the functional of the given
 // family ("LDA", "GGA" or "MGGA") whose formula is the function of that name,
-// and its derivatives.
-XCGenerate(language, fname, family, formula) := [
+// and its derivatives.  The list first has the arguments of the formula that
+// precede the densities: omega, or nothing.
+XCGenerate(language, fname, family, formula, first) := [
     Local(vs);
 
     vs := {rhoa, rhob};
     If(family != "LDA", vs := Concat(vs, {gammaaa, gammaab, gammabb}));
     If(family = "MGGA", vs := Concat(vs, {taua, taub}));
 
-    Apply(family : "Generate", Concat({language, fname, Apply(formula, vs)}, vs));
+    Apply(family : "Generate", Concat({language, fname, Apply(formula, Concat(first, vs))}, vs));
 ];
 
 // Function e of rho_a and rho_b, and its derivatives up to the third.

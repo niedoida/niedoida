@@ -40,7 +40,7 @@ BOOST_AUTO_TEST_SUITE(full_polarization)
 BOOST_AUTO_TEST_CASE(finite)
 {
     for (const NamedXCFunctional& f : xc_functionals()) {
-        const unsigned n = f.functional.max_order();
+        const unsigned n = highest_order(f.functional);
 
         // whether an expression rounds badly at zeta = 1 depends on the exact
         // density (with -ffast-math about 5 % of densities gave NaN), so
@@ -111,7 +111,7 @@ BOOST_AUTO_TEST_SUITE(any_polarization)
 BOOST_AUTO_TEST_CASE(finite)
 {
     for (const NamedXCFunctional& f : xc_functionals()) {
-        const unsigned n = f.functional.max_order();
+        const unsigned n = highest_order(f.functional);
 
         std::mt19937 rng(17);
         std::uniform_real_distribution<double> log_rho(-14.0, 4.0),

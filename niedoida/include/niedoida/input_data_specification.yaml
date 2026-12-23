@@ -108,8 +108,8 @@
       fields:
         - { cpp-type: Engine, cpp-name: engine, cpp-init: =OS1_ENGINE, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: threshold, cpp-init: =1e-12, fill-strategy: optional-scalar}
-        - { cpp-type: 'std::size_t', cpp-name: cache_size, cpp-init: =64, fill-strategy: optional-scalar}
-        - { cpp-type: 'std::size_t', cpp-name: aux_cache_size, cpp-init: =64, fill-strategy: optional-scalar}
+        - { cpp-type: 'std::size_t', cpp-name: cache_size, cpp-init: =256, fill-strategy: optional-scalar}
+        - { cpp-type: 'std::size_t', cpp-name: aux_cache_size, cpp-init: =256, fill-strategy: optional-scalar}
         - { cpp-type: Storage, cpp-name: storage, cpp-init: =NO_STORAGE, fill-strategy: optional-scalar}
     - name: MollerPlessetParams
       enums:
@@ -272,6 +272,8 @@
         - { cpp-type: double, cpp-name: accuracy, cpp-init: =1e-7, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: max_no_radial_points, cpp-init: =75, fill-strategy: optional-scalar}
         - { cpp-type: 'std::optional<unsigned>', cpp-name: max_no_angular_points, fill-strategy: optional-scalar}
+        - { cpp-type: unsigned, cpp-name: vv10_max_no_radial_points, cpp-init: =50, fill-strategy: optional-scalar}
+        - { cpp-type: unsigned, cpp-name: vv10_max_no_angular_points, cpp-init: =194, fill-strategy: optional-scalar}
         - { cpp-type: 'std::size_t', cpp-name: cache_size, cpp-init: =64, fill-strategy: optional-scalar}
         - { cpp-type: bool, cpp-name: weights_gradient, cpp-init: =true, fill-strategy: optional-scalar}
   enums:

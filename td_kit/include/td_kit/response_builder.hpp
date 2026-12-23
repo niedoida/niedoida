@@ -40,8 +40,9 @@ namespace niedoida {
         public:
             /**
              * @param kernel_generator XC kernel; null for Hartree-Fock
-             * @param hf_exchange_contribution c_x, the fraction of exact
-             *        exchange (1 for Hartree-Fock)
+             * @param hf_exchange_contribution c_x, the factor of the
+             *        exchange matrices of fock_generator (1 for
+             *        Hartree-Fock), core::TwoElectronOperator::factor()
              */
             ResponseBuilder(
                 std::shared_ptr<const core::System> system,

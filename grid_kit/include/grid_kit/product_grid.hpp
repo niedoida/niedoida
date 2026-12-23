@@ -99,8 +99,6 @@ namespace niedoida {
             std::unique_ptr<SphericalGrid> _sg;
 
             std::shared_ptr<const core::AOValueEngineFactory> _ao_value_engine_factory;
-
-            double _max_ao_value;
         };
     }
 }

@@ -60,7 +60,6 @@ namespace niedoida {
                 m_workhorses.emplace_back(system,
                                   two_e_ie_factory->make(system),
                                   *m_system->integral_cache,
-                                  m_cache_mutex,
                                   m_prescreening,
                                   m_P,
                                   m_delta_P,
@@ -258,7 +257,6 @@ namespace niedoida {
             std::shared_ptr<const System> system,
             std::unique_ptr<TwoElectronIntegralEngine> ie,
             IntegralCache& cache,
-            std::mutex& cache_mutex,
             const Prescreening& prescreening,
             const Eigen::MatrixXd* const P,
             const Eigen::MatrixXd* const delta_P,
@@ -266,10 +264,8 @@ namespace niedoida {
             Batch& batch,
             const BasisSetInfo& bs_info) :
             m_bs_info(bs_info),
-            m_cycle(0),
             m_2ie(std::move(ie)),
             m_cache(cache),
-            m_cache_mutex(cache_mutex),
             m_prescreening(prescreening),
             m_P(P),
             m_delta_P(delta_P),
@@ -302,8 +298,6 @@ namespace niedoida {
             m_J.setZero();
             m_K[SPIN_ALPHA].setZero();
             m_K[SPIN_BETA].setZero();
-
-            m_cycle += 1;
         }
 
         void CombinedJKMatrixGenerator::WorkHorse::run()
@@ -387,20 +381,8 @@ namespace niedoida {
                     }
                 }
 
-                // try to get the integrals from cache
-                if (m_cycle > 1)
-                    for (Request& r : m_requests)
-                        m_cache.retrieve(r);
-
-                // get the integrals
-                m_2ie->calc(m_requests);
-
-                // try to cache integrals
-                if (m_cycle <= 1) {
-                    std::unique_lock<std::mutex> lock(m_cache_mutex);
-                    for (Request& r : m_requests)
-                        m_cache.store(r);
-                }
+                // get the integrals, from the cache if they are there
+                m_cache.calc(*m_2ie, m_requests);
 
                 // and use'em
                 for (unsigned r = 0; r < m_requests.size(); ++r) {

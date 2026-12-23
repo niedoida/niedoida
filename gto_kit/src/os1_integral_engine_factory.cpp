@@ -30,8 +30,16 @@ namespace niedoida {
         OS1TwoElectronIntegralEngineFactory::make(
             std::shared_ptr<const core::System> system) const
         {
-            return Product(new OS1TwoElectronIntegralEngine(system->basis_set,
-                                                            _threshold));
+            return make(system, core::TwoElectronOperator());
+        }
+
+        OS1TwoElectronIntegralEngineFactory::Product
+        OS1TwoElectronIntegralEngineFactory::make(
+            std::shared_ptr<const core::System> system,
+            const core::TwoElectronOperator& op) const
+        {
+            return Product(new OS1TwoElectronIntegralEngine(
+                system->basis_set, _threshold, op));
         }
 
         OS1QuasiTwoElectronIntegralEngineFactory::

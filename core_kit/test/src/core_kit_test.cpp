@@ -15,8 +15,13 @@ test_suite * test_DFT_LDA_CPKS();
 test_suite * test_ssf_suite();
 test_suite * test_integral_gradient_suite();
 test_suite * test_xc_gradient_suite();
+test_suite * test_vv10_suite();
 test_suite * test_grid_suite();
 test_suite * test_threaded_gradient_suite();
+test_suite * test_integral_hessian_suite();
+test_suite * test_HF_hessian_suite();
+test_suite * test_range_separated_suite();
+test_suite * test_integral_cache_suite();
 test_suite *
 
 init_unit_test_suite( int argc, char * argv[] ) {
@@ -39,7 +44,12 @@ init_unit_test_suite( int argc, char * argv[] ) {
 
     framework::master_test_suite().add( test_integral_gradient_suite() );
     framework::master_test_suite().add( test_xc_gradient_suite() );
+    framework::master_test_suite().add( test_vv10_suite() );
     framework::master_test_suite().add( test_grid_suite() );
     framework::master_test_suite().add( test_threaded_gradient_suite() );
+    framework::master_test_suite().add( test_integral_hessian_suite() );
+    framework::master_test_suite().add( test_HF_hessian_suite() );
+    framework::master_test_suite().add( test_range_separated_suite() );
+    framework::master_test_suite().add( test_integral_cache_suite() );
     return 0;
 }

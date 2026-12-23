@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include "core_kit/integral_cache.hpp"
 #include "gto_kit/default_integral_engines.hpp"
 #include "io_kit/log.hpp"
 #include "niedoida/niedoida.hpp"
@@ -30,6 +31,20 @@ namespace niedoida {
         // copy system
         std::shared_ptr<const core::System> old_system = ctx->system;
         std::shared_ptr<core::System> new_system = deep_copy(*old_system);
+
+        // The grid factory keeps the systems of the last few geometries. Their
+        // integrals are not needed again; they are freed last, after all that
+        // uses them below.
+        const struct IntegralCacheRelease {
+            const core::System& system;
+
+            ~IntegralCacheRelease()
+            {
+                system.integral_cache.reset();
+                system.exchange_integral_cache.reset();
+                system.acd_integral_cache.reset();
+            }
+        } integral_cache_release{*new_system};
 
         const std::size_t no_atoms = old_system->atoms.size();
 
@@ -143,7 +158,7 @@ namespace niedoida {
         // the excited state followed: its amplitudes and the TD setup
         Eigen::MatrixXd td_x, td_y;
         std::shared_ptr<td::XCMultiKernelGenerator> td_kernel;
-        double td_cx = 1;
+        core::TwoElectronOperator td_exchange;
         td::RestrictedTD::Multiplicity td_multiplicity =
             td::RestrictedTD::SINGLET;
 
@@ -165,7 +180,7 @@ namespace niedoida {
 
             if (ctx->xcmkfg_factory) {
                 td_kernel = ctx->xcmkfg_factory->make(new_system);
-                td_cx = ctx->fock_exchange_contrib;
+                td_exchange = ctx->fock_exchange;
             }
 
             std::unique_ptr<td::RestrictedTD> rtd;
@@ -183,7 +198,7 @@ namespace niedoida {
                                                      gd.diagonalization_threshold,
                                                      gd.integral_threshold,
                                                      td_kernel,
-                                                     td_cx);
+                                                     td_exchange);
             else if (!td_kernel)
                 rtd = std::make_unique<td::RCIS>(td_multiplicity,
                                                  new_system,
@@ -211,7 +226,7 @@ namespace niedoida {
                                                      gd.diagonalization_threshold,
                                                      gd.integral_threshold,
                                                      td_kernel,
-                                                     td_cx);
+                                                     td_exchange);
 
             const Eigen::MatrixXd x = rtd->coefficients();
             const Eigen::VectorXd omega = rtd->energies();
@@ -312,7 +327,7 @@ namespace niedoida {
                 td_y,
                 ctx->two_e_ie_factory,
                 td_kernel,
-                td_cx,
+                td_exchange,
                 unique_atoms,
                 ctx->gData->integral_threshold);
 

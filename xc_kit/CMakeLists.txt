@@ -11,7 +11,8 @@ set (HDRS
     include/xc_kit/xc_kit.hpp
     include/xc_kit/xc_library.hpp
     include/xc_kit/xc_methods.hpp
-    src/xc_functional_math.hpp)
+    src/xc_functional_math.hpp
+    src/xc_special_functions.hpp)
 
 set (SRCS
     src/xc_functional.cpp
@@ -20,16 +21,17 @@ set (SRCS
 
 # The functionals: each line XC_FUNCTIONAL(family, name, "formula", libxc id)
 # of xc_functionals.def is one source file, <name>_functional.cpp, which yacas
-# generates from the formula.
+# generates from the formula.  So is each line XC_SHORT_RANGE_FUNCTIONAL, which
+# ends with omega.
 set (XC_FUNCTIONALS_DEF ${CMAKE_CURRENT_SOURCE_DIR}/include/xc_kit/xc_functionals.def)
 set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${XC_FUNCTIONALS_DEF})
-file (STRINGS ${XC_FUNCTIONALS_DEF} XC_FUNCTIONALS REGEX "^XC_FUNCTIONAL\\(")
+file (STRINGS ${XC_FUNCTIONALS_DEF} XC_FUNCTIONALS REGEX "^XC_(SHORT_RANGE_)?FUNCTIONAL\\(")
 
 if (NIEDOIDA_USE_LIBXC)
     # libxc evaluates the functionals; the generated code is not built.
     list (APPEND SRCS src/libxc_functionals.cpp)
 else ()
-    list (APPEND SRCS src/xc_library.cpp)
+    list (APPEND SRCS src/xc_library.cpp src/xc_special_functions.cpp)
 
     if (NIEDOIDA_GENERATE_XC_FUNCTIONALS)
         execute_process (COMMAND ${YACAS} -d OUTPUT_VARIABLE YACAS_SCRIPTS_PATH OUTPUT_STRIP_TRAILING_WHITESPACE)
@@ -48,13 +50,14 @@ else ()
     endif ()
 
     foreach (_functional ${XC_FUNCTIONALS})
-        if (NOT _functional MATCHES "^XC_FUNCTIONAL\\((LDA|GGA|MGGA), ([a-z0-9_]+), \"([^\"]+)\", [A-Z0-9_]+\\)$")
+        if (NOT _functional MATCHES "^XC_(SHORT_RANGE_)?FUNCTIONAL\\((LDA|GGA|MGGA), ([a-z0-9_]+), \"([^\"]+)\", [A-Z0-9_]+(, ([0-9.]+))?\\)$")
             message (FATAL_ERROR "xc_functionals.def: cannot read ${_functional}")
         endif ()
 
-        set (XC_FAMILY ${CMAKE_MATCH_1})
-        set (XC_NAME ${CMAKE_MATCH_2})
-        set (XC_FORMULA ${CMAKE_MATCH_3})
+        set (XC_FAMILY ${CMAKE_MATCH_2})
+        set (XC_NAME ${CMAKE_MATCH_3})
+        set (XC_FORMULA ${CMAKE_MATCH_4})
+        set (XC_OMEGA ${CMAKE_MATCH_6})
         set (_source ${XC_NAME}_functional.cpp)
 
         if (NIEDOIDA_GENERATE_XC_FUNCTIONALS)

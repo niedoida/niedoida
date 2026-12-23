@@ -68,6 +68,17 @@ namespace {
                id.theory.method().functional.needs_tau();
     }
 
+    bool is_range_separated(const niedoida::InputData& id)
+    {
+        return !id.theory.is_extended_hueckel() &&
+               id.theory.method().long_range.exact_exchange != 0;
+    }
+
+    bool has_non_local_correlation(const niedoida::InputData& id)
+    {
+        return !id.theory.is_extended_hueckel() && id.theory.method().vv10;
+    }
+
     const ErrorInfo* check_dispersion(const niedoida::InputData& id,
                                       const niedoida::Config&)
     {
@@ -120,6 +131,11 @@ namespace {
             true,
             "excited-state geometry optimization is not available with "
             "meta-gga functionals"};
+        // their gradient would need the kernel that is left out below
+        static const ErrorInfo td_optimization_vv10 = {
+            true,
+            "excited-state geometry optimization is not available with "
+            "functionals with non-local correlation (vv10)"};
         static const ErrorInfo td_optimization_window = {
             true,
             "excited-state geometry optimization needs no_frozen and "
@@ -128,6 +144,13 @@ namespace {
             true,
             "excited-state geometry optimization is not available with "
             "dressing"};
+        // the response of vv10 is a double integral over the grid for each
+        // product of vectors, and small; PySCF leaves it out by default too
+        static const ErrorInfo td_vv10 = {
+            false,
+            "the non-local correlation (vv10) enters the excitation energies "
+            "only through the orbitals and their energies, its kernel is "
+            "left out"};
 
         const niedoida::InputData::TDParams& td = id.td_params;
 
@@ -158,11 +181,16 @@ namespace {
                 return &td_optimization_dft_triplet;
             if (needs_tau(id))
                 return &td_optimization_mgga;
+            if (has_non_local_correlation(id))
+                return &td_optimization_vv10;
             if (td.no_frozen != 0 || td.no_deleted != 0)
                 return &td_optimization_window;
             if (td.dress_no_iterations > 0)
                 return &td_optimization_dress;
         }
+
+        if (has_non_local_correlation(id))
+            return &td_vv10;
 
         return 0;
     }
@@ -195,6 +223,16 @@ namespace {
             true,
             "polarizabilities and atom_atom_10N with meta-gga functionals "
             "are available only in the sos approximation (only_sos)"};
+        // the equations have the exchange of 1 / r only
+        static const ErrorInfo range_separated = {
+            true,
+            "polarizabilities and atom_atom_10N with range-separated hybrid "
+            "functionals are available only in the sos approximation "
+            "(only_sos)"};
+        static const ErrorInfo vv10 = {
+            true,
+            "polarizabilities and atom_atom_10N with non-local correlation "
+            "(vv10) are available only in the sos approximation (only_sos)"};
 
         const auto& p = id.properties.electric;
 
@@ -202,7 +240,16 @@ namespace {
         const bool response = p.polarizability || p.atom_atom_10N_mulliken ||
                               p.atom_atom_10N_lowdin;
 
-        return needs_tau(id) && response && !p.only_sos ? &mgga : 0;
+        if (!response || p.only_sos)
+            return 0;
+        if (needs_tau(id))
+            return &mgga;
+        if (is_range_separated(id))
+            return &range_separated;
+        if (has_non_local_correlation(id))
+            return &vv10;
+
+        return 0;
     }
 
     const ErrorInfo* check_coupled_cluster(const niedoida::InputData& id,

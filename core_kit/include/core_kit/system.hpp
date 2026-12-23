@@ -88,8 +88,12 @@ namespace niedoida {
             // subject of a calculation need not be.
             bool atomic_fragment = false;
 
+            // The integrals of 1 / r, those of the exact exchange of a
+            // range-separated hybrid and those of density fitting. They are
+            // valid for these coordinates of the atoms.
             mutable std::shared_ptr<IntegralCache> integral_cache;
-            mutable std::shared_ptr<ACDIntegralCache> acd_integral_cache;   
+            mutable std::shared_ptr<IntegralCache> exchange_integral_cache;
+            mutable std::shared_ptr<ACDIntegralCache> acd_integral_cache;
         };
 
     }

@@ -411,7 +411,7 @@ int main(int argc, char* argv[])
                                                    ao_value_engine_factory);
 
                 xc_ie_factory = create_xc_ie_factory(input_data,
-                                                     xc_method.functional,
+                                                     xc_method,
                                                      grid_factory,
                                                      ao_value_engine_factory);
             }
@@ -423,7 +423,7 @@ int main(int argc, char* argv[])
                                           two_e_ie_factory,
                                           xc_ie_factory,
                                           quasi_two_e_ie_factory,
-                                          xc_method.exact_exchange);
+                                          exact_exchange_operator(xc_method));
 
             {
                 io::Log::Section s("promolecule");
@@ -487,6 +487,9 @@ int main(int argc, char* argv[])
 #ifdef _WIN32
         SetPriorityClass(GetCurrentProcess(), PROCESS_MODE_BACKGROUND_END);
 #endif
+
+        // its integral caches write their statistics
+        system.reset();
 
         io::Log::instance().write(io::Logger::TERSE, "termination", "normal");
 

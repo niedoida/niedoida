@@ -12,6 +12,7 @@ set (HDRS
     include/gto_kit/os1_integral_engine.hpp
     include/gto_kit/transfer.hpp
     include/gto_kit/vr.hpp
+    include/gto_kit/vv10_integral_engine.hpp
     include/gto_kit/xc_integral_engine_factory.hpp
     include/gto_kit/xc_integral_engine.hpp)
 
@@ -187,6 +188,7 @@ set (SRCS
     src/hhr72.cpp
     src/hhr73.cpp
     src/hhr74.cpp
+    src/vv10_integral_engine.cpp
     src/xc_integral_engine.cpp
     src/xc_integral_engine_ks_matrix_core_gradient.cpp
     src/xc_integral_engine_factory.cpp

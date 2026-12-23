@@ -1,0 +1,16 @@
+title: NH2 radical, unrestricted wB97X-V
+
+basis_set: 6-31g*
+theory: wb97x-v
+multiplicity: 2
+scf:
+  method: uhf
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - N  0.0000  0.0000  0.0000
+ - H  0.0000  0.8036 -0.6345
+ - H  0.0000 -0.8036 -0.6345

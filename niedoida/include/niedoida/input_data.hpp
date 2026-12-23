@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Wed Dec 23 11:00:56 2026
+ * File generation date: Wed Dec 23 13:54:57 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -146,8 +146,8 @@ namespace niedoida {
             };
             Engine engine=OS1_ENGINE; // fill-strategy: optional-scalar, yaml-key: "engine"
             double threshold=1e-12; // fill-strategy: optional-scalar, yaml-key: "threshold"
-            std::size_t cache_size=64; // fill-strategy: optional-scalar, yaml-key: "cache_size"
-            std::size_t aux_cache_size=64; // fill-strategy: optional-scalar, yaml-key: "aux_cache_size"
+            std::size_t cache_size=256; // fill-strategy: optional-scalar, yaml-key: "cache_size"
+            std::size_t aux_cache_size=256; // fill-strategy: optional-scalar, yaml-key: "aux_cache_size"
             Storage storage=NO_STORAGE; // fill-strategy: optional-scalar, yaml-key: "storage"
         };
         struct MollerPlessetParams {
@@ -305,6 +305,8 @@ namespace niedoida {
             double accuracy=1e-7; // fill-strategy: optional-scalar, yaml-key: "accuracy"
             unsigned max_no_radial_points=75; // fill-strategy: optional-scalar, yaml-key: "max_no_radial_points"
             std::optional<unsigned> max_no_angular_points; // fill-strategy: optional-scalar, yaml-key: "max_no_angular_points"
+            unsigned vv10_max_no_radial_points=50; // fill-strategy: optional-scalar, yaml-key: "vv10_max_no_radial_points"
+            unsigned vv10_max_no_angular_points=194; // fill-strategy: optional-scalar, yaml-key: "vv10_max_no_angular_points"
             std::size_t cache_size=64; // fill-strategy: optional-scalar, yaml-key: "cache_size"
             bool weights_gradient=true; // fill-strategy: optional-scalar, yaml-key: "weights_gradient"
         };

@@ -1,0 +1,179 @@
+// Exchange of electrons that repel each other with erfc(omega r) / r, the
+// short-range part of 1 / r.  Range-separated hybrids replace the rest by exact
+// exchange.  The formulas of functionals that differ only in omega take it as
+// their first argument, from xc_functionals.def.
+//
+// XC'Attenuation(n, a), XC'Erfcx(x) and XC'wPBEh'Moment(i, a) are the
+// functions attenuation, erfcx and wpbeh_moment of
+// src/xc_special_functions.cpp, left unevaluated, with the derivatives below.
+// Their closed forms cancel where omega is large compared to the Fermi wave
+// vector, as it is far from the nuclei.
+
+UnProtect(Deriv);
+2 # (Deriv(_var)XC'Attenuation(_n, _a)) <-- XC'Attenuation(n + 1, a) * (Deriv(var)a);
+2 # (Deriv(_var)XC'Erfcx(_x)) <-- (2 * x * XC'Erfcx(x) - N(2 / Sqrt(Pi))) * (Deriv(var)x);
+2 # (Deriv(_var)XC'wPBEh'Moment(_i, _a)) <-- -(XC'wPBEh'Moment(i + 2, a) * (Deriv(var)a));
+Protect(Deriv);
+
+// the Fermi wave vector of the electrons of one spin
+XC'kFs(rho) := N((6 * Pi^2)^(1/3)) * rho^(1./3.);
+
+// H. Iikura, T. Tsuneda, T. Yanai, K. Hirao, J. Chem. Phys. 115, 3540 (2001):
+// the exchange energy density rho_s^(4/3) g of any GGA is attenuated as that
+// of the uniform electron gas, with the wave vector of the gas that has this
+// exchange energy.  Here it is that of B88, as in LC-BLYP and in CAM-B3LYP.
+XC'XBecke88'SR'Spin(omega, rho, sigma) := [
+    Local(g);
+    g := XC'XBecke88'g(Sqrt(sigma) / rho^(4./3.), 0.0042);
+    rho^(4./3.) * g *
+        XC'Attenuation(0, N(omega * Sqrt(2) / (6 * Sqrt(Pi))) * Sqrt(-g) * rho^(-1./3.));
+];
+
+XC'XBecke88'SR(omega, rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'IfDensity(rhoa, XC'XBecke88'SR'Spin(omega, rhoa, gammaaa)) +
+    XC'IfDensity(rhob, XC'XBecke88'SR'Spin(omega, rhob, gammabb));
+
+// J.-D. Chai, M. Head-Gordon, J. Chem. Phys. 128, 084106 (2008): omega-B97 and
+// omega-B97X.  They are B97 with the exchange of the uniform electron gas
+// attenuated.
+XC'wB97'X'Spin(omega, cx, rho, sigma) :=
+    XC'X'Uniform(rho) *
+    XC'Attenuation(0, N(omega / 2) * XC'kFs(rho)^(-1)) *
+    XC'Polynomial(cx, XC'u(0.004, XC'x2(rho, sigma)));
+
+XC'wB97'XC(omega, cx, css, cab, ra, rb, gaa, gbb) :=
+    XC'IfDensity(ra, XC'wB97'X'Spin(omega, cx, ra, gaa)) +
+    XC'IfDensity(rb, XC'wB97'X'Spin(omega, cx, rb, gbb)) +
+    XC'B97'C(css, cab, ra, rb, gaa, gbb);
+
+XC'XCwB97(omega, rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'wB97'XC(omega,
+               {1.00000, 1.13116, -2.74915, 12.0900, -5.71642},
+               {1.00000, -2.55352, 11.8926, -26.9452, 17.0927},
+               {1.00000, 3.99051, -17.0066, 1.07292, 8.88211},
+               rhoa, rhob, gammaaa, gammabb);
+
+XC'XCwB97X(omega, rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'wB97'XC(omega,
+               {0.842294, 0.726479, 1.04760, -5.70635, 13.2794},
+               {1.00000, -4.33879, 18.2308, -31.7430, 17.2901},
+               {1.00000, 2.37031, -11.3995, 6.58405, -3.78132},
+               rhoa, rhob, gammaaa, gammabb);
+
+// Y.-S. Lin, G.-D. Li, S.-P. Mao, J.-D. Chai, J. Chem. Theory Comput. 9, 263
+// (2013): omega-B97X-D3
+XC'XCwB97X'D3(omega, rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'wB97'XC(omega,
+               {0.804272, 0.698900, 0.508940, -3.744903, 10.060790},
+               {1.000000, -4.868902, 21.295726, -36.020866, 19.177018},
+               {1.000000, 2.433266, -15.446008, 17.644390, -8.879494},
+               rhoa, rhob, gammaaa, gammabb);
+
+// N. Mardirossian, M. Head-Gordon, Phys. Chem. Chem. Phys. 16, 9904 (2014):
+// omega-B97X-V, whose non-local correlation, VV10, is not part of the formula
+XC'XCwB97X'V(omega, rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'wB97'XC(omega,
+               {0.833, 0.603, 1.194},
+               {0.556, -0.257},
+               {1.219, -1.850},
+               rhoa, rhob, gammaaa, gammabb);
+
+// omega-PBEh: the short-range part of the exchange hole of PBE, modelled by M.
+// Ernzerhof, J. P. Perdew, J. Chem. Phys. 109, 3313 (1998), as in J. Heyd,
+// G. E. Scuseria, M. Ernzerhof, J. Chem. Phys. 118, 8207 (2003); 124, 219906
+// (2006).  For omega = 0 it is close to PBE exchange, but not equal.
+//
+// With w = omega / k_Fs, k_Fs that of the electrons of the spin s, as in the
+// quantum chemistry programs (the papers have that of all electrons), h =
+// s^2 H(s), and c = h + eb w^2, the enhancement factor is -8/9 times
+//
+//   A sum_i ea_i w^i m_i(c) + B/2 u + C (1 + s^2 F)/2 u^2 (1 + r/2)
+//     + (E + s^2 G) u^3 (1 + 9/8 r + 3/8 r^2),
+//
+//   q = Sqrt(D + h + w^2),  r = w / q,  u = 1 / (q (q + w)),
+//
+// which is the published form with its terms collected so that they do not
+// cancel.  The sum, with ea_0 = 1, is the fit of erfc(x) exp(eb x^2), and
+// the m_i are the moments of XC'wPBEh'Moment.  E + s^2 G is written out: G,
+// which is divided by s^2, is 0/0 for s = 0, and the published E, -0.051955731,
+// is rounded so that it does not quite cancel.
+
+XC'wPBEh'A := 1.0161144;
+XC'wPBEh'B := -0.37170836;
+XC'wPBEh'C := -0.077215461;
+XC'wPBEh'D := 0.57786348;
+
+XC'wPBEh'ea := {-1.128223946706117, 1.452736265762971, -1.243162299390327, 0.971824836115601,
+                -0.568861079687373, 0.246880514820192, -0.065032363850763, 0.008401793031216};
+
+// where w is larger, erfc(x) is replaced by exp(-2 x^2)
+XC'wPBEh'wMax := 14;
+
+// T. M. Henderson, A. F. Izmaylov, G. Scalmani, G. E. Scuseria, J. Chem. Phys.
+// 131, 044108 (2009), eq. (8): s is reduced so that it does not exceed 8.57,
+// beyond which the hole is not defined.  This is part of the functional as it is
+// used, although it jumps by 5e-4 at s = 1, and by 2e-4 at s = 15.
+XC'wPBEh'sMax := 8.572844;
+XC'wPBEh's2(s2) := [
+    Local(s);
+    s := Sqrt(s2);
+    XC'Select(s2, 1,
+        XC'Select(s2, 225, N(XC'wPBEh'sMax^2), (s - XC'Log1p(Exp(s - XC'wPBEh'sMax)))^2),
+        s2);
+];
+
+// H / s^2; s^5 is written so that its derivatives are finite for s = 0
+XC'wPBEh'H1(s2) :=
+    (0.00979681 + 0.0410834 * s2) *
+    (1 + 0.187440 * s2^2 + 0.00120824 * s2^2 * Sqrt(s2 + XC'EpsGamma) + 0.0347188 * s2^3)^(-1);
+
+// 1 + s^2 F
+XC'wPBEh'1ps2F(s2, H) :=
+    1 + s2 * (N(4 * XC'wPBEh'A^2 / (9 * XC'wPBEh'C) +
+                (XC'wPBEh'B - XC'wPBEh'A * XC'wPBEh'D) / XC'wPBEh'C) * H -
+              N(1 / (27 * XC'wPBEh'C)));
+
+// E + s^2 G for p = D + h and v = Sqrt(9 h / (4 A))
+XC'wPBEh'EG(v, p, f) :=
+    -1./15. * (N(12 * Sqrt(Pi)) * p^(7./2.) *
+                   (1 - N(Sqrt(XC'wPBEh'A)) * XC'Erfcx(v)) +
+               p * (N(6 * XC'wPBEh'C) * f + p * (N(4 * XC'wPBEh'B) + N(8 * XC'wPBEh'A) * p)));
+
+// the enhancement factor
+XC'wPBEh'F(omega, w, x2) := [
+    Local(s2, H1, h, v, p, f, q, r, u, term1);
+
+    s2 := XC'wPBEh's2(XC'x2'to's2 * x2);
+    H1 := XC'wPBEh'H1(s2);
+    h := s2^2 * H1;
+    v := N(3 / (2 * Sqrt(XC'wPBEh'A))) * s2 * Sqrt(H1);
+    p := XC'wPBEh'D + h;
+    f := XC'wPBEh'1ps2F(s2, s2 * H1);
+
+    If(omega = 0, [
+        term1 := XC'wPBEh'Moment(0, h);
+        r := 0;
+        u := p^(-1);
+    ], [
+        Local(c);
+        c := h + 1.455915450052607 * w^2;
+        term1 := XC'Select(w, XC'wPBEh'wMax,
+                           XC'wPBEh'Moment(0, h + 2 * w^2),
+                           XC'wPBEh'Moment(0, c) + Sum(i, 1, 8, XC'wPBEh'ea[i] * w^i * XC'wPBEh'Moment(i, c)));
+        q := Sqrt(p + w^2);
+        r := w * q^(-1);
+        u := (q * (q + w))^(-1);
+    ]);
+
+    -8./9. * (XC'wPBEh'A * term1 +
+              u * (N(XC'wPBEh'B / 2) +
+                   u * (N(XC'wPBEh'C / 2) * f * (1 + r / 2) +
+                        u * XC'wPBEh'EG(v, p, f) * (1 + r * (9./8. + 3./8. * r)))));
+];
+
+XC'XwPBEh'Spin(omega, rho, sigma) :=
+    XC'X'Uniform(rho) * XC'wPBEh'F(omega, omega * XC'kFs(rho)^(-1), XC'x2(rho, sigma));
+
+XC'XwPBEh(omega, rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'IfDensity(rhoa, XC'XwPBEh'Spin(omega, rhoa, gammaaa)) +
+    XC'IfDensity(rhob, XC'XwPBEh'Spin(omega, rhob, gammabb));

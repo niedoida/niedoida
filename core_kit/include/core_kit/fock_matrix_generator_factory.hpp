@@ -67,7 +67,8 @@ namespace niedoida {
             StandardKMatrixGeneratorFactory(
                 std::shared_ptr<const TwoElectronIntegralEngineFactory>,
                 double threshold,
-                std::size_t cache_size);
+                std::size_t cache_size,
+                const TwoElectronOperator& op = {});
 
             Product make(std::shared_ptr<const System>) const;
 
@@ -75,6 +76,7 @@ namespace niedoida {
             std::shared_ptr<const TwoElectronIntegralEngineFactory> _2e_ie_factory;
             double _threshold;
             std::size_t _cache_size;
+            TwoElectronOperator _operator;
         };
 
         class CombinedJKMatrixGeneratorFactory: 
@@ -111,7 +113,7 @@ namespace niedoida {
             HybridKSFockMatrixGeneratorFactory(
                 std::shared_ptr<const JKMatrixGeneratorFactory>,
                 std::shared_ptr<const QuasiOneElectronIntegralEngineFactory>,
-                double fock_exchange_contrib,
+                const TwoElectronOperator& fock_exchange,
                 double xc_contrib);
 
             Product make(std::shared_ptr<const System>) const;
@@ -119,7 +121,7 @@ namespace niedoida {
         private:
             std::shared_ptr<const JKMatrixGeneratorFactory> _jk_factory;
             std::shared_ptr<const QuasiOneElectronIntegralEngineFactory> _xc_ie_factory;
-            double _fock_exchange_contrib;
+            TwoElectronOperator _fock_exchange;
             double _xc_contrib;
         };
 

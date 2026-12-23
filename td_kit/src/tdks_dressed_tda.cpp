@@ -31,7 +31,7 @@ namespace niedoida {
             std::shared_ptr<XCMultiKernelGenerator> generator,
             const Dress& dress,
             Eigen::MatrixXd v_0,
-            double hf_exchange_contribution) :
+            const core::TwoElectronOperator& hf_exchange) :
             RestrictedTD(system, eps, no_frozen, no_deleted, v_0.cols())
         {
             assert(no_iterations >= 1);
@@ -42,7 +42,10 @@ namespace niedoida {
                           : "restricted dressed cis");
 
             core::PseudoFockMultiMatrixGenerator fm_gen(
-                system, ie_factory, integral_threshold);
+                system,
+                ie_factory,
+                integral_threshold,
+                hf_exchange.integral_operator());
 
             io::Log::Section main_section("full hamiltonian diagonalization");
 
@@ -54,7 +57,7 @@ namespace niedoida {
                                           SINGLET,
                                           fm_gen,
                                           generator,
-                                          hf_exchange_contribution);
+                                          hf_exchange.factor());
 
             const Dress_matrix& dress_matrix = dress.dress_matrix();
 

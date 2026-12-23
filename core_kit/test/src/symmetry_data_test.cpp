@@ -13,10 +13,16 @@
 //   that each belong to one irrep;
 // - the cases where symmetry must not be used are refused;
 // - core::symmetrize_xc averages only for invariant densities.
+// - core::SymmetricShellPairs closes the significant shell pairs under the
+//   group, and its distinct quartets, with their weights, stand for every
+//   quartet of the pairs exactly once.
 
 #include <boost/test/unit_test.hpp>
 
 #include <cmath>
+#include <cstdint>
+#include <set>
+#include <map>
 #include <memory>
 #include <random>
 #include <sstream>
@@ -25,7 +31,10 @@
 
 #include "core_kit/core_kit.hpp"
 #include "core_kit/orthonormal_basis.hpp"
+#include "core_kit/symmetric_shell_pairs.hpp"
 #include "core_kit/symmetry_data.hpp"
+#include "core_kit/basis_set_info.hpp"
+#include "core_kit/significant_shell_quartet_index_generator.hpp"
 #include "gto_kit/os1_integral_engine_factory.hpp"
 #include "scf_kit/diagonalize_fock_matrix.hpp"
 #include "symmetry_kit/symmetry_info.hpp"
@@ -376,6 +385,150 @@ namespace {
         core::symmetrize_xc(nullptr, P, P, W);
         BOOST_TEST((W[1] - A).cwiseAbs().maxCoeff() == 0.0);
     }
+
+    std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory()
+    {
+        return std::make_shared<gto::OS1TwoElectronIntegralEngineFactory>(1e-15);
+    }
+
+    // the system of m with its Schwarz estimates, and with the symmetry of
+    // the SCF if symmetric
+    std::shared_ptr<core::System> create_scf_system(const Molecule& m,
+                                                    bool symmetric)
+    {
+        std::shared_ptr<core::System> system = create_system(m);
+        system->basis_set.schwartz_estimator.reset(new core::SchwartzEstimator(
+            *system, *ie_factory()->make(system)));
+        if (symmetric)
+            system->scf_symmetry = core::SymmetryData::abelian(*system);
+        return system;
+    }
+
+    std::uint64_t pair_key(unsigned a, unsigned b)
+    {
+        return (std::uint64_t(std::min(a, b)) << 32) | std::max(a, b);
+    }
+
+    // the quartet (ab|cd) as an unordered pair of pairs
+    std::pair<std::uint64_t, std::uint64_t> quartet_key(const core::ShellQuartetIndex& q)
+    {
+        const std::uint64_t x = pair_key(q[0], q[1]);
+        const std::uint64_t y = pair_key(q[2], q[3]);
+        return {std::min(x, y), std::max(x, y)};
+    }
+
+    // The pairs are closed under the group and sorted into orbits, and the
+    // distinct quartets, with their weights, stand for every quartet of the
+    // closed list exactly once; without symmetry, the quartets are those of
+    // SignificantShellQuartetIndexGenerator.
+    void test_symmetric_shell_pairs()
+    {
+        for (const Molecule& m : molecules()) {
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const auto system = create_scf_system(m, true);
+                const core::BasisSetInfo bs(system->basis_set);
+                const core::SchwartzEstimator& se = *system->basis_set.schwartz_estimator;
+                const double threshold = 1e-12;
+                const core::SymmetricShellPairs pairs(bs, se, threshold, system->scf_symmetry.get());
+                const std::size_t n = pairs.size();
+                const std::size_t order = pairs.order();
+                BOOST_TEST(order == system->scf_symmetry->order());
+
+                // closed, in orbits whose first pair comes first
+                std::set<std::uint64_t> keys;
+                for (std::size_t p = 0; p < n; ++p) {
+                    const auto [a, b] = pairs.pair(p);
+                    BOOST_TEST(a <= b);
+                    keys.insert(pair_key(a, b));
+                    for (std::size_t h = 0; h < order; ++h) {
+                        const auto [c, d] = pairs.pair(pairs.image(h, p));
+                        BOOST_TEST(pair_key(c, d) == pair_key(pairs.shell_image(h, a),
+                                                             pairs.shell_image(h, b)));
+                        BOOST_TEST(pairs.orbit(pairs.image(h, p)) == pairs.orbit(p));
+                        BOOST_TEST(pairs.schwarz(pairs.image(h, p)) == pairs.schwarz(p));
+                        BOOST_TEST(((pairs.stabilizer(p) >> h) & 1) == (pairs.image(h, p) == p));
+                        BOOST_TEST(pairs.image(h, p) >= pairs.representatives()[pairs.orbit(p)]);
+                    }
+                    if (p > 0)
+                        BOOST_TEST((pairs.orbit(p) == pairs.orbit(p - 1) ||
+                                    pairs.orbit(p) == pairs.orbit(p - 1) + 1));
+                }
+                BOOST_TEST(keys.size() == n);
+                // every significant pair is there
+                const core::SignificantShellPairsGenerator sspg(bs.m_shell_sizes.size(), se, threshold);
+                for (const auto& [a, b] : sspg.shell_pairs())
+                    BOOST_TEST(keys.count(pair_key(a, b)) == 1u);
+                BOOST_TEST(n >= sspg.shell_pairs().size());
+
+                // the orbits of all the quartets of the list
+                std::map<std::pair<std::uint64_t, std::uint64_t>, int> seen;
+                double sum_weights = 0;
+                std::size_t no_distinct = 0;
+                core::DistinctShellQuartetIndexGenerator g(pairs, true);
+                const core::DistinctShellQuartetIndexGenerator end = g.make_end();
+                for (; g != end; ++g) {
+                    const core::ShellQuartetIndex& q = *g;
+                    BOOST_TEST(q[0] <= q[1]);
+                    BOOST_TEST(q[2] <= q[3]);
+                    BOOST_TEST(pair_key(q[0], q[1]) <= pair_key(q[2], q[3]));
+                    std::set<std::pair<std::uint64_t, std::uint64_t>> orbit;
+                    for (std::size_t h = 0; h < order; ++h) {
+                        core::ShellQuartetIndex hq;
+                        for (int c = 0; c < 4; ++c)
+                            hq[c] = pairs.shell_image(h, q[c]);
+                        orbit.insert(quartet_key(hq));
+                    }
+                    BOOST_TEST(g.weight() == double(orbit.size()));
+                    for (const auto& k : orbit)
+                        BOOST_TEST(seen[k]++ == 0);
+                    // the largest bound of the orbit
+                    BOOST_TEST(g.max_integral() >= se.max_integral(q));
+                    sum_weights += g.weight();
+                    no_distinct += 1;
+                }
+                BOOST_TEST(no_distinct == pairs.no_quartets(true));
+                BOOST_TEST(sum_weights == double(n * (n + 1) / 2));
+                BOOST_TEST(seen.size() == n * (n + 1) / 2);
+                // Burnside: the number of orbits is the mean number of the
+                // quartets an element leaves as they are
+                std::size_t fixed = 0;
+                for (std::size_t h = 0; h < order; ++h)
+                    for (std::size_t p = 0; p < n; ++p)
+                        for (std::size_t k = p; k < n; ++k)
+                            if ((pairs.image(h, p) == p && pairs.image(h, k) == k) ||
+                                (pairs.image(h, p) == k && pairs.image(h, k) == p))
+                                fixed += 1;
+                BOOST_TEST(fixed == order * no_distinct);
+
+                // all the quartets of the list, with weight 1
+                std::size_t no_all = 0;
+                for (core::DistinctShellQuartetIndexGenerator a(pairs, false); a != a.make_end(); ++a) {
+                    BOOST_TEST(a.weight() == 1.0);
+                    BOOST_TEST(pair_key((*a)[0], (*a)[1]) <= pair_key((*a)[2], (*a)[3]));
+                    no_all += 1;
+                }
+                BOOST_TEST(no_all == pairs.no_quartets(false));
+
+                // without symmetry: those of SignificantShellQuartetIndexGenerator
+                const core::SymmetricShellPairs plain(bs, se, threshold);
+                BOOST_TEST(plain.order() == 1u);
+                BOOST_TEST(plain.size() == sspg.shell_pairs().size());
+                core::SignificantShellQuartetIndexGenerator s(sspg);
+                const core::SignificantShellQuartetIndexGenerator s_end = s.make_end();
+                core::DistinctShellQuartetIndexGenerator d(plain, true);
+                std::size_t no_plain = 0;
+                for (; s != s_end; ++s, ++d) {
+                    BOOST_TEST((*s == *d));
+                    BOOST_TEST(d.weight() == 1.0);
+                    BOOST_TEST(d.max_integral() == se.max_integral(*s));
+                    no_plain += 1;
+                }
+                BOOST_TEST((d == d.make_end()));
+                BOOST_TEST(no_plain == plain.no_quartets(true));
+            }
+        }
+    }
 }
 
 test_suite* test_symmetry_data_suite()
@@ -386,5 +539,6 @@ test_suite* test_symmetry_data_suite()
     ts->add(BOOST_TEST_CASE(&test_blocked_diagonalization));
     ts->add(BOOST_TEST_CASE(&test_refusals));
     ts->add(BOOST_TEST_CASE(&test_symmetrize_xc));
+    ts->add(BOOST_TEST_CASE(&test_symmetric_shell_pairs));
     return ts;
 }

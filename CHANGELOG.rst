@@ -339,6 +339,33 @@ New features
   only, so that a distortion within ``tol_dist`` that the group allows is
   kept; geometry optimizations keep the group. The key was read before, but
   ignored. The log gives the group found as ``detected_group``.
+* **Symmetry-adapted SCF** (``scf: symmetry: abelian``): the orbitals of
+  RHF, UHF, ROHF and Kohn-Sham calculations are made from the symmetry
+  orbitals of the largest abelian subgroup of the point group whose elements
+  leave the axes of the standard orientation in place (D2h and its
+  subgroups), and the Fock matrix is diagonalized one irreducible
+  representation at a time. The orbitals keep that symmetry, and the SCF
+  takes the same iterations to the same energy as without symmetry, to the
+  1e-8 hartree printed, for benzene (RHF, D2h), triplet O2 (UHF, D2h),
+  triplet methylene (ROHF, C2v), ammonia (B3LYP, Cs) and water (CAM-B3LYP,
+  C2v), and at every step of a geometry optimization of water; benzene and
+  O2 agree with PySCF to 4e-9 hartree. The Coulomb and exchange matrices
+  are built from one shell quartet of each orbit of the subgroup, times the
+  size of the orbit, and then averaged over the subgroup (the skeleton
+  matrices of Dupuis and King), whenever the density is invariant under it:
+  they take 3.5 to 4 times less time for benzene and naphthalene
+  (HF/cc-pVTZ), coronene (HF/cc-pVDZ) and adamantane (B3LYP/cc-pVDZ, D2),
+  and 7 times less for C60 (HF/6-31G*), with the same energies. Each time
+  the matrices are formed, the log says ``symmetry: D2h`` (the subgroup)
+  or ``C1``, for a density that is not invariant, such as the transition
+  densities of TD.
+  The ``SCF symmetry`` section of the log gives the subgroup and the number
+  of orbitals of each irreducible representation, or why symmetry is not
+  used (external charges, an electric field, ``use_input_coords``, no
+  element besides E, or different basis sets on equivalent atoms). The
+  exchange-correlation potential, whose integration grid is not symmetric,
+  is averaged over the subgroup. The default is ``none``; ``simple`` is the
+  same as ``abelian``.
 
 Other fixes
 ~~~~~~~~~~~

@@ -1,0 +1,142 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+#ifndef NIEDOIDA_CORE_KIT_SYMMETRY_DATA_HPP
+#define NIEDOIDA_CORE_KIT_SYMMETRY_DATA_HPP
+
+#include <Eigen/Dense>
+#include <Eigen/SparseCore>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace niedoida {
+    namespace core {
+
+        class System;
+
+        /**
+         * @ingroup core_kit
+         *
+         * @brief The point-group symmetry the SCF uses.
+         *
+         * H is the subgroup of the point group of the molecule whose
+         * elements are diagonal matrices in the standard frame: D2h or one
+         * of its subgroups. Each element reverses some of x, y and z, so it
+         * takes every real solid harmonic to plus or minus the same
+         * harmonic on the image atom: R(h) acts on the AOs as a signed
+         * permutation, R(h) e_mu = ao_sign(h, mu) e_ao_image(h, mu).
+         *
+         * Every element is its own inverse, and the irreps of H are
+         * one-dimensional; each is named by the lowest product of x, y and
+         * z that transforms like it ("1", "x", "y", "xy", ...).
+         *
+         * The symmetry orbitals (SOs) of an irrep are the normalized
+         * projections of the AOs onto it. Each SO combines one AO with its
+         * images, with coefficients +-1/sqrt(m) for its m distinct images,
+         * and the SOs of all the irreps together form an orthogonal
+         * matrix.
+         */
+        class SymmetryData {
+        public:
+            /**
+             * The data of H for the system. nullptr, with the reason in
+             * why_not, when there is nothing to use or symmetry must not
+             * be used:
+             * - the molecule is treated as C1 (use_input_coords);
+             * - external charges or a uniform electric field are present,
+             *   which the symmetry of the molecule does not take into
+             *   account;
+             * - atoms related by symmetry carry different basis sets;
+             * - H has the identity only (C1, C3, ...).
+             */
+            static std::shared_ptr<const SymmetryData>
+            abelian(const System& system, std::string* why_not = nullptr);
+
+            // the name of H: C1, Cs, Ci, C2, C2v, C2h, D2 or D2h
+            const std::string& group_name() const { return m_group_name; }
+            // the name of the point group H was taken from
+            const std::string& full_group_name() const { return m_full_group_name; }
+
+            // |H|
+            std::size_t order() const { return m_signs.size(); }
+            // the diagonal of the element h
+            const Eigen::Vector3i& signs(std::size_t h) const { return m_signs[h]; }
+            // the index of h in the elements of the point group
+            std::size_t element(std::size_t h) const { return m_elements[h]; }
+
+            std::size_t no_atoms() const { return m_atom_image.front().size(); }
+            std::size_t no_aos() const { return m_ao_image.front().size(); }
+
+            std::size_t atom_image(std::size_t h, std::size_t a) const
+            {
+                return m_atom_image[h][a];
+            }
+            std::size_t ao_image(std::size_t h, std::size_t mu) const
+            {
+                return m_ao_image[h][mu];
+            }
+            int ao_sign(std::size_t h, std::size_t mu) const
+            {
+                return m_ao_sign[h][mu];
+            }
+
+            // R(h) A R(h)^T for a square matrix in the AO basis
+            Eigen::MatrixXd apply(std::size_t h, const Eigen::MatrixXd& A) const;
+            // the average of R(h) A R(h)^T over H
+            Eigen::MatrixXd symmetrize(const Eigen::MatrixXd& A) const;
+            // max over h of max |R(h) A R(h)^T - A|
+            double asymmetry(const Eigen::MatrixXd& A) const;
+            // whether asymmetry(A) <= tol * max(1, max |A|)
+            bool is_invariant(const Eigen::MatrixXd& A, double tol = 1e-10) const;
+
+            std::size_t no_irreps() const { return m_irrep_labels.size(); }
+            int character(std::size_t irrep, std::size_t h) const
+            {
+                return m_characters(irrep, h);
+            }
+            const std::string& irrep_label(std::size_t irrep) const
+            {
+                return m_irrep_labels[irrep];
+            }
+            // the SOs of the irrep, as the columns of an AO x SO matrix
+            const Eigen::SparseMatrix<double>& so_basis(std::size_t irrep) const
+            {
+                return m_so_basis[irrep];
+            }
+
+        private:
+            SymmetryData() = default;
+
+            std::string m_group_name;
+            std::string m_full_group_name;
+            std::vector<std::size_t> m_elements;
+            std::vector<Eigen::Vector3i> m_signs;
+            std::vector<std::vector<std::size_t>> m_atom_image;
+            std::vector<std::vector<std::size_t>> m_ao_image;
+            std::vector<std::vector<int>> m_ao_sign;
+            Eigen::MatrixXi m_characters;
+            std::vector<std::string> m_irrep_labels;
+            std::vector<Eigen::SparseMatrix<double>> m_so_basis;
+        };
+
+        /**
+         * Replaces the exchange-correlation matrices V[0] and V[1] (alpha,
+         * beta) by their averages over H, when symmetry is given and both
+         * spin densities are invariant under H; does nothing otherwise.
+         *
+         * The integration grid is not invariant under H, so neither is
+         * V_xc, by about the grid error. Its average is the gradient of
+         * E_xc with respect to the invariant densities, which keeps an SCF
+         * in the symmetry blocks variational.
+         */
+        void symmetrize_xc(const SymmetryData* symmetry,
+                           const Eigen::MatrixXd& P_alpha,
+                           const Eigen::MatrixXd& P_beta,
+                           Eigen::MatrixXd V[2]);
+    }
+}
+
+#endif

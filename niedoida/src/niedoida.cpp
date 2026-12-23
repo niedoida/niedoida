@@ -307,10 +307,9 @@ int main(int argc, char* argv[])
                 new Eigen::MatrixXd(one_e_ie->overlap_matrix()));
             system->basis_set.kinetic_matrix.reset(
                 new Eigen::MatrixXd(one_e_ie->kinetic_matrix()));
-            system->basis_set.the_basis.reset(
-                new Eigen::MatrixXd(orthonormalize_basis(
-                    one_e_ie->overlap_matrix(),
-                    input_data.scf_params.threshold_linear_independence)));
+            prepare_scf_basis(*system,
+                              input_data.scf_params.threshold_linear_independence,
+                              input_data.scf_params.symmetry_level);
         }
 
         if (input_data.extra_output.dump_1e_matrices) {

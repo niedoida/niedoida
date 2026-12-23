@@ -6,6 +6,7 @@
 #define NIEDOIDA_CORE_KIT_BASIS_SET_HPP
 
 #include <memory>
+#include <string>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -120,6 +121,11 @@ namespace niedoida {
             unsigned cartesian_size() const;
 
             std::unique_ptr<Eigen::MatrixXd> the_basis;
+            // the sizes of the blocks of columns of the_basis that the Fock
+            // matrix does not couple (one per irrep when the SCF uses
+            // symmetry); empty for a single block
+            std::vector<std::size_t> the_basis_blocks;
+            std::vector<std::string> the_basis_block_labels;
             std::unique_ptr<Eigen::MatrixXd> overlap_matrix;
             std::unique_ptr<Eigen::MatrixXd> kinetic_matrix;
             std::shared_ptr<SchwartzEstimator> schwartz_estimator;

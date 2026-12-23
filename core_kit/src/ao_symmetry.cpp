@@ -9,6 +9,25 @@ namespace la = niedoida::la;
 
 namespace niedoida {
     namespace core {
+        Eigen::MatrixXd atomic_ao_rotation(const AtomicBasisSet& abs,
+                                           const Eigen::MatrixXd& op)
+        {
+            Eigen::MatrixXd ar = Eigen::MatrixXd::Zero(abs.real_size(), abs.real_size());
+
+            unsigned c = 0;
+            for (unsigned s = 0; s < abs.valence_shells().size(); ++s) {
+                const Shell& shell = *abs.valence_shells()[s];
+                const std::vector<Eigen::MatrixXd> D = symmetry::wigner_matrices(shell.l_max(), op);
+                for (unsigned l : shell.l()) {
+                    const Eigen::MatrixXd& d = D[l];
+                    ar.block(c, c, d.rows(), d.cols()) = d;
+                    c += 2 * l + 1;
+                }
+            }
+
+            return ar;
+        }
+
         la::Tensor3 ao_rotations(const System& system)
         {
             const symmetry::FiniteSymmetryGroup& fsg =
@@ -24,21 +43,8 @@ namespace niedoida {
                 const Eigen::MatrixXd& op = fsg.elements()[o];
 
                 for (unsigned a = 0; a < system.atoms.size(); ++a) {
-                    const AtomicBasisSet& abs =
-                        *system.basis_set.atomic_basis_sets()[a];
-
-                    Eigen::MatrixXd ar = Eigen::MatrixXd::Zero(abs.real_size(), abs.real_size());
-
-                    unsigned c = 0;
-                    for (unsigned s = 0; s < abs.valence_shells().size(); ++s) {
-                        const Shell& shell = *abs.valence_shells()[s];
-                        const std::vector<Eigen::MatrixXd> D = symmetry::wigner_matrices(shell.l_max(), op);
-                        for (unsigned l : shell.l()) {
-                            const Eigen::MatrixXd& d = D[l];
-                            ar.block(c, c, (c + d.rows() - 1) - c + 1, (c + d.cols() - 1) - c + 1) = d;
-                            c += 2 * l + 1;
-                        }
-                    }
+                    const Eigen::MatrixXd ar = atomic_ao_rotation(
+                        *system.basis_set.atomic_basis_sets()[a], op);
 
                     const unsigned ac = bsi.m_first_contraction_in_atom[a];
                     const unsigned b = system.symmetry_info->perm_rep()[o][a];

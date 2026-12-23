@@ -5,6 +5,7 @@
 #include "core_kit/fock_matrix_generator.hpp"
 
 #include "core_kit/shell_quartet_index_generator.hpp"
+#include "core_kit/symmetry_data.hpp"
 
 #include <cassert>
 
@@ -33,10 +34,11 @@ namespace niedoida {
             m_bs_info(system->basis_set),
             m_prescreening(threshold, *system),
             m_sq_petite_list(std::move(sq_petite_list)),
-            m_sspg(m_bs_info.m_shell_sizes.size(),
-                   m_prescreening.schwartz,
-                   m_prescreening.threshold * 0.01),
-            m_batch(m_sspg)
+            m_pairs(m_bs_info,
+                    m_prescreening.schwartz,
+                    m_prescreening.threshold * 0.01,
+                    system->scf_symmetry.get()),
+            m_batch(m_pairs)
         {
             if (!m_system->integral_cache)
                 m_system->integral_cache.reset(
@@ -46,8 +48,6 @@ namespace niedoida {
 
             // shell compressed density matrices
             m_max_P_shells = Eigen::MatrixXd::Zero(no_shells, no_shells);
-
-            m_no_shell_quartets = m_batch.end;
 
             m_P = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
             m_prev_P = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
@@ -83,8 +83,25 @@ namespace niedoida {
             io::Log::instance().write(
                 io::Logger::NORMAL, "incremental", int(incremental));
 
+            // the distinct quartets of the symmetry of the SCF, if the
+            // densities have it; they are then made exactly symmetric
+            const SymmetryData* symmetry = m_system->scf_symmetry.get();
+            m_distinct = use_distinct_quartets(
+                symmetry, {&m_P, incremental ? &m_delta_P : nullptr}, m_comm);
+            if (symmetry)
+                io::Log::instance().write(
+                    io::Logger::NORMAL,
+                    "symmetry",
+                    m_distinct ? symmetry->group_name() : std::string("C1"));
+            if (m_distinct) {
+                m_P = symmetry->symmetrize(m_P);
+                m_delta_P = symmetry->symmetrize(m_P - m_prev_P);
+            }
+
             set_max_P_shells(m_bs_info.m_shell_sizes.size(),
                              incremental ? m_delta_P : m_P);
+            if (m_distinct)
+                m_pairs.orbit_max(m_max_P_shells);
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
@@ -113,6 +130,10 @@ namespace niedoida {
             }
 
             m_J = la::symmatu(m_J);
+
+            // the sum over the orbits of the distinct quartets
+            if (m_distinct)
+                m_J = symmetry->symmetrize(m_J);
         }
 
         void
@@ -142,10 +163,11 @@ namespace niedoida {
         {
             {
                 std::unique_ptr<misc::Dispatcher> d(
-                    misc::dispatcher(m_comm, m_no_shell_quartets));
-                const SignificantShellQuartetIndexGenerator sq_begin(m_sspg);
+                    misc::dispatcher(m_comm, m_pairs.no_quartets(m_distinct)));
+                const DistinctShellQuartetIndexGenerator sq_begin(m_pairs,
+                                                                 m_distinct);
                 ShellQuartetIndexGeneratorCache<
-                    SignificantShellQuartetIndexGenerator>
+                    DistinctShellQuartetIndexGenerator>
                     sqic(sq_begin);
 
                 while (misc::Dispatcher::TaskInfo task_info = d->get_task()) {
@@ -205,6 +227,7 @@ namespace niedoida {
             m_delta_P(delta_P),
             m_max_no_requests(m_2ie->preferred_no_requests()),
             m_max_P(new double[m_max_no_requests]),
+            m_weight(new double[m_max_no_requests]),
             m_max_P_shells(max_P_shells),
             m_batch(batch)
         {
@@ -260,10 +283,10 @@ namespace niedoida {
                     while (m_batch.begin < m_batch.end) {
 
                         // Schwartz inequality based prescreening
-                        const double max_integral =
-                            m_prescreening.schwartz.max_integral(*m_batch.sq);
+                        const double max_integral = m_batch.sq.max_integral();
 
                         m_max_P[r] = max_P(*m_batch.sq);
+                        m_weight[r] = m_batch.sq.weight();
 
                         const double max_element =
                             std::abs(m_max_P[r] * max_integral);
@@ -297,13 +320,16 @@ namespace niedoida {
                     const Request& base_request = m_requests[r];
                     const double max_P = m_max_P[r];
 
-                    partial_update(P, base_request, max_P);
+                    partial_update(P, base_request, max_P, m_weight[r]);
                 }
             }
         }
 
         void StandardJMatrixGenerator::WorkHorse::partial_update(
-            const Eigen::MatrixXd& P, const Request& request, double max_P)
+            const Eigen::MatrixXd& P,
+            const Request& request,
+            double max_P,
+            double weight)
         {
 
             const unsigned s1 = request.shells[0];
@@ -343,7 +369,7 @@ namespace niedoida {
                                 if (std::abs(g) < current_threshold)
                                     continue;
 
-                                contract_integral(P, i, j, k, l, g);
+                                contract_integral(P, i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -364,7 +390,7 @@ namespace niedoida {
                                 if (i == j)
                                     g /= 2;
 
-                                contract_integral(P, i, j, k, l, g);
+                                contract_integral(P, i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -386,7 +412,7 @@ namespace niedoida {
                                 if (k == l)
                                     g *= 0.5;
 
-                                contract_integral(P, i, j, k, l, g);
+                                contract_integral(P, i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -413,7 +439,7 @@ namespace niedoida {
                                 if (i == k && j == l)
                                     g *= 0.5;
 
-                                contract_integral(P, i, j, k, l, g);
+                                contract_integral(P, i, j, k, l, weight * g);
                             }
                         }
                     }

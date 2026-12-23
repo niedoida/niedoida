@@ -4,28 +4,67 @@
 
 #include "niedoida/niedoida.hpp"
 
-#include <cmath>
-#include "misc_kit/linear_algebra.hpp"
-
-namespace la = niedoida::la;
+#include "core_kit/orthonormal_basis.hpp"
+#include "core_kit/symmetry_data.hpp"
+#include "io_kit/log.hpp"
 
 namespace niedoida {
     Eigen::MatrixXd orthonormalize_basis(const Eigen::MatrixXd& S, double threshold)
     {
-        const std::size_t n = S.rows();
-        Eigen::VectorXd lambda;
-        Eigen::MatrixXd beta;
-        la::eig_sym(lambda, beta, S);
+        return core::orthonormal_basis(S, threshold).vectors;
+    }
 
-        std::size_t m = 0;
-        while (lambda(m) < threshold && m < n - 1)
-            m++;
+    void prepare_scf_basis(core::System& system,
+                           double threshold_linear_independence,
+                           InputData::SCFParams::SymmetryLevel level)
+    {
+        system.scf_symmetry.reset();
 
-        beta = beta.middleCols(m, (n - 1) - m + 1).eval();
+        if (level != InputData::SCFParams::SYMMETRY_LEVEL_NONE) {
+            io::Log::Section section("SCF symmetry");
+            std::string why_not;
+            system.scf_symmetry = core::SymmetryData::abelian(system, &why_not);
+            if (system.scf_symmetry) {
+                const core::SymmetryData& sd = *system.scf_symmetry;
+                io::Log::instance().write(
+                    io::Logger::TERSE, "point group", sd.full_group_name());
+                io::Log::instance().write(
+                    io::Logger::TERSE, "abelian subgroup", sd.group_name());
+            } else
+                io::Log::instance().write(
+                    io::Logger::TERSE, "not used", why_not);
+        }
 
-        for (std::size_t i = 0; i < n - m; ++i)
-            beta.col(i) /= std::sqrt(lambda(i + m));
+        core::OrthonormalBasis basis =
+            core::orthonormal_basis(*system.basis_set.overlap_matrix,
+                                    threshold_linear_independence,
+                                    system.scf_symmetry.get());
 
-        return beta;
+        if (system.scf_symmetry) {
+            std::string blocks;
+            for (std::size_t b = 0; b < basis.block_sizes.size(); ++b) {
+                if (b)
+                    blocks += ", ";
+                blocks += basis.block_labels[b] + ": " +
+                          std::to_string(basis.block_sizes[b]);
+            }
+            io::Log::instance().write(io::Logger::TERSE, "blocks", blocks);
+        }
+
+        system.basis_set.the_basis.reset(new Eigen::MatrixXd(std::move(basis.vectors)));
+        system.basis_set.the_basis_blocks = std::move(basis.block_sizes);
+        system.basis_set.the_basis_block_labels = std::move(basis.block_labels);
+    }
+
+    std::array<Eigen::MatrixXd, 2> initial_density_matrices(
+        const core::System& system, const core::InitialGuess& guess)
+    {
+        std::array<Eigen::MatrixXd, 2> P = {
+            guess.density_matrix(core::SPIN_ALPHA),
+            guess.density_matrix(core::SPIN_BETA)};
+        if (system.scf_symmetry)
+            for (Eigen::MatrixXd& p : P)
+                p = system.scf_symmetry->symmetrize(p);
+        return P;
     }
 }

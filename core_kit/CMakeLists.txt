@@ -76,6 +76,7 @@ set (SRCS
     src/mo_symmetry.cpp
     src/occupations.cpp
     src/occupations_factory.cpp
+    src/orthonormal_basis.cpp
     src/periodic_table.cpp
     src/promolecule.cpp
     src/pseudo_fock_matrix_generator.cpp
@@ -90,6 +91,8 @@ set (SRCS
     src/standard_j_matrix_generator_core_grad.cpp
     src/standard_k_matrix_generator.cpp
     src/standard_k_matrix_generator_core_grad.cpp
+    src/symmetric_shell_pairs.cpp
+    src/symmetry_data.cpp
     src/system.cpp
 #    src/two_electron_disk_integral_engine.cpp
     src/two_electron_in_core_integral_engine.cpp

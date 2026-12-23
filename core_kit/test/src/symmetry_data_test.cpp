@@ -1,0 +1,654 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// Checks core::SymmetryData, the symmetry the SCF uses, on molecules of
+// several point groups, each in its standard frame:
+// - its elements act on the AOs as a representation, and leave the
+//   overlap and kinetic-energy matrices invariant;
+// - the SOs form an orthogonal matrix and transform by the characters;
+// - core::orthonormal_basis in symmetry blocks is orthonormal;
+// - the blocked scf::LinIndDiagonalizeFockMatrix gives the same orbital
+//   energies as the plain one for an invariant Fock matrix, and orbitals
+//   that each belong to one irrep;
+// - the cases where symmetry must not be used are refused;
+// - core::symmetrize_xc averages only for invariant densities.
+// - core::SymmetricShellPairs closes the significant shell pairs under the
+//   group, and its distinct quartets, with their weights, stand for every
+//   quartet of the pairs exactly once.
+// - the skeleton J and K of the distinct quartets equal those of all the
+//   quartets for invariant densities, and the builders fall back to all
+//   the quartets for densities that are not.
+
+#include <boost/test/unit_test.hpp>
+
+#include <cmath>
+#include <cstdint>
+#include <set>
+#include <map>
+#include <memory>
+#include <random>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "core_kit/core_kit.hpp"
+#include "core_kit/orthonormal_basis.hpp"
+#include "core_kit/symmetric_shell_pairs.hpp"
+#include "core_kit/symmetry_data.hpp"
+#include "core_kit/basis_set_info.hpp"
+#include "core_kit/fock_matrix_generator.hpp"
+#include "core_kit/significant_shell_quartet_index_generator.hpp"
+#include "gto_kit/os1_integral_engine_factory.hpp"
+#include "scf_kit/diagonalize_fock_matrix.hpp"
+#include "symmetry_kit/symmetry_info.hpp"
+#include "test_systems.hpp"
+
+using namespace boost::unit_test;
+using namespace niedoida;
+
+namespace {
+    // s, sp, d and f shells on the heavy atoms, s and p on hydrogen
+    std::string basis_entry(const std::string& symbol)
+    {
+        std::ostringstream b;
+        b << symbol << "     0 \n";
+        if (symbol == "H") {
+            b << "S   2   1.00 \n"
+              << "      5.0000000              0.3000000 \n"
+              << "      0.8000000              0.8000000 \n"
+              << "S   1   1.00 \n"
+              << "      0.2000000              1.0000000 \n"
+              << "P   1   1.00 \n"
+              << "      0.7000000              1.0000000 \n";
+        } else {
+            b << "S   3   1.00 \n"
+              << "     90.0000000              0.1500000 \n"
+              << "     14.0000000              0.5000000 \n"
+              << "      3.5000000              0.5000000 \n"
+              << "SP   1   1.00 \n"
+              << "      0.6000000              1.0000000              1.0000000 \n"
+              << "D   1   1.00 \n"
+              << "      0.9000000              1.0000000 \n"
+              << "F   1   1.00 \n"
+              << "      1.1000000              1.0000000 \n";
+        }
+        b << "****\n";
+        return b.str();
+    }
+
+    struct Molecule {
+        std::string name;
+        std::string abelian_subgroup;
+        std::vector<std::string> symbols;
+        std::vector<Eigen::VectorXd> coords; // bohr
+    };
+
+    Eigen::VectorXd xyz(double x, double y, double z)
+    {
+        return Eigen::VectorXd{{x, y, z}};
+    }
+
+    // n atoms of one kind on a circle of radius r in the plane z, the
+    // first one on the x axis
+    void ring(Molecule& m, const std::string& symbol, unsigned n, double r,
+              double z = 0, double phase = 0)
+    {
+        for (unsigned k = 0; k < n; ++k) {
+            const double phi = phase + 2 * M_PI * k / n;
+            m.symbols.push_back(symbol);
+            m.coords.push_back(xyz(r * std::cos(phi), r * std::sin(phi), z));
+        }
+    }
+
+    std::vector<Molecule> molecules()
+    {
+        std::vector<Molecule> ms;
+
+        ms.push_back({"water", "C2v", {"O", "H", "H"},
+                      {xyz(0, 0, 0), xyz(0, 1.43, 1.11), xyz(0, -1.43, 1.11)}});
+
+        Molecule nh3{"ammonia", "Cs", {"N"}, {xyz(0, 0, 0.13)}};
+        ring(nh3, "H", 3, 1.77, -0.6);
+        ms.push_back(nh3);
+
+        Molecule bf3{"BF3", "C2v", {"B"}, {xyz(0, 0, 0)}};
+        ring(bf3, "F", 3, 2.48);
+        ms.push_back(bf3);
+
+        const double a = 1.19;
+        ms.push_back({"methane", "D2", {"C", "H", "H", "H", "H"},
+                      {xyz(0, 0, 0), xyz(a, a, a), xyz(a, -a, -a),
+                       xyz(-a, a, -a), xyz(-a, -a, a)}});
+
+        ms.push_back({"ethylene", "D2h", {"C", "C", "H", "H", "H", "H"},
+                      {xyz(1.26, 0, 0), xyz(-1.26, 0, 0), xyz(2.33, 1.75, 0),
+                       xyz(2.33, -1.75, 0), xyz(-2.33, 1.75, 0),
+                       xyz(-2.33, -1.75, 0)}});
+
+        Molecule benzene{"benzene", "D2h", {}, {}};
+        ring(benzene, "C", 6, 2.64);
+        ring(benzene, "H", 6, 4.68);
+        ms.push_back(benzene);
+
+        ms.push_back({"CO2", "D2h", {"C", "O", "O"},
+                      {xyz(0, 0, 0), xyz(0, 0, 2.2), xyz(0, 0, -2.2)}});
+
+        return ms;
+    }
+
+    // the system in the standard frame of its point group, as
+    // niedoida::update_symmetry_info leaves it
+    std::shared_ptr<core::System> create_system(const Molecule& m)
+    {
+        std::stringstream basis;
+        basis << "BASIS=\"test\" \n";
+        std::vector<std::string> done;
+        for (const std::string& s : m.symbols)
+            if (std::find(done.begin(), done.end(), s) == done.end()) {
+                basis << basis_entry(s);
+                done.push_back(s);
+            }
+        std::vector<std::string> labels;
+        for (std::size_t a = 0; a < m.symbols.size(); ++a)
+            labels.push_back(m.symbols[a] + std::to_string(a + 1));
+
+        std::shared_ptr<core::System> system =
+            create_simple_system(m.symbols, m.coords, labels, basis);
+        for (std::size_t a = 0; a < system->atoms.size(); ++a)
+            for (unsigned j = 0; j < 3; ++j)
+                system->atoms[a]->coords[j] =
+                    system->symmetry_info->symmetrized_coords()(a, j);
+        return system;
+    }
+
+    Eigen::MatrixXd random_symmetric(std::size_t n, std::mt19937& rng)
+    {
+        std::uniform_real_distribution<double> u(-1, 1);
+        Eigen::MatrixXd A(n, n);
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t j = 0; j <= i; ++j)
+                A(i, j) = A(j, i) = u(rng);
+        return A;
+    }
+
+    // the SOs of all the irreps, side by side
+    Eigen::MatrixXd all_sos(const core::SymmetryData& sd)
+    {
+        Eigen::MatrixXd U(sd.no_aos(), 0);
+        for (std::size_t g = 0; g < sd.no_irreps(); ++g) {
+            const Eigen::MatrixXd U_g = sd.so_basis(g).toDense();
+            Eigen::MatrixXd V(U.rows(), U.cols() + U_g.cols());
+            V << U, U_g;
+            U = V;
+        }
+        return U;
+    }
+
+    void test_representation()
+    {
+        std::mt19937 rng(7);
+        for (const Molecule& m : molecules()) {
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const std::shared_ptr<core::System> system = create_system(m);
+                std::string why;
+                const std::shared_ptr<const core::SymmetryData> sd =
+                    core::SymmetryData::abelian(*system, &why);
+                BOOST_REQUIRE_MESSAGE(sd, why);
+                BOOST_TEST(sd->group_name() == m.abelian_subgroup);
+                BOOST_TEST((sd->signs(0) == Eigen::Vector3i::Ones()));
+
+                // R(h1) R(h2) = R(h1 h2)
+                const Eigen::MatrixXd A = random_symmetric(sd->no_aos(), rng);
+                for (std::size_t h1 = 0; h1 < sd->order(); ++h1)
+                    for (std::size_t h2 = 0; h2 < sd->order(); ++h2) {
+                        const Eigen::Vector3i s = sd->signs(h1).cwiseProduct(sd->signs(h2));
+                        std::size_t h3 = 0;
+                        while (sd->signs(h3) != s)
+                            ++h3;
+                        BOOST_REQUIRE(h3 < sd->order());
+                        const double d = (sd->apply(h1, sd->apply(h2, A)) -
+                                          sd->apply(h3, A)).cwiseAbs().maxCoeff();
+                        BOOST_TEST(d == 0.0);
+                    }
+
+                // the average is invariant, and a projection
+                const Eigen::MatrixXd B = sd->symmetrize(A);
+                BOOST_TEST(sd->asymmetry(B) < 1e-15);
+                BOOST_TEST(sd->is_invariant(B));
+                BOOST_TEST(!sd->is_invariant(A));
+                BOOST_TEST((sd->symmetrize(B) - B).cwiseAbs().maxCoeff() < 1e-15);
+
+                // S and T are invariant
+                const auto one_e = gto::OS1OneElectronIntegralEngineFactory(1e-14).make(system);
+                const Eigen::MatrixXd& S = one_e->overlap_matrix();
+                const Eigen::MatrixXd& T = one_e->kinetic_matrix();
+                BOOST_TEST(sd->asymmetry(S) < 1e-12);
+                BOOST_TEST(sd->asymmetry(T) < 1e-11);
+            }
+        }
+    }
+
+    void test_symmetry_orbitals()
+    {
+        for (const Molecule& m : molecules()) {
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const std::shared_ptr<core::System> system = create_system(m);
+                const std::shared_ptr<const core::SymmetryData> sd =
+                    core::SymmetryData::abelian(*system);
+                BOOST_REQUIRE(sd);
+                BOOST_TEST(sd->no_irreps() == sd->order());
+                BOOST_TEST(sd->irrep_label(0) == "1");
+
+                // orthogonal and complete
+                const Eigen::MatrixXd U = all_sos(*sd);
+                BOOST_REQUIRE(std::size_t(U.cols()) == sd->no_aos());
+                const std::size_t n = sd->no_aos();
+                BOOST_TEST((U.transpose() * U - Eigen::MatrixXd::Identity(n, n))
+                               .cwiseAbs().maxCoeff() < 1e-14);
+
+                // R(h) U_g = chi_g(h) U_g
+                for (std::size_t g = 0; g < sd->no_irreps(); ++g) {
+                    const Eigen::MatrixXd U_g = sd->so_basis(g).toDense();
+                    for (std::size_t h = 0; h < sd->order(); ++h) {
+                        Eigen::MatrixXd RU = Eigen::MatrixXd::Zero(n, U_g.cols());
+                        for (std::size_t mu = 0; mu < n; ++mu)
+                            RU.row(sd->ao_image(h, mu)) = sd->ao_sign(h, mu) * U_g.row(mu);
+                        BOOST_TEST((RU - sd->character(g, h) * U_g).cwiseAbs().maxCoeff() == 0.0);
+                    }
+                }
+            }
+        }
+    }
+
+    void test_blocked_diagonalization()
+    {
+        std::mt19937 rng(11);
+        for (const Molecule& m : molecules()) {
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const std::shared_ptr<core::System> system = create_system(m);
+                const std::shared_ptr<const core::SymmetryData> sd =
+                    core::SymmetryData::abelian(*system);
+                BOOST_REQUIRE(sd);
+                const auto one_e = gto::OS1OneElectronIntegralEngineFactory(1e-14).make(system);
+                const Eigen::MatrixXd S = sd->symmetrize(one_e->overlap_matrix());
+                const std::size_t n = S.rows();
+
+                const core::OrthonormalBasis plain = core::orthonormal_basis(S, 1e-8);
+                const core::OrthonormalBasis blocked = core::orthonormal_basis(S, 1e-8, sd.get());
+                BOOST_TEST(plain.block_sizes.empty());
+                BOOST_TEST(blocked.block_sizes.size() == sd->no_irreps());
+                BOOST_TEST(blocked.vectors.cols() == plain.vectors.cols());
+                const Eigen::MatrixXd& B = blocked.vectors;
+                BOOST_TEST((B.transpose() * S * B -
+                            Eigen::MatrixXd::Identity(B.cols(), B.cols()))
+                               .cwiseAbs().maxCoeff() < 1e-10);
+
+                // an invariant Fock matrix: kinetic energy plus a random
+                // invariant part
+                const Eigen::MatrixXd F =
+                    sd->symmetrize(one_e->kinetic_matrix() + 0.1 * random_symmetric(n, rng));
+
+                Eigen::MatrixXd C1, C2;
+                Eigen::VectorXd e1, e2;
+                scf::LinIndDiagonalizeFockMatrix(plain.vectors)(F, C1, e1);
+                const scf::LinIndDiagonalizeFockMatrix d(B, blocked.block_sizes);
+                d(F, C2, e2);
+                BOOST_REQUIRE(e1.size() == e2.size());
+                BOOST_TEST((e1 - e2).cwiseAbs().maxCoeff() < 1e-10 * e1.cwiseAbs().maxCoeff());
+                for (Eigen::Index k = 1; k < e2.size(); ++k)
+                    BOOST_TEST(e2(k - 1) <= e2(k));
+                BOOST_TEST((C2.transpose() * S * C2 -
+                            Eigen::MatrixXd::Identity(C2.cols(), C2.cols()))
+                               .cwiseAbs().maxCoeff() < 1e-10);
+                BOOST_TEST((C2.transpose() * F * C2 - Eigen::MatrixXd(e2.asDiagonal()))
+                               .cwiseAbs().maxCoeff() < 1e-9 * e2.cwiseAbs().maxCoeff());
+
+                // each orbital belongs to the irrep of its block: the
+                // density of any set of orbitals is invariant
+                BOOST_REQUIRE(d.mo_blocks().size() == std::size_t(C2.cols()));
+                for (std::size_t no_occ : {std::size_t(1), std::size_t(5), std::size_t(n / 2)}) {
+                    const Eigen::MatrixXd C_occ = C2.leftCols(no_occ);
+                    const Eigen::MatrixXd P = C_occ * C_occ.transpose();
+                    BOOST_TEST(sd->asymmetry(P) < 1e-13 * std::max(1.0, P.cwiseAbs().maxCoeff()));
+                }
+                for (Eigen::Index k = 0; k < C2.cols(); ++k) {
+                    const std::size_t g = d.mo_blocks()[k];
+                    BOOST_REQUIRE(g < sd->no_irreps());
+                    for (std::size_t h = 0; h < sd->order(); ++h) {
+                        Eigen::VectorXd Rc = Eigen::VectorXd::Zero(n);
+                        for (std::size_t mu = 0; mu < n; ++mu)
+                            Rc(sd->ao_image(h, mu)) = sd->ao_sign(h, mu) * C2(mu, k);
+                        BOOST_TEST((Rc - sd->character(g, h) * C2.col(k)).cwiseAbs().maxCoeff() < 1e-12);
+                    }
+                }
+            }
+        }
+    }
+
+    void test_refusals()
+    {
+        const std::vector<Molecule> ms = molecules();
+        std::string why;
+
+        // no element besides E in the standard frame
+        // (three atoms always lie in a mirror plane: four, not coplanar)
+        Molecule c1{"C1", "", {"N", "C", "H", "H"},
+                    {xyz(0.1, -0.2, 0.3), xyz(2.2, 0.4, -0.5), xyz(-0.9, 1.3, 0.8),
+                     xyz(0.7, -1.6, -1.1)}};
+        BOOST_TEST(!core::SymmetryData::abelian(*create_system(c1), &why));
+        BOOST_TEST(why.find("besides E") != std::string::npos);
+
+        // a uniform field
+        std::shared_ptr<core::System> s = create_system(ms[0]);
+        s->uniform_electric_field = xyz(0, 0, 0.01);
+        why.clear();
+        BOOST_TEST(!core::SymmetryData::abelian(*s, &why));
+        BOOST_TEST(why.find("field") != std::string::npos);
+
+        // external charges
+        s = create_system(ms[0]);
+        s->ext_chrgs.push_back(new core::Charge(Eigen::Vector3d(0, 0, 5), 1.0));
+        why.clear();
+        BOOST_TEST(!core::SymmetryData::abelian(*s, &why));
+        BOOST_TEST(why.find("charges") != std::string::npos);
+
+        // the input frame (use_input_coords)
+        s = create_system(ms[0]);
+        Eigen::MatrixXd coords(3, s->atoms.size());
+        for (std::size_t a = 0; a < s->atoms.size(); ++a)
+            coords.col(a) = s->atoms[a]->coords;
+        s->symmetry_info.reset(new symmetry::NoneSymmetryInfo(coords));
+        why.clear();
+        BOOST_TEST(!core::SymmetryData::abelian(*s, &why));
+        BOOST_TEST(why.find("input frame") != std::string::npos);
+    }
+
+    void test_symmetrize_xc()
+    {
+        std::mt19937 rng(3);
+        const std::shared_ptr<core::System> system = create_system(molecules()[4]);
+        const std::shared_ptr<const core::SymmetryData> sd = core::SymmetryData::abelian(*system);
+        BOOST_REQUIRE(sd);
+        const std::size_t n = sd->no_aos();
+        const Eigen::MatrixXd A = random_symmetric(n, rng);
+        const Eigen::MatrixXd P = sd->symmetrize(random_symmetric(n, rng));
+
+        Eigen::MatrixXd V[2] = {A, 2 * A};
+        core::symmetrize_xc(sd.get(), P, P, V);
+        BOOST_TEST((V[0] - sd->symmetrize(A)).cwiseAbs().maxCoeff() < 1e-15);
+        BOOST_TEST((V[1] - sd->symmetrize(2 * A)).cwiseAbs().maxCoeff() < 1e-15);
+
+        // a density that is not invariant, or no symmetry: unchanged
+        Eigen::MatrixXd W[2] = {A, A};
+        core::symmetrize_xc(sd.get(), P, A, W);
+        BOOST_TEST((W[0] - A).cwiseAbs().maxCoeff() == 0.0);
+        core::symmetrize_xc(nullptr, P, P, W);
+        BOOST_TEST((W[1] - A).cwiseAbs().maxCoeff() == 0.0);
+    }
+
+    std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory()
+    {
+        return std::make_shared<gto::OS1TwoElectronIntegralEngineFactory>(1e-15);
+    }
+
+    // the system of m with its Schwarz estimates, and with the symmetry of
+    // the SCF if symmetric
+    std::shared_ptr<core::System> create_scf_system(const Molecule& m,
+                                                    bool symmetric)
+    {
+        std::shared_ptr<core::System> system = create_system(m);
+        system->basis_set.schwartz_estimator.reset(new core::SchwartzEstimator(
+            *system, *ie_factory()->make(system)));
+        if (symmetric)
+            system->scf_symmetry = core::SymmetryData::abelian(*system);
+        return system;
+    }
+
+    std::uint64_t pair_key(unsigned a, unsigned b)
+    {
+        return (std::uint64_t(std::min(a, b)) << 32) | std::max(a, b);
+    }
+
+    // the quartet (ab|cd) as an unordered pair of pairs
+    std::pair<std::uint64_t, std::uint64_t> quartet_key(const core::ShellQuartetIndex& q)
+    {
+        const std::uint64_t x = pair_key(q[0], q[1]);
+        const std::uint64_t y = pair_key(q[2], q[3]);
+        return {std::min(x, y), std::max(x, y)};
+    }
+
+    // The pairs are closed under the group and sorted into orbits, and the
+    // distinct quartets, with their weights, stand for every quartet of the
+    // closed list exactly once; without symmetry, the quartets are those of
+    // SignificantShellQuartetIndexGenerator.
+    void test_symmetric_shell_pairs()
+    {
+        for (const Molecule& m : molecules()) {
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const auto system = create_scf_system(m, true);
+                const core::BasisSetInfo bs(system->basis_set);
+                const core::SchwartzEstimator& se = *system->basis_set.schwartz_estimator;
+                const double threshold = 1e-12;
+                const core::SymmetricShellPairs pairs(bs, se, threshold, system->scf_symmetry.get());
+                const std::size_t n = pairs.size();
+                const std::size_t order = pairs.order();
+                BOOST_TEST(order == system->scf_symmetry->order());
+
+                // closed, in orbits whose first pair comes first
+                std::set<std::uint64_t> keys;
+                for (std::size_t p = 0; p < n; ++p) {
+                    const auto [a, b] = pairs.pair(p);
+                    BOOST_TEST(a <= b);
+                    keys.insert(pair_key(a, b));
+                    for (std::size_t h = 0; h < order; ++h) {
+                        const auto [c, d] = pairs.pair(pairs.image(h, p));
+                        BOOST_TEST(pair_key(c, d) == pair_key(pairs.shell_image(h, a),
+                                                             pairs.shell_image(h, b)));
+                        BOOST_TEST(pairs.orbit(pairs.image(h, p)) == pairs.orbit(p));
+                        BOOST_TEST(pairs.schwarz(pairs.image(h, p)) == pairs.schwarz(p));
+                        BOOST_TEST(((pairs.stabilizer(p) >> h) & 1) == (pairs.image(h, p) == p));
+                        BOOST_TEST(pairs.image(h, p) >= pairs.representatives()[pairs.orbit(p)]);
+                    }
+                    if (p > 0)
+                        BOOST_TEST((pairs.orbit(p) == pairs.orbit(p - 1) ||
+                                    pairs.orbit(p) == pairs.orbit(p - 1) + 1));
+                }
+                BOOST_TEST(keys.size() == n);
+                // every significant pair is there
+                const core::SignificantShellPairsGenerator sspg(bs.m_shell_sizes.size(), se, threshold);
+                for (const auto& [a, b] : sspg.shell_pairs())
+                    BOOST_TEST(keys.count(pair_key(a, b)) == 1u);
+                BOOST_TEST(n >= sspg.shell_pairs().size());
+
+                // the orbits of all the quartets of the list
+                std::map<std::pair<std::uint64_t, std::uint64_t>, int> seen;
+                double sum_weights = 0;
+                std::size_t no_distinct = 0;
+                core::DistinctShellQuartetIndexGenerator g(pairs, true);
+                const core::DistinctShellQuartetIndexGenerator end = g.make_end();
+                for (; g != end; ++g) {
+                    const core::ShellQuartetIndex& q = *g;
+                    BOOST_TEST(q[0] <= q[1]);
+                    BOOST_TEST(q[2] <= q[3]);
+                    BOOST_TEST(pair_key(q[0], q[1]) <= pair_key(q[2], q[3]));
+                    std::set<std::pair<std::uint64_t, std::uint64_t>> orbit;
+                    for (std::size_t h = 0; h < order; ++h) {
+                        core::ShellQuartetIndex hq;
+                        for (int c = 0; c < 4; ++c)
+                            hq[c] = pairs.shell_image(h, q[c]);
+                        orbit.insert(quartet_key(hq));
+                    }
+                    BOOST_TEST(g.weight() == double(orbit.size()));
+                    for (const auto& k : orbit)
+                        BOOST_TEST(seen[k]++ == 0);
+                    // the largest bound of the orbit
+                    BOOST_TEST(g.max_integral() >= se.max_integral(q));
+                    sum_weights += g.weight();
+                    no_distinct += 1;
+                }
+                BOOST_TEST(no_distinct == pairs.no_quartets(true));
+                BOOST_TEST(sum_weights == double(n * (n + 1) / 2));
+                BOOST_TEST(seen.size() == n * (n + 1) / 2);
+                // Burnside: the number of orbits is the mean number of the
+                // quartets an element leaves as they are
+                std::size_t fixed = 0;
+                for (std::size_t h = 0; h < order; ++h)
+                    for (std::size_t p = 0; p < n; ++p)
+                        for (std::size_t k = p; k < n; ++k)
+                            if ((pairs.image(h, p) == p && pairs.image(h, k) == k) ||
+                                (pairs.image(h, p) == k && pairs.image(h, k) == p))
+                                fixed += 1;
+                BOOST_TEST(fixed == order * no_distinct);
+
+                // all the quartets of the list, with weight 1
+                std::size_t no_all = 0;
+                for (core::DistinctShellQuartetIndexGenerator a(pairs, false); a != a.make_end(); ++a) {
+                    BOOST_TEST(a.weight() == 1.0);
+                    BOOST_TEST(pair_key((*a)[0], (*a)[1]) <= pair_key((*a)[2], (*a)[3]));
+                    no_all += 1;
+                }
+                BOOST_TEST(no_all == pairs.no_quartets(false));
+
+                // without symmetry: those of SignificantShellQuartetIndexGenerator
+                const core::SymmetricShellPairs plain(bs, se, threshold);
+                BOOST_TEST(plain.order() == 1u);
+                BOOST_TEST(plain.size() == sspg.shell_pairs().size());
+                core::SignificantShellQuartetIndexGenerator s(sspg);
+                const core::SignificantShellQuartetIndexGenerator s_end = s.make_end();
+                core::DistinctShellQuartetIndexGenerator d(plain, true);
+                std::size_t no_plain = 0;
+                for (; s != s_end; ++s, ++d) {
+                    BOOST_TEST((*s == *d));
+                    BOOST_TEST(d.weight() == 1.0);
+                    BOOST_TEST(d.max_integral() == se.max_integral(*s));
+                    no_plain += 1;
+                }
+                BOOST_TEST((d == d.make_end()));
+                BOOST_TEST(no_plain == plain.no_quartets(true));
+            }
+        }
+    }
+
+    double max_difference(const Eigen::MatrixXd& a, const Eigen::MatrixXd& b)
+    {
+        return (a - b).cwiseAbs().maxCoeff() / std::max(1.0, b.cwiseAbs().maxCoeff());
+    }
+
+    // J and K of the distinct quartets against those of all the quartets,
+    // of CombinedJK, StandardJ and StandardK (also with an erf operator),
+    // for densities invariant under the group, and the fallback to all the
+    // quartets for those that are not
+    void test_skeleton_jk()
+    {
+        const double threshold = 1e-14;
+        const std::size_t cache_size = 64 << 20;
+        const core::TwoElectronOperator cam(0.19, 0.46, 0.33);
+
+        for (const Molecule& m : molecules()) {
+            if (m.name == "benzene" || m.name == "BF3" || m.name == "CO2")
+                continue;
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const auto sys = create_scf_system(m, true);
+                const auto sys_c1 = create_scf_system(m, false);
+                const core::SymmetryData& sd = *sys->scf_symmetry;
+                const std::size_t n = sys->basis_set.real_size();
+
+                core::CombinedJKMatrixGenerator jk(sys, ie_factory(), threshold, cache_size,
+                                                   std::make_unique<core::NoSymmetryPetiteList>());
+                core::CombinedJKMatrixGenerator jk_c1(sys_c1, ie_factory(), threshold, cache_size,
+                                                      std::make_unique<core::NoSymmetryPetiteList>());
+                core::StandardJMatrixGenerator j(sys, ie_factory(), threshold, cache_size,
+                                                 std::make_unique<core::NoSymmetryPetiteList>());
+                core::StandardJMatrixGenerator j_c1(sys_c1, ie_factory(), threshold, cache_size,
+                                                    std::make_unique<core::NoSymmetryPetiteList>());
+                core::StandardKMatrixGenerator k(sys, ie_factory(), threshold, cache_size,
+                                                 std::make_unique<core::NoSymmetryPetiteList>());
+                core::StandardKMatrixGenerator k_c1(sys_c1, ie_factory(), threshold, cache_size,
+                                                    std::make_unique<core::NoSymmetryPetiteList>());
+                core::StandardKMatrixGenerator kr(sys, ie_factory(), threshold, cache_size,
+                                                  std::make_unique<core::NoSymmetryPetiteList>(), cam);
+                core::StandardKMatrixGenerator kr_c1(sys_c1, ie_factory(), threshold, cache_size,
+                                                     std::make_unique<core::NoSymmetryPetiteList>(), cam);
+
+                std::mt19937 rng(17);
+                // invariant: polarized, then incremental, then closed-shell
+                // and incremental; then not invariant, and incremental again
+                struct Step {
+                    bool invariant;
+                    bool closed_shell;
+                    bool incremental;
+                };
+                const Step steps[] = {{true, false, false},
+                                      {true, false, true},
+                                      {true, true, true},
+                                      {false, false, true},
+                                      {true, false, true},
+                                      {true, false, false}};
+                for (std::size_t i = 0; i < std::size(steps); ++i) {
+                    const Step& step = steps[i];
+                    Eigen::MatrixXd Pa = 0.1 * random_symmetric(n, rng);
+                    Eigen::MatrixXd Pb = 0.1 * random_symmetric(n, rng);
+                    if (step.invariant) {
+                        Pa = sd.symmetrize(Pa);
+                        Pb = sd.symmetrize(Pb);
+                    }
+                    if (step.closed_shell)
+                        Pb = Pa;
+
+                    jk.set_density_matrix(Pa, Pb, step.incremental);
+                    jk_c1.set_density_matrix(Pa, Pb, step.incremental);
+                    j.set_density_matrix(Pa, Pb, step.incremental);
+                    j_c1.set_density_matrix(Pa, Pb, step.incremental);
+                    k.set_density_matrix(Pa, Pb, step.incremental);
+                    k_c1.set_density_matrix(Pa, Pb, step.incremental);
+                    kr.set_density_matrix(Pa, Pb, step.incremental);
+                    kr_c1.set_density_matrix(Pa, Pb, step.incremental);
+
+                    // the step after a density that is not invariant is
+                    // incremental, so it cannot use the symmetry either
+                    const bool expected =
+                        step.invariant &&
+                        (!step.incremental || i == 0 || steps[i - 1].invariant);
+                    BOOST_TEST(jk.used_distinct_quartets() == expected);
+                    BOOST_TEST(j.used_distinct_quartets() == expected);
+                    BOOST_TEST(k.used_distinct_quartets() == expected);
+                    BOOST_TEST(kr.used_distinct_quartets() == expected);
+                    BOOST_TEST(!jk_c1.used_distinct_quartets());
+
+                    const double tol = 1e-11;
+                    BOOST_TEST(max_difference(jk.coulomb_matrix(), jk_c1.coulomb_matrix()) < tol);
+                    BOOST_TEST(max_difference(j.coulomb_matrix(), j_c1.coulomb_matrix()) < tol);
+                    for (core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+                        BOOST_TEST(max_difference(jk.exchange_matrix(s), jk_c1.exchange_matrix(s)) < tol);
+                        BOOST_TEST(max_difference(k.exchange_matrix(s), k_c1.exchange_matrix(s)) < tol);
+                        BOOST_TEST(max_difference(kr.exchange_matrix(s), kr_c1.exchange_matrix(s)) < tol);
+                    }
+                    // the results of the symmetric densities are symmetric
+                    if (expected) {
+                        BOOST_TEST(sd.asymmetry(jk.coulomb_matrix()) < 1e-13 * std::max(1.0, jk.coulomb_matrix().cwiseAbs().maxCoeff()));
+                        BOOST_TEST(sd.asymmetry(k.exchange_matrix(core::SPIN_BETA)) < 1e-13 * std::max(1.0, k.exchange_matrix(core::SPIN_BETA).cwiseAbs().maxCoeff()));
+                    }
+                }
+            }
+        }
+    }
+}
+
+test_suite* test_symmetry_data_suite()
+{
+    test_suite* ts = BOOST_TEST_SUITE("symmetry_data");
+    ts->add(BOOST_TEST_CASE(&test_representation));
+    ts->add(BOOST_TEST_CASE(&test_symmetry_orbitals));
+    ts->add(BOOST_TEST_CASE(&test_blocked_diagonalization));
+    ts->add(BOOST_TEST_CASE(&test_refusals));
+    ts->add(BOOST_TEST_CASE(&test_symmetrize_xc));
+    ts->add(BOOST_TEST_CASE(&test_symmetric_shell_pairs));
+    ts->add(BOOST_TEST_CASE(&test_skeleton_jk));
+    return ts;
+}

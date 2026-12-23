@@ -1,0 +1,23 @@
+# Open-shell UHF with the abelian subgroup of D*h (D2h): triplet O2,
+# UHF/cc-pVDZ, whose two singly occupied pi* orbitals belong to different
+# irreps of D2h.
+title: triplet o2 uhf with symmetry
+
+run_type: single_point
+basis_set: cc-pvdz
+theory: hf
+multiplicity: 3
+
+scf:
+  method: uhf
+  symmetry: abelian
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O   0.0000000000  0.0000000000  0.6040000000
+ - O   0.0000000000  0.0000000000 -0.6040000000

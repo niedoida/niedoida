@@ -18,8 +18,11 @@
 namespace la = niedoida::la;
 
 namespace {
+    // a bound of the weights of the integrals of a quartet in the energy
+    // gradient, with or without the Coulomb energy
     double max_P2(const niedoida::core::ShellQuartetIndex& sq,
-                  const Eigen::MatrixXd& max_P_shells)
+                  const Eigen::MatrixXd& max_P_shells,
+                  bool coulomb)
     {
         const unsigned s1 = sq[0];
         const unsigned s2 = sq[1];
@@ -32,7 +35,7 @@ namespace {
         const double P_1324 = 4 * max_P_shells(s1, s3) * max_P_shells(s2, s4);
         const double P_1423 = 4 * max_P_shells(s1, s4) * max_P_shells(s2, s3);
 
-        if (P_1234 > max)
+        if (coulomb && P_1234 > max)
             max = P_1234;
         if (P_1324 > max)
             max = P_1324;
@@ -140,20 +143,25 @@ namespace niedoida {
             return g;
         }
 
-        // E = 1/2 sum_ijkl (ij|kl) (P_ij P_kl - c sum_s P_s,ik P_s,jl), P =
-        // P_alpha + P_beta, c = exchange_factor, differentiated at fixed
-        // density matrices over the unique shell quartets (the eight
-        // permutations of (ij|kl) give the factors 4 and 2 below).
+        namespace {
+        // E = 1/2 sum_ijkl (ij|kl) (c_J P_ij P_kl - c sum_s P_s,ik P_s,jl),
+        // P = P_alpha + P_beta, c_J = 1 with the Coulomb energy, otherwise
+        // 0, c = exchange_factor, (ij|kl) the integrals of the operator op,
+        // differentiated at fixed density matrices over the unique shell
+        // quartets (the eight permutations of (ij|kl) give the factors 4
+        // and 2 below).
         Eigen::MatrixXd
-        two_electron_energy_gradient(std::shared_ptr<const System> system,
-                                     const Eigen::MatrixXd& P_alpha,
-                                     const Eigen::MatrixXd& P_beta,
-                                     double exchange_factor,
-                                     const std::vector<unsigned>& atoms)
+        quartets_energy_gradient(std::shared_ptr<const System> system,
+                                 const Eigen::MatrixXd& P_alpha,
+                                 const Eigen::MatrixXd& P_beta,
+                                 bool coulomb,
+                                 double exchange_factor,
+                                 const TwoElectronOperator& op,
+                                 const std::vector<unsigned>& atoms)
         {
             const std::size_t n = atoms.size();
 
-            OS1TwoElectronIntegralGradientEngine gradient_engine2(system);
+            OS1TwoElectronIntegralGradientEngine gradient_engine2(system, op);
 
             const double threshold = 1e-10;
             const BasisSetInfo bs_info(system->basis_set);
@@ -174,7 +182,7 @@ namespace niedoida {
                               std::size_t j,
                               std::size_t k,
                               std::size_t l) {
-                double w = 4 * P(i, j) * P(k, l);
+                double w = coulomb ? 4 * P(i, j) * P(k, l) : 0;
                 if (c != 0)
                     w -= 2 * c *
                          (Pa(i, k) * Pa(j, l) + Pa(i, l) * Pa(j, k) +
@@ -232,7 +240,7 @@ namespace niedoida {
                 Eigen::MatrixXd& e_gradient = task_gradient[t];
                 thread_local std::vector<double> g2x, g2y, g2z, g2;
 
-                const double max_P = max_P2(sq, max_P_shells);
+                const double max_P = max_P2(sq, max_P_shells, coulomb);
                 const double max_integral = schwartz.max_integral(sq);
 
                 if (max_P * max_integral < threshold)
@@ -388,6 +396,41 @@ namespace niedoida {
             }, shell_quartet_share(comm));
 
             return sum_shares(comm, task_gradient);
+        }
+        }
+
+        Eigen::MatrixXd
+        two_electron_energy_gradient(std::shared_ptr<const System> system,
+                                     const Eigen::MatrixXd& P_alpha,
+                                     const Eigen::MatrixXd& P_beta,
+                                     const TwoElectronOperator& exchange,
+                                     const std::vector<unsigned>& atoms)
+        {
+            // the Coulomb and the exchange energy have the integrals in
+            // common, unless the latter is range-separated
+            if (!exchange.range_separated())
+                return quartets_energy_gradient(system,
+                                                P_alpha,
+                                                P_beta,
+                                                true,
+                                                exchange.factor(),
+                                                exchange.integral_operator(),
+                                                atoms);
+
+            return quartets_energy_gradient(system,
+                                            P_alpha,
+                                            P_beta,
+                                            true,
+                                            0,
+                                            TwoElectronOperator(),
+                                            atoms) +
+                   quartets_energy_gradient(system,
+                                            P_alpha,
+                                            P_beta,
+                                            false,
+                                            exchange.factor(),
+                                            exchange.integral_operator(),
+                                            atoms);
         }
     }
 }

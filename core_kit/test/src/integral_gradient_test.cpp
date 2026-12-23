@@ -152,13 +152,14 @@ namespace {
 
     // all two-electron integrals, quartet by quartet, in the order of
     // the loops in calc_all
-    std::vector<double> calc_all(std::shared_ptr<const core::System> system)
+    std::vector<double> calc_all(std::shared_ptr<const core::System> system,
+                                 const core::TwoElectronOperator& op)
     {
         const core::BasisSetInfo bs_info(system->basis_set);
         const std::size_t no_shells = bs_info.m_shell_sizes.size();
 
         std::unique_ptr<core::TwoElectronIntegralEngine> engine =
-            gto::OS1TwoElectronIntegralEngineFactory(0).make(system);
+            gto::OS1TwoElectronIntegralEngineFactory(0).make(system, op);
 
         std::vector<double> all;
         std::vector<double> buf;
@@ -187,9 +188,10 @@ namespace {
     // quartet against central finite differences: within 1e-5 relative, and
     // 1e-6 absolute, or, with relative_to_quartet, 1e-6 of the largest
     // derivative of the quartet (and 1e-10 for the rounding of the
-    // differences)
+    // differences); with op, those of the integrals of this operator
     void check_two_electron_gradient(std::shared_ptr<core::System> system,
-                                     bool relative_to_quartet)
+                                     bool relative_to_quartet,
+                                     const core::TwoElectronOperator& op = {})
     {
 
         const core::BasisSetInfo bs_info(system->basis_set);
@@ -197,7 +199,7 @@ namespace {
         const std::size_t no_atoms = system->atoms.size();
         const double h = 1e-4;
 
-        core::OS1TwoElectronIntegralGradientEngine engine(system);
+        core::OS1TwoElectronIntegralGradientEngine engine(system, op);
 
         std::size_t no_checked = 0;
         std::size_t no_failed = 0;
@@ -227,9 +229,9 @@ namespace {
             std::vector<double> fd[3];
             for (unsigned k = 0; k < 3; ++k) {
                 perturb_system(system, atom, k, h);
-                const std::vector<double> plus = calc_all(system);
+                const std::vector<double> plus = calc_all(system, op);
                 perturb_system(system, atom, k, -2 * h);
-                const std::vector<double> minus = calc_all(system);
+                const std::vector<double> minus = calc_all(system, op);
                 perturb_system(system, atom, k, h);
 
                 fd[k].resize(plus.size());
@@ -362,6 +364,18 @@ namespace {
     {
         check_two_electron_gradient(create_system_skewed(), true);
     }
+
+    // the operators of range-separated hybrid functionals: erf(omega r) / r
+    // and its mixture with 1 / r
+    void test_two_electron_gradient_attenuated()
+    {
+        check_two_electron_gradient(
+            create_system(),
+            false,
+            core::TwoElectronOperator::long_range(0.4));
+        check_two_electron_gradient(
+            create_system_skewed(), true, {0.19, 0.46, 0.33});
+    }
 }
 
 test_suite* test_integral_gradient_suite()
@@ -371,5 +385,6 @@ test_suite* test_integral_gradient_suite()
     ts->add(BOOST_TEST_CASE(&test_one_electron_gradient_f));
     ts->add(BOOST_TEST_CASE(&test_two_electron_gradient));
     ts->add(BOOST_TEST_CASE(&test_two_electron_gradient_skewed));
+    ts->add(BOOST_TEST_CASE(&test_two_electron_gradient_attenuated));
     return ts;
 }

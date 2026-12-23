@@ -28,6 +28,12 @@ namespace niedoida {
             bool store(Request&);
             bool retrieve(Request&) const;
 
+            /// in bytes, as in the constructor
+            std::size_t max_size() const
+            {
+                return _max_no_ints * sizeof(double);
+            }
+
         private:
             typedef std::map<ShellQuartetIndex, double*> Map;
 

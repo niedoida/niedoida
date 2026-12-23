@@ -134,7 +134,7 @@ namespace niedoida {
                         const double alpha6 = 14.0;
                         const double alpha8 = alpha6 + 2;
 
-                        const double Ed = core::grimme_d3(
+                        Ed = core::grimme_d3(
                             *system, rs6, rs8, alpha6, alpha8, s6, s8);
 
                         io::Log::instance().write(

@@ -194,6 +194,10 @@ noted.
   orbital rotations (for triplet CH2/cc-pVDZ it is 0.020 hartree above that
   of PySCF's ROHF), so the gradient formula does not apply to it.
 
+* **D3 dispersion correction.** ``total_energy`` left out the correction:
+  the log gave ``dispersion_energy`` and the uncorrected total. It is now the
+  sum of the two.
+
 New features
 ~~~~~~~~~~~~
 

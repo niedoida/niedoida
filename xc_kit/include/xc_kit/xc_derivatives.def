@@ -1,0 +1,106 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// The derivatives of the energy density of an xc functional, which are the
+// members of XCFunctionalData, with the variables they are taken with respect
+// to:
+//
+//   XC_DERIVATIVE_1(member, variable)
+//   XC_DERIVATIVE_2(member, variable, variable)
+//   XC_DERIVATIVE_3(member, variable, variable, variable)
+//
+// Whatever loops over the derivatives includes this file: the declaration of
+// XCFunctionalData, its arithmetic, libxc_functionals.cpp and the tests.  The
+// order is lexicographic in the variables, which libxc_functionals.cpp relies
+// on.  Third derivatives with respect to tau are not provided: no code needs
+// them.
+
+#ifndef XC_DERIVATIVE_1
+#define XC_DERIVATIVE_1(member, u)
+#endif
+
+#ifndef XC_DERIVATIVE_2
+#define XC_DERIVATIVE_2(member, u, v)
+#endif
+
+#ifndef XC_DERIVATIVE_3
+#define XC_DERIVATIVE_3(member, u, v, w)
+#endif
+
+XC_DERIVATIVE_1(de_dra, RHOA)
+XC_DERIVATIVE_1(de_drb, RHOB)
+XC_DERIVATIVE_1(de_dgaa, GAMMAAA)
+XC_DERIVATIVE_1(de_dgab, GAMMAAB)
+XC_DERIVATIVE_1(de_dgbb, GAMMABB)
+XC_DERIVATIVE_1(de_dta, TAUA)
+XC_DERIVATIVE_1(de_dtb, TAUB)
+
+XC_DERIVATIVE_2(d2e_drara, RHOA, RHOA)
+XC_DERIVATIVE_2(d2e_drarb, RHOA, RHOB)
+XC_DERIVATIVE_2(d2e_dragaa, RHOA, GAMMAAA)
+XC_DERIVATIVE_2(d2e_dragab, RHOA, GAMMAAB)
+XC_DERIVATIVE_2(d2e_dragbb, RHOA, GAMMABB)
+XC_DERIVATIVE_2(d2e_drata, RHOA, TAUA)
+XC_DERIVATIVE_2(d2e_dratb, RHOA, TAUB)
+XC_DERIVATIVE_2(d2e_drbrb, RHOB, RHOB)
+XC_DERIVATIVE_2(d2e_drbgaa, RHOB, GAMMAAA)
+XC_DERIVATIVE_2(d2e_drbgab, RHOB, GAMMAAB)
+XC_DERIVATIVE_2(d2e_drbgbb, RHOB, GAMMABB)
+XC_DERIVATIVE_2(d2e_drbta, RHOB, TAUA)
+XC_DERIVATIVE_2(d2e_drbtb, RHOB, TAUB)
+XC_DERIVATIVE_2(d2e_dgaagaa, GAMMAAA, GAMMAAA)
+XC_DERIVATIVE_2(d2e_dgaagab, GAMMAAA, GAMMAAB)
+XC_DERIVATIVE_2(d2e_dgaagbb, GAMMAAA, GAMMABB)
+XC_DERIVATIVE_2(d2e_dgaata, GAMMAAA, TAUA)
+XC_DERIVATIVE_2(d2e_dgaatb, GAMMAAA, TAUB)
+XC_DERIVATIVE_2(d2e_dgabgab, GAMMAAB, GAMMAAB)
+XC_DERIVATIVE_2(d2e_dgbbgab, GAMMAAB, GAMMABB)
+XC_DERIVATIVE_2(d2e_dgabta, GAMMAAB, TAUA)
+XC_DERIVATIVE_2(d2e_dgabtb, GAMMAAB, TAUB)
+XC_DERIVATIVE_2(d2e_dgbbgbb, GAMMABB, GAMMABB)
+XC_DERIVATIVE_2(d2e_dgbbta, GAMMABB, TAUA)
+XC_DERIVATIVE_2(d2e_dgbbtb, GAMMABB, TAUB)
+XC_DERIVATIVE_2(d2e_dtata, TAUA, TAUA)
+XC_DERIVATIVE_2(d2e_dtatb, TAUA, TAUB)
+XC_DERIVATIVE_2(d2e_dtbtb, TAUB, TAUB)
+
+XC_DERIVATIVE_3(d3e_drarara, RHOA, RHOA, RHOA)
+XC_DERIVATIVE_3(d3e_drararb, RHOA, RHOA, RHOB)
+XC_DERIVATIVE_3(d3e_draragaa, RHOA, RHOA, GAMMAAA)
+XC_DERIVATIVE_3(d3e_draragab, RHOA, RHOA, GAMMAAB)
+XC_DERIVATIVE_3(d3e_draragbb, RHOA, RHOA, GAMMABB)
+XC_DERIVATIVE_3(d3e_drarbrb, RHOA, RHOB, RHOB)
+XC_DERIVATIVE_3(d3e_drarbgaa, RHOA, RHOB, GAMMAAA)
+XC_DERIVATIVE_3(d3e_drarbgab, RHOA, RHOB, GAMMAAB)
+XC_DERIVATIVE_3(d3e_drarbgbb, RHOA, RHOB, GAMMABB)
+XC_DERIVATIVE_3(d3e_dragaagaa, RHOA, GAMMAAA, GAMMAAA)
+XC_DERIVATIVE_3(d3e_dragaagab, RHOA, GAMMAAA, GAMMAAB)
+XC_DERIVATIVE_3(d3e_dragaagbb, RHOA, GAMMAAA, GAMMABB)
+XC_DERIVATIVE_3(d3e_dragabgab, RHOA, GAMMAAB, GAMMAAB)
+XC_DERIVATIVE_3(d3e_dragabgbb, RHOA, GAMMAAB, GAMMABB)
+XC_DERIVATIVE_3(d3e_dragbbgbb, RHOA, GAMMABB, GAMMABB)
+XC_DERIVATIVE_3(d3e_drbrbrb, RHOB, RHOB, RHOB)
+XC_DERIVATIVE_3(d3e_drbrbgaa, RHOB, RHOB, GAMMAAA)
+XC_DERIVATIVE_3(d3e_drbrbgab, RHOB, RHOB, GAMMAAB)
+XC_DERIVATIVE_3(d3e_drbrbgbb, RHOB, RHOB, GAMMABB)
+XC_DERIVATIVE_3(d3e_drbgaagaa, RHOB, GAMMAAA, GAMMAAA)
+XC_DERIVATIVE_3(d3e_drbgaagab, RHOB, GAMMAAA, GAMMAAB)
+XC_DERIVATIVE_3(d3e_drbgaagbb, RHOB, GAMMAAA, GAMMABB)
+XC_DERIVATIVE_3(d3e_drbgabgab, RHOB, GAMMAAB, GAMMAAB)
+XC_DERIVATIVE_3(d3e_drbgabgbb, RHOB, GAMMAAB, GAMMABB)
+XC_DERIVATIVE_3(d3e_drbgbbgbb, RHOB, GAMMABB, GAMMABB)
+XC_DERIVATIVE_3(d3e_dgaagaagaa, GAMMAAA, GAMMAAA, GAMMAAA)
+XC_DERIVATIVE_3(d3e_dgaagaagab, GAMMAAA, GAMMAAA, GAMMAAB)
+XC_DERIVATIVE_3(d3e_dgaagaagbb, GAMMAAA, GAMMAAA, GAMMABB)
+XC_DERIVATIVE_3(d3e_dgaagabgab, GAMMAAA, GAMMAAB, GAMMAAB)
+XC_DERIVATIVE_3(d3e_dgaagabgbb, GAMMAAA, GAMMAAB, GAMMABB)
+XC_DERIVATIVE_3(d3e_dgaagbbgbb, GAMMAAA, GAMMABB, GAMMABB)
+XC_DERIVATIVE_3(d3e_dgabgabgab, GAMMAAB, GAMMAAB, GAMMAAB)
+XC_DERIVATIVE_3(d3e_dgabgabgbb, GAMMAAB, GAMMAAB, GAMMABB)
+XC_DERIVATIVE_3(d3e_dgabgbbgbb, GAMMAAB, GAMMABB, GAMMABB)
+XC_DERIVATIVE_3(d3e_dgbbgbbgbb, GAMMABB, GAMMABB, GAMMABB)
+
+#undef XC_DERIVATIVE_1
+#undef XC_DERIVATIVE_2
+#undef XC_DERIVATIVE_3

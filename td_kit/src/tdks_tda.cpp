@@ -38,7 +38,7 @@ namespace niedoida {
             double diagonalization_threshold,
             double integral_threshold,
             std::shared_ptr<XCMultiKernelGenerator> generator,
-            double hf_exchange_contribution) :
+            const core::TwoElectronOperator& hf_exchange) :
             RestrictedTD(system, eps, no_frozen, no_deleted, no_roots)
         {
             assert(no_iterations >= 1);
@@ -46,7 +46,10 @@ namespace niedoida {
                    system->no_electrons(core::SPIN_BETA));
             io::Log::Section tdks_tda_section("restricted tdks tda");
             core::PseudoFockMultiMatrixGenerator fm_gen(
-                system, ie_factory, integral_threshold);
+                system,
+                ie_factory,
+                integral_threshold,
+                hf_exchange.integral_operator());
 
             if (no_roots > m_n)
                 no_roots = m_n;
@@ -60,7 +63,7 @@ namespace niedoida {
                                              multiplicity,
                                              fm_gen,
                                              generator,
-                                             hf_exchange_contribution);
+                                             hf_exchange.factor());
 
             const std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)>
                 ig_a = [&ig_builder](const Eigen::MatrixXd& b) {
@@ -81,7 +84,7 @@ namespace niedoida {
                                           multiplicity,
                                           fm_gen,
                                           generator,
-                                          hf_exchange_contribution);
+                                          hf_exchange.factor());
 
             const std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)> a =
                 [&builder](const Eigen::MatrixXd& b) { return builder.a(b); };

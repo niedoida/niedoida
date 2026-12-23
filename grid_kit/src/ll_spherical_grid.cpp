@@ -4,8 +4,12 @@
 
 #include "grid_kit/ll_spherical_grid.hpp"
 
-#include <numbers>
+#include "lebedev_tables.hpp"
+
+#include <cassert>
 #include <functional>
+#include <iterator>
+#include <numbers>
 
 namespace {
     // All the Lebedev-Laikov stuff is taken from
@@ -1948,6 +1952,42 @@ namespace {
         sphere_0974
     };
 
+    // the larger grids, from their tables
+    std::shared_ptr<core::Grid::Block> sphere(const grid::LebedevTable& table)
+    {
+        const std::size_t size = table.no_points;
+
+        std::shared_ptr<core::Grid::Block> b(new core::Grid::Block(size));
+        std::size_t d = 0;
+        for (const grid::LebedevOrbit& o : table.orbits) {
+            Eigen::Ref<Eigen::MatrixXd> c = b->coords.rightCols(size - d);
+            Eigen::Ref<Eigen::VectorXd> w = b->weights.tail(size - d);
+            switch (o.kind) {
+            case 1:
+                d += gen_oh_1(c, w, o.weight);
+                break;
+            case 2:
+                d += gen_oh_2(c, w, o.weight);
+                break;
+            case 3:
+                d += gen_oh_3(c, w, o.weight);
+                break;
+            case 4:
+                d += gen_oh_4(c, w, o.a, o.weight);
+                break;
+            case 5:
+                d += gen_oh_5(c, w, o.a, o.weight);
+                break;
+            case 6:
+                d += gen_oh_6(c, w, o.a, o.b, o.weight);
+                break;
+            }
+        }
+        assert(d == size);
+
+        return b;
+    }
+
     inline double diff_norm(const Eigen::Vector3d& p, const Eigen::Vector3d& q)
     {
         const double dx = p(0) - q(0);
@@ -1980,6 +2020,10 @@ namespace niedoida {
                               590,
                               770,
                               974};
+            assert(_allowed_sizes.size() == std::size(sphere_generators));
+
+            for (const LebedevTable& table : large_lebedev_tables())
+                _allowed_sizes.push_back(table.no_points);
         }
 
         const std::vector<std::size_t> LLSphericalGrid::allowed_sizes() const
@@ -1996,8 +2040,12 @@ namespace niedoida {
             assert(size_index < _allowed_sizes.size());
             const std::size_t block_size = _allowed_sizes[size_index];
 
+            const std::size_t no_generators = std::size(sphere_generators);
             std::shared_ptr<core::Grid::Block> block =
-                (*sphere_generators[size_index])();
+                size_index < no_generators
+                    ? (*sphere_generators[size_index])()
+                    : sphere(
+                          large_lebedev_tables()[size_index - no_generators]);
 
             const Eigen::Vector3d atom_coords = _atom_coords[a];
 

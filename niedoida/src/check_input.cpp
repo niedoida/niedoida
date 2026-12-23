@@ -62,6 +62,42 @@ namespace {
         return id.multiplicity == 1 ? 0 : &wrong;
     }
 
+    bool needs_tau(const niedoida::InputData& id)
+    {
+        return !id.theory.is_extended_hueckel() &&
+               id.theory.method().functional.needs_tau();
+    }
+
+    bool is_range_separated(const niedoida::InputData& id)
+    {
+        return !id.theory.is_extended_hueckel() &&
+               id.theory.method().long_range.exact_exchange != 0;
+    }
+
+    const ErrorInfo* check_dispersion(const niedoida::InputData& id,
+                                      const niedoida::Config&)
+    {
+        static const ErrorInfo no_parameters = {
+            true,
+            "no parameters of the d3 dispersion correction for this theory"};
+        static const ErrorInfo optimization = {
+            false,
+            "the dispersion correction does not enter the forces of the "
+            "geometry optimization"};
+
+        if (id.dispersion_correction !=
+            niedoida::InputData::DISPERSION_CORRECTION_GRIMME_D3)
+            return 0;
+
+        if (id.theory.is_extended_hueckel() || !id.theory.method().d3)
+            return &no_parameters;
+
+        if (id.run_type == niedoida::InputData::RUN_TYPE_GEOMETRY_OPTIMIZATION)
+            return &optimization;
+
+        return 0;
+    }
+
     const ErrorInfo* check_td(const niedoida::InputData& id,
                               const niedoida::Config&)
     {
@@ -85,6 +121,11 @@ namespace {
         static const ErrorInfo td_optimization_uhf = {
             true,
             "excited-state geometry optimization needs an rhf reference"};
+        // the XC terms are those of LDA and GGA functionals only
+        static const ErrorInfo td_optimization_mgga = {
+            true,
+            "excited-state geometry optimization is not available with "
+            "meta-gga functionals"};
         static const ErrorInfo td_optimization_window = {
             true,
             "excited-state geometry optimization needs no_frozen and "
@@ -118,9 +159,11 @@ namespace {
             if (id.scf_params.method ==
                 niedoida::InputData::SCFParams::METHOD_UHF)
                 return &td_optimization_uhf;
-            if (id.theory != niedoida::InputData::THEORY_HF &&
+            if (!id.theory.is_hf() &&
                 !(td.multiplicity & 1))
                 return &td_optimization_dft_triplet;
+            if (needs_tau(id))
+                return &td_optimization_mgga;
             if (td.no_frozen != 0 || td.no_deleted != 0)
                 return &td_optimization_window;
             if (td.dress_no_iterations > 0)
@@ -151,6 +194,36 @@ namespace {
         return 0;
     }
 
+    const ErrorInfo* check_properties(const niedoida::InputData& id,
+                                      const niedoida::Config&)
+    {
+        static const ErrorInfo mgga = {
+            true,
+            "polarizabilities and atom_atom_10N with meta-gga functionals "
+            "are available only in the sos approximation (only_sos)"};
+        // the equations have the exchange of 1 / r only
+        static const ErrorInfo range_separated = {
+            true,
+            "polarizabilities and atom_atom_10N with range-separated hybrid "
+            "functionals are available only in the sos approximation "
+            "(only_sos)"};
+
+        const auto& p = id.properties.electric;
+
+        // these solve the coupled-perturbed equations
+        const bool response = p.polarizability || p.atom_atom_10N_mulliken ||
+                              p.atom_atom_10N_lowdin;
+
+        if (!response || p.only_sos)
+            return 0;
+        if (needs_tau(id))
+            return &mgga;
+        if (is_range_separated(id))
+            return &range_separated;
+
+        return 0;
+    }
+
     const ErrorInfo* check_coupled_cluster(const niedoida::InputData& id,
                                            const niedoida::Config&)
     {
@@ -176,7 +249,7 @@ namespace {
                 niedoida::InputData::SCFParams::METHOD_RHF ||
             id.multiplicity != 1)
             return &not_rhf;
-        if (id.theory != niedoida::InputData::THEORY_HF)
+        if (!id.theory.is_hf())
             return &not_hf;
         if (!id.aux_basis_set_name.empty())
             return &density_fitting;
@@ -246,8 +319,10 @@ namespace {
         &check_excessive_charge,
         &check_multiplicity,
         &check_rhf,
+        &check_dispersion,
         &check_td,
         &check_geometry_optimization,
+        &check_properties,
         &check_coupled_cluster,
         &check_basis_set,
         &check_thresholds,

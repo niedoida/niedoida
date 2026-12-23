@@ -1,0 +1,113 @@
+// A. D. Becke, J. Chem. Phys. 107, 8554 (1997): B97, and the functionals of
+// the same form, refitted.
+//
+// Exchange, same-spin and opposite-spin correlation are those of the uniform
+// electron gas, with PW92 correlation, times polynomials of u(x^2).  Their
+// coefficients are cx, css and cab; those of the hybrids leave out exact
+// exchange.
+
+XC'B97'X(cx, ra, rb, gaa, gbb) :=
+    XC'IfDensity(ra, XC'X'Uniform(ra) * XC'Polynomial(cx, XC'u(0.004, XC'x2(ra, gaa)))) +
+    XC'IfDensity(rb, XC'X'Uniform(rb) * XC'Polynomial(cx, XC'u(0.004, XC'x2(rb, gbb))));
+
+XC'B97'C(css, cab, ra, rb, gaa, gbb) := [
+    Local(xa, xb);
+
+    xa := XC'x2(ra, gaa);
+    xb := XC'x2(rb, gbb);
+
+    XC'IfDensity(ra, XC'C'SameSpin("XC'CPW92'EcF", ra) * XC'Polynomial(css, XC'u(0.2, xa))) +
+    XC'IfDensity(rb, XC'C'SameSpin("XC'CPW92'EcF", rb) * XC'Polynomial(css, XC'u(0.2, xb))) +
+    XC'IfDensity(ra, XC'IfDensity(rb,
+        XC'C'OppositeSpin("XC'CPW92'Ec", "XC'CPW92'EcF", ra, rb) *
+        XC'Polynomial(cab, XC'u(0.006, (xa + xb) / 2))));
+];
+
+XC'B97'XC(cx, css, cab, ra, rb, gaa, gbb) :=
+    XC'B97'X(cx, ra, rb, gaa, gbb) + XC'B97'C(css, cab, ra, rb, gaa, gbb);
+
+// B97, with 19.43% of exact exchange
+XC'XCB97(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'B97'XC({0.8094, 0.5073, 0.7481},
+              {0.1737, 2.3487, -2.4868},
+              {0.9454, 0.7471, -4.5961},
+              rhoa, rhob, gammaaa, gammabb);
+
+// F. A. Hamprecht, A. J. Cohen, D. J. Tozer, N. C. Handy, J. Chem. Phys. 109,
+// 6264 (1998): B97-1, with 21% of exact exchange, and HCTH/93
+XC'XCB97'1(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'B97'XC({0.789518, 0.573805, 0.660975},
+              {0.0820011, 2.71681, -2.87103},
+              {0.955689, 0.788552, -5.47869},
+              rhoa, rhob, gammaaa, gammabb);
+
+XC'XCHCTH'93(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'B97'XC({1.0932, -0.744056, 5.5992, -6.78549, 4.49357},
+              {0.222601, -0.0338622, -0.012517, -0.802496, 1.55396},
+              {0.729974, 3.35287, -11.543, 8.08564, -4.47857},
+              rhoa, rhob, gammaaa, gammabb);
+
+// P. J. Wilson, T. J. Bradley, D. J. Tozer, J. Chem. Phys. 115, 9233 (2001):
+// B97-2, with 21% of exact exchange
+XC'XCB97'2(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'B97'XC({0.827642, 0.04784, 1.76125},
+              {0.585808, -0.691682, 0.394796},
+              {0.999849, 1.40626, -7.4406},
+              rhoa, rhob, gammaaa, gammabb);
+
+// T. W. Keal, D. J. Tozer, J. Chem. Phys. 123, 121103 (2005): B97-3, with
+// 26.9288% of exact exchange
+XC'XCB97'3(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'B97'XC({0.7334648, 0.292527, 3.338789, -10.51158, 10.60907},
+              {0.5623649, -1.32298, 6.359191, -7.464002, 1.827082},
+              {1.13383, -2.811967, 7.431302, -1.969342, -11.74423},
+              rhoa, rhob, gammaaa, gammabb);
+
+// S. Grimme, J. Comput. Chem. 27, 1787 (2006): B97-D
+XC'XCB97'D(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'B97'XC({1.08662, -0.52127, 3.25429},
+              {0.2234, -1.56208, 1.94293},
+              {0.69041, 6.3027, -14.9712},
+              rhoa, rhob, gammaaa, gammabb);
+
+// A. D. Boese, N. L. Doltsinis, N. C. Handy, M. Sprik, J. Chem. Phys. 112,
+// 1670 (2000): HCTH/120 and HCTH/147.  The sign of the second coefficient of
+// same-spin correlation of HCTH/147 is that corrected in A. D. Boese,
+// J. M. L. Martin, N. C. Handy, J. Chem. Phys. 119, 3005 (2003).
+XC'XCHCTH'120(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'B97'XC({1.09163, -0.747215, 5.07833, -4.10746, 1.17173},
+              {0.489508, -0.260699, 0.432917, -1.99247, 2.48531},
+              {0.51473, 6.92982, -24.7073, 23.1098, -11.3234},
+              rhoa, rhob, gammaaa, gammabb);
+
+XC'XCHCTH'147(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'B97'XC({1.09025, -0.799194, 5.57212, -5.8676, 3.04544},
+              {0.562576, 0.0171436, -1.30636, 1.05747, 0.885429},
+              {0.542352, 7.01464, -28.3822, 35.0329, -20.4284},
+              rhoa, rhob, gammaaa, gammabb);
+
+// A. D. Boese, N. C. Handy, J. Chem. Phys. 114, 5497 (2001): HCTH/407
+XC'XCHCTH'407(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'B97'XC({1.08184, -0.518339, 3.42562, -2.62901, 2.28855},
+              {1.18777, -2.40292, 5.61741, -9.17923, 6.24798},
+              {0.589076, 4.42374, -19.2218, 42.5721, -42.0052},
+              rhoa, rhob, gammaaa, gammabb);
+
+// A. D. Boese, J. M. L. Martin, J. Chem. Phys. 121, 3405 (2004): BMK, with
+// 42% of exact exchange.  Exchange has a second polynomial, which multiplies
+// a function of the kinetic energy density; correlation has the form of B97.
+XC'XBMK'F(x2, t) := [
+    Local(u, w);
+    u := XC'u(0.004, x2);
+    w := (XC't0 - t) * (XC't0 + t)^(-1);
+    XC'Polynomial({0.474302, 2.77701, -11.4230, 11.7167}, u) +
+    XC'Polynomial({-0.192212, 4.73936, -26.6188, 22.4891}, u) * XC'Polynomial({0, 1, 0, -2, 0, 1}, w);
+];
+
+XC'XBMK(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XBMK'F", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CBMK(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'B97'C({-2.19098, 23.8939, -44.3303, 22.5982},
+             {1.22334, -3.4631, 10.0731, -11.1974},
+             rhoa, rhob, gammaaa, gammabb);

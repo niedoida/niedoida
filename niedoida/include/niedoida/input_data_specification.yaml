@@ -271,7 +271,7 @@
         - { cpp-type: RadialMapping, cpp-name: radial_mapping, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: accuracy, cpp-init: =1e-7, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: max_no_radial_points, cpp-init: =75, fill-strategy: optional-scalar}
-        - { cpp-type: unsigned, cpp-name: max_no_angular_points, cpp-init: =1500, fill-strategy: optional-scalar}
+        - { cpp-type: 'std::optional<unsigned>', cpp-name: max_no_angular_points, fill-strategy: optional-scalar}
         - { cpp-type: 'std::size_t', cpp-name: cache_size, cpp-init: =64, fill-strategy: optional-scalar}
         - { cpp-type: bool, cpp-name: weights_gradient, cpp-init: =true, fill-strategy: optional-scalar}
   enums:
@@ -279,27 +279,6 @@
       cpp-values: 
         - RUN_TYPE_SINGLE_POINT
         - RUN_TYPE_GEOMETRY_OPTIMIZATION
-    - cpp-name: Theory
-      cpp-values: 
-        - THEORY_HF
-        - THEORY_HFVWN
-        - THEORY_SLATER
-        - THEORY_SVWN
-        - THEORY_SLYP
-        - THEORY_BECKE
-        - THEORY_BLYP
-        - THEORY_PW91
-        - THEORY_PBE
-        - THEORY_B3LYP
-        - THEORY_PBE0
-        - THEORY_MPW91
-        - THEORY_MPW91LYP
-        - THEORY_mB3LYP
-        - THEORY_B3LYP5
-        - THEORY_B3PW91
-        - THEORY_B2PLYP
-        - THEORY_mPW2PLYP
-        - THEORY_EH
     - cpp-name: DispersionCorrection
       cpp-values:
         - DISPERSION_CORRECTION_NONE
@@ -339,7 +318,7 @@
     - { cpp-type: CDFTParams, cpp-name: cdft_params, fill-strategy: delegated, input-key: cdft}
     - { cpp-type: Units, cpp-name: units, fill-strategy: delegated, fill-strategy: delegated}
     - { cpp-type: IntegrationParams, cpp-name: integration_params, fill-strategy: delegated}
-    - { cpp-type: Theory, cpp-name: theory, cpp-init: =THEORY_HF, fill-strategy: optional-scalar}
+    - { cpp-type: Theory, cpp-name: theory, fill-strategy: optional-scalar}
     - { cpp-type: DispersionCorrection, cpp-name: dispersion_correction, cpp-init: =DISPERSION_CORRECTION_NONE, fill-strategy: optional-scalar, input-key: dispersion}
     - { cpp-type: MollerPlessetParams, cpp-name: moller_plesset_params, fill-strategy: delegated, input-key: moller_plesset}
     - { cpp-type: CoupledClusterParams, cpp-name: coupled_cluster_params, fill-strategy: delegated, input-key: coupled_cluster}

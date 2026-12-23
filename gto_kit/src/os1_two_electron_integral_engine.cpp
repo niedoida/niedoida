@@ -49,8 +49,11 @@ namespace niedoida {
         }
 
         OS1TwoElectronIntegralEngine::OS1TwoElectronIntegralEngine(
-            const core::BasisSet& bs, const double treshold) :
+            const core::BasisSet& bs,
+            const double treshold,
+            const core::TwoElectronOperator& op) :
             m_fbs(bs),
+            m_operator(op),
             spherical_basis(true), // temporarily just dummy
             m_treshold(
                 treshold /
@@ -510,8 +513,7 @@ namespace niedoida {
                             if (segmented_bra)
                                 prefactor *= *CT_12_cur;
                             const double arg = alpha * R_PQ_2;
-                            misc::fast_boys.generalized_boys(
-                                m, arg, prefactor, AA_b);
+                            m_operator.boys(m, alpha, arg, prefactor, AA_b);
 
                             // [e0|f0], e on centre A of the first pair and f
                             // on centre C of the second, built from the pair
@@ -1875,8 +1877,8 @@ namespace niedoida {
                             p * q * reverse_sqr_pq * reverse_sqr_pq;
                         const double R_PQ_2 = R_p + *(A_R_q_b + kl_index) +
                             es4.primitive_exps[l] * R_pq / q;
-                        misc::fast_boys.generalized_boys(
-                            0, alpha * R_PQ_2, prefactor, A_b);
+                        m_operator.boys(
+                            0, alpha, alpha * R_PQ_2, prefactor, A_b);
                         const double* NIEDOIDA_RESTRICT CT_34_cur =
                             CT_34_b + kl_index * ket_naive_size;
                         double* NIEDOIDA_RESTRICT AAAA_cur = AAAA_b;
@@ -2159,8 +2161,8 @@ namespace niedoida {
                                 prefactor *= *CT_34_cur;
                             if (segmented_bra)
                                 prefactor *= *CT_12_cur;
-                            misc::fast_boys.generalized_boys(
-                                1, arg, prefactor, A_b);
+                            m_operator.boys(
+                                1, alpha_over_p * p, arg, prefactor, A_b);
                             const double f0 = *A_b;
                             const double f1 = -alpha_over_p * *(A_b + 1);
                             const double f2 = d_over_q * f1;
@@ -2532,8 +2534,8 @@ namespace niedoida {
                                 prefactor *= *CT_34_cur;
                             if (segmented_bra)
                                 prefactor *= *CT_12_cur;
-                            misc::fast_boys.generalized_boys(
-                                2, arg, prefactor, A_b);
+                            m_operator.boys(
+                                2, alpha_over_p * p, arg, prefactor, A_b);
                             const double f0 = *A_b;
                             const double f1 = -alpha_over_p * *(A_b + 1);
                             const double f2 =
@@ -3105,8 +3107,8 @@ namespace niedoida {
                             if (segmented_bra)
                                 prefactor *= *CT_12_cur;
                             const double arg = alpha_over_p * p * R_PQ_2;
-                            misc::fast_boys.generalized_boys(
-                                2, arg, prefactor, A_b);
+                            m_operator.boys(
+                                2, alpha_over_p * p, arg, prefactor, A_b);
                             const double f0 = *A_b;
                             const double f1 = -alpha_over_p * *(A_b + 1);
                             const double f2 =
@@ -3738,8 +3740,7 @@ namespace niedoida {
                                     l_34,
                                     b_exp * b_exp * R_AB_2 + p / 2,
                                     d_exp * d_exp * R_CD_2 + q / 2)) {
-                                misc::fast_boys.generalized_boys(
-                                    m, arg, prefactor, AF_b);
+                                m_operator.boys(m, alpha, arg, prefactor, AF_b);
                                 build_from_ket(same_CD,
                                                l_12,
                                                l_34,
@@ -3773,8 +3774,7 @@ namespace niedoida {
                                 continue;
                             }
 
-                            misc::fast_boys.generalized_boys(
-                                3, arg, prefactor, AA_b);
+                            m_operator.boys(3, alpha, arg, prefactor, AA_b);
                             double* NIEDOIDA_RESTRICT b = AA_b;
                             // vertical recursion
                             const double alpha_X = -alpha_over_p * X_PQ;
@@ -4824,8 +4824,7 @@ namespace niedoida {
                                     l_34,
                                     b_exp * b_exp * R_AB_2 + p / 2,
                                     d_exp * d_exp * R_CD_2 + q / 2)) {
-                                misc::fast_boys.generalized_boys(
-                                    m, arg, prefactor, AF_b);
+                                m_operator.boys(m, alpha, arg, prefactor, AF_b);
                                 build_from_ket(same_CD,
                                                l_12,
                                                l_34,
@@ -4859,8 +4858,7 @@ namespace niedoida {
                                 continue;
                             }
 
-                            misc::fast_boys.generalized_boys(
-                                4, arg, prefactor, AA_b);
+                            m_operator.boys(4, alpha, arg, prefactor, AA_b);
                             double* NIEDOIDA_RESTRICT b = AA_b;
                             // vertical recursion
                             const double alpha_X = -alpha_over_p * X_PQ;

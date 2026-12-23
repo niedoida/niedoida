@@ -6,6 +6,7 @@
 #define	OS1_INTEGRAL_GRADIENT_ENGINE_HPP
 
 #include "core_kit/system.hpp"
+#include "core_kit/two_electron_operator.hpp"
 
 namespace niedoida {
   namespace core {
@@ -79,10 +80,12 @@ namespace niedoida {
 
 
      // The first derivatives of the electron-repulsion integrals over
-     // quartets of shells, with respect to the coordinates of the atoms.
+     // quartets of shells, with respect to the coordinates of the atoms,
+     // or of the integrals of another operator, if it is given.
      class OS1TwoElectronIntegralGradientEngine {
      public:
-       OS1TwoElectronIntegralGradientEngine(std::shared_ptr<const System> system);
+       OS1TwoElectronIntegralGradientEngine(std::shared_ptr<const System> system,
+                                            const TwoElectronOperator& op = {});
 
          // The derivatives of the integrals (IJ|KL) with respect to the
          // coordinates of the atoms of the four shells: g[(centre * 3 + x)
@@ -112,6 +115,8 @@ namespace niedoida {
          // the derivatives over subshells I to L (indices into _subshells),
          // as in calc
          void calc_subshell(std::size_t I, std::size_t J, std::size_t K, std::size_t L, double* g) const;
+
+         TwoElectronOperator _operator;
 
 	 Eigen::MatrixXd _r;
 

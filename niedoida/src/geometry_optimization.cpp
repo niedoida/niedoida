@@ -9,6 +9,9 @@
 #include <stdexcept>
 #include <string>
 
+#include <boost/mpi/collectives.hpp>
+#include <boost/mpi/communicator.hpp>
+
 #include "core_kit/dispersion.hpp"
 #include "core_kit/schwartz_estimator.hpp"
 #include "gto_kit/default_integral_engines.hpp"
@@ -34,8 +37,7 @@ namespace niedoida {
         std::shared_ptr<const core::FockMatrixGeneratorFactory> fmg_factory,
         std::shared_ptr<const core::AOValueEngineFactory>
             ao_value_engine_factory,
-        std::shared_ptr<const grid::GridFactory> grid_factory,
-        std::shared_ptr<const DFTMethod> dft_method)
+        std::shared_ptr<const grid::GridFactory> grid_factory)
     {
         io::Log::Section geometry_optimization_section("Geometry optimization");
 
@@ -108,11 +110,11 @@ namespace niedoida {
 
             std::shared_ptr<td::XCMultiKernelGeneratorFactory> xcmkg_factory;
 
-            if (input_data.theory != InputData::THEORY_HF)
+            if (input_data.theory.method().functional)
                 xcmkg_factory.reset(new td::XCMultiKernelGeneratorFactory(
                     grid_factory,
                     ao_value_engine_factory,
-                    dft_method->xc_functional,
+                    input_data.theory.method().functional,
                     1024,
                     input_data.grid_params.weights_gradient));
 
@@ -123,7 +125,7 @@ namespace niedoida {
                    two_e_ie_factory,
                    scf_factory,
                    xcmkg_factory,
-                   dft_method->fock_exchange_contrib,
+                   exact_exchange_operator(input_data.theory.method()),
                    system,
                    {ig->density_matrix(core::SPIN_ALPHA),
                     ig->density_matrix(core::SPIN_BETA)},
@@ -157,17 +159,32 @@ namespace niedoida {
                                   "max_no_steps",
                                   static_cast<int>(options.max_evaluations));
 
+        // Every process runs the minimizer, and each adds its share of the
+        // same integrals, so all have to work at one geometry, that of
+        // process 0, to the last bit: the iterative solvers of excited
+        // states magnify differences of the size of rounding, such as those
+        // between two runs of the threaded gradient, until the shares no
+        // longer belong to the same vectors.
+        const auto from_process_0 = [&comm](Eigen::VectorXd& v) {
+            boost::mpi::broadcast(comm, v.data(), int(v.size()), 0);
+        };
+
         // each energy and gradient evaluation is logged as a step
         std::size_t step = 0;
         const geometry_minimizer::Result result = geometry_minimizer::minimize(
             atomic_numbers,
             coords,
-            [&](const Eigen::VectorXd& x, Eigen::VectorXd& g) {
-                const double energy = evaluate_gradient(x, g, ctx);
+            [&](const Eigen::VectorXd& x_of_process, Eigen::VectorXd& g) {
+                Eigen::VectorXd x = x_of_process;
+                from_process_0(x);
+                double energy = evaluate_gradient(x, g, ctx);
+                boost::mpi::broadcast(comm, energy, 0);
+                from_process_0(g);
                 monitor(step++, x, energy, g, mctx);
                 return energy;
             },
             options);
+        from_process_0(coords);
 
         io::Log::instance().write(
             niedoida::io::Logger::NORMAL,
@@ -283,7 +300,6 @@ namespace niedoida {
                      two_e_ie_factory,
                      ao_value_engine_factory,
                      grid_factory,
-                     dft_method,
                      fmg_factory,
                      initial_guess_factory,
                      scf_factory);

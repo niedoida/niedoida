@@ -15,7 +15,7 @@ namespace niedoida {
             two_e_ie_factory,
         std::shared_ptr<const core::PostHFQuasiTwoElectronIntegralEngineFactory>
             posthf_quasi_two_e_ie_factory,
-        std::shared_ptr<const DFTMethod> dft_method)
+        double dispersion_energy)
     {
         std::unique_ptr<posthf::MP2> mp2;
 
@@ -134,15 +134,18 @@ namespace niedoida {
 
         io::Log::instance().write(
             io::Logger::NORMAL, "mp2_energy_correction", Emp2);
-        const bool double_hybrid_dft =
-            (dft_method->mp2_correlation_contrib != 0);
-        const double c =
-            double_hybrid_dft ? dft_method->mp2_correlation_contrib : 1;
-        if (c != 1) {
+        const double mp2_correlation = input_data.theory.method().mp2_correlation;
+        double energy = scf.energy();
+
+        if (mp2_correlation != 0) {
+            // a double hybrid
             io::Log::instance().write(
-                io::Logger::NORMAL, "mp2_scaling_factor", c);
-        }
+                io::Logger::NORMAL, "mp2_scaling_factor", mp2_correlation);
+            energy += mp2_correlation * Emp2 + dispersion_energy;
+        } else
+            energy += Emp2;
+
         io::Log::instance().write(
-            io::Logger::NORMAL, "total_mp2_energy", scf.energy() + c * Emp2);
+            io::Logger::NORMAL, "total_mp2_energy", energy);
     }
 }

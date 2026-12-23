@@ -126,14 +126,14 @@ if (NIEDOIDA_USE_LIBXC)
     # also contain the Fortran interfaces.
     find_package (Libxc CONFIG QUIET COMPONENTS C)
     if (TARGET Libxc::xc)
-        if (Libxc_VERSION VERSION_LESS 5)
-            message (FATAL_ERROR "libxc ${Libxc_VERSION} found in ${Libxc_DIR}; niedoida needs libxc 5 or newer")
+        if (Libxc_VERSION VERSION_LESS 5.1)
+            message (FATAL_ERROR "libxc ${Libxc_VERSION} found in ${Libxc_DIR}; niedoida needs libxc 5.1 or newer")
         endif ()
         set (NIEDOIDA_LIBXC_TARGET Libxc::xc)
         message (STATUS "Found Libxc: ${Libxc_DIR} (found version \"${Libxc_VERSION}\")")
     else ()
         find_package (PkgConfig REQUIRED)
-        pkg_check_modules (LIBXC REQUIRED IMPORTED_TARGET libxc>=5)
+        pkg_check_modules (LIBXC REQUIRED IMPORTED_TARGET libxc>=5.1)
         set (NIEDOIDA_LIBXC_TARGET PkgConfig::LIBXC)
     endif ()
 endif ()
@@ -196,7 +196,7 @@ add_subdirectory (tests)
 
 install (DIRECTORY data/ DESTINATION share/niedoida)
 install (DIRECTORY tests/niedoida DESTINATION share/niedoida/tests FILES_MATCHING PATTERN "*.inp" PATTERN "*.py")
-install (FILES COPYING.MPL2 README.rst CHANGELOG.rst DESTINATION share/doc/niedoida)
+install (FILES COPYING.MPL2 COPYING.getLebedevSphere README.rst CHANGELOG.rst DESTINATION share/doc/niedoida)
 
 # The shared libraries and the license files of the dependencies, collected
 # by conanfile.py (CMakeToolchain sets NIEDOIDA_BUNDLE_DIR).  Without Conan

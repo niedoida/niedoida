@@ -50,7 +50,6 @@
 #include <cmath>
 #include <deque>
 #include <stdexcept>
-#include <variant>
 
 namespace niedoida {
     namespace td {
@@ -72,26 +71,19 @@ namespace niedoida {
                                     double r,
                                     double g)
             {
+                // zero with respect to the gradient for an LDA functional
+                const xc::XCFunctionalData e = functional(
+                    {0.5 * r, 0.5 * r, 0.25 * g, 0.25 * g, 0.25 * g, 0, 0}, 2);
+
                 Derivatives d;
-                if (const xc::GGAXCFunctional* f =
-                        std::get_if<xc::GGAXCFunctional>(&functional)) {
-                    const xc::XCFunctionalData e =
-                        (*f)(0.5 * r, 0.5 * r, 0.25 * g, 0.25 * g, 0.25 * g, 2);
-                    d.r = 0.5 * (e.de_dra + e.de_drb);
-                    d.g = 0.25 * (e.de_dgaa + e.de_dgab + e.de_dgbb);
-                    d.rr = 0.25 * (e.d2e_drara + 2 * e.d2e_drarb + e.d2e_drbrb);
-                    d.rg = 0.125 * (e.d2e_dragaa + e.d2e_dragab + e.d2e_dragbb +
-                                    e.d2e_drbgaa + e.d2e_drbgab + e.d2e_drbgbb);
-                    d.gg = 0.0625 *
-                           (e.d2e_dgaagaa + e.d2e_dgabgab + e.d2e_dgbbgbb +
-                            2 * (e.d2e_dgaagab + e.d2e_dgaagbb + e.d2e_dgbbgab));
-                } else {
-                    const xc::XCFunctionalData e =
-                        std::get<xc::LocalXCFunctional>(functional)(
-                            0.5 * r, 0.5 * r, 2);
-                    d.r = 0.5 * (e.de_dra + e.de_drb);
-                    d.rr = 0.25 * (e.d2e_drara + 2 * e.d2e_drarb + e.d2e_drbrb);
-                }
+                d.r = 0.5 * (e.de_dra + e.de_drb);
+                d.g = 0.25 * (e.de_dgaa + e.de_dgab + e.de_dgbb);
+                d.rr = 0.25 * (e.d2e_drara + 2 * e.d2e_drarb + e.d2e_drbrb);
+                d.rg = 0.125 * (e.d2e_dragaa + e.d2e_dragab + e.d2e_dragbb +
+                                e.d2e_drbgaa + e.d2e_drbgab + e.d2e_drbgbb);
+                d.gg = 0.0625 *
+                       (e.d2e_dgaagaa + e.d2e_dgabgab + e.d2e_dgbbgbb +
+                        2 * (e.d2e_dgaagab + e.d2e_dgaagbb + e.d2e_dgbbgab));
                 return d;
             }
 
@@ -115,7 +107,7 @@ namespace niedoida {
                        const core::Grid* response_grid) :
                     m_gi(system, ao_factory.make(system)),
                     m_functional(functional),
-                    m_gga(std::holds_alternative<xc::GGAXCFunctional>(functional)),
+                    m_gga(functional.needs_gradient()),
                     m_atom_position(atom_position),
                     m_contraction_atom(contraction_atom),
                     m_M(M),
@@ -367,8 +359,11 @@ namespace niedoida {
             const std::vector<unsigned>& atoms,
             Eigen::MatrixXd& result) const
         {
-            if (std::holds_alternative<xc::NoneXCFunctional>(m_xc_functional))
+            if (!m_xc_functional)
                 throw std::logic_error("excitation XC terms without a functional");
+            if (m_xc_functional.needs_tau())
+                throw std::logic_error(
+                    "excitation XC terms of a meta-GGA functional");
 
             const core::BasisSetInfo bs_info(m_system->basis_set);
 

@@ -18,6 +18,10 @@ Niedoida is subject to the terms of the Mozilla Public License, v. 2.0. If a
 copy of the MPL was not distributed with this file, you can obtain one at
 http://mozilla.org/MPL/2.0/.
 
+The tables of the Lebedev-Laikov grids with more than 974 points are those of
+getLebedevSphere, copyright © 2010 Robert Parrish, which has a BSD license;
+see COPYING.getLebedevSphere.
+
 Citation
 --------
 
@@ -196,8 +200,11 @@ XC functionals
 ~~~~~~~~~~~~~~
 
 By default niedoida evaluates exchange-correlation functionals with its own
-code, generated with yacas. Configured with ``NIEDOIDA_USE_LIBXC=ON`` it uses
-`libxc <https://libxc.gitlab.io>`_ (5.0 or newer) instead; the functionals
+code, generated with yacas: LDA, GGA and meta-GGA functionals and the hybrids,
+range-separated hybrids and double hybrids made of them, listed under
+``theory`` in the user guide.
+``docs/dev/xc-functionals.md`` tells how to add one. Configured with ``NIEDOIDA_USE_LIBXC=ON`` it uses
+`libxc <https://libxc.gitlab.io>`_ (5.1 or newer) instead; the functionals
 offered in the input are the same, each built from the libxc functional that
 matches the built-in one (VWN5 for ``vwn``, VWN5_RPA for the VWN of B3LYP,
 PW for PW92, and so on). The log file records which implementation a run
@@ -215,23 +222,25 @@ build on ``CMAKE_PREFIX_PATH``) works too: pass ``-DNIEDOIDA_USE_LIBXC=ON``
 to CMake. TDDFT gradients need third derivatives of the functionals, which
 libxc only has when built with them (``-DMAXORDER=3`` or more for libxc 7,
 ``-DDISABLE_KXC=OFF`` for older versions; the recipe in this repository builds
-them), and the Debian and Ubuntu packages do not have them. Everything else needs at most second
+them), and the Debian and Ubuntu packages do not have them. No libxc has those
+of the exchange of HSE06. Everything else needs at most second
 derivatives.
 
 libxc is licensed under the MPL-2.0, like niedoida.
 
-With libxc 7.2.1 the two implementations of the functionals offered in the
-input agree to about 1e-12 relative in the energy densities. Their first and
-second derivatives agree to about 1e-10 where both spin densities exceed 1e-3,
-and to about 1e-8 below that. The exception is mPW91 exchange (mPW91,
-mPW91LYP, mPW2PLYP): libxc writes its exponential term as exp(-100 s^2), and
-the built-in functional uses Adamo and Barone's exp(-1.6455 x^2), which is
-exp(-99.997 s^2). For reduced gradients s below about 0.4 the two therefore
-differ by up to 1.5e-8 in the energy density, 6e-6 in the first derivatives
-and 1e-3 in the second. SCF energies of every functional in the
-test suite agree between the two to the 1e-8 hartree the log prints, and
-B3LYP TDA excitation energies agree to 0.01 cm-1. BLYP and B3LYP energies are
-within about 2.5 microhartree of Gaussian 09's.
+With libxc 7.2.1 the two implementations agree in the energy densities to
+about 1e-12 relative for most functionals and to 1e-9 for all of them, and in
+the first and second derivatives to about 1e-10 where both spin densities
+exceed 1e-3 and to about 1e-8 below that. The exception is mPW91 exchange, in
+all functionals with mPW in the name: libxc writes its exponential term as
+exp(-100 s^2), and the built-in functional uses Adamo and Barone's exp(-1.6455
+x^2), which is exp(-99.997 s^2). For reduced gradients s below about 0.4 the
+two therefore differ by up to 1.5e-8 in the energy density, 6e-6 in the first
+derivatives and 1e-3 in the second. SCF energies of the LDA and GGA
+functionals and their hybrids in the test suite agree between the two to the
+1e-8 hartree the log prints, and B3LYP TDA excitation energies agree to 0.01
+cm-1. BLYP and B3LYP energies are within about 2.5 microhartree of Gaussian
+09's.
 
 The test ``xc_kit_libxc_test`` (built with ``NIEDOIDA_USE_LIBXC=ON``) checks
 the libxc-backed functionals.

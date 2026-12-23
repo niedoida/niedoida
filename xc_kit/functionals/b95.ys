@@ -1,0 +1,25 @@
+// A. D. Becke, J. Chem. Phys. 104, 1040 (1996): B95 correlation.  css and
+// cab are its two parameters.
+
+XC'B95'SameSpin(css, rho, sigma, tau) := [
+    Local(x2);
+    x2 := XC'x2(rho, sigma);
+    XC'IfDensity(rho, XC'C'SameSpin("XC'CPBE'EcF", rho) *
+                      (XC't(rho, tau) - x2 / 8) / XC't0 * (1 + css * x2)^(-2));
+];
+
+XC'B95'C(css, cab, ra, rb, gaa, gbb, ta, tb) :=
+    XC'B95'SameSpin(css, ra, gaa, ta) + XC'B95'SameSpin(css, rb, gbb, tb) +
+    XC'IfDensity(ra, XC'IfDensity(rb,
+        XC'C'OppositeSpin("XC'CPBE'Ec", "XC'CPBE'EcF", ra, rb) *
+        (1 + cab * (XC'x2(ra, gaa) + XC'x2(rb, gbb)))^(-1)));
+
+XC'CB95(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'B95'C(0.038, 0.0031, rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+// Y. Zhao, D. G. Truhlar, J. Phys. Chem. A 109, 5656 (2005): PW6B95, with 28%
+// of exact exchange, which is left out: mPW91 exchange and B95 correlation
+// with other parameters.
+XC'XCPW6B95(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    0.72 * XC'XmPW91'Spins(rhoa, rhob, gammaaa, gammabb, 0.00538, 1.7382, 3.8901) +
+    XC'B95'C(0.03668, 0.00262, rhoa, rhob, gammaaa, gammabb, taua, taub);

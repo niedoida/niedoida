@@ -243,12 +243,11 @@ namespace {
         std::shared_ptr<const core::AOValueEngineFactory>
             ao_value_engine_factory,
         std::shared_ptr<const grid::GridFactory> grid_factory,
-        std::shared_ptr<const DFTMethod> dft_method,
         const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes)
     {
         const InputData::TDParams& tp = input_data.td_params;
 
-        const bool hf = input_data.theory == InputData::THEORY_HF;
+        const xc::XCMethod& xc_method = input_data.theory.method();
         const bool rpa = tp.type == InputData::TDParams::RPA;
 
         const std::array<Eigen::MatrixXd, 2> C = {
@@ -275,12 +274,12 @@ namespace {
                 std::to_string(max_no_states));
 
         std::shared_ptr<td::XCMultiKernelGenerator> xc_kernel_gen;
-        if (!hf)
+        if (xc_method.functional)
             xc_kernel_gen = std::make_shared<td::XCMultiKernelGenerator>(
                 system,
                 grid_factory->make(system),
                 ao_value_engine_factory,
-                dft_method->xc_functional,
+                xc_method.functional,
                 1024);
 
         io::Log::Section section("excited states");
@@ -297,7 +296,7 @@ namespace {
                                      tp.diagonalization_threshold,
                                      tp.integral_threshold,
                                      xc_kernel_gen,
-                                     hf ? 1.0 : dft_method->fock_exchange_contrib,
+                                     exact_exchange_operator(xc_method),
                                      rpa);
 
         const Eigen::VectorXd& energies = utd.energies();
@@ -431,7 +430,6 @@ namespace niedoida {
                std::shared_ptr<const core::AOValueEngineFactory>
                    ao_value_engine_factory,
                std::shared_ptr<const grid::GridFactory> grid_factory,
-               std::shared_ptr<const DFTMethod> dft_method,
                std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen,
                const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& degeneracy,
                const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
@@ -446,7 +444,6 @@ namespace niedoida {
                                two_e_ie_factory,
                                ao_value_engine_factory,
                                grid_factory,
-                               dft_method,
                                cc_sizes);
             return;
         }
@@ -472,26 +469,26 @@ namespace niedoida {
         const double dress_delta_energy = tp.dress_double_config_energy_range;
 
         // {HF, DFT} x {TDA, RPA}: CIS, TDA-TDKS, TDHF and TDDFT
-        const bool hf = input_data.theory == InputData::THEORY_HF;
+        const xc::XCMethod& xc_method = input_data.theory.method();
+        const bool hf = input_data.theory.is_hf();
         const bool rpa = tp.type == InputData::TDParams::RPA;
 
         if (tp.type != InputData::TDParams::TDA && !rpa)
             throw std::logic_error("do_td: unknown td type");
 
         // the XC kernel generator serves both the singlet and the triplet
-        // states; the generator takes the functional variant as is (LDA or
-        // GGA)
+        // states
         std::shared_ptr<td::XCMultiKernelGenerator> xc_kernel_gen;
-        if (!hf)
+        if (xc_method.functional)
             xc_kernel_gen = std::make_shared<td::XCMultiKernelGenerator>(
                 system,
                 grid_factory->make(system),
                 ao_value_engine_factory,
-                dft_method->xc_functional,
+                xc_method.functional,
                 1024);
 
-        const double hf_exchange_contrib =
-            hf ? 1.0 : dft_method->fock_exchange_contrib;
+        const core::TwoElectronOperator hf_exchange =
+            exact_exchange_operator(xc_method);
 
         const Eigen::MatrixXd C = scf->mo_coefficients(core::SPIN_ALPHA);
         const Eigen::VectorXd eps = scf->mo_energies(core::SPIN_ALPHA);
@@ -526,7 +523,7 @@ namespace niedoida {
                     tp.diagonalization_threshold,
                     tp.integral_threshold,
                     xc_kernel_gen,
-                    hf_exchange_contrib);
+                    hf_exchange);
             if (hf)
                 return std::make_unique<td::RCIS>(multiplicity,
                                                   system,
@@ -553,7 +550,7 @@ namespace niedoida {
                                                   tp.diagonalization_threshold,
                                                   tp.integral_threshold,
                                                   xc_kernel_gen,
-                                                  hf_exchange_contrib);
+                                                  hf_exchange);
         };
 
         const symmetry::FiniteSymmetryGroup& fsg =
@@ -574,105 +571,103 @@ namespace niedoida {
         // dressed CIS / dressed TDA of the singlet states (TDA only;
         // check_input rejects dressing with td type rpa)
         auto dress = [&](std::unique_ptr<td::RestrictedTD>& rtd) {
-            Eigen::VectorXd energies = rtd->energies();
-            Eigen::MatrixXd coeffs = rtd->coefficients();
-            Eigen::MatrixXd full_coeffs = rtd->coefficients(true);
-            Eigen::VectorXd full_energies = rtd->energies(true);
-
             print_info(*rtd);
 
-            std::shared_ptr<const td::MOOneEIntGenerator> mo_one_e_int_gen(
-                new td::MOOneEIntGenerator(one_e_ie_factory->make(system), C));
+            Eigen::VectorXd energies = rtd->energies();
 
-            std::shared_ptr<td::MOTwoEIntGenerator> mo_two_e_int_gen(
-                new td::MOTwoEIntGenerator(
-                    system, two_e_ie_factory->make(system), C));
+            const td::MOOneEIntGenerator mo_one_e_int_gen(*system, C);
 
             td::Dress dresser(system,
-                              coeffs,
+                              rtd->coefficients(),
                               energies,
                               C,
                               eps,
-                              energies.size() < no_states ? energies.size()
-                                                          : no_states,
+                              no_frozen,
+                              no_deleted,
                               mo_one_e_int_gen,
-                              mo_two_e_int_gen,
                               two_e_ie_factory,
+                              tp.integral_threshold,
                               dress_delta_energy,
                               tp.dress_state);
 
-            for (unsigned k = 0; k < tp.dress_no_iterations; ++k) {
+            if (!dresser.is_active())
+                return;
+
+            bool converged = false;
+
+            for (unsigned k = 0; k < tp.dress_no_iterations && !converged;
+                 ++k) {
                 io::Log::instance().write(
                     io::Logger::TERSE, "dress iteration", k);
-                Eigen::VectorXd old_energies = energies;
 
-                const unsigned no_dressed_states =
-                    energies.size() < no_states ? energies.size() : no_states;
+                const Eigen::VectorXd old_energies = energies;
+                const double old_omega = dresser.omega();
+                const Eigen::MatrixXd v_0 = rtd->coefficients(true);
 
                 if (hf)
-                    rtd.reset(new td::RDressedCIS(
-                        td::RestrictedTD::SINGLET,
+                    rtd = std::make_unique<td::RDressedCIS>(
                         system,
                         C,
                         eps,
                         two_e_ie_factory,
                         no_frozen,
                         no_deleted,
-                        no_dressed_states,
+                        no_states,
                         tp.dress_no_davidson_iterations,
                         tp.dress_diagonalization_threshold,
-                        dresser.get_dress_matrix(),
-                        full_coeffs));
+                        tp.integral_threshold,
+                        dresser,
+                        v_0);
                 else
-                    rtd.reset(new td::TDKS_DressedTDA(
-                        td::RestrictedTD::SINGLET,
+                    rtd = std::make_unique<td::TDKS_DressedTDA>(
                         system,
                         C,
                         eps,
                         two_e_ie_factory,
                         no_frozen,
                         no_deleted,
-                        no_dressed_states,
+                        no_states,
                         tp.dress_no_davidson_iterations,
                         tp.dress_diagonalization_threshold,
+                        tp.integral_threshold,
                         xc_kernel_gen,
-                        dresser.get_dress_matrix(),
-                        full_coeffs,
-                        hf_exchange_contrib));
+                        dresser,
+                        v_0,
+                        hf_exchange);
 
                 energies = rtd->energies();
-                coeffs = rtd->coefficients();
-                full_coeffs = rtd->coefficients(true);
-                full_energies = rtd->energies(true);
+                dresser.update_dress(rtd->energies(true),
+                                     rtd->coefficients(true));
 
                 print_info(*rtd);
 
-                double max_energy_change = 0.0;
+                double max_energy_change =
+                    std::abs(dresser.omega() - old_omega);
 
                 for (Eigen::Index i = 0;
                      i < energies.size() && i < old_energies.size();
-                     ++i) {
-
-                    const double current_change =
-                        std::abs(energies[i] - old_energies[i]);
-
-                    if (current_change > max_energy_change)
-                        max_energy_change = current_change;
-                }
+                     ++i)
+                    max_energy_change =
+                        std::max(max_energy_change,
+                                 std::abs(energies[i] - old_energies[i]));
 
                 io::Log::instance().write(io::Logger::NORMAL,
                                           "max energy change",
                                           max_energy_change);
 
-                if (max_energy_change > 0.0001 ||
-                    energies.size() != old_energies.size()) {
-                    dresser.update_dress(
-                        full_energies.head(no_states),
-                        full_coeffs.middleCols(0, (no_states - 1) + 1));
-                } else {
-                    break;
-                }
+                converged = max_energy_change <= 0.0001 &&
+                            energies.size() == old_energies.size();
             }
+
+            io::Log::instance().write(
+                io::Logger::TERSE, "dressing converged", converged);
+
+            if (dresser.find_state(rtd->coefficients(true)) >= energies.size())
+                io::Log::instance().write(
+                    io::Logger::TERSE,
+                    "warning",
+                    std::string("the dressed state is not among the "
+                                "converged states below, increase no_states"));
         };
 
         // singlets (bit 0 of td multiplicity), then triplets (bit 1)

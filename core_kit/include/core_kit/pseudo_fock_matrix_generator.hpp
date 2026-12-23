@@ -85,10 +85,15 @@ namespace niedoida {
 
         class PseudoFockMultiMatrixGenerator {
         public:
+            /// The Coulomb matrix is that of the electron repulsion 1 / r, the
+            /// exchange matrix that of the operator exchange, with its
+            /// coefficients.  The integrals are common to both unless the
+            /// two operators differ.
             PseudoFockMultiMatrixGenerator(
                 std::shared_ptr<const System>,
                 std::shared_ptr<const TwoElectronIntegralEngineFactory> two_e_ie_factory,
-                double treshold);
+                double treshold,
+                const TwoElectronOperator& exchange = {});
 
             void set_density_matrix(const std::vector<la::Tensor3>&);
 
@@ -113,6 +118,9 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
+            // of the integrals of the exchange operator, if it is not 1 / r
+            // (those of 1 / r are in the cache of the system)
+            std::shared_ptr<IntegralCache> m_exchange_cache;
             std::mutex m_cache_mutex;
 
             struct Batch {
@@ -134,6 +142,10 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<TwoElectronIntegralEngine> ie,
                     IntegralCache* cache,
+                    // null if exchange has the integrals in common with
+                    // the Coulomb matrix
+                    std::unique_ptr<TwoElectronIntegralEngine> exchange_ie,
+                    IntegralCache* exchange_cache,
                     std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const la::Tensor3* const P,
@@ -150,10 +162,17 @@ namespace niedoida {
             private:
                 double max_P(const ShellQuartetIndex&) const;
 
+                void calc(const TwoElectronIntegralEngine& ie,
+                          IntegralCache* cache);
+
+                // the contributions of a shell quartet to the Coulomb or
+                // the exchange matrices, or to both
+                template <bool coulomb, bool exchange>
                 void partial_update(
                     const Request& request,
                     double max_P);
     
+                template <bool coulomb, bool exchange>
                 void contract_integral(
                     const unsigned i, 
                     const unsigned j, 
@@ -166,9 +185,11 @@ namespace niedoida {
                 unsigned m_cycle;
 
                 std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
+                std::unique_ptr<TwoElectronIntegralEngine> m_exchange_2ie;
                 std::size_t m_max_no_requests;
 
                 IntegralCache* m_cache;
+                IntegralCache* m_exchange_cache;
                 std::mutex& m_cache_mutex;
 
                 bool m_polarized;
@@ -276,6 +297,7 @@ namespace niedoida {
             return m_current_K[t];
         }
 
+        template <bool coulomb, bool exchange>
         inline
         void PseudoFockMultiMatrixGenerator::WorkHorse::contract_integral(
             unsigned i, 
@@ -285,59 +307,65 @@ namespace niedoida {
             double g)
         {
             if(!m_polarized) {
-                la::tube(m_J, i, j) += 2 * g * la::tube(m_P[SPIN_ALPHA], k, l);
-                la::tube(m_J, j, i) += 2 * g * la::tube(m_P[SPIN_ALPHA], k, l);
-                la::tube(m_J, i, j) += 2 * g * la::tube(m_P[SPIN_ALPHA], l, k);
-                la::tube(m_J, j, i) += 2 * g * la::tube(m_P[SPIN_ALPHA], l, k);
-                la::tube(m_J, k, l) += 2 * g * la::tube(m_P[SPIN_ALPHA], i, j);
-                la::tube(m_J, l, k) += 2 * g * la::tube(m_P[SPIN_ALPHA], i, j);
-                la::tube(m_J, k, l) += 2 * g * la::tube(m_P[SPIN_ALPHA], j, i);
-                la::tube(m_J, l, k) += 2 * g * la::tube(m_P[SPIN_ALPHA], j, i);
-
-                la::tube(m_K[SPIN_ALPHA], i, k) -= g * la::tube(m_P[SPIN_ALPHA], j, l);
-                la::tube(m_K[SPIN_ALPHA], k, i) -= g * la::tube(m_P[SPIN_ALPHA], l, j);
-                la::tube(m_K[SPIN_ALPHA], i, l) -= g * la::tube(m_P[SPIN_ALPHA], j, k);
-                la::tube(m_K[SPIN_ALPHA], l, i) -= g * la::tube(m_P[SPIN_ALPHA], k, j);
-                la::tube(m_K[SPIN_ALPHA], j, k) -= g * la::tube(m_P[SPIN_ALPHA], i, l);
-                la::tube(m_K[SPIN_ALPHA], k, j) -= g * la::tube(m_P[SPIN_ALPHA], l, i);
-                la::tube(m_K[SPIN_ALPHA], j, l) -= g * la::tube(m_P[SPIN_ALPHA], i, k);
-                la::tube(m_K[SPIN_ALPHA], l, j) -= g * la::tube(m_P[SPIN_ALPHA], k, i);
+                if constexpr (coulomb) {
+                    la::tube(m_J, i, j) += 2 * g * la::tube(m_P[SPIN_ALPHA], k, l);
+                    la::tube(m_J, j, i) += 2 * g * la::tube(m_P[SPIN_ALPHA], k, l);
+                    la::tube(m_J, i, j) += 2 * g * la::tube(m_P[SPIN_ALPHA], l, k);
+                    la::tube(m_J, j, i) += 2 * g * la::tube(m_P[SPIN_ALPHA], l, k);
+                    la::tube(m_J, k, l) += 2 * g * la::tube(m_P[SPIN_ALPHA], i, j);
+                    la::tube(m_J, l, k) += 2 * g * la::tube(m_P[SPIN_ALPHA], i, j);
+                    la::tube(m_J, k, l) += 2 * g * la::tube(m_P[SPIN_ALPHA], j, i);
+                    la::tube(m_J, l, k) += 2 * g * la::tube(m_P[SPIN_ALPHA], j, i);
+                }
+                if constexpr (exchange) {
+                    la::tube(m_K[SPIN_ALPHA], i, k) -= g * la::tube(m_P[SPIN_ALPHA], j, l);
+                    la::tube(m_K[SPIN_ALPHA], k, i) -= g * la::tube(m_P[SPIN_ALPHA], l, j);
+                    la::tube(m_K[SPIN_ALPHA], i, l) -= g * la::tube(m_P[SPIN_ALPHA], j, k);
+                    la::tube(m_K[SPIN_ALPHA], l, i) -= g * la::tube(m_P[SPIN_ALPHA], k, j);
+                    la::tube(m_K[SPIN_ALPHA], j, k) -= g * la::tube(m_P[SPIN_ALPHA], i, l);
+                    la::tube(m_K[SPIN_ALPHA], k, j) -= g * la::tube(m_P[SPIN_ALPHA], l, i);
+                    la::tube(m_K[SPIN_ALPHA], j, l) -= g * la::tube(m_P[SPIN_ALPHA], i, k);
+                    la::tube(m_K[SPIN_ALPHA], l, j) -= g * la::tube(m_P[SPIN_ALPHA], k, i);
+                }
             } else {
-                la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_ALPHA], k, l);
-                la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_ALPHA], k, l);
-                la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_ALPHA], l, k);
-                la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_ALPHA], l, k);
-                la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_ALPHA], i, j);
-                la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_ALPHA], i, j);
-                la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_ALPHA], j, i);
-                la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_ALPHA], j, i);
+                if constexpr (coulomb) {
+                    la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_ALPHA], k, l);
+                    la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_ALPHA], k, l);
+                    la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_ALPHA], l, k);
+                    la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_ALPHA], l, k);
+                    la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_ALPHA], i, j);
+                    la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_ALPHA], i, j);
+                    la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_ALPHA], j, i);
+                    la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_ALPHA], j, i);
 
-                la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_BETA], k, l);
-                la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_BETA], k, l);
-                la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_BETA], l, k);
-                la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_BETA], l, k);
-                la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_BETA], i, j);
-                la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_BETA], i, j);
-                la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_BETA], j, i);
-                la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_BETA], j, i);
-
-                la::tube(m_K[SPIN_ALPHA], i, k) -= g * la::tube(m_P[SPIN_ALPHA], j, l);
-                la::tube(m_K[SPIN_ALPHA], k, i) -= g * la::tube(m_P[SPIN_ALPHA], l, j);
-                la::tube(m_K[SPIN_ALPHA], i, l) -= g * la::tube(m_P[SPIN_ALPHA], j, k);
-                la::tube(m_K[SPIN_ALPHA], l, i) -= g * la::tube(m_P[SPIN_ALPHA], k, j);
-                la::tube(m_K[SPIN_ALPHA], j, k) -= g * la::tube(m_P[SPIN_ALPHA], i, l);
-                la::tube(m_K[SPIN_ALPHA], k, j) -= g * la::tube(m_P[SPIN_ALPHA], l, i);
-                la::tube(m_K[SPIN_ALPHA], j, l) -= g * la::tube(m_P[SPIN_ALPHA], i, k);
-                la::tube(m_K[SPIN_ALPHA], l, j) -= g * la::tube(m_P[SPIN_ALPHA], k, i);
+                    la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_BETA], k, l);
+                    la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_BETA], k, l);
+                    la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_BETA], l, k);
+                    la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_BETA], l, k);
+                    la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_BETA], i, j);
+                    la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_BETA], i, j);
+                    la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_BETA], j, i);
+                    la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_BETA], j, i);
+                }
+                if constexpr (exchange) {
+                    la::tube(m_K[SPIN_ALPHA], i, k) -= g * la::tube(m_P[SPIN_ALPHA], j, l);
+                    la::tube(m_K[SPIN_ALPHA], k, i) -= g * la::tube(m_P[SPIN_ALPHA], l, j);
+                    la::tube(m_K[SPIN_ALPHA], i, l) -= g * la::tube(m_P[SPIN_ALPHA], j, k);
+                    la::tube(m_K[SPIN_ALPHA], l, i) -= g * la::tube(m_P[SPIN_ALPHA], k, j);
+                    la::tube(m_K[SPIN_ALPHA], j, k) -= g * la::tube(m_P[SPIN_ALPHA], i, l);
+                    la::tube(m_K[SPIN_ALPHA], k, j) -= g * la::tube(m_P[SPIN_ALPHA], l, i);
+                    la::tube(m_K[SPIN_ALPHA], j, l) -= g * la::tube(m_P[SPIN_ALPHA], i, k);
+                    la::tube(m_K[SPIN_ALPHA], l, j) -= g * la::tube(m_P[SPIN_ALPHA], k, i);
         
-                la::tube(m_K[SPIN_BETA], i, k) -= g * la::tube(m_P[SPIN_BETA], j, l);
-                la::tube(m_K[SPIN_BETA], k, i) -= g * la::tube(m_P[SPIN_BETA], l, j);
-                la::tube(m_K[SPIN_BETA], i, l) -= g * la::tube(m_P[SPIN_BETA], j, k);
-                la::tube(m_K[SPIN_BETA], l, i) -= g * la::tube(m_P[SPIN_BETA], k, j);
-                la::tube(m_K[SPIN_BETA], j, k) -= g * la::tube(m_P[SPIN_BETA], i, l);
-                la::tube(m_K[SPIN_BETA], k, j) -= g * la::tube(m_P[SPIN_BETA], l, i);
-                la::tube(m_K[SPIN_BETA], j, l) -= g * la::tube(m_P[SPIN_BETA], i, k);
-                la::tube(m_K[SPIN_BETA], l, j) -= g * la::tube(m_P[SPIN_BETA], k, i);
+                    la::tube(m_K[SPIN_BETA], i, k) -= g * la::tube(m_P[SPIN_BETA], j, l);
+                    la::tube(m_K[SPIN_BETA], k, i) -= g * la::tube(m_P[SPIN_BETA], l, j);
+                    la::tube(m_K[SPIN_BETA], i, l) -= g * la::tube(m_P[SPIN_BETA], j, k);
+                    la::tube(m_K[SPIN_BETA], l, i) -= g * la::tube(m_P[SPIN_BETA], k, j);
+                    la::tube(m_K[SPIN_BETA], j, k) -= g * la::tube(m_P[SPIN_BETA], i, l);
+                    la::tube(m_K[SPIN_BETA], k, j) -= g * la::tube(m_P[SPIN_BETA], l, i);
+                    la::tube(m_K[SPIN_BETA], j, l) -= g * la::tube(m_P[SPIN_BETA], i, k);
+                    la::tube(m_K[SPIN_BETA], l, j) -= g * la::tube(m_P[SPIN_BETA], k, i);
+                }
             }
         }
 

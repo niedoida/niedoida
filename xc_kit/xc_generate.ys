@@ -2,13 +2,25 @@ Use("cpp_form.ys");
 Use("deriv.ys");
 Use("xc_dag.ys");
 
-// the functions xc.ys leaves unevaluated, written out
+// the functions functionals/common.ys leaves unevaluated, written out
 50 # CppForm(XC'Zeta(_a, _b), _p) <-- CppForm(XC'Zeta'Explicit(a, b), p);
 50 # CppForm(XC'1pcz(_a, _b, _c), _p) <-- CppForm(XC'1pcz'Explicit(a, b, c), p);
 50 # CppForm(XC'Log1p(_x), _p) <-- ConcatStrings("std::log1p(", CppForm(x, CppFormMaxPrec()), ")");
 50 # CppForm(XC'Expm1(_x), _p) <-- ConcatStrings("std::expm1(", CppForm(x, CppFormMaxPrec()), ")");
+50 # CppForm(XC'Attenuation(_n, _a), _p) <-- ConcatStrings("attenuation(", CppFormArgs({n, a}), ")");
+50 # CppForm(XC'Erfcx(_x), _p) <-- ConcatStrings("erfcx(", CppForm(x, CppFormMaxPrec()), ")");
+50 # CppForm(XC'wPBEh'Moment(_i, _a), _p) <-- ConcatStrings("wpbeh_moment(", CppFormArgs({i, a}), ")");
 50 # CppForm(XC'IfDensity(_r, _x), _p) <--
     ConcatStrings("(", CppForm(r, CppFormMaxPrec()), " >= eps ? ", CppForm(x, CppFormMaxPrec()), " : 0.)");
+50 # CppForm(XC'Select(_a, _b, _x, _y), _p) <--
+    ConcatStrings("(", CppForm(a, CppFormMaxPrec()), " >= ", CppForm(b, CppFormMaxPrec()),
+                  " ? ", XC'CppFormBranch(x), " : ", XC'CppFormBranch(y), ")");
+50 # CppForm(_f, _p)_(IsFunction(f) And Type(f) = "XC'Poly") <--
+    ConcatStrings("horner(", CppFormArgs(Tail(Listify(f))), ")");
+
+// both branches of ?: are doubles
+10 # XC'CppFormBranch(x_IsInteger) <-- String(x) : ".";
+20 # XC'CppFormBranch(_x) <-- CppForm(x, CppFormMaxPrec());
 
 // The functionals and their derivatives are generated as one graph
 // (xc_dag.ys).  They used to be generated one derivative at a time, each
@@ -16,13 +28,19 @@ Use("xc_dag.ys");
 // on its own, which took over an hour, and 50-64 GB with stock yacas 1.8.0,
 // for PBE and PW91 correlation, and minutes for VWN correlation.
 
-RuleBaseListed("XCGenerate", {language, fname, e, args});
+// Write the C++ function fname, which evaluates the functional of the given
+// family ("LDA", "GGA" or "MGGA") whose formula is the function of that name,
+// and its derivatives.  The list first has the arguments of the formula that
+// precede the densities: omega, or nothing.
+XCGenerate(language, fname, family, formula, first) := [
+    Local(vs);
 
-100 # XCGenerate(language_IsString, fname_IsString, e_IsFunction, {ra_IsAtom, rb_IsAtom}) <--
-    LDAGenerate(language, fname, e, ra, rb);
+    vs := {rhoa, rhob};
+    If(family != "LDA", vs := Concat(vs, {gammaaa, gammaab, gammabb}));
+    If(family = "MGGA", vs := Concat(vs, {taua, taub}));
 
-100 # XCGenerate(language_IsString, fname_IsString, e_IsFunction, {ra_IsAtom, rb_IsAtom, gaa_IsAtom, gab_IsAtom, gbb_IsAtom}) <--
-    GGAGenerate(language, fname, e, ra, rb, gaa, gab, gbb);
+    Apply(family : "Generate", Concat({language, fname, Apply(formula, Concat(first, vs))}, vs));
+];
 
 // Function e of rho_a and rho_b, and its derivatives up to the third.
 LDAGenerate(language, fname, e, ra, rb) := [
@@ -35,7 +53,7 @@ LDAGenerate(language, fname, e, ra, rb) := [
     If(leb = Undefined, leb := Limit(rb, 0, Right) e);
 
     XC'DAG'Init();
-    XC'Derivatives(e, "rhoa >= eps && rhob >= eps", {ra, rb}, {"ra", "rb"},
+    XC'Derivatives(e, 3, "rhoa >= eps && rhob >= eps", {ra, rb}, {"ra", "rb"},
                    {"rhoa >= eps", "rhob >= eps"});
     XC'LDA'Limits := {{"result.e", XC'DAG'Add(lea), "rhoa < eps"},
                       {"result.e", XC'DAG'Add(leb), "rhob < eps"}};
@@ -48,7 +66,7 @@ LDAGenerate(language, fname, e, ra, rb) := [
 // derivatives up to the third.
 GGAGenerate(language, fname, e, ra, rb, gaa, gab, gbb) := [
     XC'DAG'Init();
-    XC'Derivatives(e, "", {ra, rb, gaa, gab, gbb}, {"ra", "rb", "gaa", "gab", "gbb"},
+    XC'Derivatives(e, 3, "", {ra, rb, gaa, gab, gbb}, {"ra", "rb", "gaa", "gab", "gbb"},
                    {"rhoa >= eps", "rhob >= eps", "gammaaa >= eps_gamma",
                     "std::abs(gammaab) >= eps_gamma", "gammabb >= eps_gamma"});
     XC'DAG'Prepare(MapSingle({{o}, o[2]}, Concat(XC'Outputs0, XC'Outputs1, XC'Outputs2, XC'Outputs3)));
@@ -56,12 +74,26 @@ GGAGenerate(language, fname, e, ra, rb, gaa, gab, gbb) := [
     PatchLoad(language : "_gga_skeleton.ey");
 ];
 
-// Add function e and its derivatives up to the third with respect to
-// variables vs to the graph, and list them in XC'Outputs0 ... XC'Outputs3
-// as {lhs, node, guard}.  The names of the variables in the members of
+// Function e of rho_a, rho_b, gamma_aa, gamma_ab, gamma_bb, tau_a and tau_b,
+// and its derivatives up to the second: no code uses the third ones, of which
+// there are 84.
+MGGAGenerate(language, fname, e, ra, rb, gaa, gab, gbb, ta, tb) := [
+    XC'DAG'Init();
+    XC'Derivatives(e, 2, "", {ra, rb, gaa, gab, gbb, ta, tb}, {"ra", "rb", "gaa", "gab", "gbb", "ta", "tb"},
+                   {"rhoa >= eps", "rhob >= eps", "gammaaa >= eps_gamma",
+                    "std::abs(gammaab) >= eps_gamma", "gammabb >= eps_gamma",
+                    "tau_a", "tau_b"});
+    XC'DAG'Prepare(MapSingle({{o}, o[2]}, Concat(XC'Outputs0, XC'Outputs1, XC'Outputs2)));
+
+    PatchLoad(language : "_mgga_skeleton.ey");
+];
+
+// Add function e and its derivatives up to order, the second or the third,
+// with respect to variables vs to the graph, and list them in XC'Outputs0 ...
+// XC'Outputs3 as {lhs, node, guard}.  The names of the variables in the members of
 // XCFunctionalData are ns, the guards on the derivatives with respect to
 // them gs, and the guard on e itself g0.
-XC'Derivatives(e, g0, vs, ns, gs) := [
+XC'Derivatives(e, order, g0, vs, ns, gs) := [
     Local(n, d0, d1, d2, d3, i, j, k, f);
 
     n := Length(vs);
@@ -88,14 +120,14 @@ XC'Derivatives(e, g0, vs, ns, gs) := [
         If(f = "gabgbb", f := "gbbgab");
         DestructiveAppend(XC'Outputs2, {"result.d2e_d" : f, d2, XC'Guard(gs, {i, j})});
     ];
-    For(i := 1, i <= n, i++) For(j := i, j <= n, j++) [
+    If(order >= 3, For(i := 1, i <= n, i++) For(j := i, j <= n, j++) [
         // the second derivative with respect to v[i] and v[j]
         d2 := XC'Outputs2[(i - 1) * (2 * n + 2 - i) / 2 + j - i + 1][2];
         For(k := j, k <= n, k++) [
             d3 := XC'DAG'D(d2, vs[k]);
             DestructiveAppend(XC'Outputs3, {"result.d3e_d" : ns[i] : ns[j] : ns[k], d3, XC'Guard(gs, {i, j, k})});
         ];
-    ];
+    ]);
 ];
 
 // the conjunction of the guards gs[i], i in is

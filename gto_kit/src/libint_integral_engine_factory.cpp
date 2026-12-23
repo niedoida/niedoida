@@ -29,8 +29,16 @@ namespace niedoida {
         LibintTwoElectronIntegralEngineFactory::make(
             std::shared_ptr<const core::System> system) const
         {
+            return make(system, core::TwoElectronOperator());
+        }
+
+        LibintTwoElectronIntegralEngineFactory::Product
+        LibintTwoElectronIntegralEngineFactory::make(
+            std::shared_ptr<const core::System> system,
+            const core::TwoElectronOperator& op) const
+        {
             return Product(new LibintTwoElectronIntegralEngine(
-                system->basis_set, _threshold));
+                system->basis_set, _threshold, op));
         }
 
         LibintQuasiTwoElectronIntegralEngineFactory::

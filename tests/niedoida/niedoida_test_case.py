@@ -3,6 +3,7 @@ import unittest
 import logging
 import math
 import os
+import shlex
 from cclib.parser import ccopen, utils
 
 class NiedoidaTestCase(unittest.TestCase):
@@ -10,6 +11,9 @@ class NiedoidaTestCase(unittest.TestCase):
     # the binary under test: run_tests.py sets it from its command line, and
     # CTest passes it in the NIEDOIDA environment variable
     NIEDOIDA = os.environ.get('NIEDOIDA', './niedoida')
+
+    # what to start it with, e.g. "mpiexec -n 2" for two MPI processes
+    LAUNCHER = shlex.split(os.environ.get('NIEDOIDA_LAUNCHER', ''))
 
     @classmethod
     def run_calculations(cls, fname):
@@ -19,10 +23,10 @@ class NiedoidaTestCase(unittest.TestCase):
 
         print('setting up ' +  cls.__name__)
 
+        command = cls.LAUNCHER + [cls.NIEDOIDA]
         if 'NUMBER_OF_PROCESSORS' in os.environ:
-            subprocess.check_call([cls.NIEDOIDA, '--no-cores=' + os.environ['NUMBER_OF_PROCESSORS'], inp_fname])
-        else:
-            subprocess.check_call([cls.NIEDOIDA, inp_fname])
+            command.append('--no-cores=' + os.environ['NUMBER_OF_PROCESSORS'])
+        subprocess.check_call(command + [inp_fname])
 
         log = ccopen(log_fname)
         log.logger.setLevel(logging.WARNING)

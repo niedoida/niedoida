@@ -15,6 +15,9 @@
 #     ctest --preset conan-release -L smoke
 #     ctest --preset conan-release -L full -R methods
 #
+# The smoke-gradient-* tests run a second time, as regression.mpi.* with the
+# label mpi, in two MPI processes of two threads each.
+#
 # Requirements:  Python 3 and a cclib that can parse niedoida output (the
 # `niedoida` branch of https://github.com/grzegorzmazur/cclib).
 
@@ -74,7 +77,9 @@ file (GLOB _support CONFIGURE_DEPENDS
 foreach (_file IN LISTS _support)
     get_filename_component (_name "${_file}" NAME)
     configure_file ("${_file}" "${_run_dir}/${_name}" COPYONLY)
+    configure_file ("${_file}" "${_run_dir}/mpi/${_name}" COPYONLY)
 endforeach ()
+file (WRITE "${_run_dir}/mpi/niedoida.cfg" "${_cfg}")
 
 if (NIEDOIDA_REGRESSION_SUITE STREQUAL "smoke")
     file (GLOB _tests CONFIGURE_DEPENDS "${_src_dir}/smoke-*.py")
@@ -109,6 +114,44 @@ foreach (_test IN LISTS _tests)
     set_tests_properties ("regression.${_module}" PROPERTIES
         ENVIRONMENT "NIEDOIDA=$<TARGET_FILE:niedoida>"
         LABELS "${_labels}"
+        TIMEOUT "${NIEDOIDA_REGRESSION_TIMEOUT}"
+        RUN_SERIAL TRUE)
+endforeach ()
+
+# The gradients, and the optimization, in two processes.  Each has to have
+# more than one thread: the threads' sums differ from one process to the
+# other by rounding, which the processes must not let grow.
+set (_mpi_tests ${_tests})
+list (FILTER _mpi_tests INCLUDE REGEX "/smoke-gradient-[^/]*$")
+if (NOT MPIEXEC_EXECUTABLE)
+    message (WARNING "mpiexec not found: the MPI regression tests are not registered")
+    set (_mpi_tests)
+endif ()
+
+foreach (_test IN LISTS _mpi_tests)
+    get_filename_component (_module "${_test}" NAME_WE)
+
+    configure_file ("${_test}" "${_run_dir}/mpi/${_module}.py" COPYONLY)
+    configure_file ("${_src_dir}/${_module}.inp" "${_run_dir}/mpi/${_module}.inp" COPYONLY)
+
+    add_test (NAME "regression.mpi.${_module}"
+        COMMAND "${Python3_EXECUTABLE}" -m unittest -v "${_module}"
+        WORKING_DIRECTORY "${_run_dir}/mpi")
+
+    # Open MPI (4 reads the OMPI_ variables, 5 the PRTE_ ones) refuses to run
+    # more processes than the machine, or the batch job, has slots, and binds
+    # all the threads of each process to one core.
+    set (_env
+        "NIEDOIDA=$<TARGET_FILE:niedoida>"
+        "NIEDOIDA_LAUNCHER='${MPIEXEC_EXECUTABLE}' ${MPIEXEC_NUMPROC_FLAG} 2"
+        "NUMBER_OF_PROCESSORS=2"
+        "OMPI_MCA_rmaps_base_oversubscribe=1"
+        "OMPI_MCA_hwloc_base_binding_policy=none"
+        "PRTE_MCA_rmaps_default_mapping_policy=:oversubscribe"
+        "PRTE_MCA_hwloc_default_binding_policy=none")
+    set_tests_properties ("regression.mpi.${_module}" PROPERTIES
+        ENVIRONMENT "${_env}"
+        LABELS "smoke;mpi"
         TIMEOUT "${NIEDOIDA_REGRESSION_TIMEOUT}"
         RUN_SERIAL TRUE)
 endforeach ()

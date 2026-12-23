@@ -7,6 +7,7 @@
 
 #include "core_kit/system.hpp"
 #include "core_kit/integral_engine.hpp"
+#include "core_kit/two_electron_operator.hpp"
 #include <boost/multi_array.hpp>
 #include <cassert>
 #include <vector>
@@ -790,13 +791,18 @@ namespace niedoida {
       public core::TwoElectronIntegralEngine,
       private OS1Implementation {
     public:
-      OS1TwoElectronIntegralEngine(const core::BasisSet&, const double);
+      /// The integrals are those of the electron repulsion 1 / r unless
+      /// another operator is given.
+      OS1TwoElectronIntegralEngine(const core::BasisSet&,
+                                   const double,
+                                   const core::TwoElectronOperator& = {});
 
       std::size_t preferred_no_requests() const;
       void calc(std::vector<core::Request>&) const;
 
     private:
       FlatBasisSet m_fbs;
+      core::TwoElectronOperator m_operator;
       bool spherical_basis;
       double m_treshold;
       mutable std::unique_ptr<double[]> memory_pool;

@@ -13,7 +13,9 @@ TDA-TDDFT exchange-correlation kernel changes every TDA excitation energy
 computed with a functional, and a fix of the built-in GGA functionals changes
 diffuse virtual orbitals and the excited states made of them. DFT gradients
 include the derivatives of the grid weights. Closed-shell CCSD and CCSD(T)
-are new.
+are new, and so are meta-GGA functionals and range-separated hybrids:
+``theory`` has 63 more functionals, from BP86 to CAM-B3LYP, MN15 and the r2SCAN
+double hybrids.
 
 Results that change
 ~~~~~~~~~~~~~~~~~~~
@@ -40,6 +42,30 @@ noted.
   oscillator strengths now agree with PySCF to 4e-5 eV and 1e-5 (water,
   6-31G, SVWN, PBE and B3LYP) and to 0.1 cm⁻¹ (divinylbenzene, STO-3G,
   B3LYP).
+* **Dressed TDA.** The coupling of a single excitation i -> a with the doubly
+  excited configuration j,j -> b,b was that of one spin component instead of
+  the singlet combination, sqrt(2) times too small, so the dressing was half
+  as strong as it should be; the coupling of j -> b itself was left out.
+  All earlier releases are affected: the 2 1Ag state of trans-butadiene
+  (B3LYP/6-31G), 7.21 eV without dressing, is now at 5.51 eV instead of
+  6.26 eV. Also:
+
+  - the single excitations with amplitudes up to 0.05 in the state were not
+    coupled with the configuration;
+  - with ``no_frozen`` or ``no_deleted`` the couplings were put in the wrong
+    elements of the matrix;
+  - ``dress_state`` counted the pairs of a state and a configuration, not the
+    states;
+  - when the dressing moved the state out of the ``no_states`` lowest ones,
+    it went on with the energy of an unrelated state;
+  - the oscillator strength of the dressed state did not account for the
+    weight of the double excitation in it.
+
+  The log gives the dressed state, the weight of the double excitation and
+  whether the dressing converged. The converged energies agree to 1e-5
+  hartree, and the oscillator strengths to 1e-5, with a reference made of the
+  TDA matrix of PySCF and matrix elements between determinants, which were
+  checked against full CI.
 * **B88 exchange far from the nuclei.** The built-in GGA functionals set their
   derivatives with respect to gamma_aa, gamma_ab and gamma_bb to zero wherever
   that gamma was below machine epsilon, i.e. where the density gradient is
@@ -108,6 +134,13 @@ noted.
   times larger for p to f shells, and slightly too small for s and p
   shells). Energies with the default grid change by less than 1e-8 hartree;
   a calculation on C10H22 takes 3% longer.
+* **max_no_angular_points above 974.** The Lebedev grids stopped at 974
+  points, which any larger value gave without a message. Now a value from 975
+  to 5810 gives the grid asked for, rounded up to the next size (see New
+  features), and a larger one stops the calculation with an error, also for
+  the Gauss-Legendre grids (more than 28322 points). Calculations that do not
+  set ``max_no_angular_points`` do not change: by default the largest Lebedev
+  grid still has 974 points, and energies are the same to the last digit.
 * **Symmetry recognition.** The point group of a molecule was found
   reliably only when its coordinates were close to exact. With the default
   ``tol_dist`` of 5e-3 Å, coordinates rounded to 1e-4 Å cost methane,
@@ -170,9 +203,51 @@ noted.
   orbital rotations (for triplet CH2/cc-pVDZ it is 0.020 hartree above that
   of PySCF's ROHF), so the gradient formula does not apply to it.
 
+* **D3 dispersion correction.** ``total_energy`` left out the correction:
+  the log gave ``dispersion_energy`` and the uncorrected total. It is now the
+  sum of the two, as is ``total_mp2_energy`` of a double hybrid. With a
+  functional for which no parameters are known the correction was silently
+  skipped; the calculation now stops with an error. Parameters are known for
+  more functionals, and for Hartree-Fock.
+
 New features
 ~~~~~~~~~~~~
 
+* **Meta-GGA and more functionals** (``theory``): the meta-GGA TPSS, revTPSS,
+  SCAN, r2SCAN, M06-L, revM06-L and MN15-L; the hybrid meta-GGA TPSSh, TPSS0,
+  revTPSSh, SCAN0, r2SCANh, r2SCAN0, r2SCAN50, B1B95, BB1K, mPW1B95, mPWB1K,
+  PW6B95, BMK, M05, M05-2X, M06, M06-2X, M06-HF, revM06, M08-HX and MN15; the
+  GGA BP86, OLYP, revPBE, RPBE, mPBE, PBEsol, B97-D and HCTH/93, /120, /147
+  and /407; the hybrids B1LYP, BHandHLYP, X3LYP, O3LYP, mPW1PW91, mPW1K, PBE38,
+  revPBE0, B97, B97-1, B97-2 and B97-3; and the double hybrids B2GP-PLYP,
+  PBE0-DH, PBE-QIDH, r2SCAN0-DH, r2SCAN-CIDH and r2SCAN-QIDH. Energies,
+  ground-state gradients with the grid response, and TDA and RPA excitation
+  energies, of closed and open shells, are available with all of them. Not
+  available with meta-GGA functionals are excited-state geometry optimization
+  and the coupled-perturbed properties. The energy densities of the
+  functionals agree with libxc 7.2.1 to 1e-9 relative or better.
+  Some meta-GGA functionals, SCAN above all, need more radial shells than the
+  default 75 (``grid: max_no_radial_points: 150``).
+  Case and punctuation do not matter in the name of a functional.
+  The functionals are now one list, from which the build, the libxc back end
+  and the tests are made; ``docs/dev/xc-functionals.md`` tells how to add one.
+  The libxc back end needs libxc 5.1 or newer (5.0 before), for r2SCAN.
+* **Range-separated hybrids** (``theory``): CAM-B3LYP, LC-BLYP, HSE06,
+  ωB97, ωB97X and ωB97X-D3, with the exact exchange of electrons that repel each
+  other with (α + β erf(ωr)) / r. Energies, with density fitting of the Coulomb
+  part too, ground-state gradients, TDA and RPA excitation energies, of closed
+  and open shells, dressed TDA and geometry optimization of excited states are
+  available with them; the coupled-perturbed properties are not. The electron
+  repulsion integrals and their derivatives are computed for this operator by
+  the default engine, and the integrals by libint too. An SCF calculation makes
+  the Coulomb and the exchange matrix of different integrals: that of benzene
+  with 6-31G* takes 1.4 times as long with CAM-B3LYP as with B3LYP, on 8 cores.
+  The energy densities agree with libxc 7.2.1 to 1e-9 relative; the energies,
+  gradients and excitation energies of water and NH2 agree with PySCF to 2e-7
+  hartree, 1e-5 hartree/bohr and 2e-5 eV with the same number of grid points.
+  The energies with HSE06 depend on the grid more, by 1e-5 hartree for water
+  with the default 75 radial shells, and agree with PySCF to 1e-7 with 800: the
+  functional jumps where the reduced gradient of the density is 1.
 * **Full TDHF and TDDFT** (``td: type: rpa``): the random phase
   approximation (Casida's equations) for closed-shell RHF and RKS references,
   singlets and triplets, with LDA, GGA and hybrid functionals, solved by the
@@ -219,6 +294,17 @@ New features
 * ``weights_gradient`` in the ``grid`` section switches the derivatives of
   the grid weights in the DFT and excited-state gradients on (the default)
   and off.
+* **Lebedev grids of 1202 to 5810 points**, exact for the spherical
+  harmonics up to degrees 59 to 131, for all the grid types:
+  ``grid: max_no_angular_points`` takes values up to 5810. In B3LYP/def2-SVP
+  with the ``simple`` grid, 974 points already give water to 5e-9 hartree
+  (400 radial points) and benzene to 2e-7 hartree (150 radial points), and
+  from 1454 points on benzene stays within 7e-8 hartree. The cut-offs for
+  small weights and small basis function values act on single points, which
+  limits very fine grids: with 400 radial points the energy of HCl is 7e-8
+  hartree too high with 974 angular points and 2e-6 hartree with 5810.
+  Without these cut-offs water and HCl stay within 2e-9 hartree from 1202
+  points on.
 * **Coupled cluster** (``coupled_cluster: method: ccsd`` or ``ccsd(t)``):
   CCSD and CCSD(T) energies from a closed-shell RHF reference, with frozen
   occupied (``no_frozen``) and deleted virtual (``no_deleted``) orbitals.
@@ -259,6 +345,8 @@ Other fixes
   reference, dressing with ``type: rpa`` or a UHF reference, and
   excited-state geometry optimizations the gradient does not cover (a UHF
   reference, frozen or deleted orbitals, dressing, and DFT triplets).
+* Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) works: it
+  crashed in the first dressing iteration, in all earlier releases.
 * The threshold of the Davidson diagonalization of the ``td`` section is now
   spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
   still works and gives a deprecation warning.
@@ -324,6 +412,15 @@ Other fixes
   with cc-pVDZ after the SCF takes 65 s instead of 220 s with HF, 71 s
   instead of 225 s with B3LYP and 70 s instead of 223 s with PBE (4 cores of
   a Xeon X3460). The gradients change only by rounding.
+* **Analytic gradients on several nodes.** With more than one MPI process
+  every process computed the whole two-electron part of the gradient, so that
+  a gradient took as long on many nodes as on one. The processes now share
+  out the shell quartets: the gradient of cysteine with HF/cc-pVDZ after the
+  SCF takes 34 s on 2 nodes, 17 s on 4 and 12 s on 6 instead of 65 s (nodes
+  with the 4 cores of a Xeon X3460). The processes of a geometry optimization
+  keep to the geometry of the first one: a rounding difference between them,
+  which the threads of the gradient bring about, made the excited-state
+  solver fail. The user's guide describes how to run on several nodes.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the
@@ -440,13 +537,15 @@ Known issues
   optimizations cannot use one either.
   Excited-state geometry optimization needs an RHF reference with all
   orbitals active, and with DFT it is available for singlets only.
-* Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) crashes in
-  the first dressing iteration.
 * Coupled cluster needs a closed-shell RHF reference without density
   fitting and runs in single-point calculations only. All integrals over the
   active orbitals are kept in memory, the four-virtual block among them
   (8 n_v⁴ bytes, 0.8 GB for 100 virtual orbitals); with MPI every process
   repeats the whole calculation.
+* With MPI, excited states need nodes with processors of the same kind.
+  Where OpenBLAS uses different kernels, the orbitals of the processes differ
+  by rounding, and the excited-state solver, which magnifies the difference,
+  hangs or fails.
 
 niedoida 26.12.0
 ----------------

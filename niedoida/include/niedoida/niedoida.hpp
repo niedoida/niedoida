@@ -49,31 +49,15 @@ namespace niedoida {
         const Config&,
         const InputData& );
 
-    struct DFTMethod {
-        DFTMethod(
-            xc::XCFunctional a_xc_functional,
-            double a_fock_exchange_contrib,
-            double a_mp2_correlation_contrib ):
-            xc_functional( a_xc_functional ),
-            fock_exchange_contrib( a_fock_exchange_contrib ),
-            mp2_correlation_contrib( a_mp2_correlation_contrib ) {}
-
-        const xc::XCFunctional xc_functional;
-        const double fock_exchange_contrib;
-        const double mp2_correlation_contrib;
-    };
-
-    std::shared_ptr<DFTMethod> create_dft_method( const InputData& input_data );
-
     std::shared_ptr<const grid::GridFactory> create_grid_factory(
         const InputData& input_data,
-        std::variant<xc::NoneXCFunctional, xc::LocalXCFunctional, xc::GGAXCFunctional> xc_functional,
+        const xc::XCFunctional& xc_functional,
         std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory );
 
     std::shared_ptr<const core::QuasiOneElectronIntegralEngineFactory>
     create_xc_ie_factory(
         const InputData& input_data,
-        std::variant<xc::NoneXCFunctional, xc::LocalXCFunctional, xc::GGAXCFunctional> xc_functional,
+        const xc::XCFunctional& xc_functional,
         std::shared_ptr<const grid::GridFactory> grid_factory,
         std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory );
 
@@ -88,13 +72,17 @@ namespace niedoida {
         const InputData& input_data,
         const std::shared_ptr<const core::InitialGuessFactory> initial_guess_factory );
 
+    // the operator of the exact exchange of the method: that of its fraction at
+    // short range and, for a range-separated hybrid, what is added at long range
+    core::TwoElectronOperator exact_exchange_operator(const xc::XCMethod&);
+
     std::shared_ptr<const core::FockMatrixGeneratorFactory> create_fm_gen_factory(
         const Config&,
         const InputData&,
         std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
         std::shared_ptr<const core::QuasiOneElectronIntegralEngineFactory> xc_ie_factory,
         std::shared_ptr<const core::QuasiTwoElectronIntegralEngineFactory> quasi_two_e_ie_factory,
-        double dft_fock_exchange_contrib );
+        const core::TwoElectronOperator& dft_fock_exchange );
 
     std::shared_ptr<const scf::SCFFactory> create_scf_factory(
         const Config&,
@@ -132,19 +120,20 @@ namespace niedoida {
                 std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 std::shared_ptr<const grid::GridFactory> grid_factory,
-                std::shared_ptr<const DFTMethod> dft_method,
                 std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen,
                 const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& degeneracy,
                 const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& cc_sizes,
                 const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& mo_symmetry);
 
+    // MP2: the correction to the Hartree-Fock energy, or the part of the
+    // energy of a double hybrid, whose total includes the dispersion energy
     void do_posthf(
         const InputData& input_data,
         std::shared_ptr<const core::System> system,
         const scf::SCF& scf,
         std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
         std::shared_ptr<const core::PostHFQuasiTwoElectronIntegralEngineFactory> posthf_quasi_two_e_ie_factory,
-        std::shared_ptr<const DFTMethod> dft_method);
+        double dispersion_energy);
 
     void do_coupled_cluster(
         const InputData& input_data,
@@ -160,7 +149,7 @@ namespace niedoida {
         std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory;
         std::shared_ptr<const scf::SCFFactory> scf_factory;
         std::shared_ptr<const td::XCMultiKernelGeneratorFactory> xcmkfg_factory;
-        double fock_exchange_contrib;
+        core::TwoElectronOperator fock_exchange;
         std::shared_ptr<const core::System> system;
         Eigen::MatrixXd P[2];
         InputData::SCFParams scf_params;
@@ -213,7 +202,6 @@ namespace niedoida {
                        std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
                        std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                        std::shared_ptr<const grid::GridFactory> grid_factory,
-                       std::shared_ptr<const DFTMethod> dft_method,
                        std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen_factory,
                        std::shared_ptr<const core::InitialGuessFactory> initial_guess_factory,
                        std::shared_ptr<const scf::SCFFactory> scf_factory );
@@ -228,8 +216,7 @@ namespace niedoida {
                                 std::shared_ptr<const core::OneElectronIntegralEngineFactory> one_e_ie_factory,
                                 std::shared_ptr<const core::FockMatrixGeneratorFactory> fmg_factory,
                               std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory, 
-                              std::shared_ptr<const grid::GridFactory> grid_factory,
-                              std::shared_ptr<const DFTMethod> dft_method );
+                              std::shared_ptr<const grid::GridFactory> grid_factory );
 
     void do_el_stat_prop( const Config& config,
                           const InputData& input_data,

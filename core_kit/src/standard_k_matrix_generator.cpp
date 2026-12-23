@@ -28,7 +28,8 @@ namespace niedoida {
                 two_e_ie_factory,
             double threshold,
             std::size_t cache_size,
-            std::unique_ptr<ShellQuartetPetiteList> sq_petite_list) :
+            std::unique_ptr<ShellQuartetPetiteList> sq_petite_list,
+            const TwoElectronOperator& op) :
             m_system(system),
             m_bs_info(system->basis_set),
             m_prescreening(threshold, *system),
@@ -38,9 +39,14 @@ namespace niedoida {
                    m_prescreening.threshold * 0.01),
             m_batch(m_sspg)
         {
-            if (!m_system->integral_cache)
-                m_system->integral_cache.reset(
-                    new IntegralCache(m_system, cache_size));
+            if (op == TwoElectronOperator()) {
+                if (!m_system->integral_cache)
+                    m_system->integral_cache.reset(
+                        new IntegralCache(m_system, cache_size));
+                m_cache = m_system->integral_cache;
+            } else
+                m_cache =
+                    std::make_shared<IntegralCache>(m_system, cache_size);
 
             const std::size_t no_shells = m_bs_info.m_shell_sizes.size();
 
@@ -61,8 +67,8 @@ namespace niedoida {
                  i < niedoida::misc::GlobalThreadPool::no_threads();
                  ++i)
                 m_workhorses.emplace_back(system,
-                                  two_e_ie_factory->make(system),
-                                  *m_system->integral_cache,
+                                  two_e_ie_factory->make(system, op),
+                                  *m_cache,
                                   m_cache_mutex,
                                   m_prescreening,
                                   m_P,

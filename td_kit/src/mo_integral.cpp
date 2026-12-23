@@ -13,15 +13,15 @@
 namespace niedoida {
     namespace td {
         MOOneEIntGenerator::MOOneEIntGenerator(
-            std::unique_ptr<core::OneElectronIntegralEngine> one_e_ie_engine,
-            const Eigen::MatrixXd& mo_coeffs) :
-            m_1ei(std::move(one_e_ie_engine)),
-            m_mo_coeffs(mo_coeffs)
+            const core::System& system,
+            const Eigen::MatrixXd& mo_coeffs)
         {
-            Eigen::MatrixXd ao_matrix = m_1ei->kinetic_matrix() +
-                                  m_1ei->external_potential_matrix_from_nucl();
-            Eigen::MatrixXd tmp = ao_matrix * mo_coeffs;
-            Eigen::MatrixXd m_one_e_int_matrix_mo = mo_coeffs.transpose() * tmp;
+            const Eigen::MatrixXd ao_matrix =
+                *system.basis_set.kinetic_matrix +
+                *system.external_potential_matrix;
+
+            m_one_e_int_matrix_mo =
+                mo_coeffs.transpose() * ao_matrix * mo_coeffs;
         }
 
         double MOOneEIntGenerator::value(std::size_t i, std::size_t j) const

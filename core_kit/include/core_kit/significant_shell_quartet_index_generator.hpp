@@ -35,6 +35,10 @@ namespace niedoida {
             SignificantShellQuartetIndexGenerator& operator++ ();
             SignificantShellQuartetIndexGenerator operator++ (int);
 
+            // The same as n increments, which stop at the end, but without
+            // visiting the quartets in between
+            SignificantShellQuartetIndexGenerator& operator+= (std::size_t n);
+
             SignificantShellQuartetIndexGenerator make_end() const;
 
         private:
@@ -44,6 +48,7 @@ namespace niedoida {
             std::size_t _j;
             ShellQuartetIndex _sqi;
             void inc();
+            void set_sqi();
         };
 
         inline 
@@ -103,6 +108,26 @@ namespace niedoida {
 
 
         inline
+        SignificantShellQuartetIndexGenerator& SignificantShellQuartetIndexGenerator::operator+= (std::size_t n)
+        {
+            // row _i holds the pairs _j = _i, ..., _no_pairs - 1
+            while(_i < _no_pairs && n >= _no_pairs - _j) {
+                n -= _no_pairs - _j;
+                _i += 1;
+                _j = _i;
+            }
+
+            if(_i < _no_pairs) {
+                _j += n;
+                set_sqi();
+            } else {
+                _j = 0;
+            }
+
+            return *this;
+        }
+
+        inline
         SignificantShellQuartetIndexGenerator SignificantShellQuartetIndexGenerator::make_end() const
         {
             SignificantShellQuartetIndexGenerator t(*this);
@@ -131,12 +156,17 @@ namespace niedoida {
                 }
             }
     
-            if(_i < _no_pairs) {
-                _sqi[0] = (*_pairs)[_i].first;
-                _sqi[1] = (*_pairs)[_i].second;
-                _sqi[2] = (*_pairs)[_j].first;
-                _sqi[3] = (*_pairs)[_j].second;
-            }
+            if(_i < _no_pairs)
+                set_sqi();
+        }
+
+        inline
+        void SignificantShellQuartetIndexGenerator::set_sqi()
+        {
+            _sqi[0] = (*_pairs)[_i].first;
+            _sqi[1] = (*_pairs)[_i].second;
+            _sqi[2] = (*_pairs)[_j].first;
+            _sqi[3] = (*_pairs)[_j].second;
         }
 
     }

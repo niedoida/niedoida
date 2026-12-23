@@ -1,0 +1,99 @@
+// J. P. Perdew, K. Burke, M. Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996),
+// and the functionals that change its parameters or the form of its
+// enhancement factor
+
+XC'XPBE'mu := 0.2195149727645171;
+
+XC'XPBE'FX(s, kp, mu) := 1 + kp - kp / (1 + (mu*s^2)/kp);
+
+XC'XPBE'Spins(rhoa, rhob, gammaaa, gammabb, kp, mu) :=
+   XC'IfDensity(rhoa, rhoa*XC'eX(2*rhoa)*XC'XPBE'FX(XC'S(2*rhoa,4*gammaaa),kp,mu)) +
+   XC'IfDensity(rhob, rhob*XC'eX(2*rhob)*XC'XPBE'FX(XC'S(2*rhob,4*gammabb),kp,mu));
+
+XC'XPBE(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+   XC'XPBE'Spins(rhoa, rhob, gammaaa, gammabb, 0.804, XC'XPBE'mu);
+
+// Y. Zhang, W. Yang, Phys. Rev. Lett. 80, 890 (1998): revPBE
+XC'XrevPBE(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+   XC'XPBE'Spins(rhoa, rhob, gammaaa, gammabb, 1.245, XC'XPBE'mu);
+
+// The enhancement factors of PBE and RPBE as functions of s^2, for the
+// functionals built on them
+XC'XPBE'F(p, kp, mu) := 1 + kp * mu * p * (kp + mu * p)^(-1);
+XC'XRPBE'F(p, kp, mu) := 1 - kp * XC'Expm1(-mu / kp * p);
+
+// J. P. Perdew et al., Phys. Rev. Lett. 100, 136406 (2008): PBEsol
+XC'XPBEsol'FX(x2) := XC'XPBE'F(XC'x2'to's2 * x2, 0.804, N(10/81));
+
+XC'XPBEsol(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+   XC'X'GGA("XC'XPBEsol'FX", rhoa, rhob, gammaaa, gammabb);
+
+// B. Hammer, L. B. Hansen, J. K. Norskov, Phys. Rev. B 59, 7413 (1999): RPBE
+XC'XRPBE'FX(x2) := XC'XRPBE'F(XC'x2'to's2 * x2, 0.804, XC'XPBE'mu);
+
+XC'XRPBE(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+   XC'X'GGA("XC'XRPBE'FX", rhoa, rhob, gammaaa, gammabb);
+
+// C. Adamo, V. Barone, J. Chem. Phys. 116, 5933 (2002): mPBE
+XC'XmPBE'FX(x2) := [
+   Local(q);
+   q := XC'x2'to's2 * x2 * (1 + N(0.157 * XC'x2'to's2) * x2)^(-1);
+   1 + 0.21951 * q - 0.015 * q^2;
+];
+
+XC'XmPBE(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+   XC'X'GGA("XC'XmPBE'FX", rhoa, rhob, gammaaa, gammabb);
+
+// Correlation
+
+XC'CPBE'beta := 0.06672455060314922;
+
+XC'CPBE'gamma := N((1 - Ln(2)) / Pi^2);
+
+XC'CPBE'Ec(rho,z) := [
+   Local(Ac,EcP,EcF);
+
+   Ac  :=  XC'Gc(XC'PBE'PW91rs(rho),0.0168869, 0.11125,10.357, 3.6231,0.88026,0.49671);
+   EcP :=  XC'Gc(XC'PBE'PW91rs(rho),0.0310907, 0.21370,7.5957, 3.5876, 1.6382,0.49294);
+   EcF :=  XC'CPBE'EcF(rho);
+   EcP - (Ac*XC'fz(z)*XC'1mz4(z))/XC'd2fz0+(EcF-EcP)*XC'fz(z)*z^4;
+];
+
+// the same for z = 1
+XC'CPBE'EcF(rho) := XC'Gc(XC'PBE'PW91rs(rho),0.01554535,0.20548,14.1189,6.1977, 3.3662,0.62517);
+
+// The gradient correction for the parameter beta, on top of the energy per
+// particle ec of the uniform electron gas.  T2 is t^2.
+XC'CPBE'H(beta,ec,phi,T2) := [
+   Local(phi3,A);
+   phi3 := phi^3;
+   A := beta/(XC'CPBE'gamma*XC'Expm1(-ec/(XC'CPBE'gamma*phi3)));
+   XC'CPBE'gamma * phi3 * XC'Log1p((beta*T2*(1+A*T2)) * (XC'CPBE'gamma*(1 + A*T2+(A*T2)^2))^(-1));
+];
+
+// Energy per particle, and that of a ferromagnetic density, whose phi is
+// 2^(-1/3)
+XC'CPBE'E(beta,rho,sigma,z) := [
+   Local(ec);
+   ec := XC'CPBE'Ec(rho,z);
+   ec + XC'CPBE'H(beta,ec,XC'phi(z),XC'T2(rho,sigma,z));
+];
+
+XC'CPBE'EF(beta,rho,sigma) := [
+   Local(ec,phi);
+   ec := XC'CPBE'EcF(rho);
+   phi := N(2^(-1/3));
+   ec + XC'CPBE'H(beta,ec,phi,1./4. * sigma * (phi*XC'ks(rho)*rho)^(-2));
+];
+
+XC'CPBE'Total(beta, rhoa, rhob, gammaaa, gammaab, gammabb) := [
+   Local(rho);
+   rho := rhoa + rhob;
+   rho * XC'CPBE'E(beta,rho,gammaaa+2*gammaab+gammabb,XC'Zeta(rhoa, rhob));
+];
+
+XC'CPBE(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+   XC'CPBE'Total(XC'CPBE'beta, rhoa, rhob, gammaaa, gammaab, gammabb);
+
+XC'CPBEsol(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+   XC'CPBE'Total(0.046, rhoa, rhob, gammaaa, gammaab, gammabb);

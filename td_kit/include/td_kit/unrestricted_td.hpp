@@ -44,7 +44,8 @@ namespace niedoida {
                 double integral_threshold,
                 // null for Hartree-Fock (UCIS, UTDHF)
                 std::shared_ptr<XCMultiKernelGenerator> kernel_generator,
-                double hf_exchange_contribution,
+                // the operator of the exact exchange, or its fraction
+                const core::TwoElectronOperator& hf_exchange,
                 bool rpa);
 
             bool rpa() const { return m_rpa; }

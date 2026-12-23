@@ -77,68 +77,6 @@ namespace niedoida {
                 unsigned no_frozen,
                 unsigned no_deleted,
                 const Eigen::MatrixXd& amplitudes) const;
-
-
-            class Sigma {
-            public:
-                virtual ~Sigma() {}
-
-                Sigma(
-                    std::shared_ptr<const core::System> system,
-                    const Eigen::MatrixXd& mo_coeffs,
-                    const Eigen::VectorXd& eps,
-                    std::size_t no_frozen,
-                    std::size_t no_deleted,
-                    RestrictedTD::Multiplicity mult,
-                    double hf_exchange_contribution);
-
-                Eigen::VectorXd operator()(const Eigen::VectorXd& cv) const;
-            protected:
-                virtual Eigen::MatrixXd calc(const Eigen::MatrixXd&) const = 0;
-
-                std::size_t m_no_frozen;
-                std::size_t m_no_deleted;
-                std::size_t m_no_occ;
-                std::size_t m_no_virt;
-                Eigen::MatrixXd m_delta_eps;
-                Eigen::MatrixXd m_full_mo_coeffs;
-                Eigen::MatrixXd m_mo_coeffs;
-                Eigen::MatrixXd m_mo_coeffs_occ;
-                Eigen::MatrixXd m_mo_coeffs_virt;
-                RestrictedTD::Multiplicity m_mult;
-                const double m_hf_x_contrib;
-            };
-
-            class MultiSigma {
-            public:
-                virtual ~MultiSigma() {}
-
-                MultiSigma(
-                    std::shared_ptr<const core::System> system,
-                    const Eigen::MatrixXd& mo_coeffs,
-                    const Eigen::VectorXd& eps,
-                    std::size_t no_frozen,
-                    std::size_t no_deleted,
-                    RestrictedTD::Multiplicity mult,
-                    double hf_exchange_contribution);
-
-                Eigen::MatrixXd operator()(const Eigen::MatrixXd& cv) const;
-            protected:
-                virtual std::vector<Eigen::MatrixXd > calc(const std::vector<Eigen::MatrixXd >&) const = 0;
-
-                std::size_t m_no_frozen;
-                std::size_t m_no_deleted;
-                std::size_t m_no_occ;
-                std::size_t m_no_virt;
-                Eigen::MatrixXd m_delta_eps;
-                Eigen::MatrixXd m_full_mo_coeffs;
-                Eigen::MatrixXd m_mo_coeffs;
-                Eigen::MatrixXd m_mo_coeffs_occ;
-                Eigen::MatrixXd m_mo_coeffs_virt;
-                RestrictedTD::Multiplicity m_mult;
-                const double m_hf_x_contrib;
-            };
-
         };
 
         inline

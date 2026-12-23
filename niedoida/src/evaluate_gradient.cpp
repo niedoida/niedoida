@@ -143,7 +143,7 @@ namespace niedoida {
         // the excited state followed: its amplitudes and the TD setup
         Eigen::MatrixXd td_x, td_y;
         std::shared_ptr<td::XCMultiKernelGenerator> td_kernel;
-        double td_cx = 1;
+        core::TwoElectronOperator td_exchange;
         td::RestrictedTD::Multiplicity td_multiplicity =
             td::RestrictedTD::SINGLET;
 
@@ -165,7 +165,7 @@ namespace niedoida {
 
             if (ctx->xcmkfg_factory) {
                 td_kernel = ctx->xcmkfg_factory->make(new_system);
-                td_cx = ctx->fock_exchange_contrib;
+                td_exchange = ctx->fock_exchange;
             }
 
             std::unique_ptr<td::RestrictedTD> rtd;
@@ -183,7 +183,7 @@ namespace niedoida {
                                                      gd.diagonalization_threshold,
                                                      gd.integral_threshold,
                                                      td_kernel,
-                                                     td_cx);
+                                                     td_exchange);
             else if (!td_kernel)
                 rtd = std::make_unique<td::RCIS>(td_multiplicity,
                                                  new_system,
@@ -211,7 +211,7 @@ namespace niedoida {
                                                      gd.diagonalization_threshold,
                                                      gd.integral_threshold,
                                                      td_kernel,
-                                                     td_cx);
+                                                     td_exchange);
 
             const Eigen::MatrixXd x = rtd->coefficients();
             const Eigen::VectorXd omega = rtd->energies();
@@ -312,7 +312,7 @@ namespace niedoida {
                 td_y,
                 ctx->two_e_ie_factory,
                 td_kernel,
-                td_cx,
+                td_exchange,
                 unique_atoms,
                 ctx->gData->integral_threshold);
 

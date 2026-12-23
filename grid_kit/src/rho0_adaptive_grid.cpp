@@ -11,19 +11,6 @@
 #include <cmath>
 #include <limits>
 
-namespace {
-    std::size_t
-    adjust_angular_size(std::size_t requested_size,
-                        const std::vector<std::size_t>& allowed_sizes)
-    {
-        for (std::size_t i = 0; i < allowed_sizes.size(); ++i)
-            if (allowed_sizes[i] >= requested_size)
-                return i;
-
-        return allowed_sizes.size() - 1;
-    }
-}
-
 namespace niedoida {
     namespace grid {
         Rho0AdaptiveGrid::Rho0AdaptiveGrid(
@@ -74,8 +61,7 @@ namespace niedoida {
                             ? scratch.prev_grid_index - 3
                             : 0;
 
-            const std::size_t n = adjust_angular_size(_max_spherical_grid_size,
-                                                      sg.allowed_sizes());
+            const std::size_t n = sg.size_index(_max_spherical_grid_size);
 
             // r^2 times the integral of the partitioned promolecular
             // density over the sphere with angular grid i

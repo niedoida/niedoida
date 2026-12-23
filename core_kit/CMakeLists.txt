@@ -46,7 +46,8 @@ set (HDRS
     include/core_kit/significant_shell_quartet_index_generator.hpp
     include/core_kit/spectroscopic_properties.hpp
     include/core_kit/spin.hpp
-    include/core_kit/system.hpp)
+    include/core_kit/system.hpp
+    include/core_kit/two_electron_operator.hpp)
 
 set (SRCS
     src/ao_labels.cpp

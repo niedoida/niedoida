@@ -14,18 +14,19 @@
 namespace niedoida {
     namespace td {
 
+        // <i|h|j>, h being the core hamiltonian of the SCF calculation: the
+        // kinetic energy and the potential of the nuclei, the external
+        // charges and the external field
         class MOOneEIntGenerator {
         public:
             MOOneEIntGenerator(
-                std::unique_ptr<core::OneElectronIntegralEngine> one_e_ie_engine,
+                const core::System& system,
                 const Eigen::MatrixXd& mo_coeffs);
 
             double value(std::size_t i, 
                          std::size_t j) const;
 
         private:
-            std::unique_ptr<core::OneElectronIntegralEngine> m_1ei;
-            Eigen::MatrixXd m_mo_coeffs;
             Eigen::MatrixXd m_one_e_int_matrix_mo;
         };
 

@@ -38,6 +38,7 @@ namespace niedoida {
             double _vxc(const Block& block) const;
 
             Eigen::MatrixXd _density_matrix[2];
+            std::vector<unsigned> _atomic_numbers;
 
             xc::XCFunctional _xc_functional;
 

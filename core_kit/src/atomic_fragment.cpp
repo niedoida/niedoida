@@ -37,6 +37,7 @@ namespace niedoida {
             // create new system
             std::shared_ptr<System> atomic_system =
                 std::shared_ptr<System>(new System);
+            atomic_system->atomic_fragment = true;
 
             const Isotope& isotope = *system->atoms[atom_idx]->isotope;
             const Eigen::Vector3d coords = Eigen::Vector3d::Zero();

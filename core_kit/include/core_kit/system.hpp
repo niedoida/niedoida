@@ -92,6 +92,12 @@ namespace niedoida {
 
             std::shared_ptr<const Promolecule> promolecule;
 
+            // An atom of a promolecule, whose electrons are spread evenly
+            // over its degenerate orbitals (AtomicFragment), so that the
+            // density is spherical.  That of an atom which is itself the
+            // subject of a calculation need not be.
+            bool atomic_fragment = false;
+
             // The integrals of 1 / r, those of the exact exchange of a
             // range-separated hybrid and those of density fitting. They are
             // valid for these coordinates of the atoms.

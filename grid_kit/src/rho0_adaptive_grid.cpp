@@ -8,6 +8,9 @@
 
 #include "io_kit/logger.hpp"
 
+#include "grid_kit/angular_pruning.hpp"
+
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -38,6 +41,8 @@ namespace niedoida {
                                                  *ao_value_engine_factory);
             })
         {
+            for (const core::Atom* atom : system->atoms)
+                _atomic_numbers.push_back(atom->isotope->element->atomic_number);
         }
 
         std::size_t
@@ -46,6 +51,12 @@ namespace niedoida {
                                               const PartitionFunction& pf,
                                               const SphericalGrid& sg) const
         {
+            const std::size_t n = sg.size_index(_max_spherical_grid_size);
+
+            const AngularBounds bounds = angular_bounds(_atomic_numbers[a], r);
+            const std::size_t min_index =
+                std::min(sg.size_index(bounds.min), n);
+
             const double r2 = r * r;
 
             // the atoms are built concurrently, each by one thread
@@ -61,7 +72,14 @@ namespace niedoida {
                             ? scratch.prev_grid_index - 3
                             : 0;
 
-            const std::size_t n = sg.size_index(_max_spherical_grid_size);
+            if (bounds.fixed()) {
+                scratch.prev_grid_index = min_index;
+                return min_index;
+            }
+
+            // the first size that can be chosen is start + 1
+            if (min_index > 0)
+                start = std::max(start, min_index - 1);
 
             // r^2 times the integral of the partitioned promolecular
             // density over the sphere with angular grid i

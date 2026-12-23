@@ -39,6 +39,13 @@ namespace niedoida {
                 _shell_coords.push_back(shell_coords(*shell));
         }
 
+        bool SimpleSphericalGrid::in_range(std::size_t a,
+                                           double r,
+                                           double threshold) const
+        {
+            return !sphere_shells(a, r, threshold).shells.empty();
+        }
+
         const SimpleSphericalGrid::SphereShells&
         SimpleSphericalGrid::sphere_shells(std::size_t a,
                                            double r,

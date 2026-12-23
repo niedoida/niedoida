@@ -5,7 +5,9 @@
 #include "grid_kit/vxc0_adaptive_grid.hpp"
 
 #include "core_kit/promolecule.hpp"
+#include "grid_kit/angular_pruning.hpp"
 
+#include <algorithm>
 #include <limits>
 
 namespace niedoida {
@@ -44,6 +46,9 @@ namespace niedoida {
 
             _density_matrix[core::SPIN_BETA] =
                 system->promolecule->average_density_matrix(core::SPIN_BETA);
+
+            for (const core::Atom* atom : system->atoms)
+                _atomic_numbers.push_back(atom->isotope->element->atomic_number);
         }
 
         std::size_t
@@ -56,18 +61,27 @@ namespace niedoida {
 
             const std::size_t n = sg.size_index(_max_spherical_grid_size);
 
+            const AngularBounds bounds = angular_bounds(_atomic_numbers[a], r);
+            const std::size_t min_index =
+                std::min(sg.size_index(bounds.min), n);
+            if (bounds.fixed())
+                return min_index;
+
+            // the first size that can be chosen is start + 1
+            const std::size_t start = min_index > 0 ? min_index - 1 : 0;
+
             // the smallest size whose XC energy agrees within accuracy with
             // those of the next smaller and the next larger size (two
             // consecutive sizes alone can agree by chance)
             double vxc_2 = 0, vxc_1 = 0;
-            for (std::size_t i = 0; i <= n; ++i) {
+            for (std::size_t i = start; i <= n; ++i) {
                 std::shared_ptr<Grid::Block> block =
                     sg(a, r, i, _accuracy / 1e6);
                 pf(a, block->size, block->coords.data(), block->weights.data());
                 block->weights *= r2;
 
                 const double vxc = _vxc(*block);
-                if (i >= 2 && std::abs(vxc - vxc_1) < _accuracy &&
+                if (i >= start + 2 && std::abs(vxc - vxc_1) < _accuracy &&
                     std::abs(vxc_1 - vxc_2) < _accuracy)
                     return i - 1;
                 vxc_2 = vxc_1;

@@ -113,6 +113,21 @@ noted.
   of the points it had and the SCF takes 0.2-0.75 of the time; the energies
   change by less than 0.3 microhartree (2 microhartree for HCl) and agree as
   well as before with those of much larger grids.
+* **DFT energies of transition metal compounds.** The default
+  (``angular_rho0_adaptive``) and the ``angular_vxc0_adaptive`` grids adapt
+  to the promolecule, whose atoms are spherical, so they did not see the
+  partly filled d shells of a molecule and took as few as 26 angular points
+  where about 200 are needed. Between 0.1 and 3 bohr from the nuclei of
+  the d elements they now take at least 194 points (302 for the f elements,
+  untested, as none of the basis sets distributed with niedoida has them).
+  With the default grid the B3LYP energies of CuCl2, NiCl2 and Fe(CO)5 were
+  939, 908 and 217 microhartree too low with 3-21G and 58, 198 and 299 with
+  def2-SVP, compared with 974 angular points on every radial shell, and are
+  now within 0.9 microhartree; the largest errors of the 3-21G gradients drop from
+  2.6e-5, 2.3e-4 and 2.0e-4 to at most 3e-6 hartree/bohr. The energy of
+  AgCl2 changes by 2.5 and that of TiCl4 by 0.5 microhartree. The grids of
+  these molecules have 1-5% more points. Molecules without d elements keep
+  their grids and energies.
 * **Adaptive grids keep their angular grids through a run.** The adaptive
   grids chose the angular grids anew at every geometry, so in geometry
   optimizations and finite-difference gradients the energy jumped wherever
@@ -449,6 +464,20 @@ Other fixes
   atom per thread, instead of one atom after another: building the default
   grid takes 6.6 s instead of 20.7 s for C10H22/def2-SVP and 16 s instead of
   51 s for C40H82/STO-3G (4 cores).
+* **Fewer angular points where the density is spherical.** The ``pruned``
+  grid takes 26 angular points within 0.2 bohr of a nucleus (0.1 bohr for
+  the d elements) instead of up to a quarter of ``max_no_angular_points``:
+  it has 5% fewer points for C10H22/def2-SVP and up to 28% fewer for heavy
+  atoms (HI/3-21G). The B3LYP energies change by less than 0.1 microhartree,
+  those with meta-GGA functionals by up to 3 microhartree (water with M06-L),
+  which is less than the error of the default grid with these functionals.
+  The default grid already had 26 points there and now takes them without
+  computing trial spheres. The atomic SCFs of the promolecule use 50 angular
+  points (194 for the d elements) instead of up to 974, enough to integrate
+  their densities exactly: the promolecule of water (B3LYP/def2-SVP) takes
+  0.09 s instead of 0.56 s (4 cores of a Xeon X3460). The radial shells
+  that no basis function reaches are skipped before their angular points are
+  made; those points were dropped before.
 * **Values of the basis functions on the grid.** They were computed point by
   point, each point going over a list of the shells in range of it, and
   these lists were kept with every point of the grid (about 260 MB per
@@ -530,8 +559,7 @@ Other fixes
 * Grid construction no longer reads past the end of an empty range for a
   point without basis functions, no longer prints "argh" to standard
   output, and logs the largest angular grid used instead of NaN averages
-  for an atom without points. The atomic SCFs of the promolecule use the
-  pruned grid.
+  for an atom without points.
 * **Third derivatives of PBE and PW91 correlation in density tails.** Those
   with respect to the densities overflowed to inf or NaN where the spin
   densities were below about 1e-11, and were wrong by orders of magnitude

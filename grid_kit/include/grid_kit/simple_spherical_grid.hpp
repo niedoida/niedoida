@@ -19,6 +19,10 @@ namespace niedoida {
                 std::shared_ptr<const core::System> system,
                 std::function<double (const core::Shell&, double)> shell_range);
 
+            bool in_range(std::size_t a,
+                          double r,
+                          double threshold) const override;
+
         protected:
             // The shells that may exceed threshold somewhere on the sphere
             // of radius r around atom a, and the ranges of all shells for

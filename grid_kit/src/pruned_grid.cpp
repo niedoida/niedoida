@@ -4,6 +4,8 @@
 
 #include "grid_kit/pruned_grid.hpp"
 
+#include "grid_kit/angular_pruning.hpp"
+
 #include <algorithm>
 #include <limits>
 
@@ -112,8 +114,18 @@ namespace niedoida {
                 t = _spherical_grid_size;
             }
 
-            const std::size_t spherical_grid_size = std::max(
+            std::size_t spherical_grid_size = std::max(
                 static_cast<std::size_t>(t), static_cast<std::size_t>(12));
+
+            // the core takes no more points than it needs; the lower bound
+            // elsewhere does not go beyond the requested size
+            const AngularBounds bounds = angular_bounds(atom_no_electrons, r);
+            if (bounds.fixed())
+                spherical_grid_size = std::min(spherical_grid_size, bounds.max);
+            else
+                spherical_grid_size =
+                    std::max(spherical_grid_size,
+                             std::min(bounds.min, _spherical_grid_size));
 
             return sg.size_index(
                 std::min(spherical_grid_size, _max_spherical_grid_size));

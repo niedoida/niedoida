@@ -4,6 +4,7 @@
 
 #include "grid_kit/grid_factory.hpp"
 
+#include "grid_kit/angular_pruning.hpp"
 #include "grid_kit/gl_spherical_grid.hpp"
 #include "grid_kit/grid_utils.hpp"
 #include "grid_kit/ll_spherical_grid.hpp"
@@ -18,6 +19,7 @@
 
 #include "io_kit/log.hpp"
 
+#include <algorithm>
 #include <functional>
 #include <vector>
 
@@ -55,18 +57,43 @@ namespace {
     private:
         std::shared_ptr<core::Grid> _g;
     };
+
+    // The angular size for an atom of a promolecule.  Its density is
+    // spherical, so the integrals over a sphere are those of the products of
+    // two basis functions, of a degree up to twice the largest angular
+    // momentum: 50 points are exact to degree 11 (Lebedev; 9 for
+    // Gauss-Legendre), 110 to 17 (13).  In the d and f elements the average
+    // is taken over the orbitals next in energy, which need not be a whole
+    // shell, so they get the points they need in a molecule.
+    std::size_t fragment_angular_size(const core::System& system)
+    {
+        unsigned max_l = 0;
+        for (const core::Shell* shell :
+             system.basis_set.atomic_basis_sets()[0]->valence_shells())
+            for (const unsigned l : shell->l())
+                max_l = std::max(max_l, l);
+
+        const unsigned z = system.atoms[0]->isotope->element->atomic_number;
+        const double outside_the_core = 1;
+
+        return std::max<std::size_t>(
+            max_l <= 4 ? 50 : 110,
+            grid::angular_bounds(z, outside_the_core).min);
+    }
 }
 
 namespace niedoida {
     namespace grid {
         // The atoms of the system, in order, with their atomic numbers and
         // basis sets: the systems a run makes at the geometries of an
-        // optimization or of a finite-difference gradient share it.
+        // optimization or of a finite-difference gradient share it.  An atom
+        // does not share that of the atom of its promolecule.
         std::vector<double> GridFactory::layout_key(const core::System& system)
         {
             std::vector<double> key;
             const std::size_t no_atoms = system.atoms.size();
             key.push_back(double(no_atoms));
+            key.push_back(system.atomic_fragment);
             for (std::size_t a = 0; a < no_atoms; ++a) {
                 key.push_back(system.atoms[a]->isotope->element->atomic_number);
                 const core::AtomicBasisSet& abs =
@@ -155,9 +182,9 @@ namespace niedoida {
 
             // By default the grids are those of the time when the Lebedev
             // grids stopped at 974 points and max_no_angular_points was
-            // 1500: the pruned grid (which the atoms of the promolecule
-            // get, too) takes the sizes near the nuclei as fractions of
-            // 1500, and no Lebedev grid has more than 974 points.
+            // 1500: the pruned grid takes the sizes near the nuclei as
+            // fractions of 1500, and no Lebedev grid has more than 974
+            // points.
             const unsigned no_angular_points =
                 _max_no_angular_points.value_or(1500);
             unsigned max_no_angular_points = no_angular_points;
@@ -184,21 +211,38 @@ namespace niedoida {
                                       "max_no_angular_points",
                                       max_no_angular_points);
 
-            // the size max_no_angular_points comes to: the smallest
-            // angular grid with at least that many points
-            io::Log::instance().write(
-                io::Logger::NORMAL,
-                "largest angular grid",
-                spherical_grid->allowed_sizes()[spherical_grid->size_index(
-                    max_no_angular_points)]);
-
             GridType grid_type = _grid_type;
 
             // The grids that adapt to the promolecular density need one.
-            // A system without one is an atom of the promolecule itself,
-            // whose SCF gets a fixed pruned grid.
+            // Systems without one get a fixed pruned grid.
             if (!system->promolecule && grid_type > ANGULAR_S_ADAPTIVE_GRID)
                 grid_type = PRUNED_GRID;
+
+            // The promolecular density of a single atom is spherical, and
+            // the grids adapted to it would have their smallest angular
+            // grids everywhere, while the density of the atom may be not.
+            if (system->atoms.size() == 1 &&
+                (grid_type == ANGULAR_RHO0_ADAPTIVE_GRID ||
+                 grid_type == ANGULAR_VXC0_ADAPTIVE_GRID))
+                grid_type = PRUNED_GRID;
+
+            // the size max_no_angular_points comes to: the smallest angular
+            // grid with at least that many points.  Without one this throws,
+            // also for the atoms of the promolecule, which come first and
+            // need fewer points.
+            const std::vector<std::size_t> sizes =
+                spherical_grid->allowed_sizes();
+            std::size_t angular_size =
+                sizes[spherical_grid->size_index(max_no_angular_points)];
+            if (system->atomic_fragment) {
+                grid_type = SIMPLE_GRID;
+                angular_size =
+                    std::min(angular_size,
+                             sizes[spherical_grid->size_index(
+                                 fragment_angular_size(*system))]);
+            }
+            io::Log::instance().write(
+                io::Logger::NORMAL, "largest angular grid", angular_size);
 
             switch (grid_type) {
             case SIMPLE_GRID:
@@ -209,7 +253,7 @@ namespace niedoida {
                                                   std::move(radial_grid),
                                                   std::move(spherical_grid),
                                                   _aove_factory,
-                                                  max_no_angular_points));
+                                                  angular_size));
                 break;
 
             case PRUNED_GRID:

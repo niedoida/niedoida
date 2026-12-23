@@ -3,6 +3,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 set (HDRS
+    include/grid_kit/angular_pruning.hpp
     include/grid_kit/atomic_grid.hpp
     include/grid_kit/gl_spherical_grid.hpp
     include/grid_kit/grid_factory.hpp
@@ -25,6 +26,7 @@ set (HDRS
     include/grid_kit/vxc0_adaptive_grid.hpp)
 
 set (SRCS
+    src/angular_pruning.cpp
     src/atomic_grid.cpp
     src/emcl_radial_grid.cpp
     src/extended_simple_tg2_grid.cpp

@@ -89,8 +89,8 @@ namespace niedoida {
                     throw std::logic_error(
                         "angular layout of a grid for another radial grid");
             } else if (angular_indices) {
-                angular_indices->clear();
-                angular_indices->reserve(rg.size());
+                angular_indices->assign(rg.size(),
+                                        AngularLayout::no_angular_grid);
             }
 
             // safety factor of the AO threshold below
@@ -105,15 +105,6 @@ namespace niedoida {
                 const double r2 = r * r;
                 const double r_w = (*i).second;
 
-                std::size_t angular_index;
-                if (_replay) {
-                    angular_index = (*angular_indices)[i - rg.begin()];
-                } else {
-                    angular_index = spherical_grid_size(a, r, pf, *_sg);
-                    if (angular_indices)
-                        angular_indices->push_back(angular_index);
-                }
-
                 // The points of this shell keep the shells whose
                 // functions may exceed ao_threshold there.  The XC
                 // integrators drop the values below
@@ -127,6 +118,21 @@ namespace niedoida {
                 const double ao_threshold =
                     xc_ao_threshold(rg.size()) /
                     (margin * _max_ao_value * 4 * std::numbers::pi * r2 * r_w);
+
+                // Beyond the range of all basis functions there is nothing
+                // to integrate: choosing an angular grid and making its
+                // points, which would all be dropped, can be skipped.
+                if (!_sg->in_range(a, r, ao_threshold))
+                    continue;
+
+                std::size_t angular_index = AngularLayout::no_angular_grid;
+                if (_replay)
+                    angular_index = (*angular_indices)[i - rg.begin()];
+                if (angular_index == AngularLayout::no_angular_grid) {
+                    angular_index = spherical_grid_size(a, r, pf, *_sg);
+                    if (angular_indices)
+                        (*angular_indices)[i - rg.begin()] = angular_index;
+                }
 
                 const std::shared_ptr<core::Grid::Block> block =
                     (*_sg)(a, r, angular_index, ao_threshold);

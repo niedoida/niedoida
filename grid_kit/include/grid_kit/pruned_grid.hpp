@@ -12,7 +12,8 @@ namespace niedoida {
         // The radial shells near the nucleus get angular grids of 1/16, 1/4
         // and 1/2 of spherical_grid_size points, those further out of
         // spherical_grid_size points; none gets a larger one than for
-        // max_spherical_grid_size points.
+        // max_spherical_grid_size points.  The bounds of angular_bounds()
+        // hold as well.
         class PrunedGrid: public ProductGrid {
         public:
             PrunedGrid(

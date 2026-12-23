@@ -1,0 +1,151 @@
+# Symmetry in the SCF
+
+`scf: symmetry: abelian` makes the SCF use the largest abelian subgroup H of
+the point group whose elements are diagonal in the standard frame: D2h or
+one of its subgroups. Every element of H is its own inverse and maps each
+AO to ± an AO (`SymmetryData::ao_image`, `ao_sign`), so the group acts on
+the AOs by signed permutations, and on the shells and shell pairs by plain
+permutations.
+
+The symmetry is used in two places:
+
+* **the orbitals**: the Fock matrix is diagonalized in the symmetry
+  orbitals, one irreducible representation at a time, so every orbital
+  belongs to one of them and the density is invariant under H;
+* **the two-electron part of the Fock matrix**: J and K are built from one
+  shell quartet of each orbit of H, a skeleton, and then projected onto the
+  invariant matrices.
+
+The default, `none`, leaves `System::scf_symmetry` empty, and the program
+then does what it did before, with the same quartets in the same order.
+
+## The pieces
+
+| Piece | Where |
+|---|---|
+| the subgroup, its action on the AOs, its irreducible representations, `symmetrize()` | `core_kit/symmetry_data.hpp` |
+| the orthonormal basis in symmetry blocks | `core_kit/orthonormal_basis.hpp`, `niedoida::prepare_scf_basis` |
+| the blocked diagonalization | `scf_kit/diagonalize_fock_matrix.hpp` (`LinIndDiagonalizeFockMatrix`) |
+| the exchange-correlation potential averaged over H | `core::symmetrize_xc`, called by the Kohn-Sham Fock builders |
+| the shell pairs in orbits and the distinct quartets | `core_kit/symmetric_shell_pairs.hpp` |
+| the skeleton J and K | `StandardJMatrixGenerator`, `StandardKMatrixGenerator`, `CombinedJKMatrixGenerator` |
+| the initial guess averaged over H | `niedoida::initial_density_matrices` |
+
+`prepare_scf_basis` decides whether the symmetry can be used and says why
+not in the `SCF symmetry` section of the log: the molecule kept in the
+input frame, external charges, an electric field, no element of H besides
+E, or different basis sets on equivalent atoms.
+
+## The skeleton J and K
+
+For a density P invariant under H, the two-electron matrix G(P) is
+invariant too, and (Dupuis and King, IJQC 11, 613 (1977))
+
+    G(P) = Π( Σ_q w_q G_q(P) ),
+
+where q runs over one shell quartet of each orbit of H, G_q is the
+contribution of quartet q alone, as the builders compute it without
+symmetry, w_q is the number of quartets in the orbit of q, and
+Π A = (1/|H|) Σ_h h A h⁻¹ is the projection onto the invariant matrices
+(`SymmetryData::symmetrize`). The quartets are unordered pairs of shell
+pairs, so the elements that swap the bra and the ket count when the orbit
+is measured: w_q = |H| / |Stab(q)|, with Stab(q) the elements that map q
+to itself, swapped or not.
+
+### Pairs and orbits
+
+`SymmetricShellPairs` starts from the significant pairs of
+`SignificantShellPairsGenerator`, adds their images under H (an image of a
+significant pair may be just below the threshold), and sorts the list into
+orbits. For each pair it keeps its image under every element, its
+stabilizer as a bit mask and its orbit. The Schwarz factor of a pair is
+the largest of its orbit, so all the quartets of an orbit pass or fail the
+screening together. Without symmetry the pairs are exactly those of
+`SignificantShellPairsGenerator`, in its order, with their own factors.
+
+### The distinct quartets
+
+`DistinctShellQuartetIndexGenerator` runs the bra p over the first pair of
+each orbit and the ket k over the pairs from p on, and keeps (p|k) when k
+is the smallest of its images under the stabilizer of p:
+k = min { h k : h ∈ Stab(p) }. Each orbit of quartets then gives exactly one
+(p|k). Because the elements are involutions and H is abelian, a quartet
+whose bra and ket are swapped by some element is still met once. The unit
+test `symmetry_data/test_symmetric_shell_pairs` checks this, the weights
+(Σ w_q = the number of all quartets) and Burnside's count on seven
+molecules.
+
+The quartet is handed to the builders as (ab|cd) with (a, b) ≤ (c, d),
+the orientation `SignificantShellQuartetIndexGenerator` uses. The
+contraction loops (the `AACC` and general cases, which run k from i on),
+the accumulation into the upper triangle and the keys of the integral
+cache all rely on it.
+
+### When the skeleton is used
+
+Each call of `set_density_matrix` decides it anew (`use_distinct_quartets`):
+the densities of both spins, and in an incremental build their changes,
+must be symmetric and invariant under H to 1e-10 of their largest element.
+The largest deviation is reduced over the MPI processes, so all of them
+take the same quartets. If the test passes, the densities are replaced by
+their projections, the shell-block maxima of the density used for the
+screening are taken over each orbit (`SymmetricShellPairs::orbit_max`), the
+contraction multiplies each integral by w_q after the threshold test on the
+integral itself, and J and K are projected at the end, after the reduction
+over threads and processes. Otherwise all the quartets are contracted with
+weight 1, as without symmetry.
+
+The log has `symmetry: D2h` (the name of H) or `symmetry: C1` in each
+`forming JK` (`forming J`, `forming K`) section when the SCF uses
+symmetry. C1 is expected for
+transition and response densities (TD, CPHF), which are not totally
+symmetric, and for an incremental build after a density that was not
+invariant.
+
+In an incremental build the accumulated matrix of the previous densities
+is projected along with the new contribution. That is harmless when the
+previous build used all the quartets: its matrix is then invariant up to
+the error of its density.
+
+### The initial guess
+
+The guess from atomic fragments averages each atom over the degenerate
+orbitals of its highest shell; the result is spherical only as far as the
+atomic SCF converged, which is not to 1e-10. `initial_density_matrices`
+projects the guess, so the first J and K can use the skeleton too. For
+Hartree-Fock this changes nothing else: J and K are linear in P, and the
+blocked diagonalization already discarded the part of the first Fock
+matrix that is not invariant.
+
+## What it gains
+
+The quartets fall by up to |H|, but a symmetry plane that holds the whole
+molecule maps every shell onto itself, so for planar molecules the orbits
+of quartets have at most |H|/2 members: four in D2h. Times of the J and K
+builds and of the whole SCF on 24 cores (Xeon Silver 4310), single points
+to the default convergence, with the energies equal to the 1e-8 hartree
+printed and the same number of iterations:
+
+| Molecule | H | J and K, s (none → abelian) | SCF, s (none → abelian) |
+|---|---|---|---|
+| benzene HF/cc-pVTZ | D2h | 11.0 → 3.1 (3.5×) | 11.4 → 3.6 |
+| naphthalene HF/cc-pVTZ | D2h | 68.0 → 17.7 (3.8×) | 69.1 → 18.6 |
+| coronene HF/cc-pVDZ | D2h | 62.5 → 15.1 (4.1×) | 63.6 → 16.0 |
+| adamantane B3LYP/cc-pVDZ | D2 | 8.3 → 2.1 (4.0×) | 12.3 → 6.6 |
+| C60 HF/6-31G*, 5 iterations | D2h | 177.9 → 25.9 (6.9×) | 179.9 → 27.4 |
+
+The exchange-correlation part is unchanged: its grid is not symmetric, so
+the potential is computed on the whole grid and averaged over H.
+
+## Not done
+
+* The gradient (`*CoreGradientGenerator`), the density-fitted J, CPHF and
+  TD use all the quartets.
+* Only the abelian subgroup is used: for benzene, D2h of D6h. The full
+  group would need the double cosets of H in G and blocks of the
+  degenerate irreducible representations.
+* The elements that map a shell onto itself, such as the plane of a
+  planar molecule, save nothing: that needs integrals over symmetry
+  orbitals within the shells.
+* The grid of the exchange-correlation potential is not reduced to its
+  symmetry-unique part.

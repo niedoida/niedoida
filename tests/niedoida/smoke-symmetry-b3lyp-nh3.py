@@ -1,0 +1,33 @@
+import unittest
+from cclib.parser import utils
+from niedoida_test_case import NiedoidaTestCase
+
+
+# Ammonia, B3LYP/cc-pVDZ, with Cs, the subgroup of C3v used: the grid is not
+# invariant under Cs, and the exchange-correlation potential is averaged.
+class NiedoidaSmokeCaseSymmetryB3lypNh3(NiedoidaTestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = cls.run_calculations("smoke-symmetry-b3lyp-nh3")
+        cls.data_c1 = cls.run_variant(
+            "smoke-symmetry-b3lyp-nh3", "c1", "symmetry: abelian", "symmetry: none")
+
+    def test_subgroup(self):
+        self.assertEqual(
+            self.log_value("smoke-symmetry-b3lyp-nh3.log", "abelian subgroup"), "Cs")
+        self.assertIsNone(
+            self.log_value("smoke-symmetry-b3lyp-nh3-c1.log", "abelian subgroup"))
+
+    def test_same_as_without_symmetry(self):
+        energies = [utils.convertor(e, 'eV', 'hartree')
+                    for e in self.data.scfenergies]
+        energies_c1 = [utils.convertor(e, 'eV', 'hartree')
+                       for e in self.data_c1.scfenergies]
+        self.assertEqual(len(energies), len(energies_c1))
+        for e, e_c1 in zip(energies, energies_c1):
+            self.assertAlmostEqual(e, e_c1, 8)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,23 @@
+# ROHF with the abelian subgroup C2v: triplet methylene, ROHF/cc-pVDZ.
+# The energy must equal that of the same calculation without symmetry.
+title: triplet methylene rohf with symmetry
+
+run_type: single_point
+basis_set: cc-pvdz
+theory: hf
+multiplicity: 3
+
+scf:
+  method: rohf
+  symmetry: abelian
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C   0.0000000000  0.0000000000  0.1035000000
+ - H   0.0000000000  0.9915000000 -0.3105000000
+ - H   0.0000000000 -0.9915000000 -0.3105000000

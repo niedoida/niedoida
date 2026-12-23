@@ -18,6 +18,9 @@
 namespace niedoida {
 
     namespace core {
+
+        class SymmetryData;
+
 /**
  * @ingroup core_kit
  * 
@@ -59,6 +62,13 @@ namespace niedoida {
             Eigen::MatrixXd rotation_to_input_frame;
 
 	    std::unique_ptr<const symmetry::AbstractSymmetryInfo> symmetry_info;
+
+            /**
+             * The symmetry the SCF uses (see SymmetryData), or nullptr
+             * when it uses none. It belongs to the geometry and the basis
+             * set and is rebuilt with the_basis.
+             */
+            std::shared_ptr<const SymmetryData> scf_symmetry;
 
             /**
              * @brief Returns number of electrons of given spin in the system.

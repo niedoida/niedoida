@@ -1,0 +1,316 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+#include "core_kit/symmetry_data.hpp"
+
+#include "core_kit/ao_symmetry.hpp"
+#include "core_kit/basis_set_info.hpp"
+#include "core_kit/system.hpp"
+
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <stdexcept>
+
+namespace niedoida {
+    namespace core {
+        namespace {
+            // the diagonal of g, if g is diagonal with entries +-1
+            bool diagonal_signs(const Eigen::MatrixXd& g, Eigen::Vector3i& s)
+            {
+                const double tol = 1e-8;
+                for (int i = 0; i < 3; ++i)
+                    for (int j = 0; j < 3; ++j)
+                        if (i != j && std::abs(g(i, j)) > tol)
+                            return false;
+                for (int i = 0; i < 3; ++i) {
+                    if (std::abs(std::abs(g(i, i)) - 1) > tol)
+                        return false;
+                    s(i) = g(i, i) > 0 ? 1 : -1;
+                }
+                return true;
+            }
+
+            // the name of a group of diagonal matrices with these diagonals
+            std::string diagonal_group_name(const std::vector<Eigen::Vector3i>& signs)
+            {
+                unsigned no_reflections = 0, no_rotations = 0, no_inversions = 0;
+                for (const Eigen::Vector3i& s : signs) {
+                    const int no_minus = (s.array() < 0).count();
+                    if (no_minus == 1)
+                        no_reflections += 1;
+                    else if (no_minus == 2)
+                        no_rotations += 1;
+                    else if (no_minus == 3)
+                        no_inversions += 1;
+                }
+                switch (signs.size()) {
+                case 1:
+                    return "C1";
+                case 2:
+                    return no_inversions ? "Ci" : no_reflections ? "Cs" : "C2";
+                case 4:
+                    return no_inversions ? "C2h" : no_rotations == 3 ? "D2" : "C2v";
+                case 8:
+                    return "D2h";
+                default:
+                    throw std::logic_error("diagonal_group_name: not a group");
+                }
+            }
+
+            bool same_shells(const AtomicBasisSet& a, const AtomicBasisSet& b)
+            {
+                if (a.valence_shells().size() != b.valence_shells().size())
+                    return false;
+                for (std::size_t s = 0; s < a.valence_shells().size(); ++s) {
+                    const Shell& x = *a.valence_shells()[s];
+                    const Shell& y = *b.valence_shells()[s];
+                    if (x.l() != y.l() ||
+                        x.primitive_exps().size() != y.primitive_exps().size() ||
+                        x.contraction_coeffs().rows() != y.contraction_coeffs().rows() ||
+                        x.contraction_coeffs().cols() != y.contraction_coeffs().cols())
+                        return false;
+                    if ((x.primitive_exps() - y.primitive_exps()).cwiseAbs().maxCoeff() >
+                            1e-12 * x.primitive_exps().cwiseAbs().maxCoeff() ||
+                        (x.contraction_coeffs() - y.contraction_coeffs()).cwiseAbs().maxCoeff() >
+                            1e-12 * x.contraction_coeffs().cwiseAbs().maxCoeff())
+                        return false;
+                }
+                return true;
+            }
+        }
+
+        std::shared_ptr<const SymmetryData>
+        SymmetryData::abelian(const System& system, std::string* why_not)
+        {
+            const auto refuse = [why_not](const std::string& why) {
+                if (why_not)
+                    *why_not = why;
+                return std::shared_ptr<const SymmetryData>();
+            };
+
+            if (!system.symmetry_info)
+                return refuse("no symmetry information");
+            if (dynamic_cast<const symmetry::NoneSymmetryInfo*>(
+                    system.symmetry_info.get()))
+                return refuse("the molecule is kept in the input frame");
+            if (!system.ext_chrgs.empty())
+                return refuse("external charges are present");
+            if (system.uniform_electric_field.size() != 0 &&
+                system.uniform_electric_field.cwiseAbs().maxCoeff() != 0)
+                return refuse("a uniform electric field is present");
+
+            const symmetry::FiniteSymmetryGroup& fsg =
+                system.symmetry_info->finite_symmetry_group();
+            const std::vector<Eigen::MatrixXd>& elements = fsg.elements();
+            const std::vector<std::vector<unsigned>>& perm_rep =
+                system.symmetry_info->perm_rep();
+            const std::size_t no_atoms = system.atoms.size();
+
+            std::shared_ptr<SymmetryData> d(new SymmetryData);
+            d->m_full_group_name = system.symmetry_info->symmetry_group().name();
+
+            // the diagonal elements, the identity first
+            for (std::size_t e = 0; e < elements.size(); ++e) {
+                Eigen::Vector3i s;
+                if (!diagonal_signs(elements[e], s))
+                    continue;
+                if (s == Eigen::Vector3i::Ones()) {
+                    d->m_elements.insert(d->m_elements.begin(), e);
+                    d->m_signs.insert(d->m_signs.begin(), s);
+                } else {
+                    d->m_elements.push_back(e);
+                    d->m_signs.push_back(s);
+                }
+            }
+            if (d->m_signs.empty() || d->m_signs.front() != Eigen::Vector3i::Ones())
+                throw std::logic_error("SymmetryData: no identity in the point group");
+            if (d->m_signs.size() == 1)
+                return refuse("no element of " + d->m_full_group_name +
+                              " besides E is diagonal in the standard frame");
+            d->m_group_name = diagonal_group_name(d->m_signs);
+
+            if (perm_rep.size() != elements.size())
+                throw std::logic_error("SymmetryData: the permutation "
+                                       "representation does not match the group");
+
+            const std::size_t order = d->m_signs.size();
+            const std::vector<AtomicBasisSet*>& abs =
+                system.basis_set.atomic_basis_sets();
+
+            d->m_atom_image.assign(order, std::vector<std::size_t>(no_atoms));
+            for (std::size_t h = 0; h < order; ++h)
+                for (std::size_t a = 0; a < no_atoms; ++a) {
+                    const std::size_t b = perm_rep[d->m_elements[h]][a];
+                    d->m_atom_image[h][a] = b;
+                    if (!same_shells(*abs[a], *abs[b]))
+                        return refuse("atoms " + std::to_string(a + 1) + " and " +
+                                      std::to_string(b + 1) +
+                                      " are related by symmetry but have "
+                                      "different basis sets");
+                }
+
+            // the AO images and signs
+            const BasisSetInfo bsi(system.basis_set);
+            const std::size_t no_aos = bsi.m_no_contractions;
+            d->m_ao_image.assign(order, std::vector<std::size_t>(no_aos));
+            d->m_ao_sign.assign(order, std::vector<int>(no_aos));
+            for (std::size_t h = 0; h < order; ++h) {
+                const Eigen::MatrixXd& g = elements[d->m_elements[h]];
+                for (std::size_t a = 0; a < no_atoms; ++a) {
+                    const Eigen::MatrixXd D = atomic_ao_rotation(*abs[a], g);
+                    const std::size_t first_a = bsi.m_first_contraction_in_atom[a];
+                    const std::size_t first_b =
+                        bsi.m_first_contraction_in_atom[d->m_atom_image[h][a]];
+                    for (Eigen::Index i = 0; i < D.rows(); ++i) {
+                        if ((D.col(i).cwiseAbs().sum() - std::abs(D(i, i))) > 1e-8 ||
+                            std::abs(std::abs(D(i, i)) - 1) > 1e-8)
+                            throw std::logic_error(
+                                "SymmetryData: a diagonal element does not act "
+                                "on the AOs as a signed permutation");
+                        d->m_ao_image[h][first_a + i] = first_b + i;
+                        d->m_ao_sign[h][first_a + i] = D(i, i) > 0 ? 1 : -1;
+                    }
+                }
+            }
+
+            // the irreps: the distinct parities of x^a y^b z^c on H
+            static const char* const labels[] = {"1", "x", "y", "z", "xy", "xz", "yz", "xyz"};
+            static const int powers[][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1},
+                                            {1, 1, 0}, {1, 0, 1}, {0, 1, 1}, {1, 1, 1}};
+            std::vector<Eigen::VectorXi> characters;
+            for (unsigned f = 0; f < 8; ++f) {
+                Eigen::VectorXi chi(order);
+                for (std::size_t h = 0; h < order; ++h) {
+                    int c = 1;
+                    for (int i = 0; i < 3; ++i)
+                        if (powers[f][i])
+                            c *= d->m_signs[h](i);
+                    chi(h) = c;
+                }
+                if (std::find(characters.begin(), characters.end(), chi) ==
+                    characters.end()) {
+                    characters.push_back(chi);
+                    d->m_irrep_labels.push_back(labels[f]);
+                }
+            }
+            if (characters.size() != order)
+                throw std::logic_error("SymmetryData: wrong number of irreps");
+            d->m_characters.resize(order, order);
+            for (std::size_t g = 0; g < order; ++g)
+                d->m_characters.row(g) = characters[g].transpose();
+
+            // the SOs: the AOs of the first atom of each orbit of atoms,
+            // projected onto each irrep
+            std::vector<std::vector<Eigen::Triplet<double>>> entries(order);
+            std::vector<std::size_t> no_sos(order, 0);
+            std::vector<bool> done(no_atoms, false);
+            std::vector<double> c(no_aos, 0.0);
+            for (std::size_t a = 0; a < no_atoms; ++a) {
+                if (done[a])
+                    continue;
+                for (std::size_t h = 0; h < order; ++h)
+                    done[d->m_atom_image[h][a]] = true;
+                const std::size_t first_a = bsi.m_first_contraction_in_atom[a];
+                for (std::size_t i = 0; i < bsi.m_no_contractions_in_atom[a]; ++i) {
+                    const std::size_t mu = first_a + i;
+                    for (std::size_t g = 0; g < order; ++g) {
+                        for (std::size_t h = 0; h < order; ++h)
+                            c[d->m_ao_image[h][mu]] +=
+                                d->m_characters(g, h) * d->m_ao_sign[h][mu];
+                        double norm2 = 0;
+                        for (std::size_t h = 0; h < order; ++h) {
+                            const std::size_t nu = d->m_ao_image[h][mu];
+                            norm2 += c[nu] * c[nu];
+                            // count each image once
+                            const double x = c[nu];
+                            c[nu] = 0;
+                            if (x != 0)
+                                entries[g].emplace_back(nu, no_sos[g], x);
+                        }
+                        if (norm2 == 0)
+                            continue;
+                        const double scale = 1 / std::sqrt(norm2);
+                        for (auto it = entries[g].rbegin();
+                             it != entries[g].rend() && it->col() == Eigen::Index(no_sos[g]);
+                             ++it)
+                            *it = Eigen::Triplet<double>(it->row(), it->col(),
+                                                         it->value() * scale);
+                        no_sos[g] += 1;
+                    }
+                }
+            }
+
+            std::size_t total = 0;
+            for (std::size_t g = 0; g < order; ++g) {
+                Eigen::SparseMatrix<double> U(no_aos, no_sos[g]);
+                U.setFromTriplets(entries[g].begin(), entries[g].end());
+                U.makeCompressed();
+                d->m_so_basis.push_back(std::move(U));
+                total += no_sos[g];
+            }
+            if (total != no_aos)
+                throw std::logic_error("SymmetryData: the SOs do not span the AOs");
+
+            return d;
+        }
+
+        Eigen::MatrixXd SymmetryData::apply(std::size_t h, const Eigen::MatrixXd& A) const
+        {
+            assert(std::size_t(A.rows()) == no_aos());
+            assert(std::size_t(A.cols()) == no_aos());
+            const std::vector<std::size_t>& img = m_ao_image[h];
+            const std::vector<int>& s = m_ao_sign[h];
+            const std::size_t n = no_aos();
+            Eigen::MatrixXd B(n, n);
+            for (std::size_t nu = 0; nu < n; ++nu)
+                for (std::size_t mu = 0; mu < n; ++mu)
+                    B(img[mu], img[nu]) = s[mu] * s[nu] * A(mu, nu);
+            return B;
+        }
+
+        Eigen::MatrixXd SymmetryData::symmetrize(const Eigen::MatrixXd& A) const
+        {
+            Eigen::MatrixXd B = A;
+            for (std::size_t h = 1; h < order(); ++h)
+                B += apply(h, A);
+            return B / double(order());
+        }
+
+        double SymmetryData::asymmetry(const Eigen::MatrixXd& A) const
+        {
+            assert(std::size_t(A.rows()) == no_aos());
+            assert(std::size_t(A.cols()) == no_aos());
+            const std::size_t n = no_aos();
+            double max = 0;
+            for (std::size_t h = 1; h < order(); ++h) {
+                const std::vector<std::size_t>& img = m_ao_image[h];
+                const std::vector<int>& s = m_ao_sign[h];
+                for (std::size_t nu = 0; nu < n; ++nu)
+                    for (std::size_t mu = 0; mu < n; ++mu)
+                        max = std::max(max, std::abs(s[mu] * s[nu] * A(mu, nu) -
+                                                     A(img[mu], img[nu])));
+            }
+            return max;
+        }
+
+        bool SymmetryData::is_invariant(const Eigen::MatrixXd& A, double tol) const
+        {
+            const double scale = A.size() ? std::max(1.0, A.cwiseAbs().maxCoeff()) : 1.0;
+            return asymmetry(A) <= tol * scale;
+        }
+
+        void symmetrize_xc(const SymmetryData* symmetry,
+                           const Eigen::MatrixXd& P_alpha,
+                           const Eigen::MatrixXd& P_beta,
+                           Eigen::MatrixXd V[2])
+        {
+            if (!symmetry || !symmetry->is_invariant(P_alpha) ||
+                !symmetry->is_invariant(P_beta))
+                return;
+            V[0] = symmetry->symmetrize(V[0]);
+            V[1] = symmetry->symmetrize(V[1]);
+        }
+    }
+}

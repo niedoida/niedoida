@@ -74,8 +74,19 @@ namespace niedoida {
         {
             return one_electron_energy_gradient(
                        system, P_alpha + P_beta, W, atoms) +
-                   two_electron_energy_gradient(
+                   m_JK_matrix_generator->two_electron_energy_gradient(
                        system, P_alpha, P_beta, 1, atoms);
+        }
+
+        Eigen::MatrixXd JMatrixGenerator::two_electron_energy_gradient(
+            std::shared_ptr<const System> system,
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            const TwoElectronOperator& exchange,
+            const std::vector<unsigned>& atoms)
+        {
+            return core::two_electron_energy_gradient(
+                system, P_alpha, P_beta, exchange, atoms);
         }
 
         // E = E_nn + tr(P h) with the derivatives of the overlap matrix S
@@ -424,7 +435,18 @@ namespace niedoida {
                                             0,
                                             TwoElectronOperator(),
                                             atoms) +
-                   quartets_energy_gradient(system,
+                   exchange_energy_gradient(
+                       system, P_alpha, P_beta, exchange, atoms);
+        }
+
+        Eigen::MatrixXd
+        exchange_energy_gradient(std::shared_ptr<const System> system,
+                                 const Eigen::MatrixXd& P_alpha,
+                                 const Eigen::MatrixXd& P_beta,
+                                 const TwoElectronOperator& exchange,
+                                 const std::vector<unsigned>& atoms)
+        {
+            return quartets_energy_gradient(system,
                                             P_alpha,
                                             P_beta,
                                             false,

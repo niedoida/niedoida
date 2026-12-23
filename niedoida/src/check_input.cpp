@@ -144,6 +144,11 @@ namespace {
             true,
             "excited-state geometry optimization is not available with "
             "dressing"};
+        // it takes the orbitals for those of the exact Coulomb matrix
+        static const ErrorInfo td_optimization_density_fitting = {
+            true,
+            "excited-state geometry optimization is not available with "
+            "density fitting (aux_basis_set)"};
         // the response of vv10 is a double integral over the grid for each
         // product of vectors, and small; PySCF leaves it out by default too
         static const ErrorInfo td_vv10 = {
@@ -183,6 +188,8 @@ namespace {
                 return &td_optimization_mgga;
             if (has_non_local_correlation(id))
                 return &td_optimization_vv10;
+            if (!id.aux_basis_set_name.empty())
+                return &td_optimization_density_fitting;
             if (td.no_frozen != 0 || td.no_deleted != 0)
                 return &td_optimization_window;
             if (td.dress_no_iterations > 0)

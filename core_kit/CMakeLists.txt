@@ -19,6 +19,7 @@ set (HDRS
     include/core_kit/dispersion.hpp
     include/core_kit/efield.hpp
     include/core_kit/factory.hpp
+    include/core_kit/fitted_coulomb_gradient.hpp
     include/core_kit/fock_matrix_generator_factory.hpp
     include/core_kit/fock_matrix_generator.hpp
     include/core_kit/fragment.hpp
@@ -63,6 +64,7 @@ set (SRCS
     src/core_utils.cpp
     src/denfit_j_matrix_generator.cpp
     src/efield.cpp
+    src/fitted_coulomb_gradient.cpp
     src/fock_matrix_generator_factory.cpp
     src/grimme_d3.cpp
     src/hf_fock_matrix_generator.cpp
@@ -74,6 +76,7 @@ set (SRCS
     src/mo_symmetry.cpp
     src/occupations.cpp
     src/occupations_factory.cpp
+    src/orthonormal_basis.cpp
     src/periodic_table.cpp
     src/promolecule.cpp
     src/pseudo_fock_matrix_generator.cpp
@@ -88,6 +91,8 @@ set (SRCS
     src/standard_j_matrix_generator_core_grad.cpp
     src/standard_k_matrix_generator.cpp
     src/standard_k_matrix_generator_core_grad.cpp
+    src/symmetric_shell_pairs.cpp
+    src/symmetry_data.cpp
     src/system.cpp
 #    src/two_electron_disk_integral_engine.cpp
     src/two_electron_in_core_integral_engine.cpp

@@ -31,6 +31,8 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/HF_hessian_test.cpp
     src/range_separated_test.cpp
     src/integral_cache_test.cpp
+    src/density_fitting_test.cpp
+    src/symmetry_data_test.cpp
     src/grid_test.cpp)
 
 add_test (NAME core_kit_test COMMAND core_kit_test)

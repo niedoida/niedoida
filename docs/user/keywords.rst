@@ -206,8 +206,20 @@ General
 
 .. yml:item:: aux_basis_set:name
 
-   Specifies name of a basis set used during density fitting process. If not specified 
-   no density fitting is performed.
+   Specifies the auxiliary basis set of density fitting in the SCF. If it is not
+   specified, no density fitting is performed.
+
+   Only the Coulomb matrix is fitted. The exact exchange of Hartree-Fock and of
+   hybrid functionals still comes from the four-centre integrals, so it is the
+   functionals without it that become much faster. *df-weigend*, *df-ahlrichs*,
+   *df-demon*, *df-dgauss-a1* and *df-dgauss-a2* are meant for fitting the Coulomb
+   matrix.
+
+   The geometry optimization of the ground state uses the gradient of the fitted
+   energy. What follows the SCF, i.e. excitation energies, MP2 (see
+   :yml:item:`posthf_aux_basis_set`) and polarizabilities, takes its orbitals but
+   uses exact integrals. Neither geometry optimization of excited states nor
+   :yml:section:`coupled_cluster` is available with it.
 
 .. yml:item:: posthf_aux_basis_set:name
 
@@ -364,10 +376,32 @@ SCF
       Then electrons are distributed with respect to the Fermi-Dirac statistics with :math:`kT=value`. 
       Fermi level is set to :math:`(E_{HOMO} + E_{LUMO})/2`. The default *value* is *0.001*.
 
-   .. .. yml:item:: symmetry:name
+   .. yml:item:: symmetry:name
 
-      none (default)
-      simple
+      Whether the SCF uses the point-group symmetry of the molecule. Valid
+      *names* are:
+
+      * *none* (default) - no symmetry
+      * *abelian* - the symmetry of the largest subgroup of the point group
+        whose operations reverse coordinate axes of the standard frame
+        (D2h or one of its subgroups: C2v for water and for BF3, D2h for
+        benzene, Cs for ammonia). The Fock matrix is diagonalized in
+        symmetry blocks, one per irreducible representation of the subgroup,
+        and every orbital belongs to one of them. The Coulomb and exchange
+        matrices are built from the shell quartets that are distinct under
+        the subgroup, up to as many times fewer as it has operations (half
+        as many for a planar molecule): 3.5 times faster for benzene.
+        *simple* is accepted for the same.
+
+      With *abelian* the orbitals keep that symmetry, so a solution of lower
+      symmetry, such as a symmetry-broken UHF state, cannot be reached; use
+      *none* for it. When an orbital level of the point group is partly
+      filled, the orbitals occupied are the components of the level that
+      come first in the blocks. Symmetry is not used, and a note in the
+      output says why, when the molecule is kept in the input frame
+      (``use_input_coords: true``), when external charges or a uniform
+      electric field are present, or when the subgroup has no operation
+      besides the identity (C3, for instance).
 
    .. yml:item:: shift_1:value
       

@@ -460,9 +460,10 @@ Integration params
       gains from more.
 
       This is a limit: a small molecule takes less. Every MPI process has a
-      cache of its own, and the range-separated hybrids have another one of
-      this size, for the integrals of their exact exchange. The memory of a
-      geometry is freed before the next one of a geometry optimization.
+      cache of this size for its share of the integrals, and the
+      range-separated hybrids have another one, for the integrals of their
+      exact exchange. The memory of a geometry is freed before the next one
+      of a geometry optimization.
 
    .. yml:item:: aux_cache_size:value
 

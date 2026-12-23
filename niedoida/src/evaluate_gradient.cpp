@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include "core_kit/integral_cache.hpp"
 #include "gto_kit/default_integral_engines.hpp"
 #include "io_kit/log.hpp"
 #include "niedoida/niedoida.hpp"
@@ -30,6 +31,20 @@ namespace niedoida {
         // copy system
         std::shared_ptr<const core::System> old_system = ctx->system;
         std::shared_ptr<core::System> new_system = deep_copy(*old_system);
+
+        // The grid factory keeps the systems of the last few geometries. Their
+        // integrals are not needed again; they are freed last, after all that
+        // uses them below.
+        const struct IntegralCacheRelease {
+            const core::System& system;
+
+            ~IntegralCacheRelease()
+            {
+                system.integral_cache.reset();
+                system.exchange_integral_cache.reset();
+                system.acd_integral_cache.reset();
+            }
+        } integral_cache_release{*new_system};
 
         const std::size_t no_atoms = old_system->atoms.size();
 

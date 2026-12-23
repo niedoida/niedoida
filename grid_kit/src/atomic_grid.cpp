@@ -4,6 +4,7 @@
 
 #include "grid_kit/atomic_grid.hpp"
 
+#include "grid_kit/grid_integral_implementation.hpp"
 #include "grid_kit/grid_utils.hpp"
 #include "io_kit/log.hpp"
 #include "misc_kit/threadpool.hpp"
@@ -288,10 +289,8 @@ namespace niedoida {
             // subgrid_size of its shells survived the trimming
             const std::size_t subgrid_size = 10;
 
-            // The points where no shell is significant are dropped before
-            // the partitioning, which leaves the weights of the others as
-            // they are; then those with a negligible weight.
-            const double threshold = std::numeric_limits<double>::epsilon();
+            // safety factor of the smallest weight below
+            const double margin = 10;
 
             // Builds the blocks of atom a.  Without concurrent_atoms(),
             // make_atomic_grid runs for one atom at a time.
@@ -306,22 +305,43 @@ namespace niedoida {
                     shells = make_atomic_grid(a, *_pf);
                 }
 
+                std::size_t no_points = 0;
+                for (const std::shared_ptr<Block>& block : shells)
+                    no_points += block->size;
+
+                // At a point p with a smaller weight than this the XC
+                // integrators would drop all the functions, as no
+                // |phi_k(p)| exceeds _max_ao_value.  The margin is for the
+                // derivatives, which they compare as well, and for functions
+                // that are largest away from the nuclei.
+                const double min_weight =
+                    xc_ao_threshold(no_points) /
+                    (margin * _max_ao_value * _max_ao_value);
+
+                // The points where no shell is significant and those with a
+                // negligible weight are dropped before the partitioning,
+                // which leaves the weights of the others as they are, and
+                // those it gives a negligible weight after it.
                 for (std::shared_ptr<Block>& block : shells) {
                     // trim and rebatch carry the atom over to their blocks
                     block->atom = a;
 
-                    trim(block, threshold);
+                    trim(block, min_weight);
                     if (!block)
                         continue;
                     (*_pf)(a,
                            block->size,
                            block->coords.data(),
                            block->weights.data());
-                    trim(block, threshold);
+                    trim(block, min_weight);
                 }
 
                 shells.erase(std::remove(shells.begin(), shells.end(), nullptr),
                              shells.end());
+
+                no_points = 0;
+                for (const std::shared_ptr<Block>& block : shells)
+                    no_points += block->size;
 
                 const std::size_t no_subgrids =
                     shells.empty()
@@ -341,6 +361,9 @@ namespace niedoida {
 
                     blocks.insert(blocks.end(), rebatched.begin(), rebatched.end());
                 }
+
+                for (const std::shared_ptr<Block>& block : blocks)
+                    block->no_atom_points = no_points;
             };
 
             // Each task builds whole atoms, one after another; an exception

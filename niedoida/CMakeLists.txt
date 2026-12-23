@@ -10,14 +10,14 @@ set (HDRS
     include/niedoida/input_data_specification.yaml
     include/niedoida/input_data_yaml_conversions.hpp
     include/niedoida/niedoida.hpp
-    include/niedoida/parse_input.hpp)
+    include/niedoida/parse_input.hpp
+    include/niedoida/theory.hpp)
 
 set (SRCS
     src/parse_input.cpp
     src/check_input.cpp
     src/config.cpp
     src/create_convergence_accelerator_factory.cpp
-    src/create_dft_method.cpp
     src/create_fm_gen_factory.cpp
     src/create_grid_factory.cpp
     src/create_initial_guess_factory.cpp

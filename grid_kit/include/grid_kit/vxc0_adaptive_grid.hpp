@@ -12,25 +12,14 @@
 
 namespace niedoida {
     namespace grid {
-        class Vxc0AdaptiveGrid: 
-            public ProductGrid, 
+        class Vxc0AdaptiveGrid:
+            public ProductGrid,
             private GridIntegralImplementation {
         public:
             Vxc0AdaptiveGrid(
                 std::shared_ptr<const core::System> system,
-                xc::LocalXCFunctional lda, 
-                std::unique_ptr<PartitionFunction> pf, 
-                std::unique_ptr<RadialGrid> rg,
-                std::unique_ptr<SphericalGrid> sg,
-                std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
-                double accuracy,
-                std::size_t max_no_radial_grid_points,
-                std::size_t max_spherical_grid_size);
-
-            Vxc0AdaptiveGrid(
-                std::shared_ptr<const core::System> system,
-                xc::GGAXCFunctional gga, 
-                std::unique_ptr<PartitionFunction> pf, 
+                const xc::XCFunctional& xc_functional,
+                std::unique_ptr<PartitionFunction> pf,
                 std::unique_ptr<RadialGrid> rg,
                 std::unique_ptr<SphericalGrid> sg,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
@@ -40,9 +29,9 @@ namespace niedoida {
 
         protected:
             std::size_t spherical_grid_size(
-                std::size_t a, 
-                double r, 
-                const PartitionFunction&, 
+                std::size_t a,
+                double r,
+                const PartitionFunction&,
                 const SphericalGrid&) const override;
 
         private:
@@ -51,10 +40,9 @@ namespace niedoida {
             Eigen::MatrixXd _density_matrix[2];
             std::vector<unsigned> _atomic_numbers;
 
-            xc::LocalXCFunctional _lda;
-            xc::GGAXCFunctional _gga;
+            xc::XCFunctional _xc_functional;
 
-            std::unique_ptr<double[]> _overlap_buf[4];
+            std::unique_ptr<double[]> _overlap_buf[2];
 
             double _accuracy;
             std::size_t _max_spherical_grid_size;

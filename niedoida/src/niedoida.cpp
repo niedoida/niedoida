@@ -363,7 +363,7 @@ int main(int argc, char* argv[])
             la::save_arma_ascii(rr(2, 2), config.job_name() + ".zz");
         }
 
-        if (input_data.theory == InputData::THEORY_EH) {
+        if (input_data.theory.is_extended_hueckel()) {
             io::Log::Section eht_section("eht");
 
             Eigen::VectorXd eps;
@@ -384,7 +384,7 @@ int main(int argc, char* argv[])
             }
         }
 
-        if (input_data.theory < InputData::THEORY_EH) {
+        if (!input_data.theory.is_extended_hueckel()) {
 
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
                 two_e_ie_factory = create_two_e_ie_factory(config, input_data);
@@ -402,17 +402,16 @@ int main(int argc, char* argv[])
             std::shared_ptr<const core::QuasiOneElectronIntegralEngineFactory>
                 xc_ie_factory;
 
-            std::shared_ptr<const DFTMethod> dft_method =
-                create_dft_method(input_data);
+            const xc::XCMethod& xc_method = input_data.theory.method();
             std::shared_ptr<const grid::GridFactory> grid_factory;
 
-            if (dft_method->xc_functional.index() != 0) {
+            if (xc_method.functional) {
                 grid_factory = create_grid_factory(input_data,
-                                                   dft_method->xc_functional,
+                                                   xc_method.functional,
                                                    ao_value_engine_factory);
 
                 xc_ie_factory = create_xc_ie_factory(input_data,
-                                                     dft_method->xc_functional,
+                                                     xc_method.functional,
                                                      grid_factory,
                                                      ao_value_engine_factory);
             }
@@ -424,7 +423,7 @@ int main(int argc, char* argv[])
                                           two_e_ie_factory,
                                           xc_ie_factory,
                                           quasi_two_e_ie_factory,
-                                          dft_method->fock_exchange_contrib);
+                                          xc_method.exact_exchange);
 
             {
                 io::Log::Section s("promolecule");
@@ -466,7 +465,6 @@ int main(int argc, char* argv[])
                              two_e_ie_factory,
                              ao_value_engine_factory,
                              grid_factory,
-                             dft_method,
                              fm_gen_factory,
                              initial_guess_factory,
                              scf_factory);
@@ -482,8 +480,7 @@ int main(int argc, char* argv[])
                                       one_e_ie_factory,
                                       fm_gen_factory,
                                       ao_value_engine_factory,
-                                      grid_factory,
-                                      dft_method);
+                                      grid_factory);
             }
         }
 

@@ -1,0 +1,93 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// The xc functionals that are evaluated as such; xc_methods.cpp combines them
+// into the functionals the user chooses from.  Each line
+//
+//   XC_FUNCTIONAL(family, name, formula, libxc id)
+//
+// stands for the function xc::<name>_functional, of the family LDA, GGA or
+// MGGA.  Its formula is the yacas function of functionals/*.ys from which its
+// code is generated, and the libxc id the functional of libxc equal to it,
+// which replaces the generated code with NIEDOIDA_USE_LIBXC.  Two are not
+// equal: vwn_rpa_c interpolates between the unpolarized and the polarized gas
+// as vwn_c does, libxc's functional as vwn3_c does (the same for a closed
+// shell but for the second derivatives); mpw91_x has Adamo and Barone's
+// exp(-1.6455 x^2), which libxc writes as exp(-100 s^2) (that is
+// exp(-1.64553 x^2): the energies differ by up to 1.5e-8 of them).
+//
+// This list is all that is read: by xc_functionals.hpp, which declares the
+// functions, by xc_functionals.cpp, by libxc_functionals.cpp, by the tests and,
+// one line per functional, by CMakeLists.txt, which generates and builds them.
+// docs/dev/xc-functionals.md tells how to add a functional.
+
+// LDA
+XC_FUNCTIONAL(LDA, slater_x, "XC'XSlater", XC_LDA_X)
+XC_FUNCTIONAL(LDA, vwn_c, "XC'CVWN'5", XC_LDA_C_VWN)
+XC_FUNCTIONAL(LDA, vwn_rpa_c, "XC'CVWN'5RPA", XC_LDA_C_VWN_RPA)
+XC_FUNCTIONAL(LDA, vwn3_c, "XC'CVWN'3", XC_LDA_C_VWN_RPA)
+XC_FUNCTIONAL(LDA, pw92_c, "XC'CPW92", XC_LDA_C_PW)
+
+// GGA
+XC_FUNCTIONAL(GGA, becke88_x, "XC'XBecke88", XC_GGA_X_B88)
+XC_FUNCTIONAL(GGA, pw91_x, "XC'XPW91", XC_GGA_X_PW91)
+XC_FUNCTIONAL(GGA, mpw91_x, "XC'XmPW91", XC_GGA_X_MPW91)
+XC_FUNCTIONAL(GGA, pbe_x, "XC'XPBE", XC_GGA_X_PBE)
+XC_FUNCTIONAL(GGA, revpbe_x, "XC'XrevPBE", XC_GGA_X_PBE_R)
+XC_FUNCTIONAL(GGA, rpbe_x, "XC'XRPBE", XC_GGA_X_RPBE)
+XC_FUNCTIONAL(GGA, mpbe_x, "XC'XmPBE", XC_GGA_X_MPBE)
+XC_FUNCTIONAL(GGA, pbesol_x, "XC'XPBEsol", XC_GGA_X_PBE_SOL)
+XC_FUNCTIONAL(GGA, optx_x, "XC'XOPTX", XC_GGA_X_OPTX)
+XC_FUNCTIONAL(GGA, lyp_c, "XC'CLYP", XC_GGA_C_LYP)
+XC_FUNCTIONAL(GGA, p86_c, "XC'CP86", XC_GGA_C_P86)
+XC_FUNCTIONAL(GGA, pw91_c, "XC'CPW91", XC_GGA_C_PW91)
+XC_FUNCTIONAL(GGA, pbe_c, "XC'CPBE", XC_GGA_C_PBE)
+XC_FUNCTIONAL(GGA, pbesol_c, "XC'CPBEsol", XC_GGA_C_PBE_SOL)
+XC_FUNCTIONAL(GGA, bmk_c, "XC'CBMK", XC_GGA_C_BMK)
+XC_FUNCTIONAL(GGA, b97_xc, "XC'XCB97", XC_HYB_GGA_XC_B97)
+XC_FUNCTIONAL(GGA, b97_1_xc, "XC'XCB97'1", XC_HYB_GGA_XC_B97_1)
+XC_FUNCTIONAL(GGA, b97_2_xc, "XC'XCB97'2", XC_HYB_GGA_XC_B97_2)
+XC_FUNCTIONAL(GGA, b97_3_xc, "XC'XCB97'3", XC_HYB_GGA_XC_B97_3)
+XC_FUNCTIONAL(GGA, b97_d_xc, "XC'XCB97'D", XC_GGA_XC_B97_D)
+XC_FUNCTIONAL(GGA, hcth93_xc, "XC'XCHCTH'93", XC_GGA_XC_HCTH_93)
+XC_FUNCTIONAL(GGA, hcth120_xc, "XC'XCHCTH'120", XC_GGA_XC_HCTH_120)
+XC_FUNCTIONAL(GGA, hcth147_xc, "XC'XCHCTH'147", XC_GGA_XC_HCTH_147)
+XC_FUNCTIONAL(GGA, hcth407_xc, "XC'XCHCTH'407", XC_GGA_XC_HCTH_407)
+
+// Meta-GGA
+XC_FUNCTIONAL(MGGA, tpss_x, "XC'XTPSS", XC_MGGA_X_TPSS)
+XC_FUNCTIONAL(MGGA, tpss_c, "XC'CTPSS", XC_MGGA_C_TPSS)
+XC_FUNCTIONAL(MGGA, revtpss_x, "XC'XrevTPSS", XC_MGGA_X_REVTPSS)
+XC_FUNCTIONAL(MGGA, revtpss_c, "XC'CrevTPSS", XC_MGGA_C_REVTPSS)
+XC_FUNCTIONAL(MGGA, scan_x, "XC'XSCAN", XC_MGGA_X_SCAN)
+XC_FUNCTIONAL(MGGA, scan_c, "XC'CSCAN", XC_MGGA_C_SCAN)
+XC_FUNCTIONAL(MGGA, r2scan_x, "XC'Xr2SCAN", XC_MGGA_X_R2SCAN)
+XC_FUNCTIONAL(MGGA, r2scan_c, "XC'Cr2SCAN", XC_MGGA_C_R2SCAN)
+XC_FUNCTIONAL(MGGA, b95_c, "XC'CB95", XC_MGGA_C_BC95)
+XC_FUNCTIONAL(MGGA, pw6b95_xc, "XC'XCPW6B95", XC_HYB_MGGA_XC_PW6B95)
+XC_FUNCTIONAL(MGGA, bmk_x, "XC'XBMK", XC_HYB_MGGA_X_BMK)
+XC_FUNCTIONAL(MGGA, m05_x, "XC'XM05", XC_HYB_MGGA_X_M05)
+XC_FUNCTIONAL(MGGA, m05_c, "XC'CM05", XC_MGGA_C_M05)
+XC_FUNCTIONAL(MGGA, m05_2x_x, "XC'XM05'2X", XC_HYB_MGGA_X_M05_2X)
+XC_FUNCTIONAL(MGGA, m05_2x_c, "XC'CM05'2X", XC_MGGA_C_M05_2X)
+XC_FUNCTIONAL(MGGA, m06_l_x, "XC'XM06'L", XC_MGGA_X_M06_L)
+XC_FUNCTIONAL(MGGA, m06_l_c, "XC'CM06'L", XC_MGGA_C_M06_L)
+XC_FUNCTIONAL(MGGA, m06_x, "XC'XM06", XC_HYB_MGGA_X_M06)
+XC_FUNCTIONAL(MGGA, m06_c, "XC'CM06", XC_MGGA_C_M06)
+XC_FUNCTIONAL(MGGA, m06_2x_x, "XC'XM06'2X", XC_HYB_MGGA_X_M06_2X)
+XC_FUNCTIONAL(MGGA, m06_2x_c, "XC'CM06'2X", XC_MGGA_C_M06_2X)
+XC_FUNCTIONAL(MGGA, m06_hf_x, "XC'XM06'HF", XC_HYB_MGGA_X_M06_HF)
+XC_FUNCTIONAL(MGGA, m06_hf_c, "XC'CM06'HF", XC_MGGA_C_M06_HF)
+XC_FUNCTIONAL(MGGA, revm06_l_x, "XC'XrevM06'L", XC_MGGA_X_REVM06_L)
+XC_FUNCTIONAL(MGGA, revm06_l_c, "XC'CrevM06'L", XC_MGGA_C_REVM06_L)
+XC_FUNCTIONAL(MGGA, revm06_x, "XC'XrevM06", XC_HYB_MGGA_X_REVM06)
+XC_FUNCTIONAL(MGGA, revm06_c, "XC'CrevM06", XC_MGGA_C_REVM06)
+XC_FUNCTIONAL(MGGA, m08_hx_x, "XC'XM08'HX", XC_HYB_MGGA_X_M08_HX)
+XC_FUNCTIONAL(MGGA, m08_hx_c, "XC'CM08'HX", XC_MGGA_C_M08_HX)
+XC_FUNCTIONAL(MGGA, mn15_l_x, "XC'XMN15'L", XC_MGGA_X_MN15_L)
+XC_FUNCTIONAL(MGGA, mn15_l_c, "XC'CMN15'L", XC_MGGA_C_MN15_L)
+XC_FUNCTIONAL(MGGA, mn15_x, "XC'XMN15", XC_HYB_MGGA_X_MN15)
+XC_FUNCTIONAL(MGGA, mn15_c, "XC'CMN15", XC_MGGA_C_MN15)
+
+#undef XC_FUNCTIONAL

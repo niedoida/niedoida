@@ -6,10 +6,23 @@
 #include <boost/test/test_tools.hpp>    
 #include <boost/test/unit_test.hpp>
 
-#include "xc_kit/xc_functionals.hpp"
+#include "xc_kit/xc_methods.hpp"
 
 using namespace niedoida::xc;
 using namespace boost::unit_test; 
+
+namespace {
+    XCFunctionalData pw91_xc_functional(double rhoa,
+                                         double rhob,
+                                         double gammaaa,
+                                         double gammaab,
+                                         double gammabb,
+                                         unsigned n)
+    {
+        return find_xc_method("pw91")
+            ->functional({rhoa, rhob, gammaaa, gammaab, gammabb, 0, 0}, n);
+    }
+}
 
 BOOST_AUTO_TEST_SUITE(xc_kit_pw91_xc_functional_test_suite)
 

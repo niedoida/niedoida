@@ -1,0 +1,209 @@
+// J. Sun, A. Ruzsinszky, J. P. Perdew, Phys. Rev. Lett. 115, 036402 (2015):
+// SCAN
+//
+// J. W. Furness, A. D. Kaplan, J. Ning, J. P. Perdew, J. Sun, J. Phys. Chem.
+// Lett. 11, 8208, 9248 (2020): r2SCAN
+
+// The switching function f(alpha), which vanishes with all its derivatives
+// at alpha = 1.  In the window where it is taken for zero it is below 1e-27.
+XC'SCAN'f'Left(a, c1) := Exp(-c1 * a / (1 - a));
+XC'SCAN'f'Right(a, c2, d) := -d * Exp(c2 / (1 - a));
+XC'SCAN'f(a, c1, c2, d) :=
+    XC'Select(a, 1.01, XC'SCAN'f'Right(a, c2, d),
+              XC'Select(0.99, a, XC'SCAN'f'Left(a, c1), 0));
+
+// r2SCAN replaces f(alpha) for 0 < alpha < 2.5 with the polynomial of the
+// seventh degree that joins it at alpha = 0, up to the second derivative, and
+// at alpha = 2.5, up to the third, and vanishes at alpha = 1 (A. P. Bartok,
+// J. R. Yates, J. Chem. Phys. 150, 161101 (2019)).  Its coefficients solve
+// these conditions.
+XC'r2SCAN'Coefficients(c1, c2, d) := [
+    Local(a, i, k, M, v, f, c, cs, p, x);
+
+    p := Builtin'Precision'Get();
+    Builtin'Precision'Set(40);
+
+    // the first three are the derivatives at 0; the others c[i], i = 3 ... 7,
+    // follow from the conditions at 1 and at 2.5
+    c := {1, -c1, c1^2 / 2 - c1};
+
+    M := {Table(1, i, 3, 7, 1)};
+    v := {-Add(c)};
+    f := XC'SCAN'f'Right(a, c2, d);
+    For(k := 0, k <= 3, k++) [
+        DestructiveAppend(M, Table(Eval(Subst(a, 5/2) XC'r2SCAN'D(a^i, a, k)), i, 3, 7, 1));
+        DestructiveAppend(v, N(Eval(Subst(a, 5/2)
+            XC'r2SCAN'D(f, a, k) - XC'r2SCAN'D(c[1] + c[2] * a + c[3] * a^2, a, k))));
+    ];
+    c := N(Concat(c, Inverse(M) * v));
+    cs := {};
+    ForEach(x, c)
+        DestructiveAppend(cs, RoundTo(N(Eval(x)), 18));
+
+    Builtin'Precision'Set(p);
+    cs;
+];
+
+// the k-th derivative of e with respect to a
+XC'r2SCAN'D(e, a, k) := If(k = 0, e, XC'r2SCAN'D(Deriv(a) e, a, k - 1));
+
+XC'r2SCAN'f(a, cs, c1, c2, d) :=
+    XC'Select(0, a, XC'SCAN'f'Left(a, c1),
+              XC'Select(2.5, a, XC'Polynomial(cs, a), XC'SCAN'f'Right(a, c2, d)));
+
+// Exchange
+
+XC'XSCAN'c1 := 0.667;
+XC'XSCAN'c2 := 0.8;
+XC'XSCAN'd := 1.24;
+XC'XSCAN'k1 := 0.065;
+XC'XSCAN'h0 := 1.174;
+XC'XSCAN'muAK := N(10/81);
+
+XC'XSCAN'h1(x) := 1 + XC'XSCAN'k1 * x * (XC'XSCAN'k1 + x)^(-1);
+
+// 1 - Exp(-a1 / Sqrt(s)), which is 1, to double precision, for small s
+XC'XSCAN'g(p) := XC'Select(p, 1.0e-8, -XC'Expm1(-4.9479 * p^(-1./4.)), 1);
+
+XC'XSCAN'FX(x2, t) := [
+    Local(p, alpha, b1, b2, b3, b4, x, f);
+
+    p := XC'x2'to's2 * x2;
+    alpha := (t - x2 / 8) / XC't0;
+
+    b2 := N(Sqrt(5913/405000));
+    b1 := N(511/13500 / (2 * b2));
+    b3 := 0.5;
+    b4 := N(XC'XSCAN'muAK^2 / XC'XSCAN'k1 - 1606/18225 - b1^2);
+
+    x := XC'XSCAN'muAK * p + b4 * p^2 * Exp(-N(b4 / XC'XSCAN'muAK) * p) +
+         (b1 * p + b2 * (1 - alpha) * Exp(-b3 * (1 - alpha)^2))^2;
+    f := XC'SCAN'f(alpha, XC'XSCAN'c1, XC'XSCAN'c2, XC'XSCAN'd);
+
+    (XC'XSCAN'h1(x) * (1 - f) + XC'XSCAN'h0 * f) * XC'XSCAN'g(p);
+];
+
+XC'XSCAN(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XSCAN'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'r2SCAN'eta := 0.001;
+XC'r2SCAN'dp2 := 0.361;
+
+// sum_i i c_i, the derivative of the polynomial at alpha = 1
+XC'r2SCAN'df1(cs) := Sum(i, 1, 7, i * cs[i + 1]);
+
+XC'Xr2SCAN'cs := XC'r2SCAN'Coefficients(XC'XSCAN'c1, XC'XSCAN'c2, XC'XSCAN'd);
+
+XC'Xr2SCAN'FX(x2, t) := [
+    Local(p, alpha, C2, x, h1, f);
+
+    p := XC'x2'to's2 * x2;
+    alpha := (t - x2 / 8) * (XC't0 + N(XC'r2SCAN'eta / 8) * x2)^(-1);
+
+    C2 := N((20/27 + XC'r2SCAN'eta * 5/3) * (-XC'r2SCAN'df1(XC'Xr2SCAN'cs)) * (1 - XC'XSCAN'h0));
+
+    x := (C2 * Exp(-N(XC'r2SCAN'dp2^(-4)) * p^2) + XC'XSCAN'muAK) * p;
+    h1 := XC'XSCAN'h1(x);
+    f := XC'r2SCAN'f(alpha, XC'Xr2SCAN'cs, XC'XSCAN'c1, XC'XSCAN'c2, XC'XSCAN'd);
+
+    (h1 + f * (XC'XSCAN'h0 - h1)) * XC'XSCAN'g(p);
+];
+
+XC'Xr2SCAN(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'Xr2SCAN'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+// Correlation
+
+XC'CSCAN'c1 := 0.64;
+XC'CSCAN'c2 := 1.5;
+XC'CSCAN'd := 0.7;
+XC'CSCAN'b1 := 0.0285764;
+XC'CSCAN'b2 := 0.0889;
+XC'CSCAN'b3 := 0.125541;
+XC'CSCAN'chi := 0.12802585262625815;
+
+// the uniform electron gas in the limit of large rs, without its dependence
+// on zeta, and that dependence
+XC'CSCAN'e0'LDA(rs) := -XC'CSCAN'b1 / (1 + XC'CSCAN'b2 * Sqrt(rs) + XC'CSCAN'b3 * rs);
+XC'CSCAN'G(z) := (1 - N(2.363 * (2^(1/3) - 1)) * XC'fz(z)) * XC'1mz4(z) * (1 + z^4 + z^8);
+
+// 1 - (1 + 4 x)^(-1/4)
+XC'CSCAN'1mg(x) := -XC'Expm1(-1./4. * XC'Log1p(4 * x));
+
+// energy per particle for alpha = 0, a single orbital
+XC'CSCAN'e0(rs, z, s2) := [
+    Local(e, H);
+    e := XC'CSCAN'e0'LDA(rs);
+    H := XC'CSCAN'b1 * XC'Log1p(XC'Expm1(-e / XC'CSCAN'b1) * XC'CSCAN'1mg(XC'CSCAN'chi * s2));
+    (e + H) * XC'CSCAN'G(z);
+];
+
+XC'CSCAN(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := [
+    Local(rho, rs, z, sigma, ec, gp3, w1, e0, e1, alpha);
+
+    rho := rhoa + rhob;
+    rs := XC'rs(rho);
+    z := XC'Zeta(rhoa, rhob);
+    sigma := gammaaa + 2 * gammaab + gammabb;
+
+    ec := XC'CPBE'Ec(rho, z);
+    gp3 := XC'CPBE'gamma * XC'phi(z)^3;
+    w1 := XC'Expm1(-ec / gp3);
+
+    e0 := XC'CSCAN'e0(rs, z, XC's2(rho, sigma));
+    e1 := ec + gp3 * XC'Log1p(w1 * XC'CSCAN'1mg(
+              XC'CrevTPSS'beta(rho) / (XC'CPBE'gamma * w1) * XC'T2(rho, sigma, z)));
+
+    alpha := (taua + taub - sigma / (8 * rho)) / (XC'tau0(rho) * XC'ds(z));
+
+    rho * (e1 + XC'SCAN'f(alpha, XC'CSCAN'c1, XC'CSCAN'c2, XC'CSCAN'd) * (e0 - e1));
+];
+
+XC'Cr2SCAN'cs := XC'r2SCAN'Coefficients(XC'CSCAN'c1, XC'CSCAN'c2, XC'CSCAN'd);
+
+// the derivative of PW92 correlation, as PBE has it, with respect to rs
+XC'Cr2SCAN'dGc(rs, A, a1, b1, b2, b3, b4) := [
+    Local(r);
+    Subst(r, rs) Deriv(r) XC'Gc(r, A, a1, b1, b2, b3, b4);
+];
+
+XC'Cr2SCAN'dEc(rs, z) := [
+    Local(Ac, EcP, EcF);
+    Ac := XC'Cr2SCAN'dGc(rs, 0.0168869, 0.11125, 10.357, 3.6231, 0.88026, 0.49671);
+    EcP := XC'Cr2SCAN'dGc(rs, 0.0310907, 0.21370, 7.5957, 3.5876, 1.6382, 0.49294);
+    EcF := XC'Cr2SCAN'dGc(rs, 0.01554535, 0.20548, 14.1189, 6.1977, 3.3662, 0.62517);
+    EcP - (Ac * XC'fz(z) * XC'1mz4(z)) / XC'd2fz0 + (EcF - EcP) * XC'fz(z) * z^4;
+];
+
+XC'Cr2SCAN'de0(rs, z) := [
+    Local(r);
+    (Subst(r, rs) Deriv(r) XC'CSCAN'e0'LDA(r)) * XC'CSCAN'G(z);
+];
+
+XC'Cr2SCAN(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := [
+    Local(rho, rs, z, sigma, s2, tauW, ec, gp3, w1, y, dy, e0, e1, alpha);
+
+    rho := rhoa + rhob;
+    rs := XC'rs(rho);
+    z := XC'Zeta(rhoa, rhob);
+    sigma := gammaaa + 2 * gammaab + gammabb;
+    s2 := XC's2(rho, sigma);
+
+    ec := XC'CPBE'Ec(rho, z);
+    gp3 := XC'CPBE'gamma * XC'phi(z)^3;
+    w1 := XC'Expm1(-ec / gp3);
+
+    y := XC'CrevTPSS'beta(rho) / (XC'CPBE'gamma * w1) * XC'T2(rho, sigma, z);
+    dy := N(XC'r2SCAN'df1(XC'Cr2SCAN'cs) / 27) / (XC'ds(z) * gp3 * w1) *
+          (20 * rs * (XC'Cr2SCAN'de0(rs, z) - XC'Cr2SCAN'dEc(rs, z)) -
+           N(45 * XC'r2SCAN'eta) * (XC'CSCAN'e0'LDA(rs) * XC'CSCAN'G(z) - ec)) *
+          s2 * Exp(-N(XC'r2SCAN'dp2^(-4)) * s2^2);
+
+    e0 := XC'CSCAN'e0(rs, z, s2);
+    e1 := ec + gp3 * XC'Log1p(w1 * XC'CSCAN'1mg(y - dy));
+
+    tauW := sigma / (8 * rho);
+    alpha := (taua + taub - tauW) * (XC'tau0(rho) * XC'ds(z) + XC'r2SCAN'eta * tauW)^(-1);
+
+    rho * (e1 + XC'r2SCAN'f(alpha, XC'Cr2SCAN'cs, XC'CSCAN'c1, XC'CSCAN'c2, XC'CSCAN'd) * (e0 - e1));
+];

@@ -122,7 +122,7 @@ namespace {
 
     void check_lda_functional(
         const char* const data[], 
-        LocalXCFunctional functional)
+        LDAXCFunctional functional)
     {
         const double eps = 1e-12;
 

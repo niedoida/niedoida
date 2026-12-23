@@ -1,0 +1,6 @@
+// N. C. Handy, A. J. Cohen, Mol. Phys. 99, 403 (2001): OPTX exchange
+
+XC'XOPTX'F(x2) := 1.05151 + N(1.43169 / (3/2 * (3 / (4 * Pi))^(1/3))) * XC'u(0.006, x2)^2;
+
+XC'XOPTX(rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'X'GGA("XC'XOPTX'F", rhoa, rhob, gammaaa, gammabb);

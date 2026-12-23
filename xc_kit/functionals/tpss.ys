@@ -1,0 +1,94 @@
+// J. Tao, J. P. Perdew, V. N. Staroverov, G. E. Scuseria, Phys. Rev. Lett. 91,
+// 146401 (2003); J. P. Perdew, J. Tao, V. N. Staroverov, G. E. Scuseria,
+// J. Chem. Phys. 120, 6898 (2004): TPSS
+//
+// J. P. Perdew, A. Ruzsinszky, G. I. Csonka, L. A. Constantin, J. Sun, Phys.
+// Rev. Lett. 103, 026403 (2009), 106, 179902 (2011): revTPSS
+
+// Exchange enhancement factor.  p = s^2, z = tau_W / tau and
+// alpha = (tau - tau_W) / tau_0; m is the power of z in the first term.
+XC'TPSS'FX(x2, t, m, c, e, mu) := [
+    Local(p, z, alpha, qb, root, x, kappa, b);
+
+    kappa := 0.804;
+    b := 0.40;
+
+    p := XC'x2'to's2 * x2;
+    z := x2 / (8 * t);
+    alpha := (t - x2 / 8) / XC't0;
+
+    qb := 9./20. * (alpha - 1) / Sqrt(1 + b * alpha * (alpha - 1)) + 2./3. * p;
+
+    // Sqrt(1/2 (3/5 z)^2 + 1/2 p^2), where z is proportional to p for a
+    // given tau, so that p comes out of the square root, which has no
+    // derivative where both vanish
+    root := p * Sqrt(N(1/2 * (3/5)^2 / (8 * XC'x2'to's2)^2) * t^(-2) + 1./2.);
+
+    x := ((10./81. + c * z^m * (1 + z^2)^(-2)) * p + 146./2025. * qb^2 - 73./405. * qb * root +
+          N((10/81)^2 / kappa) * p^2 + N(2 * Sqrt(e) * 10/81 * (3/5)^2) * z^2 + e * mu * p^3) *
+         (1 + N(Sqrt(e)) * p)^(-2);
+
+    1 + kappa * x * (kappa + x)^(-1);
+];
+
+XC'XTPSS'FX(x2, t) := XC'TPSS'FX(x2, t, 2, 1.59096, 1.537, 0.21951);
+XC'XrevTPSS'FX(x2, t) := XC'TPSS'FX(x2, t, 3, 2.35203946, 2.16769874, 0.14);
+
+XC'XTPSS(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XTPSS'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'XrevTPSS(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XrevTPSS'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+// Correlation, built on that of PBE with beta, given by name, as a function
+// of the density.  c are the coefficients of C(zeta, 0).
+XC'TPSS'C(beta, c, ra, rb, gaa, gab, gbb, ta, tb) := [
+    Local(rho, zeta, sigma, z, eu, ea, eb, xi2, C, e, d);
+
+    d := 2.8;
+
+    rho := ra + rb;
+    zeta := XC'Zeta(ra, rb);
+    sigma := gaa + 2 * gab + gbb;
+    z := sigma / (8 * rho * (ta + tb));
+
+    // PBE correlation of the density, and of the density of either spin alone
+    eu := XC'CPBE'E(Apply(beta, {rho}), rho, sigma, zeta);
+    ea := XC'CPBE'EF(Apply(beta, {ra}), ra, gaa);
+    eb := XC'CPBE'EF(Apply(beta, {rb}), rb, gbb);
+
+    // C(zeta, xi), xi^2 = |grad zeta|^2 / (2 (3 pi^2 rho)^(1/3))^2.  Where the
+    // density of one spin is absent, it is C(1, 0).
+    xi2 := (rb^2 * gaa - 2 * ra * rb * gab + ra^2 * gbb) * N((3 * Pi^2)^(-2/3)) * rho^(-14./3.);
+    C := XC'Polynomial(c, zeta^2) *
+         (1 + 1./2. * xi2 * (XC'1pz(zeta, 1)^(-4./3.) + XC'1pz(zeta, -1)^(-4./3.)))^(-4);
+    C := XC'Select(ra, eps, XC'Select(rb, eps, C, Add(c)), Add(c));
+
+    // The energy per particle of the revised PKZB functional is
+    //
+    //   eu (1 + C z^2) - (1 + C) z^2 sum_s rho_s / rho max(e_s, eu).
+    //
+    // Written with max(e_s, eu) = eu + max(e_s - eu, 0), it vanishes for
+    // z = 1 and e_s <= eu, i.e. for one electron, term by term.
+    e := eu * (1 - z^2) - (1 + C) * z^2 *
+         (XC'IfDensity(ra, ra * XC'Max0(ea - eu)) + XC'IfDensity(rb, rb * XC'Max0(eb - eu))) / rho;
+
+    rho * e * (1 + d * e * z^3);
+];
+
+XC'CTPSS'beta(rho) := XC'CPBE'beta;
+
+XC'CTPSS(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'TPSS'C("XC'CTPSS'beta", {0.53, 0.87, 0.50, 2.26},
+              rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub);
+
+// C. D. Hu, D. C. Langreth, Phys. Rev. B 33, 943 (1986)
+XC'CrevTPSS'beta(rho) := [
+    Local(r);
+    r := XC'rs(rho);
+    XC'CPBE'beta * (1 + 0.1 * r) / (1 + 0.1778 * r);
+];
+
+XC'CrevTPSS(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'TPSS'C("XC'CrevTPSS'beta", {0.59, 0.9269, 0.6225, 2.1540},
+              rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub);

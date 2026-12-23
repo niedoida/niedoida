@@ -1,0 +1,14 @@
+// A. D. Becke, Phys. Rev. A 38, 3098 (1988)
+
+XC'XBecke88'g(x, b) :=
+    -3./2. * (3. / (4. * Pi))^(1./3.) -
+    (b * x^2) / (1. + 6. * b * x * ArcSinh(x));
+
+XC'XBecke88(rhoa, rhob, gammaaa, gammaab, gammabb) := [
+    Local(g, xa, xb, beta);
+    g(x, b) := XC'XBecke88'g(x, b);
+    beta := 0.0042;
+    xa := Sqrt(gammaaa)/rhoa^(4./3.);
+    xb := Sqrt(gammabb)/rhob^(4./3.);
+    XC'IfDensity(rhoa, rhoa^(4./3.) * g(xa, beta)) + XC'IfDensity(rhob, rhob^(4./3.) * g(xb, beta));
+];

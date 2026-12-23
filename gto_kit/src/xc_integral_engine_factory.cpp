@@ -16,29 +16,12 @@ namespace niedoida {
             std::shared_ptr<const grid::GridFactory> grid_factory,
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
-            xc::LocalXCFunctional lda,
+            const xc::XCFunctional& xc_functional,
             std::size_t cache_size,
             bool grid_response) :
             _grid_factory(grid_factory),
             _ao_value_engine_factory(ao_value_engine_factory),
-            _lda(lda),
-            _gga(0),
-            _cache_size(cache_size),
-            _grid_response(grid_response)
-        {
-        }
-
-        XCIntegralEngineFactory::XCIntegralEngineFactory(
-            std::shared_ptr<const grid::GridFactory> grid_factory,
-            std::shared_ptr<const core::AOValueEngineFactory>
-                ao_value_engine_factory,
-            xc::GGAXCFunctional gga,
-            std::size_t cache_size,
-            bool grid_response) :
-            _grid_factory(grid_factory),
-            _ao_value_engine_factory(ao_value_engine_factory),
-            _lda(0),
-            _gga(gga),
+            _xc_functional(xc_functional),
             _cache_size(cache_size),
             _grid_response(grid_response)
         {
@@ -49,22 +32,13 @@ namespace niedoida {
         {
             std::unique_ptr<core::Grid> grid(_grid_factory->make(system));
 
-            if (_lda)
-                return std::unique_ptr<core::QuasiOneElectronIntegralEngine>(
-                    new XCIntegralEngine(system,
-                                         std::move(grid),
-                                         _ao_value_engine_factory,
-                                         _lda,
-                                         _cache_size,
-                                         _grid_response));
-            else
-                return std::unique_ptr<core::QuasiOneElectronIntegralEngine>(
-                    new XCIntegralEngine(system,
-                                         std::move(grid),
-                                         _ao_value_engine_factory,
-                                         _gga,
-                                         _cache_size,
-                                         _grid_response));
+            return std::unique_ptr<core::QuasiOneElectronIntegralEngine>(
+                new XCIntegralEngine(system,
+                                     std::move(grid),
+                                     _ao_value_engine_factory,
+                                     _xc_functional,
+                                     _cache_size,
+                                     _grid_response));
         }
     }
 }

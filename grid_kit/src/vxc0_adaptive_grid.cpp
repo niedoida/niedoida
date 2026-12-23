@@ -14,7 +14,7 @@ namespace niedoida {
     namespace grid {
         Vxc0AdaptiveGrid::Vxc0AdaptiveGrid(
             std::shared_ptr<const core::System> system,
-            xc::LocalXCFunctional lda,
+            const xc::XCFunctional& xc_functional,
             std::unique_ptr<PartitionFunction> pf,
             std::unique_ptr<RadialGrid> rg,
             std::unique_ptr<SphericalGrid> sg,
@@ -30,8 +30,7 @@ namespace niedoida {
                         ao_value_engine_factory),
             GridIntegralImplementation(system,
                                        ao_value_engine_factory->make(system)),
-            _lda(lda),
-            _gga(0),
+            _xc_functional(xc_functional),
             _accuracy(accuracy),
             _max_spherical_grid_size(max_spherical_grid_size)
         {
@@ -39,46 +38,7 @@ namespace niedoida {
                                    (m_bs_info.m_no_contractions + 1)) /
                                   2;
 
-            _overlap_buf[0].reset(new double[n]);
-
-            _density_matrix[core::SPIN_ALPHA] =
-                system->promolecule->average_density_matrix(core::SPIN_ALPHA);
-
-            _density_matrix[core::SPIN_BETA] =
-                system->promolecule->average_density_matrix(core::SPIN_BETA);
-
-            for (const core::Atom* atom : system->atoms)
-                _atomic_numbers.push_back(atom->isotope->element->atomic_number);
-        }
-
-        Vxc0AdaptiveGrid::Vxc0AdaptiveGrid(
-            std::shared_ptr<const core::System> system,
-            xc::GGAXCFunctional gga,
-            std::unique_ptr<PartitionFunction> pf,
-            std::unique_ptr<RadialGrid> rg,
-            std::unique_ptr<SphericalGrid> sg,
-            std::shared_ptr<const core::AOValueEngineFactory>
-                ao_value_engine_factory,
-            double accuracy,
-            std::size_t max_no_radial_grid_points,
-            std::size_t max_spherical_grid_size) :
-            ProductGrid(system,
-                        std::move(pf),
-                        std::move(rg),
-                        std::move(sg),
-                        ao_value_engine_factory),
-            GridIntegralImplementation(system,
-                                       ao_value_engine_factory->make(system)),
-            _lda(0),
-            _gga(gga),
-            _accuracy(accuracy),
-            _max_spherical_grid_size(max_spherical_grid_size)
-        {
-            const std::size_t n = (m_bs_info.m_no_contractions *
-                                   (m_bs_info.m_no_contractions + 1)) /
-                                  2;
-
-            for (int i = 0; i < 4; ++i)
+            for (int i = 0; i < 2; ++i)
                 _overlap_buf[i].reset(new double[n]);
 
             _density_matrix[core::SPIN_ALPHA] =
@@ -136,7 +96,9 @@ namespace niedoida {
             double result = 0;
 
             std::shared_ptr<const BlockAOData> data =
-                block_ao_data(block, _accuracy / 1e6, _gga != 0 ? 1 : 0);
+                block_ao_data(block,
+                              _accuracy / 1e6,
+                              _xc_functional.needs_gradient() ? 1 : 0);
 
             // in each point of the block...
             for (std::size_t p = 0; p < block.size; ++p) {
@@ -160,53 +122,39 @@ namespace niedoida {
                 if (rho.second < 0)
                     rho.second = 0;
 
-                xc::XCFunctionalData functional;
-                if (_lda) {
-                    functional = _lda(rho.first, rho.second, 1);
-                } else {
-                    const double* NIEDOIDA_RESTRICT const d_x =
-                        data->point_ao_data[p].derivs_x;
-                    const double* NIEDOIDA_RESTRICT const d_y =
-                        data->point_ao_data[p].derivs_y;
-                    const double* NIEDOIDA_RESTRICT const d_z =
-                        data->point_ao_data[p].derivs_z;
+                xc::XCVariables x;
+                x.rhoa = rho.first;
+                x.rhob = rho.second;
 
-                    double* NIEDOIDA_RESTRICT const ds_x =
-                        _overlap_buf[1].get();
-                    double* NIEDOIDA_RESTRICT const ds_y =
-                        _overlap_buf[2].get();
-                    double* NIEDOIDA_RESTRICT const ds_z =
-                        _overlap_buf[3].get();
+                if (_xc_functional.needs_gradient()) {
+                    const double* const derivs[3] = {
+                        data->point_ao_data[p].derivs_x,
+                        data->point_ao_data[p].derivs_y,
+                        data->point_ao_data[p].derivs_z};
 
-                    calc_overlap_derivs(n, v, d_x, ds_x);
-                    calc_overlap_derivs(n, v, d_y, ds_y);
-                    calc_overlap_derivs(n, v, d_z, ds_z);
+                    double* const ds = _overlap_buf[1].get();
 
-                    const std::pair<double, double> drho_dx =
-                        density(_density_matrix, n, ds_x, indices);
+                    for (const double* const d : derivs) {
+                        calc_overlap_derivs(n, v, d, ds);
+                        const std::pair<double, double> drho =
+                            density(_density_matrix, n, ds, indices);
 
-                    const std::pair<double, double> drho_dy =
-                        density(_density_matrix, n, ds_y, indices);
+                        x.gammaaa += drho.first * drho.first;
+                        x.gammaab += drho.first * drho.second;
+                        x.gammabb += drho.second * drho.second;
 
-                    const std::pair<double, double> drho_dz =
-                        density(_density_matrix, n, ds_z, indices);
+                        if (_xc_functional.needs_tau()) {
+                            calc_overlap(n, d, ds);
+                            const std::pair<double, double> t =
+                                density(_density_matrix, n, ds, indices);
 
-                    // calculate density gradient norm
-                    const double gamma_aa = drho_dx.first * drho_dx.first +
-                                            drho_dy.first * drho_dy.first +
-                                            drho_dz.first * drho_dz.first;
-
-                    const double gamma_ab = drho_dx.first * drho_dx.second +
-                                            drho_dy.first * drho_dy.second +
-                                            drho_dz.first * drho_dz.second;
-
-                    const double gamma_bb = drho_dx.second * drho_dx.second +
-                                            drho_dy.second * drho_dy.second +
-                                            drho_dz.second * drho_dz.second;
-
-                    functional = _gga(
-                        rho.first, rho.second, gamma_aa, gamma_ab, gamma_bb, 1);
+                            x.taua += 0.5 * t.first;
+                            x.taub += 0.5 * t.second;
+                        }
+                    }
                 }
+
+                const xc::XCFunctionalData functional = _xc_functional(x, 0);
 
                 result +=
                     // 0.5 *

@@ -19,7 +19,7 @@
 #include "gto_kit/os1_efield.hpp"
 #include "gto_kit/os1_integral_engine_factory.hpp"
 #include "gto_kit/xc_integral_engine.hpp"
-#include "xc_kit/xc_functionals.hpp"
+#include "xc_kit/xc_methods.hpp"
 
 #include "test_Fock_Matrices.hpp"
 #include "test_systems.hpp"
@@ -91,7 +91,7 @@ namespace {
 
         const grid::GridFactory grid_factory(aove_factory,
                                              &gto::gto_shell_range,
-                                             &xc::svwn_xc_functional,
+                                             xc::find_xc_method("svwn")->functional,
                                              type,
                                              angular,
                                              accuracy,
@@ -968,7 +968,7 @@ namespace {
         const grid::GridFactory factory(
             aove_factory,
             &gto::gto_shell_range,
-            &xc::svwn_xc_functional,
+            xc::find_xc_method("svwn")->functional,
             grid::GridFactory::ANGULAR_RHO0_ADAPTIVE_GRID,
             grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
             1e-7,
@@ -1021,7 +1021,7 @@ namespace {
             return std::make_shared<const grid::GridFactory>(
                 aove_factory,
                 &gto::gto_shell_range,
-                &xc::blyp_xc_functional,
+                xc::find_xc_method("blyp")->functional,
                 grid::GridFactory::ANGULAR_S_ADAPTIVE_GRID,
                 grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
                 1e-4,
@@ -1047,7 +1047,7 @@ namespace {
             gto::XCIntegralEngine engine(s,
                                          factory.make(s),
                                          aove_factory,
-                                         &xc::blyp_xc_functional,
+                                         xc::find_xc_method("blyp")->functional,
                                          64 << 20,
                                          true);
             engine.set_density_matrix(P, P);

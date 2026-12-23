@@ -7,15 +7,10 @@
 namespace niedoida {
     std::shared_ptr<const grid::GridFactory>
     create_grid_factory(const InputData& input_data,
-                        std::variant<xc::NoneXCFunctional,
-                                       xc::LocalXCFunctional,
-                                       xc::GGAXCFunctional> xc_functional,
+                        const xc::XCFunctional& xc_functional,
                         std::shared_ptr<const core::AOValueEngineFactory>
                             ao_value_engine_factory)
     {
-
-        std::shared_ptr<const grid::GridFactory> grid_factory;
-
         grid::GridFactory::GridType grid_type;
 
         switch (input_data.grid_params.grid_type) {
@@ -50,29 +45,14 @@ namespace niedoida {
             break;
         }
 
-        if (std::get_if<xc::LocalXCFunctional>(&xc_functional)) {
-            grid_factory.reset(new grid::GridFactory(
-                ao_value_engine_factory,
-                &gto::gto_shell_range,
-                std::get<xc::LocalXCFunctional>(xc_functional),
-                grid_type,
-                angular_grid_type,
-                input_data.grid_params.accuracy,
-                input_data.grid_params.max_no_radial_points,
-                input_data.grid_params.max_no_angular_points));
-
-        } else if (std::get_if<xc::GGAXCFunctional>(&xc_functional)) {
-            grid_factory.reset(new grid::GridFactory(
-                ao_value_engine_factory,
-                &gto::gto_shell_range,
-                std::get<xc::GGAXCFunctional>(xc_functional),
-                grid_type,
-                angular_grid_type,
-                input_data.grid_params.accuracy,
-                input_data.grid_params.max_no_radial_points,
-                input_data.grid_params.max_no_angular_points));
-        }
-
-        return grid_factory;
+        return std::make_shared<grid::GridFactory>(
+            ao_value_engine_factory,
+            &gto::gto_shell_range,
+            xc_functional,
+            grid_type,
+            angular_grid_type,
+            input_data.grid_params.accuracy,
+            input_data.grid_params.max_no_radial_points,
+            input_data.grid_params.max_no_angular_points);
     }
 }

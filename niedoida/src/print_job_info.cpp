@@ -24,71 +24,8 @@ namespace niedoida {
         io::Log::instance().write(
             io::Logger::TERSE, "multiplicity", input_data.multiplicity);
 
-        std::string t;
-        switch (input_data.theory) {
-        case InputData::THEORY_HF:
-            t = "HF";
-            break;
-        case InputData::THEORY_HFVWN:
-            t = "HFVWN";
-            break;
-        case InputData::THEORY_SLATER:
-            t = "SLATER";
-            break;
-        case InputData::THEORY_SVWN:
-            t = "SVWN";
-            break;
-        case InputData::THEORY_SLYP:
-            t = "SLYP";
-            break;
-        case InputData::THEORY_BECKE:
-            t = "BECKE";
-            break;
-        case InputData::THEORY_BLYP:
-            t = "BLYP";
-            break;
-        case InputData::THEORY_PW91:
-            t = "PW91";
-            break;
-        case InputData::THEORY_PBE:
-            t = "PBE";
-            break;
-        case InputData::THEORY_B3LYP:
-            t = "B3LYP";
-            break;
-        case InputData::THEORY_PBE0:
-            t = "PBE0";
-            break;
-        case InputData::THEORY_MPW91:
-            t = "MPW91";
-            break;
-        case InputData::THEORY_MPW91LYP:
-            t = "MPW91LYP";
-            break;
-        case InputData::THEORY_mB3LYP:
-            t = "mB3LYP";
-            break;
-        case InputData::THEORY_B3LYP5:
-            t = "B3LYP5";
-            break;
-        case InputData::THEORY_B3PW91:
-            t = "B3PW91";
-            break;
-        case InputData::THEORY_B2PLYP:
-            t = "B2PLYP";
-            break;
-        case InputData::THEORY_mPW2PLYP:
-            t = "mPW2PLYP";
-            break;
-        case InputData::THEORY_EH:
-            t = "Extended Hueckel";
-            break;
-        default:
-            t = "unknown :-(";
-            break;
-        }
-
-        io::Log::instance().write(io::Logger::TERSE, "theory", t);
+        io::Log::instance().write(
+            io::Logger::TERSE, "theory", input_data.theory.display_name());
 
         switch (input_data.run_type) {
         case InputData::RUN_TYPE_SINGLE_POINT:

@@ -25,6 +25,11 @@ namespace niedoida {
 
             virtual const std::vector<std::size_t> allowed_sizes() const = 0;
 
+            // The index in allowed_sizes() of the smallest grid with at
+            // least no_points points; throws std::invalid_argument if all
+            // the grids are smaller.
+            std::size_t size_index(std::size_t no_points) const;
+
             virtual std::shared_ptr<core::Grid::Block> operator ()(
                 std::size_t a, 
                 double r,

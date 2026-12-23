@@ -22,17 +22,6 @@ namespace la = niedoida::la;
 
 
 namespace {
-    std::size_t
-    adjust_angular_size(std::size_t requested_size,
-                        const std::vector<std::size_t>& allowed_sizes)
-    {
-        for (std::size_t i = 0; i < allowed_sizes.size(); ++i)
-            if (allowed_sizes[i] >= requested_size)
-                return i;
-
-        return allowed_sizes.size() - 1;
-    }
-
     class Transformation {
     public:
         virtual ~Transformation() {}
@@ -437,8 +426,7 @@ namespace niedoida {
             double prev_rho = 0;
             double next_rho = 0;
 
-            const std::size_t n = adjust_angular_size(_max_spherical_grid_size,
-                                                      _sg->allowed_sizes());
+            const std::size_t n = _sg->size_index(_max_spherical_grid_size);
 
             unsigned n0 = 0;
 

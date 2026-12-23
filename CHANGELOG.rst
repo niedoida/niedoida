@@ -132,6 +132,13 @@ noted.
   times larger for p to f shells, and slightly too small for s and p
   shells). Energies with the default grid change by less than 1e-8 hartree;
   a calculation on C10H22 takes 3% longer.
+* **max_no_angular_points above 974.** The Lebedev grids stopped at 974
+  points, which any larger value gave without a message. Now a value from 975
+  to 5810 gives the grid asked for, rounded up to the next size (see New
+  features), and a larger one stops the calculation with an error, also for
+  the Gauss-Legendre grids (more than 28322 points). Calculations that do not
+  set ``max_no_angular_points`` do not change: by default the largest Lebedev
+  grid still has 974 points, and energies are the same to the last digit.
 * **Symmetry recognition.** The point group of a molecule was found
   reliably only when its coordinates were close to exact. With the default
   ``tol_dist`` of 5e-3 Å, coordinates rounded to 1e-4 Å cost methane,
@@ -243,6 +250,17 @@ New features
 * ``weights_gradient`` in the ``grid`` section switches the derivatives of
   the grid weights in the DFT and excited-state gradients on (the default)
   and off.
+* **Lebedev grids of 1202 to 5810 points**, exact for the spherical
+  harmonics up to degrees 59 to 131, for all the grid types:
+  ``grid: max_no_angular_points`` takes values up to 5810. In B3LYP/def2-SVP
+  with the ``simple`` grid, 974 points already give water to 5e-9 hartree
+  (400 radial points) and benzene to 2e-7 hartree (150 radial points), and
+  from 1454 points on benzene stays within 7e-8 hartree. The cut-offs for
+  small weights and small basis function values act on single points, which
+  limits very fine grids: with 400 radial points the energy of HCl is 7e-8
+  hartree too high with 974 angular points and 2e-6 hartree with 5810.
+  Without these cut-offs water and HCl stay within 2e-9 hartree from 1202
+  points on.
 * **Coupled cluster** (``coupled_cluster: method: ccsd`` or ``ccsd(t)``):
   CCSD and CCSD(T) energies from a closed-shell RHF reference, with frozen
   occupied (``no_frozen``) and deleted virtual (``no_deleted``) orbitals.

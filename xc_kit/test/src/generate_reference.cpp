@@ -65,6 +65,7 @@ namespace {
         {"wb97", {XC_HYB_GGA_XC_WB97}},
         {"wb97x", {XC_HYB_GGA_XC_WB97X}},
         {"wb97x-d3", {XC_HYB_GGA_XC_WB97X_D3}},
+        {"wb97x-v", {XC_HYB_GGA_XC_WB97X_V}},
         {"tpss", {XC_MGGA_X_TPSS, XC_MGGA_C_TPSS}},
         {"revtpss", {XC_MGGA_X_REVTPSS, XC_MGGA_C_REVTPSS}},
         {"scan", {XC_MGGA_X_SCAN, XC_MGGA_C_SCAN}},
@@ -72,6 +73,7 @@ namespace {
         {"m06-l", {XC_MGGA_X_M06_L, XC_MGGA_C_M06_L}},
         {"revm06-l", {XC_MGGA_X_REVM06_L, XC_MGGA_C_REVM06_L}},
         {"mn15-l", {XC_MGGA_X_MN15_L, XC_MGGA_C_MN15_L}},
+        {"b97m-v", {XC_MGGA_XC_B97M_V}},
         {"tpssh", {XC_HYB_MGGA_XC_TPSSH}},
         {"tpss0", {XC_HYB_MGGA_XC_TPSS0}},
         {"revtpssh", {XC_HYB_MGGA_XC_REVTPSSH}},
@@ -93,6 +95,7 @@ namespace {
         {"revm06", {XC_HYB_MGGA_X_REVM06, XC_MGGA_C_REVM06}},
         {"m08-hx", {XC_HYB_MGGA_X_M08_HX, XC_MGGA_C_M08_HX}},
         {"mn15", {XC_HYB_MGGA_X_MN15, XC_MGGA_C_MN15}},
+        {"wb97m-v", {XC_HYB_MGGA_XC_WB97M_V}},
     };
 
     // the energy density of a functional of libxc

@@ -24,6 +24,7 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/DFT_LDA_cpks_test.cpp
     src/integral_gradient_test.cpp
     src/xc_gradient_test.cpp
+    src/vv10_test.cpp
     src/threaded_gradient_test.cpp
     src/grid_test.cpp
     src/integral_hessian_test.cpp

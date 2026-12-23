@@ -21,6 +21,7 @@ set (HDRS
     include/grid_kit/sds_adaptive_grid.hpp
     include/grid_kit/simple_grid.hpp
     include/grid_kit/simple_spherical_grid.hpp
+    include/grid_kit/vv10.hpp
     include/grid_kit/vxc0_adaptive_grid.hpp)
 
 set (SRCS
@@ -47,6 +48,7 @@ set (SRCS
     src/simple_grid.cpp
     src/simple_spherical_grid.cpp
     src/ss_partition_function.cpp
+    src/vv10.cpp
     src/vxc0_adaptive_grid.cpp)
 
 add_library(grid_kit ${SRCS} ${HDRS})

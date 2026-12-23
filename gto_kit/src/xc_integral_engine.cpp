@@ -119,14 +119,41 @@ namespace niedoida {
                 ao_value_engine_factory,
             const xc::XCFunctional& xc_functional,
             std::size_t max_cache_size,
-            bool grid_response) :
+            bool grid_response,
+            std::unique_ptr<core::QuasiOneElectronIntegralEngine> non_local) :
             m_system(system),
             m_bs_info(system->basis_set),
             m_grid(std::move(grid)),
             m_xc_functional(xc_functional),
             m_polarized(false),
             m_grid_response(grid_response),
+            m_non_local(std::move(non_local)),
             m_cache(max_cache_size)
+        {
+            make_integrators(*ao_value_engine_factory);
+        }
+
+        XCIntegralEngine::XCIntegralEngine(
+            std::shared_ptr<const core::System> system,
+            std::unique_ptr<core::Grid> grid,
+            std::shared_ptr<const core::AOValueEngineFactory>
+                ao_value_engine_factory,
+            std::unique_ptr<PointData> point_data,
+            std::size_t max_cache_size,
+            bool grid_response) :
+            m_system(system),
+            m_bs_info(system->basis_set),
+            m_grid(std::move(grid)),
+            m_polarized(false),
+            m_grid_response(grid_response),
+            m_point_data(std::move(point_data)),
+            m_cache(max_cache_size)
+        {
+            make_integrators(*ao_value_engine_factory);
+        }
+
+        void XCIntegralEngine::make_integrators(
+            const core::AOValueEngineFactory& ao_value_engine_factory)
         {
             m_result.xc_ints[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
 
@@ -138,15 +165,16 @@ namespace niedoida {
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i) {
-                m_integrators.emplace_back(system,
+                m_integrators.emplace_back(m_system,
                                    *m_grid,
-                                   xc_functional,
-                                   ao_value_engine_factory->make(system),
+                                   m_xc_functional,
+                                   ao_value_engine_factory.make(m_system),
                                    m_cache,
                                    m_queue,
                                    m_result,
                                    m_bs_info,
-                                   m_grid_response);
+                                   m_grid_response,
+                                   m_point_data.get());
             }
         }
 
@@ -191,6 +219,13 @@ namespace niedoida {
                                       -std::log10(std::abs(d) / n));
             io::Log::instance().write(
                 io::Logger::NORMAL, "xc_energy", m_result.energy);
+
+            if (m_non_local) {
+                m_non_local->set_density_matrix(P_alpha, P_beta);
+                for (const core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA})
+                    m_result.xc_ints[s] += m_non_local->integrals(s);
+                m_result.energy += m_non_local->energy();
+            }
         }
 
         void XCIntegralEngine::set_density_matrix_for_CPHF(
@@ -205,6 +240,10 @@ namespace niedoida {
                 throw std::logic_error(
                     "the response of the exchange-correlation matrix is not "
                     "available for meta-GGA functionals");
+            if (m_non_local)
+                throw std::logic_error(
+                    "the response of the exchange-correlation matrix is not "
+                    "available for functionals with VV10");
 
             m_P[core::SPIN_ALPHA] = P_alpha;
             m_P[core::SPIN_BETA] = P_beta;
@@ -243,6 +282,33 @@ namespace niedoida {
                 io::Logger::NORMAL, "xc_energy", m_result.energy);
         }
 
+        void XCIntegralEngine::run_integrators(
+            std::size_t no_blocks,
+            const std::function<void(Integrator&)>& work)
+        {
+            boost::mpi::communicator comm;
+            std::unique_ptr<misc::Dispatcher> d(
+                misc::dispatcher(comm, no_blocks));
+
+            while (const misc::Dispatcher::TaskInfo task_info =
+                       d->get_task()) {
+                {
+                    std::lock_guard<std::mutex> queue_lock(m_queue.mutex);
+
+                    for (std::size_t b = task_info->first;
+                         b < task_info->second;
+                         ++b)
+                        m_queue.blocks.push(b);
+                }
+
+                for (Integrator& w : m_integrators)
+                    misc::GlobalThreadPool::instance().schedule(
+                        [&work, &w] { work(w); });
+
+                misc::GlobalThreadPool::instance().wait();
+            }
+        }
+
         void XCIntegralEngine::update()
         {
             m_result.xc_ints[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
@@ -251,31 +317,7 @@ namespace niedoida {
                 m_result.xc_ints[core::SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
             }
 
-            {
-                boost::mpi::communicator comm;
-                std::unique_ptr<misc::Dispatcher> d(
-                    misc::dispatcher(comm, m_grid->no_blocks()));
-
-                while (const misc::Dispatcher::TaskInfo task_info =
-                           d->get_task()) {
-                    {
-                        std::lock_guard<std::mutex> queue_lock(m_queue.mutex);
-
-                        for (std::size_t b = task_info->first;
-                             b < task_info->second;
-                             ++b)
-                            m_queue.blocks.push(b);
-                    }
-
-                    for (Integrator& w : m_integrators) {
-                        misc::ThreadPool::Task t(
-                            std::bind(&Integrator::run, &w));
-                        misc::GlobalThreadPool::instance().schedule(t);
-                    }
-
-                    misc::GlobalThreadPool::instance().wait();
-                }
-            }
+            run_integrators(m_grid->no_blocks(), &Integrator::run);
 
             reduce();
         }
@@ -292,31 +334,7 @@ namespace niedoida {
                 m_result.xc_ints_dC[core::SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
             }
 
-            {
-                boost::mpi::communicator comm;
-                std::unique_ptr<misc::Dispatcher> d(
-                    misc::dispatcher(comm, m_grid->no_blocks()));
-
-                while (const misc::Dispatcher::TaskInfo task_info =
-                           d->get_task()) {
-                    {
-                        std::lock_guard<std::mutex> queue_lock(m_queue.mutex);
-
-                        for (std::size_t b = task_info->first;
-                             b < task_info->second;
-                             ++b)
-                            m_queue.blocks.push(b);
-                    }
-
-                    for (Integrator& w : m_integrators) {
-                        misc::ThreadPool::Task t(
-                            std::bind(&Integrator::run_dC, &w));
-                        misc::GlobalThreadPool::instance().schedule(t);
-                    }
-
-                    misc::GlobalThreadPool::instance().wait();
-                }
-            }
+            run_integrators(m_grid->no_blocks(), &Integrator::run_dC);
 
             reduce_dC();
         }
@@ -487,6 +505,23 @@ namespace niedoida {
             }
         }
 
+        void XCIntegralEngine::Integrator::density()
+        {
+            for (;;) {
+                std::size_t b;
+                {
+                    std::lock_guard<std::mutex> lock(_queue.mutex);
+                    if (_queue.blocks.empty()) {
+                        return;
+                    }
+                    b = _queue.blocks.front();
+                    _queue.blocks.pop();
+                }
+
+                density_block(b);
+            }
+        }
+
         void XCIntegralEngine::Integrator::run_dC()
         {
             for (;;) {
@@ -525,6 +560,64 @@ namespace niedoida {
                 else
                     gradient_update_block_unpolarized(b);
             }
+        }
+
+        xc::XCFunctionalData XCIntegralEngine::Integrator::evaluate(
+            std::size_t b,
+            Eigen::Index p,
+            const xc::XCVariables& x) const
+        {
+            if (!_point_data)
+                return _functional(x, 1);
+
+            const auto v =
+                _point_data->values.col(_point_data->first_point[b] + p);
+
+            // a function of rho = rho_a + rho_b and gamma = gamma_aa
+            // + 2 gamma_ab + gamma_bb
+            xc::XCFunctionalData r;
+            r.e = v(grid::VV10::ENERGY);
+            r.de_dra = r.de_drb = v(grid::VV10::D_RHO);
+            r.de_dgaa = r.de_dgbb = v(grid::VV10::D_GAMMA);
+            r.de_dgab = 2 * v(grid::VV10::D_GAMMA);
+            return r;
+        }
+
+        // The density of all electrons of a closed-shell density matrix, and
+        // the square of its gradient, at the points of block b, for
+        // _point_data.
+        void XCIntegralEngine::Integrator::density_block(std::size_t b)
+        {
+            std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
+
+            std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
+                data = get_block_data(b, block, 1);
+
+            const Eigen::Index np = Eigen::Index(block->size);
+            const Eigen::Index nb =
+                Eigen::Index(data->no_contractions / block->size);
+
+            if (!nb)
+                return;
+
+            Eigen::MatrixXd& P = _block_data.P[core::SPIN_ALPHA];
+            gather_block_matrix(
+                _P[core::SPIN_ALPHA], data->indices.get(), nb, P);
+
+            const AOMatrix C(data->values.get(), np, nb);
+            const RowMatrix G = C * P;
+
+            Eigen::VectorXd gamma = Eigen::VectorXd::Zero(np);
+            for (const auto* derivs :
+                 {&data->derivs_x, &data->derivs_y, &data->derivs_z})
+                gamma += (4 * row_dots(G, AOMatrix(derivs->get(), np, nb)))
+                             .cwiseAbs2();
+
+            // no other thread writes to these columns
+            auto density = _point_data->density.middleCols(
+                _point_data->first_point[b], np);
+            density.row(0) = 2 * row_dots(G, C).transpose();
+            density.row(1) = gamma.transpose();
         }
 
         // The block routines below hold the AO data of a block as row-major
@@ -694,7 +787,7 @@ namespace niedoida {
         {
             std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
 
-            const bool gga = _functional.needs_gradient();
+            const bool gga = needs_gradient();
 
             std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
                 data = get_block_data(b, block, gga ? 1 : 0);
@@ -752,8 +845,8 @@ namespace niedoida {
                     gga ? dx(p) * dx(p) + dy(p) * dy(p) + dz(p) * dz(p) : 0;
                 const double tau_p = mgga ? tau(p) : 0;
 
-                const xc::XCFunctionalData functional = _functional(
-                    {rho, rho, gamma, gamma, gamma, tau_p, tau_p}, 1);
+                const xc::XCFunctionalData functional = evaluate(
+                    b, p, {rho, rho, gamma, gamma, gamma, tau_p, tau_p});
 
                 if (gga)
                     vvg(p) = (2 * functional.de_dgaa + functional.de_dgab) * w;
@@ -1015,7 +1108,7 @@ namespace niedoida {
             // initialize block-specific data
             std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
 
-            const bool gga = _functional.needs_gradient();
+            const bool gga = needs_gradient();
 
             // retrieve AO data
             std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
@@ -1088,8 +1181,10 @@ namespace niedoida {
                     gga ? grad_rho.row(p).squaredNorm() : 0;
                 const double tau_p = mgga ? tau(p) : 0;
 
-                const xc::XCFunctionalData functional = _functional(
-                    {rho_p, rho_p, gamma, gamma, gamma, tau_p, tau_p}, 1);
+                const xc::XCFunctionalData functional = evaluate(
+                    b,
+                    Eigen::Index(p),
+                    {rho_p, rho_p, gamma, gamma, gamma, tau_p, tau_p});
 
                 e(p) = functional.e;
                 v_rho(p) = 2 * functional.de_dra * w;
@@ -1148,7 +1243,20 @@ namespace niedoida {
                 }
             }
 
-            add_block_gradient(*block, dc, e);
+            if (_point_data) {
+                // the energy depends on the weights, and on the coordinates
+                // of the points at fixed density, through the sums over the
+                // points too
+                const auto values =
+                    _point_data->values.middleCols(_point_data->first_point[b],
+                                                   Eigen::Index(no_points));
+                e = values.row(grid::VV10::D_WEIGHT).transpose();
+                const Eigen::Vector3d dr =
+                    values.middleRows<3>(grid::VV10::D_X) * block->weights;
+                add_block_gradient(*block, dc, e, dr);
+            } else {
+                add_block_gradient(*block, dc, e);
+            }
         }
 
         // For a spin-polarized density, with rho_s = sum_kl P_s,kl phi_k
@@ -1337,11 +1445,15 @@ namespace niedoida {
         // respect to the centres of the contractions to the gradient,
         // together with the grid response: the movement of the points of
         // the block and the derivatives of their weights, e being the
-        // energy density at the points.
+        // energy density at the points, the derivative of the energy with
+        // respect to the weight.  dr is the derivative with respect to a
+        // movement of all points of the block at fixed density, which is zero
+        // unless the functional is non-local.
         void XCIntegralEngine::Integrator::add_block_gradient(
             const core::Grid::Block& block,
             const Eigen::MatrixXd& dc,
-            const Eigen::VectorXd& e)
+            const Eigen::VectorXd& e,
+            const Eigen::Vector3d& dr)
         {
             // all atoms of the system; set up by
             // XCIntegralEngine::energy_gradient before the integrators run
@@ -1356,7 +1468,7 @@ namespace niedoida {
                 block.atom != core::Grid::NO_ATOM) {
                 // movement of the points
                 const Eigen::Vector3d total = de.rowwise().sum();
-                de.col(block.atom) -= total;
+                de.col(block.atom) += dr - total;
 
                 // derivatives of the weights
                 _grid.add_weight_gradient(block, e.data(), de);
@@ -1375,35 +1487,11 @@ namespace niedoida {
 
             m_result.energy_gradient = Eigen::MatrixXd::Zero(3, no_atoms);
 
+            // m_result.energy_gradient is shared by all integrators: they
+            // add to it, and may not reset it.
+            run_integrators(m_grid->no_blocks(), &Integrator::energy_gradient);
+
             boost::mpi::communicator comm;
-
-            {
-                std::unique_ptr<misc::Dispatcher> d(
-                    misc::dispatcher(comm, m_grid->no_blocks()));
-
-                while (const misc::Dispatcher::TaskInfo task_info =
-                           d->get_task()) {
-                    {
-                        std::lock_guard<std::mutex> queue_lock(m_queue.mutex);
-
-                        for (std::size_t b = task_info->first;
-                             b < task_info->second;
-                             ++b)
-                            m_queue.blocks.push(b);
-                    }
-
-                    // m_result.energy_gradient is shared by all integrators
-                    // and was zeroed above; resetting it here raced with
-                    // integrators already running.
-                    for (Integrator& w : m_integrators) {
-                        misc::ThreadPool::Task t(
-                            std::bind(&Integrator::energy_gradient, &w));
-                        misc::GlobalThreadPool::instance().schedule(t);
-                    }
-
-                    misc::GlobalThreadPool::instance().wait();
-                }
-            }
 
             // the blocks are distributed among the processes
             const Eigen::MatrixXd partial_gradient = m_result.energy_gradient;
@@ -1416,6 +1504,9 @@ namespace niedoida {
             Eigen::MatrixXd gradient(3, atoms.size());
             for (std::size_t a = 0; a < atoms.size(); ++a)
                 gradient.col(a) = m_result.energy_gradient.col(atoms[a]);
+
+            if (m_non_local)
+                gradient += m_non_local->energy_gradient(atoms);
 
             return gradient;
         }

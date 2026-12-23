@@ -8,19 +8,29 @@
 #include "core_kit/integral_engine_factory.hpp"
 #include "core_kit/ao_value_engine_factory.hpp"
 #include "xc_kit/xc_functional.hpp"
+#include "xc_kit/xc_methods.hpp"
 #include "grid_kit/grid_factory.hpp"
+
+#include <optional>
 
 namespace niedoida {
     namespace gto {
         class XCIntegralEngineFactory: 
             public core::QuasiOneElectronIntegralEngineFactory {
         public:
+            // The non-local correlation VV10 and the grid it is integrated on.
+            struct NonLocalCorrelation {
+                xc::VV10Parameters parameters;
+                std::shared_ptr<const grid::GridFactory> grid_factory;
+            };
+
             XCIntegralEngineFactory(
                 std::shared_ptr<const grid::GridFactory> grid_factory,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 const xc::XCFunctional&,
                 std::size_t cache_size,
-                bool grid_response = true);
+                bool grid_response = true,
+                std::optional<NonLocalCorrelation> vv10 = std::nullopt);
 
             Product make(std::shared_ptr<const core::System>) const;
 
@@ -30,6 +40,7 @@ namespace niedoida {
             xc::XCFunctional _xc_functional;
             std::size_t _cache_size;
             bool _grid_response;
+            std::optional<NonLocalCorrelation> _vv10;
         };
     }
 }

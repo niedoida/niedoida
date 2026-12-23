@@ -411,7 +411,7 @@ int main(int argc, char* argv[])
                                                    ao_value_engine_factory);
 
                 xc_ie_factory = create_xc_ie_factory(input_data,
-                                                     xc_method.functional,
+                                                     xc_method,
                                                      grid_factory,
                                                      ao_value_engine_factory);
             }

@@ -11,5 +11,6 @@
 #include "grid_kit/simple_grid.hpp"
 #include "grid_kit/pruned_grid.hpp"
 #include "grid_kit/grid_factory.hpp"
+#include "grid_kit/vv10.hpp"
 
 #endif

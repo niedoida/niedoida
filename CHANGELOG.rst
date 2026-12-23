@@ -13,9 +13,9 @@ TDA-TDDFT exchange-correlation kernel changes every TDA excitation energy
 computed with a functional, and a fix of the built-in GGA functionals changes
 diffuse virtual orbitals and the excited states made of them. DFT gradients
 include the derivatives of the grid weights. Closed-shell CCSD and CCSD(T)
-are new, and so are meta-GGA functionals and range-separated hybrids:
-``theory`` has 63 more functionals, from BP86 to CAM-B3LYP, MN15 and the r2SCAN
-double hybrids.
+are new, and so are meta-GGA functionals, range-separated hybrids and
+functionals with non-local correlation: ``theory`` has 66 more functionals, from
+BP86 to CAM-B3LYP, MN15, ωB97M-V and the r2SCAN double hybrids.
 
 Results that change
 ~~~~~~~~~~~~~~~~~~~
@@ -248,6 +248,19 @@ New features
   The energies with HSE06 depend on the grid more, by 1e-5 hartree for water
   with the default 75 radial shells, and agree with PySCF to 1e-7 with 800: the
   functional jumps where the reduced gradient of the density is 1.
+* **Non-local correlation VV10** (``theory``): B97M-V, ωB97X-V and ωB97M-V,
+  which describe the dispersion interaction from the density. VV10 is a double
+  integral over a second, coarser grid (``grid: vv10_max_no_radial_points``,
+  *50* by default, and ``vv10_max_no_angular_points``, *194*); its energy is
+  ``vv10_energy`` in the log. Energies and ground-state gradients with the grid
+  response, of closed and open shells, are available, and TDA and RPA
+  excitation energies without the kernel of VV10, which is worth 1e-3 to 5e-3
+  eV in water and formaldehyde. Geometry optimization of excited states and the
+  coupled-perturbed properties are not. The energies of water and NH2 agree
+  with PySCF to 2e-7 hartree with fine grids and to 5e-7 with the default one
+  for VV10, and the gradients with finite differences. The time of VV10 grows
+  with the square of the number of points: C10H22 with def2-SVP takes twice as
+  long with ωB97X-V as with ωB97X.
 * **Full TDHF and TDDFT** (``td: type: rpa``): the random phase
   approximation (Casida's equations) for closed-shell RHF and RKS references,
   singlets and triplets, with LDA, GGA and hybrid functionals, solved by the

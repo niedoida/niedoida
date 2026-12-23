@@ -45,6 +45,17 @@ of the three numbers, which the generators of the exchange matrices, the
 gradients and the TDA and RPA equations take. A screened hybrid such as HSE06
 has a negative fraction at long range, which takes away that at short range.
 
+A method with the non-local correlation VV10 has its parameters b and C after
+these; one without range separation has `{}` in place of the two numbers:
+
+```cpp
+{"b97m-v", "B97M-V", b97m_v_xc, 0, 0, std::nullopt, {}, VV10Parameters{6.0, 0.01}},
+```
+
+VV10 is not a functional of the list below: it is a double integral over the
+grid, which `gto_kit/src/vv10_integral_engine.cpp` evaluates (see the last
+section).
+
 Describe the method in `docs/user/keywords.rst`, and add a reference value for
 the test (below).
 
@@ -160,6 +171,33 @@ Not available for meta-GGA functionals: the response of the
 exchange-correlation matrix in the coupled-perturbed equations, and the
 gradients of excited states, which need third derivatives. Both stop with an
 error. The coupled-perturbed equations have no range-separated exchange either,
-and `check_input.cpp` refuses polarizabilities with these hybrids. Not available
-at all: non-local correlation (VV10), which omega-B97X-V, omega-B97M-V and B97M-V
-need.
+and `check_input.cpp` refuses polarizabilities with these hybrids.
+
+## Non-local correlation
+
+`grid::VV10` (`grid_kit/src/vv10.cpp`) takes the density and |grad rho|^2 at the
+points of a grid and gives, for every point, the energy density and the
+derivatives of the energy with respect to rho, |grad rho|^2, the weight and the
+coordinates of the point. `gto::VV10IntegralEngine` is an `XCIntegralEngine`
+that uses these in place of the derivatives of a functional: first it computes
+the density at all points, then the sums over the pairs of points, and then the
+matrix or the gradient as with a GGA. It has its own, coarser, grid, and
+is a part of the engine of the functional, which adds its energy, matrix and
+gradient to its own.
+
+* VV10 depends on the density of all electrons, so the closed-shell code serves
+  open shells as well, with the mean of the two density matrices.
+* The time of the sums grows with the square of the number of points. The points
+  with a density below 1e-8 are left out; the others are divided between the
+  threads and the MPI processes.
+* The gradient has, besides the terms of a GGA, one of the kernel: the distances
+  between the points change when the points move with their atoms. The
+  derivative of the energy with respect to a weight is rho (beta + F), not the
+  energy density rho (beta + F / 2), as each point is in both sums.
+* The second derivatives are not there: the TDA and RPA equations leave the
+  kernel of VV10 out, as PySCF does by default, and `check_input.cpp` warns about it.
+  It refuses what would need the derivative of the matrix or of these equations:
+  geometry optimization of excited states and polarizabilities.
+
+`core_kit/test/src/vv10_test.cpp` compares the kernel with that of PySCF, and
+`xc_gradient_test.cpp` the matrix and the gradient with finite differences.

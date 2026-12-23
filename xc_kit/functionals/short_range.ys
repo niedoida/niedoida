@@ -69,6 +69,15 @@ XC'XCwB97X'D3(omega, rhoa, rhob, gammaaa, gammaab, gammabb) :=
                {1.000000, 2.433266, -15.446008, 17.644390, -8.879494},
                rhoa, rhob, gammaaa, gammabb);
 
+// N. Mardirossian, M. Head-Gordon, Phys. Chem. Chem. Phys. 16, 9904 (2014):
+// omega-B97X-V, whose non-local correlation, VV10, is not part of the formula
+XC'XCwB97X'V(omega, rhoa, rhob, gammaaa, gammaab, gammabb) :=
+    XC'wB97'XC(omega,
+               {0.833, 0.603, 1.194},
+               {0.556, -0.257},
+               {1.219, -1.850},
+               rhoa, rhob, gammaaa, gammabb);
+
 // omega-PBEh: the short-range part of the exchange hole of PBE, modelled by M.
 // Ernzerhof, J. P. Perdew, J. Chem. Phys. 109, 3313 (1998), as in J. Heyd,
 // G. E. Scuseria, M. Ernzerhof, J. Chem. Phys. 118, 8207 (2003); 124, 219906

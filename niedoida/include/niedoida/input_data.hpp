@@ -146,8 +146,8 @@ namespace niedoida {
             };
             Engine engine=OS1_ENGINE; // fill-strategy: optional-scalar, yaml-key: "engine"
             double threshold=1e-12; // fill-strategy: optional-scalar, yaml-key: "threshold"
-            std::size_t cache_size=64; // fill-strategy: optional-scalar, yaml-key: "cache_size"
-            std::size_t aux_cache_size=64; // fill-strategy: optional-scalar, yaml-key: "aux_cache_size"
+            std::size_t cache_size=256; // fill-strategy: optional-scalar, yaml-key: "cache_size"
+            std::size_t aux_cache_size=256; // fill-strategy: optional-scalar, yaml-key: "aux_cache_size"
             Storage storage=NO_STORAGE; // fill-strategy: optional-scalar, yaml-key: "storage"
         };
         struct MollerPlessetParams {

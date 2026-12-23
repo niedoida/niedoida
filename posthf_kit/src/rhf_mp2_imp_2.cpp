@@ -139,7 +139,6 @@ namespace niedoida {
                                      m_C_sprs,
                                      m_2_ie_factory->make(m_system),
                                      *m_system->integral_cache,
-                                     m_cache_mutex,
                                      m_T3_mutex.get(),
                                      m_C_occ_pr,
                                      m_C_prs,
@@ -532,16 +531,7 @@ namespace niedoida {
                 ++kl;
             } while (kl < no_pairs && r < m_max_no_requests);
 
-            for (niedoida::core::Request& r : m_requests)
-                m_cache.retrieve(r);
-
-            m_2ei->calc(m_requests);
-
-            if (m_cycle <= 1) {
-                std::unique_lock<std::mutex> lock(m_cache_mutex);
-                for (niedoida::core::Request& r : m_requests)
-                    m_cache.store(r);
-            }
+            m_cache.calc(*m_2ei, m_requests);
 
             kl_2 = kl;
             return true;
@@ -553,7 +543,6 @@ namespace niedoida {
         {
             i_begin = begin;
             i_end = end;
-            m_cycle += 1;
             m_no_ijs = no_ijs;
         }
 
@@ -606,7 +595,6 @@ namespace niedoida {
             const Eigen::VectorXd& C_sprs,
             std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> q_2ei,
             niedoida::core::IntegralCache& cache,
-            std::mutex& cache_mutex,
             std::mutex* T3_mutex,
             const Eigen::VectorXd& C_occ_pr,
             const Eigen::VectorXd& C_prs,
@@ -633,8 +621,6 @@ namespace niedoida {
             m_C_sprs(C_sprs),
             m_2ei(std::move(q_2ei)),
             m_cache(cache),
-            m_cycle(0),
-            m_cache_mutex(cache_mutex),
             m_T3_mutex(T3_mutex),
             m_C_occ_pr(C_occ_pr),
             m_C_prs(C_prs),

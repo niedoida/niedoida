@@ -488,6 +488,9 @@ int main(int argc, char* argv[])
         SetPriorityClass(GetCurrentProcess(), PROCESS_MODE_BACKGROUND_END);
 #endif
 
+        // its integral caches write their statistics
+        system.reset();
+
         io::Log::instance().write(io::Logger::TERSE, "termination", "normal");
 
         io::Log::reset(nullptr);

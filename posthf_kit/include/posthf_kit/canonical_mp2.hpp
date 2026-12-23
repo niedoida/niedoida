@@ -379,7 +379,6 @@ namespace niedoida {
 
             unsigned m_chunk_size;
 
-            std::mutex m_cache_mutex;
             std::unique_ptr<std::mutex[]> m_T3_mutex;
 
             boost::mpi::communicator m_comm;
@@ -441,7 +440,6 @@ namespace niedoida {
                     const Eigen::VectorXd& C_sprs,
                     std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> q_2ei,
                     niedoida::core::IntegralCache& cache,
-                    std::mutex& cache_mutex,
                     std::mutex* T3_mutex,
                     const Eigen::VectorXd& C_occ_pr,
                     const Eigen::VectorXd& C_prs,
@@ -474,8 +472,6 @@ namespace niedoida {
                 const Eigen::VectorXd& m_C_sprs;
                 std::unique_ptr<niedoida::core::TwoElectronIntegralEngine> m_2ei;
                 niedoida::core::IntegralCache& m_cache;
-                unsigned m_cycle;
-                std::mutex& m_cache_mutex;
                 std::mutex* m_T3_mutex;
                 const Eigen::VectorXd& m_C_occ_pr;
                 const Eigen::VectorXd& m_C_prs;

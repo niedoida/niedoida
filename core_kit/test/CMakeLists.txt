@@ -18,6 +18,11 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/DFT_LDA_dFock_core.cpp
     src/core_test_utils.cpp
     src/ssf_test.cpp
+    src/radial_grid_test.cpp
+    src/radial_mapping_keyword_test.cpp
+    # radial_mapping_keyword_test reads an input
+    ${PROJECT_SOURCE_DIR}/niedoida/src/parse_input.cpp
+    ${PROJECT_SOURCE_DIR}/niedoida/src/create_grid_factory.cpp
     src/test_systems.cpp
     src/test_Fock_Matrices.cpp
     src/HF_cphf_test.cpp
@@ -36,6 +41,10 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/grid_test.cpp)
 
 add_test (NAME core_kit_test COMMAND core_kit_test)
+
+target_include_directories (core_kit_test PRIVATE
+    ${PROJECT_SOURCE_DIR}/niedoida/include
+    ${PROJECT_SOURCE_DIR}/yaml_inputter/include)
 
 if (${CMAKE_SYSTEM_NAME} STREQUAL "Linux")
     set (NIEDOIDA_EXTRA_LIBS ${CMAKE_DL_LIBS} rt)

@@ -45,6 +45,18 @@ namespace niedoida {
             break;
         }
 
+        grid::GridFactory::RadialMappingType radial_mapping =
+            grid::GridFactory::LOGM_RADIAL_MAPPING;
+
+        switch (input_data.grid_params.radial_mapping) {
+        case InputData::LOGM_RADIAL_MAPPING:
+            radial_mapping = grid::GridFactory::LOGM_RADIAL_MAPPING;
+            break;
+        case InputData::KOESTER_RADIAL_MAPPING:
+            radial_mapping = grid::GridFactory::KOESTER_RADIAL_MAPPING;
+            break;
+        }
+
         return std::make_shared<grid::GridFactory>(
             ao_value_engine_factory,
             &gto::gto_shell_range,
@@ -53,6 +65,7 @@ namespace niedoida {
             angular_grid_type,
             input_data.grid_params.accuracy,
             input_data.grid_params.max_no_radial_points,
-            input_data.grid_params.max_no_angular_points);
+            input_data.grid_params.max_no_angular_points,
+            radial_mapping);
     }
 }

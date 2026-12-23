@@ -35,6 +35,11 @@ namespace niedoida {
                 LEBEDEV_LAIKOV_ANGULAR_GRID
             };
 
+            enum RadialMappingType {
+                LOGM_RADIAL_MAPPING,
+                KOESTER_RADIAL_MAPPING
+            };
+
             // The largest angular grid is the smallest one with at least
             // max_no_angular_points points; make() throws
             // std::invalid_argument if there is none.  Without
@@ -48,7 +53,8 @@ namespace niedoida {
                 AngularGridType angular_grid_type,
                 double accuracy,
                 unsigned max_no_radial_points,
-                std::optional<unsigned> max_no_angular_points);
+                std::optional<unsigned> max_no_angular_points,
+                RadialMappingType radial_mapping = LOGM_RADIAL_MAPPING);
 
             Product make(std::shared_ptr<const core::System>) const override;
 
@@ -63,6 +69,7 @@ namespace niedoida {
             xc::XCFunctional _xc_functional;
             GridType _grid_type;
             AngularGridType _angular_grid_type;
+            RadialMappingType _radial_mapping;
             double _accuracy;
             unsigned _max_no_radial_points;
             std::optional<unsigned> _max_no_angular_points;

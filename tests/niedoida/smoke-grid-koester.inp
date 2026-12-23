@@ -1,0 +1,19 @@
+# the radial mapping of the integration grid: water with the shells placed
+# by the mapping of Krack and Koester instead of logm
+title: water molecule, koester radial grid
+
+run_type: single_point
+basis_set: 6-31g
+theory: b3lyp
+
+units:
+  length: angstrom
+  energy: hartree
+
+grid:
+  radial_mapping: koester
+
+atoms:
+- O 0.0000 0.0000 0.1141
+- H 0.0000 0.7803 -0.4563
+- H 0.0000 -0.7803 -0.4563

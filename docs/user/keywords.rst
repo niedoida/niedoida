@@ -1133,12 +1133,29 @@ Grid
 
    .. yml:item:: radial_mapping:name
 
-      Specifies type of radial mapping on grid. Valid *name* values are:
+      The mapping that places the radial shells of the atomic grids: it takes
+      the points of a Gauss-Chebyshev quadrature on a finite interval to radii
+      between zero and infinity. Every *type* of grid uses it. Valid
+      *name* values are:
 
-      * *logm* (default)
-      * *koester*
+      * *logm* (default) - :math:`r = \alpha \, \mathrm{artanh}^m x`, or
+        :math:`r = \alpha (-\ln x)^m` for He, Li and Be, with :math:`\alpha`
+        and :math:`m` optimized for every element up to Ne; the heavier ones
+        use those of Ne. H and He get 0.8, and F and the heavier elements 1.1,
+        of the number of shells given by :yml:item:`max_no_radial_points`
+        (not with *full_rho0_adaptive*).
+      * *koester* - the radial grid of Krack and Köster (J. Chem. Phys. 108,
+        3226 (1998)): :math:`r = \log_2 \frac{2}{1 - x}` on the points
+        :math:`x` of the transformed Gauss-Chebyshev quadrature of the second
+        kind, the same for every element, with
+        :yml:item:`max_no_radial_points` shells. The shells end closer to the
+        nucleus than those of *logm* (at 25 bohr with 75 shells), so very
+        diffuse densities need more of them.
 
-   ..    .. todo:: znowu nie ma defaulta..
+      Any other *name* stops the calculation with an error. The energy
+      converges to the same value with both as
+      :yml:item:`max_no_radial_points` grows. The log gives the mapping as
+      ``radial grid generator`` (``gc-logm`` or ``gc-koester``).
 
    .. yml:item:: accuracy:value
 

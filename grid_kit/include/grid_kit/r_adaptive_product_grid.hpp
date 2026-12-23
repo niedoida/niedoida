@@ -7,6 +7,9 @@
 
 #include "grid_kit/product_grid.hpp"
 #include "grid_kit/grid_integral_implementation.hpp"
+#include "grid_kit/radial_mapping.hpp"
+
+#include <functional>
 
 namespace niedoida {
     namespace grid {
@@ -14,10 +17,15 @@ namespace niedoida {
             public AtomicGrid,
             private GridIntegralImplementation {
         public:
+            // the radial mapping of an element, by its atomic number
+            typedef std::function<std::unique_ptr<RadialMapping>(unsigned)>
+                RadialMappingFactory;
+
             RAdaptiveProductGrid(
                 std::shared_ptr<const core::System> system,
                 std::unique_ptr<PartitionFunction> pf, 
                 std::unique_ptr<SphericalGrid> sg,
+                RadialMappingFactory radial_mapping,
                 std::unique_ptr<core::AOValueEngine> ao_value_engine,
                 double accuracy,
                 std::size_t max_radial_grid_size,
@@ -36,6 +44,7 @@ namespace niedoida {
 
             std::shared_ptr<const core::System> _system;
             std::unique_ptr<SphericalGrid> _sg;
+            RadialMappingFactory _radial_mapping;
 
             double _accuracy;
             double _angular_accuracy;

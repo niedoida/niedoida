@@ -37,11 +37,29 @@ namespace niedoida {
         misc::Quadrature logm_radial_grid(
             std::function<misc::Quadrature(double, double, std::size_t)> q,
             std::size_t n, unsigned no_electrons);
+        // n shells with KoesterMapping, for every element
+        misc::Quadrature koester_radial_grid(
+            std::function<misc::Quadrature(double, double, std::size_t)> q,
+            std::size_t n);
         misc::Quadrature emcl_radial_grid(const core::AtomicBasisSet& abs, std::size_t no_points, int m = 2);
 
         class LogmRadialGrid: public RadialGrid {
         public:
             LogmRadialGrid(
+                std::function<misc::Quadrature(double, double, std::size_t)> q,
+                std::size_t no_points): 
+                _q(q), _no_points(no_points) {}
+
+            misc::Quadrature operator ()(const core::AtomicBasisSet&) const;
+
+        private:
+            std::function<misc::Quadrature(double, double, std::size_t)> _q;
+            std::size_t _no_points;
+        };
+
+        class KoesterRadialGrid: public RadialGrid {
+        public:
+            KoesterRadialGrid(
                 std::function<misc::Quadrature(double, double, std::size_t)> q,
                 std::size_t no_points): 
                 _q(q), _no_points(no_points) {}

@@ -140,6 +140,17 @@ noted.
   larger for p to f shells, and slightly too small for s and p shells).
   Energies of molecules of light elements with the default grid change by
   less than 1e-8 hartree; a calculation on C10H22 takes 3% longer.
+* **Radial mapping of the grid.** ``grid: radial_mapping`` was read, but no
+  grid used it: ``koester`` gave the grid of ``logm``, the default, in all
+  earlier releases. Every type of grid now takes its radial shells from the
+  mapping named, and ``koester`` is the radial grid of Krack and Köster
+  (J. Chem. Phys. 108, 3226 (1998)). Energies with ``koester`` change, with
+  the default 75 radial shells by 1.6e-6 hartree for water and 7e-6 for HCl
+  (B3LYP/6-31G*, ``simple`` grid), and converge to those of ``logm``: with
+  300 shells they agree to 1e-8. Energies with ``logm``, or without the
+  keyword, do not change. An unknown value stops the calculation with a
+  message that gives the valid ones, and the log gives the mapping used
+  (``radial grid generator``).
 * **max_no_angular_points above 974.** The Lebedev grids stopped at 974
   points, which any larger value gave without a message. Now a value from 975
   to 5810 gives the grid asked for, rounded up to the next size (see New

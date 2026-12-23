@@ -6,16 +6,9 @@
 #define NIEDOIDA_GRID_KIT_ANGULAR_PRUNING_HPP
 
 #include <cstddef>
-#include <vector>
 
 namespace niedoida {
     namespace grid {
-        // The index in allowed_sizes (ascending) of the smallest angular
-        // grid with at least requested_size points, or of the largest one.
-        std::size_t
-        angular_grid_index(std::size_t requested_size,
-                           const std::vector<std::size_t>& allowed_sizes);
-
         // The least and the largest number of angular points worth using on
         // a radial shell.
         struct AngularBounds {

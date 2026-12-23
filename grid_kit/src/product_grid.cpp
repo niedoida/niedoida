@@ -10,6 +10,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <string>
 
 #include "grid_kit/grid_integral_implementation.hpp"
 #include "grid_kit/grid_utils.hpp"
@@ -19,6 +20,20 @@
 
 namespace niedoida {
     namespace grid {
+        std::size_t SphericalGrid::size_index(std::size_t no_points) const
+        {
+            const std::vector<std::size_t> sizes = allowed_sizes();
+            const auto i =
+                std::lower_bound(sizes.begin(), sizes.end(), no_points);
+            if (i == sizes.end())
+                throw std::invalid_argument(
+                    "an angular grid of " + std::to_string(no_points) +
+                    " points was requested, but the largest one has " +
+                    std::to_string(sizes.back()) +
+                    " (grid: max_no_angular_points)");
+            return std::size_t(i - sizes.begin());
+        }
+
         ProductGrid::ProductGrid(
             std::shared_ptr<const core::System> system,
             std::unique_ptr<PartitionFunction> pf,

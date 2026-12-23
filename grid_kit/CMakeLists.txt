@@ -33,6 +33,7 @@ set (SRCS
     src/grid_factory.cpp
     src/grid_integral_implementation.cpp
     src/grid_orientation.cpp
+    src/lebedev_tables.cpp
     src/lindh_radial_grid.cpp
     src/ll_spherical_grid.cpp
     src/log3_radial_grid.cpp

@@ -10,6 +10,9 @@
 
 namespace niedoida {
     namespace grid {
+        // The Lebedev-Laikov grids of 14 to 5810 points, exact for the
+        // spherical harmonics of degrees up to 5 to 131.  The grids of 74,
+        // 230 and 266 points are left out: they have negative weights.
         class LLSphericalGrid: public SimpleSphericalGrid {
         public:
             LLSphericalGrid(

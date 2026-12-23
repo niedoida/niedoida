@@ -74,14 +74,16 @@ namespace niedoida {
                                std::unique_ptr<SphericalGrid> sg,
                                std::shared_ptr<const core::AOValueEngineFactory>
                                    ao_value_engine_factory,
-                               std::size_t spherical_grid_size) :
+                               std::size_t spherical_grid_size,
+                               std::size_t max_spherical_grid_size) :
             ProductGrid(system,
                         std::move(pf),
                         std::move(rg),
                         std::move(sg),
                         ao_value_engine_factory),
             _system(system),
-            _spherical_grid_size(spherical_grid_size)
+            _spherical_grid_size(spherical_grid_size),
+            _max_spherical_grid_size(max_spherical_grid_size)
         {
         }
 
@@ -125,7 +127,8 @@ namespace niedoida {
                     std::max(spherical_grid_size,
                              std::min(bounds.min, _spherical_grid_size));
 
-            return angular_grid_index(spherical_grid_size, sg.allowed_sizes());
+            return sg.size_index(
+                std::min(spherical_grid_size, _max_spherical_grid_size));
         }
     }
 }

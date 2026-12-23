@@ -2,10 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Construction of molecular grids: the packed AO products, the atoms a grid
-// covers, the shells the angular grids consider significant at a point, and
-// the integration of a density on the grids, and the angular grids and radial
-// shells the pruning leaves.
+// Construction of molecular grids: the packed AO products, the Lebedev grids
+// and the angular grid sizes, the atoms a grid covers, the shells the angular
+// grids consider significant at a point, the integration of a density on the
+// grids, and the angular grids and radial shells the pruning leaves.
 
 #include <boost/test/unit_test.hpp>
 
@@ -27,10 +27,13 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <numbers>
 #include <numeric>
+#include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 
 using namespace boost::unit_test;
 using namespace niedoida;
@@ -80,7 +83,7 @@ namespace {
               grid::GridFactory::GridType type,
               grid::GridFactory::AngularGridType angular,
               unsigned max_no_radial_points,
-              unsigned max_no_angular_points,
+              std::optional<unsigned> max_no_angular_points,
               double accuracy = 1e-6)
     {
         std::shared_ptr<const core::AOValueEngineFactory> aove_factory(
@@ -257,6 +260,205 @@ namespace {
 
         for (const core::Shell* shell : shells)
             BOOST_CHECK_EQUAL(gto::gto_shell_range(*shell, 1e3), 0.0);
+    }
+
+    // The Lebedev grids: the number of points and the largest degree of the
+    // spherical harmonics they integrate exactly, from the paper of Lebedev
+    // and Laikov.
+    const std::vector<std::pair<std::size_t, int>> lebedev_grids = {
+        {14, 5},     {26, 7},     {38, 9},     {50, 11},    {86, 15},
+        {110, 17},   {146, 19},   {170, 21},   {194, 23},   {302, 29},
+        {350, 31},   {434, 35},   {590, 41},   {770, 47},   {974, 53},
+        {1202, 59},  {1454, 65},  {1730, 71},  {2030, 77},  {2354, 83},
+        {2702, 89},  {3074, 95},  {3470, 101}, {3890, 107}, {4334, 113},
+        {4802, 119}, {5294, 125}, {5810, 131}};
+
+    // The largest error of the integrals over the unit sphere of the
+    // orthonormal real spherical harmonics, by degree, up to max_degree, on
+    // the points and with the weights of a block.
+    std::vector<double> harmonics_errors(const core::Grid::Block& block,
+                                         int max_degree)
+    {
+        const Eigen::ArrayXd x = block.coords.row(0).transpose();
+        const Eigen::ArrayXd y = block.coords.row(1).transpose();
+        const Eigen::ArrayXd z = block.coords.row(2).transpose();
+        const Eigen::ArrayXd w = block.weights;
+
+        std::vector<double> errors(std::size_t(max_degree) + 1, 0.0);
+
+        // Y_lm = p_lm(z) c_m and p_lm(z) s_m with c_m + i s_m = (x + i y)^m
+        // = sin^m(theta) exp(i m phi), and the normalized associated
+        // Legendre functions over sin^m(theta), p_lm, from their three-term
+        // recurrence in l
+        Eigen::ArrayXd c = Eigen::ArrayXd::Ones(x.size());
+        Eigen::ArrayXd s = Eigen::ArrayXd::Zero(x.size());
+        double p_mm = 1 / std::sqrt(4 * std::numbers::pi);
+        for (int m = 0; m <= max_degree; ++m) {
+            if (m > 0) {
+                const Eigen::ArrayXd c1 = c * x - s * y;
+                s = c * y + s * x;
+                c = c1;
+                p_mm *= std::sqrt((2.0 * m + 1) / (2.0 * m));
+                if (m == 1)
+                    p_mm *= std::sqrt(2.0);
+            }
+
+            Eigen::ArrayXd p_2 = Eigen::ArrayXd::Zero(x.size());
+            Eigen::ArrayXd p_1 = Eigen::ArrayXd::Constant(x.size(), p_mm);
+            double b = 0;
+            for (int l = m; l <= max_degree; ++l) {
+                if (l > m) {
+                    const double a = std::sqrt((4.0 * l * l - 1) /
+                                               (double(l) * l - double(m) * m));
+                    const Eigen::ArrayXd p = a * (z * p_1 - b * p_2);
+                    p_2 = p_1;
+                    p_1 = p;
+                    b = 1 / a;
+                }
+                const double exact =
+                    l == 0 ? std::sqrt(4 * std::numbers::pi) : 0;
+                double& e = errors[std::size_t(l)];
+                e = std::max(e, std::abs((w * p_1 * c).sum() - exact));
+                e = std::max(e, std::abs((w * p_1 * s).sum()));
+            }
+        }
+
+        return errors;
+    }
+
+    // Every Lebedev grid has its points on the sphere, positive weights that
+    // sum to its area, and integrates the spherical harmonics up to its
+    // degree exactly, but for rounding, and not those of the next even
+    // degree (the odd ones vanish by symmetry on any of the grids).
+    void test_lebedev_grids()
+    {
+        std::shared_ptr<core::System> system = create_system_H2O2_3_21G();
+        const grid::LLSphericalGrid sg(system, &gto::gto_shell_range);
+
+        const std::vector<std::size_t> sizes = sg.allowed_sizes();
+        BOOST_REQUIRE_EQUAL(sizes.size(), lebedev_grids.size());
+
+        // atom 0 is in the origin
+        BOOST_REQUIRE_EQUAL(system->atoms[0]->coords.norm(), 0.0);
+
+        for (std::size_t i = 0; i < sizes.size(); ++i) {
+            const auto [no_points, degree] = lebedev_grids[i];
+            BOOST_REQUIRE_EQUAL(sizes[i], no_points);
+
+            const std::shared_ptr<const core::Grid::Block> block =
+                sg(0, 1.0, i, 1e-8);
+            BOOST_REQUIRE_EQUAL(block->size, no_points);
+            BOOST_REQUIRE_EQUAL(std::size_t(block->coords.cols()), no_points);
+
+            const double sphere_error =
+                (block->coords.colwise().norm().array() - 1).abs().maxCoeff();
+            const double area_error =
+                block->weights.sum() / (4 * std::numbers::pi) - 1;
+            const std::vector<double> errors =
+                harmonics_errors(*block, degree + 1);
+            const double error =
+                *std::max_element(errors.begin(), errors.end() - 1);
+
+            BOOST_TEST_MESSAGE(no_points << " points: |r| - 1 " << sphere_error
+                                         << ", area " << area_error
+                                         << ", harmonics to " << degree << " "
+                                         << error << ", of " << degree + 1
+                                         << " " << errors.back());
+
+            BOOST_CHECK_SMALL(sphere_error, 1e-15);
+            BOOST_CHECK_SMALL(area_error, 1e-14);
+            BOOST_CHECK(block->weights.minCoeff() > 0);
+            BOOST_CHECK_SMALL(error, 1e-13);
+            BOOST_CHECK(errors.back() > 1e-3);
+        }
+    }
+
+    // The numbers of points on the radial shells of the only atom, in the
+    // origin, of a grid; those close to the nucleus are left out, as they
+    // may lose points with negligible weights.
+    std::set<std::size_t> shell_sizes(const core::Grid& grid)
+    {
+        std::map<long, std::size_t> no_points;
+        for (std::size_t b = 0; b < grid.no_blocks(); ++b) {
+            const std::shared_ptr<const core::Grid::Block> block =
+                grid.get_block(b);
+            for (std::size_t p = 0; p < block->size; ++p) {
+                const double r = block->coords.col(Eigen::Index(p)).norm();
+                if (r > 0.01)
+                    no_points[std::lround(1e8 * std::log(r))] += 1;
+            }
+        }
+
+        std::set<std::size_t> sizes;
+        for (const auto& [r, n] : no_points)
+            sizes.insert(n);
+        return sizes;
+    }
+
+    // max_no_angular_points is rounded up to the next angular grid and never
+    // down: a number of points beyond the largest grid is an error.  Without
+    // it the Lebedev grids have 974 points at most.
+    void test_angular_grid_sizes()
+    {
+        using Sizes = std::set<std::size_t>;
+        const auto lebedev = grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID;
+        const auto gauss_legendre =
+            grid::GridFactory::GAUSS_LEGENDRE_ANGULAR_GRID;
+
+        std::shared_ptr<core::System> molecule = create_system_H2O2_3_21G();
+        const grid::LLSphericalGrid sg(molecule, &gto::gto_shell_range);
+        std::size_t i = 0;
+        for (std::size_t n = 0; n <= 5810; ++n) {
+            if (n > lebedev_grids[i].first)
+                i += 1;
+            BOOST_REQUIRE_EQUAL(sg.size_index(n), i);
+        }
+        BOOST_CHECK_THROW(sg.size_index(5811), std::invalid_argument);
+
+        std::stringstream basis;
+        basis << "BASIS=\"test\" \n"
+              << "O     0 \n"
+              << "S   1   1.00 \n"
+              << "      0.8000000              1.0000000  \n"
+              << "****\n";
+        const std::shared_ptr<const core::System> atom = create_simple_system(
+            {"O"}, {Eigen::VectorXd{{0.0, 0.0, 0.0}}}, {"O1"}, basis);
+
+        auto sizes = [&](grid::GridFactory::GridType type,
+                         grid::GridFactory::AngularGridType angular,
+                         std::optional<unsigned> max_no_angular_points) {
+            return shell_sizes(
+                *make_grid(atom, type, angular, 50, max_no_angular_points));
+        };
+
+        const auto simple = grid::GridFactory::SIMPLE_GRID;
+        const auto pruned = grid::GridFactory::PRUNED_GRID;
+
+        BOOST_CHECK(sizes(simple, lebedev, 974) == Sizes{974});
+        BOOST_CHECK(sizes(simple, lebedev, 975) == Sizes{1202});
+        BOOST_CHECK(sizes(simple, lebedev, 5810) == Sizes{5810});
+        // the innermost shells, within 0.19 bohr for O, would have 1/16 of the
+        // points, but the core takes 26
+        BOOST_CHECK(
+            (sizes(pruned, lebedev, 1500) == Sizes{26, 434, 770, 1730}));
+        BOOST_CHECK((sizes(pruned, lebedev, 974) == Sizes{26, 302, 590, 974}));
+
+        BOOST_CHECK(sizes(simple, lebedev, std::nullopt) == Sizes{974});
+        BOOST_CHECK((sizes(pruned, lebedev, std::nullopt) ==
+                     Sizes{26, 434, 770, 974}));
+        BOOST_CHECK(sizes(simple, gauss_legendre, std::nullopt) == Sizes{1568});
+
+        for (const auto type : {simple,
+                                pruned,
+                                grid::GridFactory::ANGULAR_S_ADAPTIVE_GRID,
+                                grid::GridFactory::ANGULAR_RHO0_ADAPTIVE_GRID,
+                                grid::GridFactory::ANGULAR_VXC0_ADAPTIVE_GRID,
+                                grid::GridFactory::FULL_RHO0_ADAPTIVE_GRID}) {
+            BOOST_CHECK_THROW(make_grid(atom, type, lebedev, 50, 5811),
+                              std::invalid_argument);
+            BOOST_CHECK_THROW(make_grid(atom, type, gauss_legendre, 50, 28323),
+                              std::invalid_argument);
+        }
     }
 
     // Every atom gets points, however few radial shells it keeps: H keeps
@@ -578,12 +780,6 @@ namespace {
             }
             BOOST_CHECK_EQUAL(grid::angular_bounds(z, 3.0).min, 0u);
         }
-
-        const std::vector<std::size_t> sizes = {14, 26, 38};
-        BOOST_CHECK_EQUAL(grid::angular_grid_index(1, sizes), 0u);
-        BOOST_CHECK_EQUAL(grid::angular_grid_index(14, sizes), 0u);
-        BOOST_CHECK_EQUAL(grid::angular_grid_index(15, sizes), 1u);
-        BOOST_CHECK_EQUAL(grid::angular_grid_index(1000, sizes), 2u);
     }
 
     // The angular grids of a grid respect the bounds: 26 points in the core
@@ -627,13 +823,13 @@ namespace {
             check_angular_sizes(
                 *system,
                 pruned_shell_sizes<grid::PrunedGrid>(
-                    system, nullptr, std::size_t(974)),
+                    system, nullptr, std::size_t(974), std::size_t(974)),
                 974);
             // the minimum is no larger than the requested size
             check_angular_sizes(
                 *system,
                 pruned_shell_sizes<grid::PrunedGrid>(
-                    system, nullptr, std::size_t(110)),
+                    system, nullptr, std::size_t(110), std::size_t(110)),
                 110);
             check_angular_sizes(*system,
                                 pruned_shell_sizes<grid::Rho0AdaptiveGrid>(
@@ -909,6 +1105,8 @@ test_suite* test_grid_suite()
 
     ts->add(BOOST_TEST_CASE(&test_packed_products));
     ts->add(BOOST_TEST_CASE(&test_shell_range));
+    ts->add(BOOST_TEST_CASE(&test_lebedev_grids));
+    ts->add(BOOST_TEST_CASE(&test_angular_grid_sizes));
     ts->add(BOOST_TEST_CASE(&test_few_radial_shells));
     ts->add(BOOST_TEST_CASE(&test_gauss_legendre_significant_shells));
     ts->add(BOOST_TEST_CASE(&test_lebedev_significant_shells));

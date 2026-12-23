@@ -51,13 +51,11 @@ namespace niedoida {
                                               const PartitionFunction& pf,
                                               const SphericalGrid& sg) const
         {
-            const std::vector<std::size_t> sizes = sg.allowed_sizes();
-            const std::size_t n =
-                angular_grid_index(_max_spherical_grid_size, sizes);
+            const std::size_t n = sg.size_index(_max_spherical_grid_size);
 
             const AngularBounds bounds = angular_bounds(_atomic_numbers[a], r);
             const std::size_t min_index =
-                std::min(angular_grid_index(bounds.min, sizes), n);
+                std::min(sg.size_index(bounds.min), n);
 
             const double r2 = r * r;
 

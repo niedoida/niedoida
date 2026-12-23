@@ -45,17 +45,6 @@ namespace {
 
 namespace niedoida {
     namespace grid {
-        std::size_t
-        angular_grid_index(std::size_t requested_size,
-                           const std::vector<std::size_t>& allowed_sizes)
-        {
-            for (std::size_t i = 0; i < allowed_sizes.size(); ++i)
-                if (allowed_sizes[i] >= requested_size)
-                    return i;
-
-            return allowed_sizes.size() - 1;
-        }
-
         AngularBounds angular_bounds(unsigned z, double r)
         {
             constexpr std::size_t unlimited =

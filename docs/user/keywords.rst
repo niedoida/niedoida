@@ -127,7 +127,8 @@ General
    it as ``vv10_energy`` in the section ``vv10``. The TDA and RPA equations leave
    its kernel out, as PySCF does by default: VV10 enters the excitation energies
    through the orbitals and their energies only, and the log says so. In water
-   the kernel would raise the singlets by 1e-3 eV; triplets do not depend on it.
+   and formaldehyde the kernel would raise the lowest singlets by 1e-3 to
+   5e-3 eV; triplets of a closed-shell molecule do not depend on it.
 
    Geometry optimization of excited states is available neither with meta-GGA
    functionals nor with VV10, and the coupled-perturbed properties
@@ -1146,7 +1147,8 @@ Grid
       *wb97m-v*. Default *value* is *50*. With it and 194 angular points the
       energies of water, HCl, benzene and the dimers of water and of methane
       (def2-SVP) are within 2e-6 hartree of those with 99 shells of 590
-      points. The time of VV10 grows with the square of the number of points:
+      points. For better energies increase both numbers: with 50 shells of 302
+      points that of benzene is 5e-6 hartree off. The time of VV10 grows with the square of the number of points:
       the SCF calculation of C10H22 with def2-SVP takes twice as long with
       ωB97X-V as with ωB97X.
 

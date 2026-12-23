@@ -24,6 +24,11 @@ class NiedoidaSmokeCaseMethodsDressedtda(NiedoidaTestCase):
         for x, y in zip(energies, expected):
             self.assertAlmostEqual(x, y, delta=3e-4)
 
+    def test_symmetry(self):
+        # Bu, Ag, Au, Au, Bg without dressing
+        self.assertEqual(self.irreps(self.data),
+                         ['Ag', 'Bu', 'Au', 'Au', 'Bg'])
+
 
 if __name__ == '__main__':
     unittest.main()

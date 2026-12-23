@@ -13,7 +13,8 @@ TDA-TDDFT exchange-correlation kernel changes every TDA excitation energy
 computed with a functional, and a fix of the built-in GGA functionals changes
 diffuse virtual orbitals and the excited states made of them. DFT gradients
 include the derivatives of the grid weights. Closed-shell CCSD and CCSD(T)
-are new.
+are new, and so are meta-GGA functionals: ``theory`` has 57 more functionals,
+from BP86 to MN15 and the r2SCAN double hybrids.
 
 Results that change
 ~~~~~~~~~~~~~~~~~~~
@@ -201,9 +202,35 @@ noted.
   orbital rotations (for triplet CH2/cc-pVDZ it is 0.020 hartree above that
   of PySCF's ROHF), so the gradient formula does not apply to it.
 
+* **D3 dispersion correction.** ``total_energy`` left out the correction:
+  the log gave ``dispersion_energy`` and the uncorrected total. It is now the
+  sum of the two, as is ``total_mp2_energy`` of a double hybrid. With a
+  functional for which no parameters are known the correction was silently
+  skipped; the calculation now stops with an error. Parameters are known for
+  more functionals, and for Hartree-Fock.
+
 New features
 ~~~~~~~~~~~~
 
+* **Meta-GGA and more functionals** (``theory``): the meta-GGA TPSS, revTPSS,
+  SCAN, r2SCAN, M06-L, revM06-L and MN15-L; the hybrid meta-GGA TPSSh, TPSS0,
+  revTPSSh, SCAN0, r2SCANh, r2SCAN0, r2SCAN50, B1B95, BB1K, mPW1B95, mPWB1K,
+  PW6B95, BMK, M05, M05-2X, M06, M06-2X, M06-HF, revM06, M08-HX and MN15; the
+  GGA BP86, OLYP, revPBE, RPBE, mPBE, PBEsol, B97-D and HCTH/93, /120, /147
+  and /407; the hybrids B1LYP, BHandHLYP, X3LYP, O3LYP, mPW1PW91, mPW1K, PBE38,
+  revPBE0, B97, B97-1, B97-2 and B97-3; and the double hybrids B2GP-PLYP,
+  PBE0-DH, PBE-QIDH, r2SCAN0-DH, r2SCAN-CIDH and r2SCAN-QIDH. Energies,
+  ground-state gradients with the grid response, and TDA and RPA excitation
+  energies, of closed and open shells, are available with all of them. Not
+  available with meta-GGA functionals are excited-state geometry optimization
+  and the coupled-perturbed properties. The energy densities of the
+  functionals agree with libxc 7.2.1 to 1e-9 relative or better.
+  Some meta-GGA functionals, SCAN above all, need more radial shells than the
+  default 75 (``grid: max_no_radial_points: 150``).
+  Case and punctuation do not matter in the name of a functional.
+  The functionals are now one list, from which the build, the libxc back end
+  and the tests are made; ``docs/dev/xc-functionals.md`` tells how to add one.
+  The libxc back end needs libxc 5.1 or newer (5.0 before), for r2SCAN.
 * **Full TDHF and TDDFT** (``td: type: rpa``): the random phase
   approximation (Casida's equations) for closed-shell RHF and RKS references,
   singlets and triplets, with LDA, GGA and hybrid functionals, solved by the

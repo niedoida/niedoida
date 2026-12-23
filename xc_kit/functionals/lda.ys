@@ -1,0 +1,110 @@
+// Local density approximation: Slater exchange; Vosko, Wilk and Nusair,
+// Perdew and Wang (1992) and Perdew and Zunger (1981) correlation.
+
+XC'XSlater(rhoa, rhob) := [
+    Local(k);
+    k := -(3. / 4.) * (2. * (3. / Pi))^(1./3.);
+    k * (rhoa^(4./3.) + rhob^(4./3.));
+];
+
+// ln(x^2 / X(x)) and ln((x - x0)^2 / X(x)), with X(x) = x^2 + b x + c, are
+// -ln(1 + (b x + c) / x^2) and that plus 2 ln(1 - x0 / x), x0 < 0 < b, c:
+// at low densities x is large, the ratios are close to 1, and their
+// logarithms computed as such lost digits
+XC'CVWN'E(A,X0,B,C,x) := [
+    Local(XX, Q, L);
+
+    XX(x,b,c) := x^2 + b*x + c;
+    Q(b,c) := Sqrt(4 * c - b^2);
+    L := -XC'Log1p((B * x + C) / x^2);
+
+    A*(L + 2 * B * ArcTan(Q(B,C) / (2 * x + B)) / Q(B, C)
+            - B * X0 * (L + 2 * XC'Log1p(-X0 / x)
+        + 2*(B + 2 * X0) * ArcTan(Q(B,C)/(2 * x + B)) / Q(B, C)) / XX(X0,B,C));
+];
+
+XC'CVWN'5(rhoa, rhob) := [
+    Local(rho, z, x, EcP, EcF, Ac, B2, dEe, Ec);
+    rho := rhoa + rhob;
+    z := XC'Zeta(rhoa, rhob);
+    x := Sqrt(XC'rs(rho));
+    EcP := XC'CVWN'E(0.03109070000,-0.10498,3.72744,12.9352,x);
+    EcF := XC'CVWN'E(0.01554535000,-0.32500,7.06042,18.0578,x);
+    Ac := XC'CVWN'E(-1./(6. * Pi^2), -0.00475840,1.13107,13.0045,x);
+    B2 := XC'd2fz0 * (EcF - EcP) / Ac - 1;
+    dEc := Ac * XC'fz(z) * (1 + B2 * z^4) / XC'd2fz0;
+    Ec := EcP + dEc;
+    rho * Ec;
+];
+
+XC'CVWN'5RPA(rhoa, rhob) := [
+    Local(rho, z, x, EcP, EcF, Ac, B2, dEe, Ec);
+    rho := rhoa + rhob;
+    z := XC'Zeta(rhoa, rhob);
+    x := Sqrt(XC'rs(rho));
+    EcP := XC'CVWN'E(0.03109070000,-0.409286,13.0720,42.7198,x);
+    EcF := XC'CVWN'E(0.01554535000,-0.743294,20.1231,101.578,x);
+    Ac := XC'CVWN'E(-1./(6. * Pi^2), -0.228344,1.06835,11.4813,x);
+    B2 := XC'd2fz0 * (EcF - EcP) / Ac - 1;
+    dEc := Ac * XC'fz(z) * (1 + B2 * z^4) / XC'd2fz0;
+    Ec := EcP + dEc;
+    rho * Ec;
+];
+
+XC'CVWN'3(rhoa, rhob) := [
+    Local(rho, z, x, EcP, EcF, dEe, Ec);
+    rho := rhoa + rhob;
+    z := XC'Zeta(rhoa, rhob);
+    x := Sqrt(XC'rs(rho));
+    EcP := XC'CVWN'E(0.03109070000,-0.409286,13.0720,42.7198,x);
+    EcF := XC'CVWN'E(0.01554535000,-0.743294,20.1231,101.578,x);
+    dEc := (EcF - EcP) * XC'fz(z);
+    Ec := EcP + dEc;
+    rho * Ec;
+];
+
+XC'CPW92'Ec(rho,z) := [
+   Local(Ac,EcP,EcF,d2fz0);
+   Ac  :=  XC'Gc(XC'rs(rho),0.016887, 0.11125,10.357, 3.6231,0.88026,0.49671);
+   EcP :=  XC'Gc(XC'rs(rho),0.031091, 0.21370,7.5957, 3.5876, 1.6382,0.49294);
+   EcF :=  XC'Gc(XC'rs(rho),0.015545, 0.20548,14.1189,6.1977, 3.3662,0.62517);
+   // FIXME:
+   // d2fz0 := XC'd2fz0
+   d2fz0 := 1.709921;
+   EcP - (Ac*XC'fz(z)*XC'1mz4(z))/d2fz0 + (EcF-EcP)*XC'fz(z)*z^4;
+];
+
+XC'CPW92(rhoa, rhob) := [
+   Local(rho,z);
+
+   rho := rhoa + rhob;
+   z := XC'Zeta(rhoa, rhob);
+
+   rho * XC'CPW92'Ec(rho,z);
+];
+
+// Energy per particle of the ferromagnetic electron gas, z = 1
+XC'CPW92'EcF(rho) := XC'Gc(XC'rs(rho),0.015545, 0.20548,14.1189,6.1977, 3.3662,0.62517);
+
+// Correlation energy of the electron gas split into those of electrons of
+// the same and of opposite spins (H. Stoll, C. M. E. Pavlidou, H. Preuss,
+// Theor. Chim. Acta 49, 143 (1978)), as B97 and the functionals after it
+// take it: the energy of the electrons of spin s alone, and the rest.  Ec and
+// EcF name the energies per particle as a function of rho and z, and of the
+// density of a ferromagnetic gas.
+XC'C'SameSpin(EcF, rho) := rho * Apply(EcF, {rho});
+XC'C'OppositeSpin(Ec, EcF, ra, rb) :=
+    (ra + rb) * Apply(Ec, {ra + rb, XC'Zeta(ra, rb)}) - XC'C'SameSpin(EcF, ra) - XC'C'SameSpin(EcF, rb);
+
+// J. P. Perdew, A. Zunger, Phys. Rev. B 23, 5048 (1981)
+XC'CPZ81'E(rs, g, b1, b2, a, b, c, d) :=
+    XC'Select(rs, 1, g / (1 + b1 * Sqrt(rs) + b2 * rs),
+              a * Ln(rs) + b + c * rs * Ln(rs) + d * rs);
+
+XC'CPZ81'Ec(rho, z) := [
+    Local(r, EcP, EcF);
+    r := XC'rs(rho);
+    EcP := XC'CPZ81'E(r, -0.1423, 1.0529, 0.3334, 0.0311, -0.048, 0.0020, -0.0116);
+    EcF := XC'CPZ81'E(r, -0.0843, 1.3981, 0.2611, 0.01555, -0.0269, 0.0007, -0.0048);
+    EcP + (EcF - EcP) * XC'fz(z);
+];

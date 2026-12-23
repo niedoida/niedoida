@@ -29,11 +29,12 @@ namespace niedoida {
         std::shared_ptr<const core::AOValueEngineFactory>
             ao_value_engine_factory,
         std::shared_ptr<const grid::GridFactory> grid_factory,
-        std::shared_ptr<const DFTMethod> dft_method,
         std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen_factory,
         std::shared_ptr<const core::InitialGuessFactory> initial_guess_factory,
         std::shared_ptr<const scf::SCFFactory> scf_factory)
     {
+        double dispersion_energy = 0;
+
         std::unique_ptr<scf::SCF> scf = scf_factory->make(system);
 
         const symmetry::FiniteSymmetryGroup& fsg =
@@ -80,77 +81,30 @@ namespace niedoida {
 
                 if (input_data.dispersion_correction ==
                     InputData::DISPERSION_CORRECTION_GRIMME_D3) {
+                    // check_input makes sure there are parameters
+                    const xc::D3Parameters& d3 =
+                        input_data.theory.method().d3.value();
 
-                    bool found = true;
+                    const double alpha6 = 14.0;
+                    const double alpha8 = alpha6 + 2;
 
-                    double rs6;
-                    double rs8 = 1;
-                    double s6 = 1;
-                    double s8;
-
-                    switch (input_data.theory) {
-                    case InputData::THEORY_SLATER:
-                        rs6 = 0.999;
-                        rs8 = 0.697;
-                        s8 = -1.957;
-                        break;
-                    case InputData::THEORY_BLYP:
-                        rs6 = 1.094;
-                        s8 = 1.682;
-                        break;
-                    case InputData::THEORY_PBE:
-                        rs6 = 1.217;
-                        s8 = 0.722;
-                        break;
-                    case InputData::THEORY_B3LYP:
-                        rs6 = 1.261;
-                        s8 = 1.703;
-                        break;
-                    case InputData::THEORY_PBE0:
-                        rs6 = 1.287;
-                        s8 = 0.928;
-                        break;
-                    case InputData::THEORY_B3LYP5:
-                        rs6 = 1.261;
-                        s8 = 1.703;
-                        break;
-                    case InputData::THEORY_B3PW91:
-                        rs6 = 1.176;
-                        s8 = 1.775;
-                        break;
-                    case InputData::THEORY_B2PLYP:
-                        rs6 = 1.427;
-                        s6 = 0.64;
-                        s8 = 1.022;
-                        break;
-                    default:
-                        found = false;
-                    }
-
-                    double Ed = 0;
-
-                    if (found) {
-
-                        const double alpha6 = 14.0;
-                        const double alpha8 = alpha6 + 2;
-
-                        const double Ed = core::grimme_d3(
-                            *system, rs6, rs8, alpha6, alpha8, s6, s8);
-
-                        io::Log::instance().write(
-                            io::Logger::TERSE, "dispersion_energy", Ed);
-                    }
+                    dispersion_energy = core::grimme_d3(*system,
+                                                        d3.rs6,
+                                                        d3.rs8,
+                                                        alpha6,
+                                                        alpha8,
+                                                        d3.s6,
+                                                        d3.s8);
 
                     io::Log::instance().write(io::Logger::TERSE,
-                                              "total_energy",
-                                              (scf->energy() + Ed) *
-                                                  energy_unit);
-
-                } else {
-                    io::Log::instance().write(io::Logger::TERSE,
-                                              "total_energy",
-                                              scf->energy() * energy_unit);
+                                              "dispersion_energy",
+                                              dispersion_energy);
                 }
+
+                io::Log::instance().write(
+                    io::Logger::TERSE,
+                    "total_energy",
+                    (scf->energy() + dispersion_energy) * energy_unit);
 
                 if (!scf->is_restricted()) {
                     const double na = system->no_electrons(core::SPIN_ALPHA);
@@ -304,7 +258,7 @@ namespace niedoida {
         }
 
         if (input_data.moller_plesset_params.order == 2 ||
-            dft_method->mp2_correlation_contrib != 0) {
+            input_data.theory.method().mp2_correlation != 0) {
 
             std::shared_ptr<
                 const core::PostHFQuasiTwoElectronIntegralEngineFactory>
@@ -316,7 +270,7 @@ namespace niedoida {
                       *scf,
                       two_e_ie_factory,
                       posthf_quasi_two_e_ie_factory,
-                      dft_method);
+                      dispersion_energy);
         }
 
         if (input_data.coupled_cluster_params.method !=
@@ -364,7 +318,6 @@ namespace niedoida {
                   two_e_ie_factory,
                   ao_value_engine_factory,
                   grid_factory,
-                  dft_method,
                   fm_gen_factory,
                   degeneracy,
                   cc_sizes,

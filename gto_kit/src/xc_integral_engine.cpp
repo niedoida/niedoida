@@ -36,6 +36,24 @@ namespace {
         return a.cwiseProduct(b).rowwise().sum();
     }
 
+    // tau_p = 1/2 sum_j sum_kl P_kl D_j,pk D_j,pl at the np points of a block
+    // of AO data, nb contractions each
+    template <typename BlockAOData>
+    Eigen::VectorXd kinetic_energy_density(const BlockAOData& data,
+                                           Eigen::Index np,
+                                           Eigen::Index nb,
+                                           const Eigen::MatrixXd& P)
+    {
+        Eigen::VectorXd tau = Eigen::VectorXd::Zero(np);
+        for (const auto* derivs :
+             {&data.derivs_x, &data.derivs_y, &data.derivs_z}) {
+            const AOMatrix D(derivs->get(), np, nb);
+            const RowMatrix H = D * P;
+            tau += 0.5 * row_dots(H, D);
+        }
+        return tau;
+    }
+
     // block(i, j) = M(indices[i], indices[j]) from the lower triangle of the
     // symmetric M (indices ascending)
     void gather_block_matrix(const Eigen::MatrixXd& M,
@@ -52,6 +70,15 @@ namespace {
                 block(j, i) = v;
             }
         }
+    }
+
+    // F += D^T diag(v) D, the lower triangle
+    void add_weighted_square_lower(const AOMatrix& D,
+                                   const Eigen::VectorXd& v,
+                                   Eigen::MatrixXd& F)
+    {
+        const RowMatrix vD = v.asDiagonal() * D;
+        F.triangularView<Eigen::Lower>() += D.transpose() * vD;
     }
 
     // the lower triangle of F = C^T B + B^T C
@@ -90,12 +117,13 @@ namespace niedoida {
             std::unique_ptr<core::Grid> grid,
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
-            xc::LocalXCFunctional lda_functional,
+            const xc::XCFunctional& xc_functional,
             std::size_t max_cache_size,
             bool grid_response) :
             m_system(system),
             m_bs_info(system->basis_set),
             m_grid(std::move(grid)),
+            m_xc_functional(xc_functional),
             m_polarized(false),
             m_grid_response(grid_response),
             m_cache(max_cache_size)
@@ -112,48 +140,7 @@ namespace niedoida {
                  ++i) {
                 m_integrators.emplace_back(system,
                                    *m_grid,
-                                   lda_functional,
-                                   nullptr,
-                                   ao_value_engine_factory->make(system),
-                                   m_cache,
-                                   m_queue,
-                                   m_result,
-                                   m_bs_info,
-                                   m_grid_response);
-            }
-        }
-
-        XCIntegralEngine::XCIntegralEngine(
-            std::shared_ptr<const core::System> system,
-            std::unique_ptr<core::Grid> grid,
-            std::shared_ptr<const core::AOValueEngineFactory>
-                ao_value_engine_factory,
-            xc::GGAXCFunctional gga_functional,
-            std::size_t max_cache_size,
-            bool grid_response) :
-            m_system(system),
-            m_bs_info(system->basis_set),
-            m_grid(std::move(grid)),
-            m_polarized(false),
-            m_grid_response(grid_response),
-            m_cache(max_cache_size)
-        {
-            m_result.xc_ints[core::SPIN_ALPHA] =
-                Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, 1);
-
-            m_result.xc_ints[core::SPIN_BETA] =
-                Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, 1);
-
-            m_result.xc_ints_dC[core::SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
-
-            m_result.xc_ints_dC[core::SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
-
-            for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
-                 ++i) {
-                m_integrators.emplace_back(system,
-                                   *m_grid,
-                                   nullptr,
-                                   gga_functional,
+                                   xc_functional,
                                    ao_value_engine_factory->make(system),
                                    m_cache,
                                    m_queue,
@@ -213,6 +200,11 @@ namespace niedoida {
             const Eigen::MatrixXd& P_beta_for_CPHF)
         {
             io::Log::Section section("grid integration");
+
+            if (m_xc_functional.needs_tau())
+                throw std::logic_error(
+                    "the response of the exchange-correlation matrix is not "
+                    "available for meta-GGA functionals");
 
             m_P[core::SPIN_ALPHA] = P_alpha;
             m_P[core::SPIN_BETA] = P_beta;
@@ -541,12 +533,14 @@ namespace niedoida {
         // density at the points is rho_p = sum_k G_pk C_pk, the gradient of
         // the density 2 sum_k G_pk D_j,pk, and the block adds C^T B + B^T C
         // to the exchange-correlation matrix, with B_pk = v_p C_pk +
-        // v_g,p (grad rho_p . D_pk).
+        // v_g,p (grad rho_p . D_pk).  The kinetic energy density of a spin
+        // is tau_p = 1/2 sum_jk (D_j P)_pk D_j,pk, and its potential v_t adds
+        // 1/2 sum_j D_j^T diag(v_t) D_j.
         void XCIntegralEngine::Integrator::update_block_polarized(std::size_t b)
         {
             std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
 
-            const bool gga = static_cast<bool>(_gga_functional);
+            const bool gga = _functional.needs_gradient();
 
             std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
                 data = get_block_data(b, block, gga ? 1 : 0);
@@ -589,6 +583,16 @@ namespace niedoida {
                 dz_b = 2 * row_dots(G_b, DZ);
             }
 
+            // kinetic energy densities
+            const bool mgga = _functional.needs_tau();
+            Eigen::VectorXd tau_a, tau_b, vvt_a, vvt_b;
+            if (mgga) {
+                tau_a = kinetic_energy_density(*data, np, nb, P_a);
+                tau_b = kinetic_energy_density(*data, np, nb, P_b);
+                vvt_a.resize(np);
+                vvt_b.resize(np);
+            }
+
             Eigen::VectorXd vv_a(np), vv_b(np);
             Eigen::VectorXd vvg_aa, vvg_ab, vvg_bb;
             if (gga) {
@@ -604,22 +608,32 @@ namespace niedoida {
                 const double rho_b = std::max(d_b(p), 0.0);
                 const double w = block->weights[p];
 
-                xc::XCFunctionalData functional;
+                xc::XCVariables x;
+                x.rhoa = rho_a;
+                x.rhob = rho_b;
                 if (gga) {
-                    const double gamma_aa =
+                    x.gammaaa =
                         dx_a(p) * dx_a(p) + dy_a(p) * dy_a(p) + dz_a(p) * dz_a(p);
-                    const double gamma_ab =
+                    x.gammaab =
                         dx_a(p) * dx_b(p) + dy_a(p) * dy_b(p) + dz_a(p) * dz_b(p);
-                    const double gamma_bb =
+                    x.gammabb =
                         dx_b(p) * dx_b(p) + dy_b(p) * dy_b(p) + dz_b(p) * dz_b(p);
-                    functional = _gga_functional(
-                        rho_a, rho_b, gamma_aa, gamma_ab, gamma_bb, 1);
+                }
+                if (mgga) {
+                    x.taua = tau_a(p);
+                    x.taub = tau_b(p);
+                }
 
+                const xc::XCFunctionalData functional = _functional(x, 1);
+
+                if (gga) {
                     vvg_aa(p) = 2 * functional.de_dgaa * w;
                     vvg_ab(p) = functional.de_dgab * w;
                     vvg_bb(p) = 2 * functional.de_dgbb * w;
-                } else {
-                    functional = _lda_functional(rho_a, rho_b, 1);
+                }
+                if (mgga) {
+                    vvt_a(p) = 0.5 * functional.de_dta * w;
+                    vvt_b(p) = 0.5 * functional.de_dtb * w;
                 }
 
                 vv_a(p) = 0.5 * functional.de_dra * w;
@@ -657,6 +671,14 @@ namespace niedoida {
             symmetric_product_lower(C, B_a, F_a);
             symmetric_product_lower(C, B_b, F_b);
 
+            if (mgga)
+                for (const auto* derivs :
+                     {&data->derivs_x, &data->derivs_y, &data->derivs_z}) {
+                    const AOMatrix D(derivs->get(), np, nb);
+                    add_weighted_square_lower(D, vvt_a, F_a);
+                    add_weighted_square_lower(D, vvt_b, F_b);
+                }
+
             // propagate the block integrals to global matrices
             std::lock_guard<std::mutex> lock(_result.mutex);
 
@@ -672,7 +694,7 @@ namespace niedoida {
         {
             std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
 
-            const bool gga = static_cast<bool>(_gga_functional);
+            const bool gga = _functional.needs_gradient();
 
             std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
                 data = get_block_data(b, block, gga ? 1 : 0);
@@ -708,6 +730,14 @@ namespace niedoida {
                 dz = 2 * row_dots(G, DZ);
             }
 
+            // kinetic energy density of either spin
+            const bool mgga = _functional.needs_tau();
+            Eigen::VectorXd tau, vvt;
+            if (mgga) {
+                tau = kinetic_energy_density(*data, np, nb, P);
+                vvt.resize(np);
+            }
+
             Eigen::VectorXd vv(np), vvg;
             if (gga)
                 vvg.resize(np);
@@ -718,17 +748,17 @@ namespace niedoida {
                 const double rho = std::max(d(p), 0.0);
                 const double w = block->weights[p];
 
-                xc::XCFunctionalData functional;
-                if (gga) {
-                    const double gamma =
-                        dx(p) * dx(p) + dy(p) * dy(p) + dz(p) * dz(p);
-                    functional =
-                        _gga_functional(rho, rho, gamma, gamma, gamma, 1);
+                const double gamma =
+                    gga ? dx(p) * dx(p) + dy(p) * dy(p) + dz(p) * dz(p) : 0;
+                const double tau_p = mgga ? tau(p) : 0;
 
+                const xc::XCFunctionalData functional = _functional(
+                    {rho, rho, gamma, gamma, gamma, tau_p, tau_p}, 1);
+
+                if (gga)
                     vvg(p) = (2 * functional.de_dgaa + functional.de_dgab) * w;
-                } else {
-                    functional = _lda_functional(rho, rho, 1);
-                }
+                if (mgga)
+                    vvt(p) = 0.5 * functional.de_dta * w;
 
                 vv(p) = 0.5 * functional.de_dra * w;
 
@@ -753,6 +783,12 @@ namespace niedoida {
             Eigen::MatrixXd& F = _block_data.xc_ints[core::SPIN_ALPHA];
             symmetric_product_lower(C, B, F);
 
+            if (mgga)
+                for (const auto* derivs :
+                     {&data->derivs_x, &data->derivs_y, &data->derivs_z})
+                    add_weighted_square_lower(
+                        AOMatrix(derivs->get(), np, nb), vvt, F);
+
             // propagate the block integrals to global matrices
             std::lock_guard<std::mutex> lock(_result.mutex);
 
@@ -767,7 +803,7 @@ namespace niedoida {
         {
             std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
 
-            const bool gga = static_cast<bool>(_gga_functional);
+            const bool gga = _functional.needs_gradient();
 
             std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
                 data = get_block_data(b, block, gga ? 1 : 0);
@@ -817,17 +853,14 @@ namespace niedoida {
                 const double rho = std::max(d(p), 0.0);
                 const double w = block->weights[p];
 
-                xc::XCFunctionalData functional;
-                if (gga) {
-                    const double gamma =
-                        dx(p) * dx(p) + dy(p) * dy(p) + dz(p) * dz(p);
-                    functional =
-                        _gga_functional(rho, rho, gamma, gamma, gamma, 1);
+                const double gamma =
+                    gga ? dx(p) * dx(p) + dy(p) * dy(p) + dz(p) * dz(p) : 0;
 
+                xc::XCFunctionalData functional = _functional(
+                    {rho, rho, gamma, gamma, gamma, 0, 0}, gga ? 1 : 2);
+
+                if (gga)
                     vvg(p) = (2 * functional.de_dgaa + functional.de_dgab) * w;
-                } else {
-                    functional = _lda_functional(rho, rho, 2);
-                }
 
                 vv(p) = 0.5 * functional.de_dra * w;
                 vv_dC(p) = 0.5 * functional.d2e_drara * w * d_dC(p);
@@ -963,7 +996,10 @@ namespace niedoida {
         //                                  + grad phi_k (grad rho_a . H_pk)),
         //
         // where G = C P and H_j = D_j P with C_pk = phi_k(r_p) and D_j,pk
-        // = d_j phi_k(r_p).
+        // = d_j phi_k(r_p).  A meta-GGA adds 2 de/dtau_a dtau_a/dR_b, with
+        //
+        //   tau_a = 1/2 sum_jk H_j,pk D_j,pk,
+        //   dtau_a/dR_b = -sum_{k in b} sum_j H_j,pk d_j grad phi_k.
         //
         // The points of an atomic grid, however, move with their atom A and
         // their weights depend on the positions of all atoms.  Since
@@ -979,7 +1015,7 @@ namespace niedoida {
             // initialize block-specific data
             std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
 
-            const bool gga = static_cast<bool>(_gga_functional);
+            const bool gga = _functional.needs_gradient();
 
             // retrieve AO data
             std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
@@ -1023,6 +1059,20 @@ namespace niedoida {
                     grad_rho.col(j) = 2 * row_dots(G, D[j]);
             }
 
+            // D_j P and the kinetic energy density of either spin
+            const bool mgga = _functional.needs_tau();
+            RowMatrix H[3];
+            Eigen::VectorXd tau, v_tau;
+            if (gga)
+                for (int j = 0; j < 3; ++j)
+                    H[j] = D[j] * P;
+            if (mgga) {
+                tau = Eigen::VectorXd::Zero(no_points);
+                for (int j = 0; j < 3; ++j)
+                    tau += 0.5 * row_dots(H[j], D[j]);
+                v_tau.resize(no_points);
+            }
+
             // functional
             Eigen::VectorXd e(no_points);
             Eigen::VectorXd v_rho(no_points);
@@ -1034,20 +1084,20 @@ namespace niedoida {
                 const double rho_p = std::max(rho(p), 0.0);
                 const double w = block->weights[p];
 
-                if (gga) {
-                    const double gamma = grad_rho.row(p).squaredNorm();
-                    const xc::XCFunctionalData functional =
-                        _gga_functional(rho_p, rho_p, gamma, gamma, gamma, 1);
-                    e(p) = functional.e;
-                    v_rho(p) = 2 * functional.de_dra * w;
+                const double gamma =
+                    gga ? grad_rho.row(p).squaredNorm() : 0;
+                const double tau_p = mgga ? tau(p) : 0;
+
+                const xc::XCFunctionalData functional = _functional(
+                    {rho_p, rho_p, gamma, gamma, gamma, tau_p, tau_p}, 1);
+
+                e(p) = functional.e;
+                v_rho(p) = 2 * functional.de_dra * w;
+                if (gga)
                     v_gamma(p) =
                         (2 * functional.de_dgaa + functional.de_dgab) * w;
-                } else {
-                    const xc::XCFunctionalData functional =
-                        _lda_functional(rho_p, rho_p, 1);
-                    e(p) = functional.e;
-                    v_rho(p) = 2 * functional.de_dra * w;
-                }
+                if (mgga)
+                    v_tau(p) = 2 * functional.de_dta * w;
             }
 
             // derivatives of the energy with respect to the centres of the
@@ -1074,7 +1124,7 @@ namespace niedoida {
                 // grad rho_a . H_pk
                 RowMatrix t = RowMatrix::Zero(no_points, no_block_contractions);
                 for (int j = 0; j < 3; ++j)
-                    t += grad_rho.col(j).asDiagonal() * (D[j] * P);
+                    t += grad_rho.col(j).asDiagonal() * H[j];
 
                 const RowMatrix vG = v_gamma.asDiagonal() * G;
                 const RowMatrix vt = v_gamma.asDiagonal() * t;
@@ -1088,6 +1138,13 @@ namespace niedoida {
 
                     dc.row(x) -= 4 * (vG.cwiseProduct(h).colwise().sum() +
                                       vt.cwiseProduct(D[x]).colwise().sum());
+
+                    if (mgga)
+                        for (int j = 0; j < 3; ++j)
+                            dc.row(x) -= (v_tau.asDiagonal() * H[j])
+                                             .cwiseProduct(D2[xy[x][j]])
+                                             .colwise()
+                                             .sum();
                 }
             }
 
@@ -1103,14 +1160,15 @@ namespace niedoida {
         //   d grad rho_s/dR_b = -2 sum_{k in b} (G_s,pk hess phi_k
         //                                     + grad phi_k H_s,pk),
         //
-        // with u_b likewise, G_s = C P_s and H_s,j = D_j P_s, which for
+        // and de/dtau_s dtau_s/dR_b in a meta-GGA, with u_b likewise,
+        // G_s = C P_s and H_s,j = D_j P_s, which for
         // P_a = P_b is the closed-shell expression above.
         void XCIntegralEngine::Integrator::gradient_update_block_polarized(
             std::size_t b)
         {
             std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
 
-            const bool gga = static_cast<bool>(_gga_functional);
+            const bool gga = _functional.needs_gradient();
 
             std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData>
                 data = get_block_data(b, block, gga ? 2 : 1);
@@ -1158,7 +1216,23 @@ namespace niedoida {
                 }
             }
 
-            // functional: e, w de/drho_s and w u_s
+            // H_s,j and the kinetic energy densities
+            const bool mgga = _functional.needs_tau();
+            RowMatrix H[2][3];
+            Eigen::VectorXd tau[2], v_tau[2];
+            for (int s = 0; s < 2; ++s) {
+                if (gga)
+                    for (int j = 0; j < 3; ++j)
+                        H[s][j] = D[j] * P[s];
+                if (mgga) {
+                    tau[s] = Eigen::VectorXd::Zero(no_points);
+                    for (int j = 0; j < 3; ++j)
+                        tau[s] += 0.5 * row_dots(H[s][j], D[j]);
+                    v_tau[s].resize(no_points);
+                }
+            }
+
+            // functional: e, w de/drho_s, w u_s and w de/dtau_s
             Eigen::VectorXd e(no_points);
             Eigen::VectorXd v_rho[2] = {Eigen::VectorXd(no_points),
                                         Eigen::VectorXd(no_points)};
@@ -1173,24 +1247,33 @@ namespace niedoida {
                 const double rho_b = std::max(rho[1](p), 0.0);
                 const double w = block->weights[p];
 
-                xc::XCFunctionalData functional;
+                xc::XCVariables x;
+                x.rhoa = rho_a;
+                x.rhob = rho_b;
+                if (gga) {
+                    x.gammaaa = grad_rho[0].row(p).squaredNorm();
+                    x.gammaab = grad_rho[0].row(p).dot(grad_rho[1].row(p));
+                    x.gammabb = grad_rho[1].row(p).squaredNorm();
+                }
+                if (mgga) {
+                    x.taua = tau[0](p);
+                    x.taub = tau[1](p);
+                }
+
+                const xc::XCFunctionalData functional = _functional(x, 1);
+
                 if (gga) {
                     const auto ga = grad_rho[0].row(p);
                     const auto gb = grad_rho[1].row(p);
-
-                    functional = _gga_functional(rho_a,
-                                                 rho_b,
-                                                 ga.squaredNorm(),
-                                                 ga.dot(gb),
-                                                 gb.squaredNorm(),
-                                                 1);
 
                     u[0].row(p) = w * (2 * functional.de_dgaa * ga +
                                        functional.de_dgab * gb);
                     u[1].row(p) = w * (2 * functional.de_dgbb * gb +
                                        functional.de_dgab * ga);
-                } else {
-                    functional = _lda_functional(rho_a, rho_b, 1);
+                }
+                if (mgga) {
+                    v_tau[0](p) = functional.de_dta * w;
+                    v_tau[1](p) = functional.de_dtb * w;
                 }
 
                 e(p) = functional.e;
@@ -1225,7 +1308,7 @@ namespace niedoida {
                     RowMatrix t =
                         RowMatrix::Zero(no_points, no_block_contractions);
                     for (int j = 0; j < 3; ++j)
-                        t += u[s].col(j).asDiagonal() * (D[j] * P[s]);
+                        t += u[s].col(j).asDiagonal() * H[s][j];
 
                     for (int x = 0; x < 3; ++x) {
                         // hess phi_k u_s
@@ -1236,6 +1319,13 @@ namespace niedoida {
 
                         dc.row(x) -= 2 * (G[s].cwiseProduct(h).colwise().sum() +
                                           t.cwiseProduct(D[x]).colwise().sum());
+
+                        if (mgga)
+                            for (int j = 0; j < 3; ++j)
+                                dc.row(x) -= (v_tau[s].asDiagonal() * H[s][j])
+                                                 .cwiseProduct(D2[xy[x][j]])
+                                                 .colwise()
+                                                 .sum();
                     }
                 }
             }

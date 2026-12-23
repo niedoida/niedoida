@@ -1,0 +1,292 @@
+// The Minnesota functionals of Y. Zhao, D. G. Truhlar and coworkers.  The
+// kinetic energy density enters through
+//
+//   w = (t0 - t) / (t0 + t),
+//
+// for t = tau_s / rho_s^(5/3) and its value t0 for the uniform electron gas,
+// which is finite, and so are its derivatives, where tau vanishes.
+
+XC'Mxx'w(t, t0) := (t0 - t) * (t0 + t)^(-1);
+
+// The function of x^2 and of z = 2 (t - t0) that M06 has from VS98
+// (T. Van Voorhis, G. E. Scuseria, J. Chem. Phys. 109, 400 (1998))
+XC'VS98'h(a, d, x2, z) := [
+    Local(g);
+    g := 1 + a * (x2 + z);
+    d[1] * g^(-1) + (d[2] * x2 + d[3] * z) * g^(-2) +
+    (d[4] * x2^2 + d[5] * x2 * z + d[6] * z^2) * g^(-3);
+];
+
+// Exchange of M05 and M06: that of PBE times a polynomial of w, with
+// coefficients a, and, in M06, the function of VS98, with coefficients d.
+XC'M06'FX(a, d, x2, t) :=
+    XC'XPBE'F(XC'x2'to's2 * x2, 0.804, XC'XPBE'mu) * XC'Polynomial(a, XC'Mxx'w(t, XC't0)) +
+    If(d = {}, 0, XC'VS98'h(0.00186726, d, x2, 2 * (t - XC't0)));
+
+// Correlation of M05 and M06: the partition of the energy of the uniform
+// electron gas by Stoll, times the polynomials of B97, with coefficients css
+// and cab, and the function of VS98, with coefficients dss and dab.  The
+// energy of electrons of the same spin has the factor 1 - x^2 / (8 t), which
+// vanishes for one electron.
+XC'M06'SameSpin(css, dss, rho, sigma, tau) := [
+    Local(x2, t);
+    x2 := XC'x2(rho, sigma);
+    t := XC't(rho, tau);
+    XC'IfDensity(rho, XC'C'SameSpin("XC'CPBE'EcF", rho) * (1 - x2 / (8 * t)) *
+        (XC'Polynomial(css, XC'u(0.06, x2)) +
+         If(dss = {}, 0, XC'VS98'h(0.00515088, dss, x2, 2 * (t - XC't0)))));
+];
+
+XC'M06'C(css, cab, dss, dab, ra, rb, gaa, gbb, ta, tb) := [
+    Local(x2);
+    x2 := XC'x2(ra, gaa) + XC'x2(rb, gbb);
+    XC'M06'SameSpin(css, dss, ra, gaa, ta) + XC'M06'SameSpin(css, dss, rb, gbb, tb) +
+    XC'IfDensity(ra, XC'IfDensity(rb,
+        XC'C'OppositeSpin("XC'CPBE'Ec", "XC'CPBE'EcF", ra, rb) *
+        (XC'Polynomial(cab, XC'u(0.0031, x2)) +
+         If(dab = {}, 0, XC'VS98'h(0.00304966, dab, x2, 2 * (XC't(ra, ta) + XC't(rb, tb) - 2 * XC't0))))));
+];
+
+// Y. Zhao, N. E. Schultz, D. G. Truhlar, J. Chem. Phys. 123, 161103 (2005):
+// M05, with 28% of exact exchange
+XC'XM05'FX(x2, t) := 0.72 * XC'M06'FX(
+    {1, 0.08151, -0.43956, -3.22422, 2.01819, 8.79431, -0.00295, 9.82029, -4.82351, -48.17574,
+     3.64802, 34.02248},
+    {}, x2, t);
+
+XC'XM05(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XM05'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CM05(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'M06'C(
+    {1, 3.77344, -26.04463, 30.69913, -9.22695},
+    {1, 3.78569, -14.15261, -7.46589, 17.94491},
+    {},
+    {},
+    rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+// Y. Zhao, N. E. Schultz, D. G. Truhlar, J. Chem. Theory Comput. 2, 364
+// (2006): M05-2X, with 56% of exact exchange
+XC'XM05'2X'FX(x2, t) := 0.44 * XC'M06'FX(
+    {1, -0.56833, -1.30057, 5.5007, 9.06402, -32.21075, -23.73298, 70.22996, 29.88614,
+     -60.25778, -13.22205, 15.23694},
+    {}, x2, t);
+
+XC'XM05'2X(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XM05'2X'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CM05'2X(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'M06'C(
+    {1, -3.0543, 7.61854, 1.47665, -11.92365},
+    {1, 1.09297, -3.79171, 2.8281, -10.58909},
+    {},
+    {},
+    rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+// Y. Zhao, D. G. Truhlar, J. Chem. Phys. 125, 194101 (2006): M06-L
+XC'XM06'L'FX(x2, t) := XC'M06'FX(
+    {0.3987756, 0.2548219, 0.3923994, -2.103655, -6.302147, 10.97615, 30.97273, -23.18489,
+     -56.7348, 21.60364, 34.21814, -9.049762},
+    {0.6012244, 0.004748822, -0.008635108, -0.000009308062, 0.00004482811, 0}, x2, t);
+
+XC'XM06'L(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XM06'L'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CM06'L(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'M06'C(
+    {0.5349466, 0.539662, -31.61217, 51.49592, -29.19613},
+    {0.6042374, 177.6783, -251.3252, 76.35173, -12.55699},
+    {0.4650534, 0.1617589, 0.1833657, 0.00046921, -0.004990573, 0},
+    {0.3957626, -0.5614546, 0.01403963, 0.0009831442, -0.003577176, 0},
+    rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+// Y. Zhao, D. G. Truhlar, J. Phys. Chem. A 110, 13126 (2006): M06-HF, with
+// 100% of exact exchange
+XC'XM06'HF'FX(x2, t) := XC'M06'FX(
+    {0.1179732, -1.066708, -0.1462405, 7.481848, 3.776679, -44.36118, -18.30962, 100.3903,
+     38.6436, -98.06018, -25.57716, 35.90404},
+    {-0.1179732, -0.0025, -0.01180065, 0, 0, 0}, x2, t);
+
+XC'XM06'HF(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XM06'HF'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CM06'HF(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'M06'C(
+    {0.1023254, -2.453783, 29.1318, -34.94358, 23.15955},
+    {1.674634, 57.32017, 59.55416, -231.1007, 125.5199},
+    {0.8976746, -0.234583, 0.2368173, -0.000991389, -0.01146165, 0},
+    {-0.6746338, -0.1534002, -0.09021521, -0.001292037, -0.0002352983, 0},
+    rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+// Y. Zhao, D. G. Truhlar, Theor. Chem. Acc. 120, 215 (2008): M06, with 27%
+// of exact exchange, and M06-2X, with 54%
+XC'XM06'FX(x2, t) := XC'M06'FX(
+    {0.5877943, -0.1371776, 0.2682367, -2.515898, -2.978892, 8.710679, 16.88195, -4.489724,
+     -32.99983, -14.4905, 20.43747, 12.56504},
+    {0.1422057, 0.0007370319, -0.01601373, 0, 0, 0}, x2, t);
+
+XC'XM06(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XM06'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CM06(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'M06'C(
+    {0.5094055, -1.491085, 17.23922, -38.59018, 28.45044},
+    {3.741539, 218.7098, -453.1252, 293.6479, -62.8747},
+    {0.4905945, -0.1437348, 0.2357824, 0.001871015, -0.003788963, 0},
+    {-2.741539, -0.6720113, -0.07932688, 0.001918681, -0.002032902, 0},
+    rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'XM06'2X'FX(x2, t) := XC'M06'FX(
+    {0.46, -0.2206052, -0.09431788, 2.164494, -2.556466, -14.22133, 15.55044, 35.98078,
+     -27.22754, -39.24093, 15.22808, 15.22227},
+    {}, x2, t);
+
+XC'XM06'2X(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XM06'2X'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CM06'2X(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'M06'C(
+    {0.3097855, -5.528642, 13.4742, -32.13623, 28.46742},
+    {0.8833596, 33.57972, -70.43548, 49.78271, -18.52891},
+    {0.6902145, 0.09847204, 0.2214797, -0.001968264, -0.006775479, 0},
+    {0.1166404, -0.09120847, -0.06726189, 0.0000672058, 0.0008448011, 0},
+    rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+// Y. Wang, X. Jin, H. S. Yu, D. G. Truhlar, X. He, Proc. Natl. Acad. Sci.
+// U.S.A. 114, 8487 (2017): revM06-L
+XC'XrevM06'L'FX(x2, t) := XC'M06'FX(
+    {1.423227252, 0.471820438, -0.167555701, -0.250154262, 0.062487588, 0.73350124,
+     -2.359736776, -1.436594372, 0.444643793, 1.529925054, 2.053941717, -0.036536031},
+    {-0.423227252, 0, 0.003724234, 0, 0, 0}, x2, t);
+
+XC'XrevM06'L(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XrevM06'L'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CrevM06'L(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'M06'C(
+    {1.227659748, 0.855201283, -3.113346677, -2.239678026, 0.354638962},
+    {0.344360696, -0.557080242, -2.009821162, -1.857641887, -1.076639864},
+    {-0.538821292, -0.02829603, 0.023889696, 0, 0, -0.002437902},
+    {0.4007146, 0.015796569, -0.032680984, 0, 0, 0.001260132},
+    rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+// Y. Wang, P. Verma, X. Jin, D. G. Truhlar, X. He, Proc. Natl. Acad. Sci.
+// U.S.A. 115, 10257 (2018): revM06, with 40.41% of exact exchange
+XC'XrevM06'FX(x2, t) := XC'M06'FX(
+    {0.6511394014, -0.1214497763, -0.1367041135, 0.3987218551, 0.6056741356, -2.379738662,
+     -1.492098351, 3.03147342, 0.5149637108, 2.633751911, 0.9886749252, -4.243714128},
+    {-0.0552394014, 0, -0.003782631233, 0, 0, 0}, x2, t);
+
+XC'XrevM06(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XrevM06'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CrevM06(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'M06'C(
+    {0.9017224575, 0.2079991827, -1.823747562, -1.384430429, -0.4423253381},
+    {1.222401598, 0.6613907336, -1.884581043, -2.780360568, -3.068579344},
+    {-0.14670959, -0.0001832187007, 0.0848437243, 0, 0, 0.0002280677172},
+    {-0.339066672, 0.003790156384, -0.02762485975, 0, 0, 0.0004076285162},
+    rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+// Correlation of M08 and of the functionals after it: the energy of the
+// uniform electron gas and the gradient correction of PBE, times polynomials
+// of w of the total density, with coefficients a and b.
+XC'M08'C(a, b, ra, rb, gaa, gab, gbb, ta, tb) := [
+    Local(rho, z, ec, w);
+
+    rho := ra + rb;
+    z := XC'Zeta(ra, rb);
+    ec := XC'CPBE'Ec(rho, z);
+    w := XC'Mxx'w(ta + tb, XC'tau0(rho));
+
+    rho * (XC'Polynomial(a, w) * ec + XC'Polynomial(b, w) *
+           XC'CPBE'H(XC'CPBE'beta, ec, XC'phi(z), XC'T2(rho, gaa + 2 * gab + gbb, z)));
+];
+
+// Y. Zhao, D. G. Truhlar, J. Chem. Theory Comput. 4, 1849 (2008): M08-HX, with
+// 52.23% of exact exchange
+XC'XM08'HX'FX(x2, t) := [
+    Local(p, w);
+
+    p := XC'x2'to's2 * x2;
+    w := XC'Mxx'w(t, XC't0);
+
+    XC'XPBE'F(p, 0.804, 0.21951) * XC'Polynomial(
+        {1.3340172, -9.4751087, -12.541893, 9.1369974, 34.717204, 58.831807, 71.369574,
+         23.312961, 4.8314679, -6.5044167, -14.058265, 12.88057}, w) +
+    XC'XRPBE'F(p, 0.552, N(10/81)) * XC'Polynomial(
+        {-0.85631823, 9.2810354, 12.260749, -5.5189665, -35.534989, -82.049996, -68.586558,
+         36.085694, -9.3740983, -59.731688, 16.587868, 13.993203}, w);
+];
+
+XC'XM08'HX(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) :=
+    XC'X'MetaGGA("XC'XM08'HX'FX", rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CM08'HX(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'M08'C(
+    {1, -0.40661387, -3.323253, 1.554098, 44.248033, -84.35193, -119.55581, 391.47081,
+     183.63851, -632.68223, -112.97403, 336.29312},
+    {1.3812334, -2.4683806, -11.901501, -54.112667, 10.055846, 148.00687, 115.6142, 255.91815,
+     213.20772, -484.12067, -434.30813, 56.627964},
+    rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub);
+
+// Exchange of MN12 and MN15: a polynomial of w, of u, a function of the
+// gradient, and of v, a function of the density of the spin,
+//
+//   sum_ij u^i v^j sum_k c_ijk w^k,   i + j <= 3.
+//
+// c lists the coefficients of the ten polynomials of w, for (i, j) = (0, 0),
+// (1, 0), (2, 0), (3, 0), (0, 1), (1, 1), (2, 1), (0, 2), (1, 2), (0, 3).
+XC'MN12'X'Spin(c, rho, sigma, tau) := [
+    Local(u, v, w, p, cs);
+
+    u := XC'u(0.004, XC'x2(rho, sigma));
+    v := (1 + N(1 / 2.5) * rho^(-1./3.))^(-1);
+    w := XC'Mxx'w(XC't(rho, tau), XC't0);
+    p := {};
+    ForEach(cs, c)
+        DestructiveAppend(p, XC'Polynomial(cs, w));
+
+    XC'IfDensity(rho, XC'X'Uniform(rho) * (
+        p[1] + u * (p[2] + u * (p[3] + u * p[4])) +
+        v * (p[5] + u * (p[6] + u * p[7]) +
+             v * (p[8] + u * p[9] + v * p[10]))));
+];
+
+XC'MN12'X(c, ra, rb, gaa, gbb, ta, tb) :=
+    XC'MN12'X'Spin(c, ra, gaa, ta) + XC'MN12'X'Spin(c, rb, gbb, tb);
+
+// H. S. Yu, X. He, D. G. Truhlar, J. Chem. Theory Comput. 12, 1280 (2016):
+// MN15-L
+XC'XMN15'L(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'MN12'X(
+    {{0.670864162, -0.822003903, -1.022407046, 1.689460986, -0.00562032, -0.110293849},
+     {0.972245178, -6.697641991, -4.322814495, -6.786641376, -5.687461462},
+     {9.419643818, 11.83939406, 5.086951311, 4.302369948},
+     {-8.07344065, 2.429988978, 11.09485698},
+     {1.247333909, 3.700485291, 0.867791614, -0.591190518, -0.295305435},
+     {-5.825759145, 2.537532196, 3.143390933, 2.939126332},
+     {0.599342114, 2.241702738, 2.035713838},
+     {-1.525344043, -2.325875691, 1.141940663, -1.563165026},
+     {7.882032871, 11.93400684, 9.852928303},
+     {0.584030245, -0.720941131, -2.836037078}},
+    rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CMN15'L(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'M08'C(
+    {0.952058087, -0.756954364, 5.677396094, -5.017104782, -5.10654071, -4.812053335,
+     3.397640087, 1.980041517, 10.1231046},
+    {0.819504932, -7.689358913, -0.70532663, -0.600096421, 11.03332527, 5.861969337,
+     8.913865465, 5.74529876, 4.254880837},
+    rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub);
+
+// H. S. Yu, X. He, S. L. Li, D. G. Truhlar, Chem. Sci. 7, 5032 (2016): MN15,
+// with 44% of exact exchange
+XC'XMN15(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'MN12'X(
+    {{0.073852235, -0.839976156, -3.082660125, -1.02881285, -0.811697255, -0.063404387},
+     {2.54805518, -5.031578906, 0.31702159, 2.981868205, -0.749503735},
+     {0.231825661, 1.261961411, 1.665920815, 7.483304941},
+     {-2.544245723, 1.384720031, 6.902569885},
+     {1.657399451, 2.98526709, 6.89391326, 2.489813993, 1.454724691},
+     {-5.054324071, 2.35273334, 1.299104132, 1.203168217},
+     {0.121595877, 8.048348238, 21.91203659},
+     {-1.852335832, -3.4722735, -1.564591493, -2.29578769},
+     {3.666482991, 10.87074639, 9.696691388},
+     {0.630701064, -0.505825216, -3.562354535}},
+    rhoa, rhob, gammaaa, gammabb, taua, taub);
+
+XC'CMN15(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub) := XC'M08'C(
+    {1.093250748, -0.269735037, 6.368997613, -0.245337101, -1.587103441, 0.124698862,
+     1.605819855, 0.466206031, 3.484978654},
+    {1.427424993, -3.57883682, 7.398727547, 3.927810559, 2.789804639, 4.988320462, 3.079464318,
+     3.521636859, 4.769671992},
+    rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub);

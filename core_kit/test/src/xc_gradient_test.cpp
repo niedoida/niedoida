@@ -2,8 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// The exchange-correlation energy gradient at a fixed density matrix against
-// finite differences of the energy computed on the grid.
+// The exchange-correlation energy gradient at a fixed density matrix and the
+// exchange-correlation matrix against finite differences of the energy
+// computed on the grid.
 
 #include <boost/test/unit_test.hpp>
 
@@ -13,7 +14,7 @@
 #include "gto_kit/gto_value_engine.hpp"
 #include "gto_kit/os1_integral_engine_factory.hpp"
 #include "gto_kit/xc_integral_engine.hpp"
-#include "xc_kit/xc_functionals.hpp"
+#include "xc_kit/xc_methods.hpp"
 
 #include "test_systems.hpp"
 
@@ -62,10 +63,9 @@ namespace {
         return create_simple_system(symbols, coords, labels, basis);
     }
 
-    template <typename Functional>
     std::unique_ptr<gto::XCIntegralEngine>
     make_xc_engine(std::shared_ptr<const core::System> system,
-                   Functional functional,
+                   const xc::XCFunctional& functional,
                    bool grid_response)
     {
         std::shared_ptr<const core::AOValueEngineFactory> aove_factory(
@@ -92,11 +92,16 @@ namespace {
                                       grid_response));
     }
 
-    template <typename Functional>
-    void check_xc_gradient(Functional functional,
+    // open_shell: 6 of the 18 electrons unpaired
+    void check_xc_gradient(const std::string& method,
+                           bool open_shell,
                            bool grid_response,
                            double tolerance)
     {
+        BOOST_TEST_MESSAGE(method << (open_shell ? ", open shell" : ""));
+
+        const xc::XCFunctional& functional =
+            xc::find_xc_method(method)->functional;
         std::shared_ptr<core::System> system = create_system_H2O2_3_21G();
 
         // a positive semidefinite density matrix of 9 electrons per spin,
@@ -106,6 +111,7 @@ namespace {
                 .make(system)
                 ->overlap_matrix();
         const Eigen::MatrixXd P = 9.0 / S.rows() * S.inverse();
+        const Eigen::MatrixXd Pb = open_shell ? (3.0 / 9.0 * P).eval() : P;
 
         std::vector<unsigned> atoms(system->atoms.size());
         std::iota(atoms.begin(), atoms.end(), 0);
@@ -114,14 +120,14 @@ namespace {
         {
             std::unique_ptr<gto::XCIntegralEngine> engine =
                 make_xc_engine(system, functional, grid_response);
-            engine->set_density_matrix(P, P);
+            engine->set_density_matrix(P, Pb);
             g = engine->energy_gradient(atoms);
         }
 
         auto energy = [&]() {
             std::unique_ptr<gto::XCIntegralEngine> engine =
                 make_xc_engine(system, functional, grid_response);
-            engine->set_density_matrix(P, P);
+            engine->set_density_matrix(P, Pb);
             return engine->energy();
         };
 
@@ -161,9 +167,12 @@ namespace {
 
     // the exchange-correlation matrix is the derivative of the energy with
     // respect to the density matrix
-    template <typename Functional>
-    void check_xc_matrix(Functional functional)
+    void check_xc_matrix(const std::string& method, bool open_shell)
     {
+        BOOST_TEST_MESSAGE(method << (open_shell ? ", open shell" : ""));
+
+        const xc::XCFunctional& functional =
+            xc::find_xc_method(method)->functional;
         std::shared_ptr<core::System> system = create_system_H2O2_3_21G();
 
         const Eigen::MatrixXd S =
@@ -171,6 +180,7 @@ namespace {
                 .make(system)
                 ->overlap_matrix();
         const Eigen::MatrixXd P = 9.0 / S.rows() * S.inverse();
+        const Eigen::MatrixXd Pb = open_shell ? (3.0 / 9.0 * P).eval() : P;
         const Eigen::Index n = P.rows();
 
         Eigen::MatrixXd D(n, n);
@@ -182,14 +192,17 @@ namespace {
 
         std::unique_ptr<gto::XCIntegralEngine> engine =
             make_xc_engine(system, functional, true);
-        engine->set_density_matrix(P, P);
+        engine->set_density_matrix(P, Pb);
+        // the changes of the two density matrices differ for an open shell
+        const double c = open_shell ? -0.4 : 1;
         const double analytic =
-            2 * (engine->integrals(core::SPIN_ALPHA).cwiseProduct(D)).sum();
+            engine->integrals(core::SPIN_ALPHA).cwiseProduct(D).sum() +
+            c * engine->integrals(core::SPIN_BETA).cwiseProduct(D).sum();
 
         const double h = 1e-3;
-        engine->set_density_matrix(P + h * D, P + h * D);
+        engine->set_density_matrix(P + h * D, Pb + c * h * D);
         const double e_plus = engine->energy();
-        engine->set_density_matrix(P - h * D, P - h * D);
+        engine->set_density_matrix(P - h * D, Pb - c * h * D);
         const double e_minus = engine->energy();
         const double fd = (e_plus - e_minus) / (2 * h);
 
@@ -200,30 +213,37 @@ namespace {
         BOOST_CHECK_SMALL(analytic - fd, 1e-7);
     }
 
-    void test_xc_matrix_lda() { check_xc_matrix(&xc::svwn_xc_functional); }
-
-    void test_xc_matrix_gga() { check_xc_matrix(&xc::blyp_xc_functional); }
+    void test_xc_matrix()
+    {
+        for (const char* const method :
+             {"svwn", "blyp", "tpss", "r2scan", "m06-2x"})
+            for (const bool open_shell : {false, true})
+                check_xc_matrix(method, open_shell);
+    }
 
     void test_xc_gradient_lda()
     {
-        check_xc_gradient(&xc::svwn_xc_functional, true, 1e-6);
+        check_xc_gradient("svwn", false, true, 1e-6);
     }
 
     void test_xc_gradient_gga()
     {
-        check_xc_gradient(&xc::blyp_xc_functional, true, 1e-6);
+        check_xc_gradient("blyp", false, true, 1e-6);
+        check_xc_gradient("blyp", true, true, 1e-6);
+    }
+
+    void test_xc_gradient_mgga()
+    {
+        check_xc_gradient("tpss", false, true, 1e-6);
+        check_xc_gradient("m06-2x", true, true, 1e-6);
     }
 
     // without the grid response the gradient is only approximately the
     // derivative of the energy computed on the grid
-    void test_xc_gradient_lda_fixed_grid()
+    void test_xc_gradient_fixed_grid()
     {
-        check_xc_gradient(&xc::svwn_xc_functional, false, 1e-2);
-    }
-
-    void test_xc_gradient_gga_fixed_grid()
-    {
-        check_xc_gradient(&xc::blyp_xc_functional, false, 1e-2);
+        for (const char* const method : {"svwn", "blyp", "tpss"})
+            check_xc_gradient(method, false, false, 1e-2);
     }
 }
 
@@ -231,12 +251,11 @@ test_suite* test_xc_gradient_suite()
 {
     test_suite* ts = BOOST_TEST_SUITE("xc_gradient");
 
-    ts->add(BOOST_TEST_CASE(&test_xc_matrix_lda));
-    ts->add(BOOST_TEST_CASE(&test_xc_matrix_gga));
+    ts->add(BOOST_TEST_CASE(&test_xc_matrix));
     ts->add(BOOST_TEST_CASE(&test_xc_gradient_lda));
     ts->add(BOOST_TEST_CASE(&test_xc_gradient_gga));
-    ts->add(BOOST_TEST_CASE(&test_xc_gradient_lda_fixed_grid));
-    ts->add(BOOST_TEST_CASE(&test_xc_gradient_gga_fixed_grid));
+    ts->add(BOOST_TEST_CASE(&test_xc_gradient_mgga));
+    ts->add(BOOST_TEST_CASE(&test_xc_gradient_fixed_grid));
 
     return ts;
 }

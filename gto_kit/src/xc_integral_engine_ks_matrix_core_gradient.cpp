@@ -12,6 +12,7 @@
 #include "misc_kit/dispatcher.hpp"
 #include "misc_kit/threadpool.hpp"
 
+#include <stdexcept>
 #include <algorithm>
 #include <cstring>
 #include "misc_kit/linear_algebra.hpp"
@@ -37,7 +38,7 @@ namespace niedoida {
 
                 if (_polarized)
                     ks_matrix_core_gradient_update_block_polarized(atoms, b);
-                else if (_lda_functional)
+                else if (!_functional.needs_gradient())
                     ks_matrix_core_gradient_update_block_unpolarized(atoms, b);
                 else {
                     ks_matrix_core_gradient_update_block_unpolarized_gga(atoms,
@@ -159,7 +160,7 @@ namespace niedoida {
                 double rho = std::max(d(p), 0.0);
                 double gamma = dx(p) * dx(p) + dy(p) * dy(p) + dz(p) * dz(p);
                 const xc::XCFunctionalData functional =
-                    _gga_functional(rho, rho, gamma, gamma, gamma, 2);
+                    _functional({rho, rho, gamma, gamma, gamma, 0, 0}, 2);
 
                 for (std::size_t a = 0; a < no_atoms; ++a) {
                     const std::size_t atom = atoms[a];
@@ -593,7 +594,7 @@ namespace niedoida {
                 const double rho = std::max(d(p), 0.0);
 
                 const xc::XCFunctionalData functional =
-                    _lda_functional(rho, rho, 2);
+                    _functional({rho, rho, 0, 0, 0, 0, 0}, 2);
 
                 Eigen::MatrixXd rho_deriv = Eigen::MatrixXd::Zero(3, no_atoms);
 
@@ -712,6 +713,10 @@ namespace niedoida {
         void XCIntegralEngine::calc_matrix_core_gradient(
             const Eigen::MatrixXd& P, const std::vector<unsigned>& atoms)
         {
+            if (m_xc_functional.needs_tau())
+                throw std::logic_error(
+                    "KS matrix core gradient of a meta-GGA functional");
+
             m_P[core::SPIN_ALPHA] = P;
             std::size_t no_orbitals = m_P->rows();
             m_result.ks_matrix_core_gradient = std::vector<la::Tensor3>(

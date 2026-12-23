@@ -28,5 +28,6 @@ cd "${script_dir}"
 # don't leave __pycache__ directories behind in the source tree
 PYTHONDONTWRITEBYTECODE=1 "${python}" "${code_generator}" 'input_data_specification.yaml' -n 'niedoida' \
     -i '<optional>' '<vector>' '<string>' '<Eigen/Dense>' '<core_kit/periodic_table.hpp>' '<io_kit/logger.hpp>' \
+    '<niedoida/theory.hpp>' \
     -c 'input_data.hpp' \
     -j '<niedoida/input_data_yaml_conversions.hpp>' -f 'input_data_fill_functions.hpp'

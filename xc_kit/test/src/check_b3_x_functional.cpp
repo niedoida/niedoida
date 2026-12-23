@@ -11,6 +11,21 @@
 using namespace niedoida::xc;
 using namespace boost::unit_test; 
 
+namespace {
+    // Becke's three-parameter exchange without the exact exchange
+    XCFunctionalData b3_x_functional(double rhoa,
+                                     double rhob,
+                                     double gammaaa,
+                                     double gammaab,
+                                     double gammabb,
+                                     unsigned n)
+    {
+        return 0.80 * slater_x_functional(rhoa, rhob, n) +
+               0.72 * becke88_x_functional(
+                          rhoa, rhob, gammaaa, gammaab, gammabb, n);
+    }
+}
+
 BOOST_AUTO_TEST_SUITE(xc_kit_b3_x_functional_test_suite)
 
 BOOST_AUTO_TEST_CASE(check_b3_x_functional)

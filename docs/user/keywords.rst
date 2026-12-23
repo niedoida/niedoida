@@ -15,34 +15,111 @@ General
 
 .. yml:item:: theory:name
 
-   Sets the theory or exchange-correlation functional to be used. Possible theories are:
+   Sets the theory or exchange-correlation functional to be used. Case and
+   everything but letters and digits are ignored in the name of a functional:
+   ``m06-2x``, ``M06-2X`` and ``m062x`` are the same. The name does not turn on
+   a dispersion correction; see :yml:item:`dispersion` for those of the
+   functionals marked [d3]. Possible theories are:
 
-   * *hf* (default) - Hartree-Fock method
-   * *hfvwn* - HFVWN method, combination of HF exchange with Vosko, Wilk and Nusair correlation functional (VWN) :cite:`vosko1980:accurate_spin_dependent`
-   * *slater* - Slater exchange functional :cite:`slater1951`
-   * *svwn* - combination of Slater exchange functional :cite:`slater1951` with the VWN (Vosko, Wilk, and Nusair) correlation functional :cite:`vosko1980:accurate_spin_dependent`
-   * *slyp* - combination of Slater exchange functional :cite:`slater1951` with the correlation functional of Lee, Yang, and Parr :cite:`lee1988`
-   * *becke* - Becke’s 1988 exchange functional :cite:`becke1988:density-functional_exchange-energy_approximation`
-   * *blyp* - combination of Becke’s 1988 exchange functional :cite:`becke1988:density-functional_exchange-energy_approximation` with the correlation functional of Lee, Yang, and Parr (LYP) :cite:`lee1988`
-   * *pw91* - Perdew and Wang’s 1991 exchange-correlation fuctional :cite:`perdew1991,perdew1992`
-   * *pbe* - The 1996 functional of Perdew, Burke and Ernzerhof :cite:`perdew1996`
-   * *b3lyp* - Becke 3 parameter hybrid functional, combination of Becke’s 1988 exchange functional, VWN functional for local correlation and LYP functional for non-local correlation :cite:`becke1993:density-functional_thermochemistry,stephens1994`
-   * *pbe0* - The 1996 functional of Perdew, Burke and Ernzerhof, as made into a hybrid by Adamo :cite:`adamo1999`
-   * *mpw91* - modified Perdew and Wang’s exchange functional :cite:`adamo1998` with pw91 correlation functional :cite:`perdew1991,perdew1992`
-   * *mpw91lyp* -  modified Perdew and Wang’s exchange functional :cite:`adamo1998` with the correlation functional of Lee, Yang, and Parr (LYP) :cite:`lee1988`
-   * *mb3lyp* - B3LYP functional, as modified by Tognetti :cite:`tognetti2007`
-   * *b3lyp5* - B3LYP functional with the VWN5 functional for local correlation :cite:`becke1993:density-functional_thermochemistry,stephens1994,vosko1980:accurate_spin_dependent`
-   * *b3pw91* - Becke 3 parameter hybrid functional with Perdew and Wang’s 1991 functional for non-local correlation (combination of Becke’s 1988 exchange functional, VWN functional for local correlation and Perdew and Wang’s 1991 functional for non-local correlation)
-   * *b2plyp* - combination of Becke's :cite:`becke1988:density-functional_exchange-energy_approximation` and HF exchange with the correlation functional of Lee, Yang, and Parr (LYP) :cite:`lee1988` and a perturbative second order part (MP2) :cite:`grimme2006`
-   * *mpw2plyp* - combination of modified Perdew and Wang's exchange :cite:`adamo1998`, HF exchange, correlation of Lee, Yang, and Parr :cite:`lee1988` and a perturbative second order part (MP2) :cite:`schwabe2006`
+   Wave function and semi-empirical methods
+
+   * *hf* [d3] (default) - Hartree-Fock method
    * *eh* - extended Hückel method
+
+   Local density approximation
+
+   * *slater* [d3] - Slater exchange functional :cite:`slater1951`
+   * *svwn* - combination of Slater exchange functional :cite:`slater1951` with the VWN (Vosko, Wilk, and Nusair) correlation functional :cite:`vosko1980:accurate_spin_dependent`
+
+   Generalized gradient approximation (GGA)
+
+   * *becke* - Becke’s 1988 exchange functional :cite:`becke1988:density-functional_exchange-energy_approximation`
+   * *slyp* - combination of Slater exchange functional :cite:`slater1951` with the correlation functional of Lee, Yang, and Parr :cite:`lee1988`
+   * *blyp* [d3] - combination of Becke’s 1988 exchange functional :cite:`becke1988:density-functional_exchange-energy_approximation` with the correlation functional of Lee, Yang, and Parr (LYP) :cite:`lee1988`
+   * *bp86* [d3] - Becke's 1988 exchange functional with Perdew's 1986 correlation functional :cite:`perdew1986`
+   * *olyp* [d3] - the OPTX exchange functional of Handy and Cohen :cite:`handy2001` with LYP correlation
+   * *pw91* - Perdew and Wang’s 1991 exchange-correlation fuctional :cite:`perdew1991,perdew1992`
+   * *mpw91* [d3] - modified Perdew and Wang’s exchange functional :cite:`adamo1998` with pw91 correlation functional :cite:`perdew1991,perdew1992`
+   * *mpw91lyp* [d3] -  modified Perdew and Wang’s exchange functional :cite:`adamo1998` with the correlation functional of Lee, Yang, and Parr (LYP) :cite:`lee1988`
+   * *pbe* [d3] - The 1996 functional of Perdew, Burke and Ernzerhof :cite:`perdew1996`
+   * *revpbe* [d3] - PBE with the exchange of Zhang and Yang :cite:`zhang1998`
+   * *rpbe* [d3] - PBE with the exchange of Hammer, Hansen and Nørskov :cite:`hammer1999`
+   * *mpbe* - PBE with the exchange of Adamo and Barone :cite:`adamo2002`
+   * *pbesol* [d3] - PBE for solids :cite:`perdew2008`
+   * *b97-d* [d3] - Grimme's 2006 reparametrization of B97, without its dispersion term :cite:`grimme2006:b97-d`
+   * *hcth93*, *hcth120* [d3], *hcth147*, *hcth407* [d3] - the functionals of Hamprecht, Cohen, Tozer and Handy :cite:`hamprecht1998,boese2000,boese2001`
+
+   Meta-GGA, which also depend on the kinetic energy density
+
+   * *tpss* [d3] - Tao, Perdew, Staroverov and Scuseria :cite:`tao2003`
+   * *revtpss* [d3] - revised TPSS :cite:`perdew2009`
+   * *scan* [d3] - SCAN; it needs a finer grid than other functionals, see :yml:item:`max_no_radial_points` in the grid section :cite:`sun2015`
+   * *r2scan* - r\ :sup:`2`\ SCAN, SCAN made numerically stable :cite:`furness2020`
+   * *m06-l* [d3] - Zhao and Truhlar :cite:`zhao2006:m06-l`
+   * *revm06-l* - revised M06-L :cite:`wang2017`
+   * *mn15-l* [d3] - Yu, He and Truhlar :cite:`yu2016:mn15-l`
+
+   Hybrids, which contain the given fraction of the Hartree-Fock (exact) exchange
+
+   * *hfvwn* - HFVWN method, combination of HF exchange with Vosko, Wilk and Nusair correlation functional (VWN) :cite:`vosko1980:accurate_spin_dependent`
+   * *b3lyp* [d3] - Becke 3 parameter hybrid functional, combination of Becke’s 1988 exchange functional, VWN functional for local correlation and LYP functional for non-local correlation :cite:`becke1993:density-functional_thermochemistry,stephens1994`
+   * *b3lyp5* [d3] - B3LYP functional with the VWN5 functional for local correlation :cite:`becke1993:density-functional_thermochemistry,stephens1994,vosko1980:accurate_spin_dependent`
+   * *mb3lyp* - B3LYP functional, as modified by Tognetti :cite:`tognetti2007`
+   * *b3pw91* [d3] - Becke 3 parameter hybrid functional with Perdew and Wang’s 1991 functional for non-local correlation (combination of Becke’s 1988 exchange functional, VWN functional for local correlation and Perdew and Wang’s 1991 functional for non-local correlation)
+   * *b1lyp* - 25%, 0.75 Becke 1988 exchange and LYP correlation :cite:`adamo1997`
+   * *bhandhlyp* [d3] - 50%, half of Becke's 1988 exchange and LYP correlation :cite:`becke1993:half-and-half`
+   * *x3lyp* [d3] - 21.8%, Xu and Goddard :cite:`xu2004`
+   * *o3lyp* [d3] - 11.61%, B3LYP with OPTX exchange :cite:`cohen2001`
+   * *mpw1pw91* [d3] - 25%, mPW91 :cite:`adamo1998`
+   * *mpw1k* - 42.8%, mPW91 for barrier heights :cite:`lynch2000`
+   * *pbe0* [d3] - The 1996 functional of Perdew, Burke and Ernzerhof, as made into a hybrid by Adamo :cite:`adamo1999`
+   * *pbe38* [d3], *revpbe0* [d3] - PBE0 with 37.5% exact exchange; with the exchange of revPBE
+   * *b97* - 19.43%, Becke's 1997 functional :cite:`becke1997`
+   * *b97-1* [d3], *b97-2* [d3], *b97-3* - 21%, 21% and 26.93%, its reparametrizations :cite:`hamprecht1998,wilson2001,keal2005`
+
+   Hybrid meta-GGA
+
+   * *tpssh* [d3], *tpss0* [d3] - TPSS with 10% :cite:`staroverov2003` and 25% :cite:`grimme2005` exact exchange
+   * *revtpssh* [d3] - revised TPSS with 10% :cite:`csonka2010`
+   * *scan0* - SCAN with 25% :cite:`hui2016`
+   * *r2scanh*, *r2scan0*, *r2scan50* - r\ :sup:`2`\ SCAN with 10%, 25% and 50% :cite:`bursch2022`
+   * *b1b95* [d3] - 28%, Becke 1988 exchange and Becke 1995 correlation :cite:`becke1996`
+   * *bb1k* - 42%, B1B95 for barrier heights :cite:`zhao2004:bb1k`
+   * *mpw1b95* [d3], *mpwb1k* [d3] - 31% and 44%, mPW91 exchange and Becke 1995 correlation :cite:`zhao2004:mpw1b95`
+   * *pw6b95* [d3] - 28% :cite:`zhao2005:pw6b95`
+   * *bmk* [d3] - 42%, Boese and Martin :cite:`boese2004`
+   * *m05* [d3], *m05-2x* [d3] - 28% and 56% :cite:`zhao2005:m05,zhao2006:m05-2x`
+   * *m06* [d3], *m06-2x* [d3] - 27% and 54% :cite:`zhao2008:m06`
+   * *m06-hf* [d3] - 100% :cite:`zhao2006:m06-hf`
+   * *revm06* - 40.41% :cite:`wang2018`
+   * *m08-hx* [d3] - 52.23% :cite:`zhao2008:m08`
+   * *mn15* - 44% :cite:`yu2016:mn15`
+
+   Double hybrids, which also contain a fraction of the MP2 correlation; the
+   log gives their energy as ``total_mp2_energy``
+
+   * *b2plyp* [d3] - combination of Becke's :cite:`becke1988:density-functional_exchange-energy_approximation` and HF exchange with the correlation functional of Lee, Yang, and Parr (LYP) :cite:`lee1988` and a perturbative second order part (MP2) :cite:`grimme2006`
+   * *mpw2plyp* [d3] - combination of modified Perdew and Wang's exchange :cite:`adamo1998`, HF exchange, correlation of Lee, Yang, and Parr :cite:`lee1988` and a perturbative second order part (MP2) :cite:`schwabe2006`
+   * *b2gp-plyp* [d3] - 65% exact exchange and 36% MP2 correlation :cite:`karton2008`
+   * *pbe0-dh* [d3] - 50% and 12.5% :cite:`bremond2011`
+   * *pbe-qidh* - 69.3% and 33.3% :cite:`bremond2014`
+   * *r2scan0-dh*, *r2scan-cidh*, *r2scan-qidh* - r\ :sup:`2`\ SCAN double hybrids with 50%, 55.0% and 69.3% exact exchange and 12.5%, 16.7% and 33.3% MP2 correlation :cite:`wittmann2023`
+
+   Geometry optimization of excited states and the coupled-perturbed
+   properties (polarizabilities) are not available with meta-GGA functionals.
 
 .. yml:item:: dispersion:name
 
    Specifies whether to use additional dispersion correction. Possible *name* values are:
 
    * *none* (default) - no additional dispersion correction
-   * *d3* - Grimme's D3 dispersion correction :cite:`grimme2010`
+   * *d3* - Grimme's D3 dispersion correction with zero damping
+     :cite:`grimme2010,goerigk2017`. It needs parameters fitted for the
+     functional, which those marked [d3] in the list of :yml:item:`theory`
+     have; with others the calculation stops with an error. ``total_energy``
+     includes the correction, as does ``total_mp2_energy`` of a double hybrid;
+     ``dispersion_energy`` in the log is the correction itself, in hartree. The
+     forces of a geometry optimization do not include it.
 
 .. yml:item:: run_type:name
 
@@ -999,7 +1076,11 @@ Grid
 
    .. yml:item:: max_no_radial_points:value
 
-      Maximal number of radial shells on grid. Default *value* is *75*.
+      Maximal number of radial shells on grid. Default *value* is *75*, which
+      is too few for some meta-GGA functionals: for water with 6-31G* the
+      energy is then 1.1e-3 hartree off with SCAN, 6e-5 with r2SCAN, 1e-5 with
+      M06-2X and 2e-6 with TPSSh. With *150* the errors are 2e-5 with SCAN and
+      below 1e-5 with the others.
 
    .. yml:item:: max_no_angular_points:value
 

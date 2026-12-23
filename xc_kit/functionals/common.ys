@@ -1,0 +1,171 @@
+// What the formulas of the functionals have in common.
+
+XC'Tiny := 1e-16;
+
+XC'Ax := N(3./2.*(3./(4.*Pi))^(1./3.));
+
+XC'x(rho,sigma) := Sqrt(sigma)/rho^(4./3.) ;
+
+XC'Gc(r,A,a1,b1,b2,b3,b4) :=
+   -2*A*(1+a1*r)*XC'Log1p(1./(2*A*(b1*r^(1./2.)+b2*r+b3*r^(3./2.)+b4*r^2)));
+
+XC'kF(rho) := (3. * Pi^2 * rho)^(1./3.);
+
+XC'eX(rho) := -3./4. * XC'kF(rho) / Pi;
+
+XC'S(rho,sigma) := 1./2. * Sqrt(sigma) / (XC'kF(rho) * rho);
+
+// ln(1 + x) and exp(x) - 1 are XC'Log1p(x) and XC'Expm1(x), functions left
+// unevaluated, with the derivatives below, and written in C++ as std::log1p
+// and std::expm1.  Where x is small, as it is in PW92 and VWN correlation
+// at low densities, 1 + x and exp(x) keep only the leading digits of x,
+// and the logarithm and the difference lost the others.
+//
+// The spin polarization zeta = (rho_a - rho_b) / rho, and 1 + c zeta, are
+// XC'Zeta(rho_a, rho_b) and XC'1pcz(rho_a, rho_b, c), functions left
+// unevaluated, with the derivatives below.  They are written in C++ in
+// the forms XC'Zeta'Explicit and XC'1pcz'Explicit, in which the spin
+// densities enter 1 + c zeta only through a sum of positive terms.  Where
+// the density is almost fully polarized, 1 - zeta = 2 rho_b / rho is
+// small, and computed as 1 - zeta it lost its digits; so did the
+// derivatives of zeta, d zeta / d rho_a = 2 rho_b / rho^2, computed as
+// 1 / rho - (rho_a - rho_b) / rho^2, and with them the derivatives of the
+// functionals.
+XC'Zeta'Explicit(a, b) := (a - b) / (a + b);
+XC'1pcz'Explicit(a, b, c) := ((1 + c) * a + (1 - c) * b) / (a + b);
+
+Use("deriv.ys");
+UnProtect(Deriv);
+2 # (Deriv(_var)XC'Log1p(_x)) <-- (Deriv(var)x) / (1 + x);
+2 # (Deriv(_var)XC'Expm1(_x)) <-- (Deriv(var)x) * Exp(x);
+2 # (Deriv(_var)XC'Zeta(_a, _b)) <-- 2 * (b * (Deriv(var)a) - a * (Deriv(var)b)) / (a + b)^2;
+2 # (Deriv(_var)XC'1pcz(_a, _b, _c)) <-- 2 * c * (b * (Deriv(var)a) - a * (Deriv(var)b)) / (a + b)^2;
+Protect(Deriv);
+
+// XC'IfDensity(rho, x) is x where the spin density rho is at least eps,
+// and 0 below: (rho >= eps ? x : 0.) in C++, differentiated by xc_dag.ys as
+// XC'IfDensity(rho, x').  It guards the term of each spin in the GGA
+// exchange functionals, whose reduced gradients divide by the spin
+// density.  They, and t in PBE and PW91 correlation, used to add 1e-16 to
+// their denominators (rho^(4/3) in x, kF rho in s, phi ks rho in t), which
+// changed the functionals where the density is small: s by 6e-7 relative
+// where a spin density is 1e-8, and by 3e-4 where it is 1e-10.
+// Correlation divides by the total density, which is at least 2 eps, and
+// needs no guard.
+//
+// Quotients whose denominator b grows or shrinks without bound far from the
+// nuclei are written as a * b^(-1).  yacas differentiates a/b by the
+// quotient rule, so the third derivatives divide by b^8, which overflows or
+// underflows once |b| is beyond 1e38 or below 1e-38; those of b^(-1)
+// divide by b^4 at most.  This concerns t^2 (in PW91 correlation, t^2/kF^2
+// had the denominator 4 kF^2 (phi ks rho)^2, 1e-43 where the density is
+// 1e-15) and the rational functions of s in PW91 and mPW91 exchange and of
+// t^2 in H of PBE and PW91 correlation, whose denominators grow like s^4
+// and (A t^2)^2: their third derivatives were inf or NaN beyond s or t of
+// about 1e8.
+
+// 1 + c zeta and 1 - zeta^4, for z = XC'Zeta(rho_a, rho_b)
+XC'1pz(z, c) := XC'1pcz(z[1], z[2], c);
+XC'1mz4(z) := XC'1pz(z, 1) * XC'1pz(z, -1) * (1 + z^2);
+
+// 1 +- z are 1 +- (1 - XC'Tiny) z, which stay positive at full
+// polarization, so that their negative powers in the derivatives stay
+// finite
+XC'fz(z) := 1./2. * (XC'1pz(z, 1.-XC'Tiny)^(4./3.) + XC'1pz(z, -(1.-XC'Tiny))^(4./3.) - 2.) / (2.^(1./3.) - 1.);
+
+// fz as a function of zeta itself, for its second derivative at 0
+XC'fz'Zeta(z) := 1./2. * ((1.+z*(1.-XC'Tiny))^(4./3.) + (1.-z*(1.-XC'Tiny))^(4./3.) - 2.) / (2.^(1./3.) - 1.);
+
+XC'rs(rho) := (3./(4. * Pi * rho))^(1./3.);
+
+XC'PBE'PW91rs(rho) := 1./4. * (3. * 4.^2 / (Pi * rho)) ^ (1./3.);
+
+XC'd2fz0 := N(Eval(WithValue(z, 0, D(z,2)XC'fz'Zeta(z))));
+
+XC'phi(z) := 1./2.*XC'1pz(z, 1.-XC'Tiny)^(2./3.)+1./2.*XC'1pz(z, -(1.-XC'Tiny))^(2./3.);
+
+XC'ks(rho) := 2. * Sqrt(XC'kF(rho)/Pi);
+
+XC'T(rho,sigma,z) := 1./2. * Sqrt(sigma) / (XC'phi(z)*XC'ks(rho)*rho);
+
+// T^2, without the square root: the PBE and PW91 correlation energies
+// depend on T only through T^2, which is linear in the total gamma.
+// Through Sqrt(gamma) their derivatives with respect to the spin gammas
+// were 0/0 where the total gamma vanishes while the spin gammas do not,
+// i.e. where grad rho_a = -grad rho_b.
+XC'T2(rho,sigma,z) := 1./4. * sigma * (XC'phi(z)*XC'ks(rho)*rho)^(-2);
+
+// XC'Select(a, b, x, y) is x where a >= b, and y elsewhere:
+// (a >= b ? x : y) in C++, differentiated by xc_dag.ys branch by branch.
+// It writes the functionals defined piecewise, like PZ81 correlation or
+// the switching function of SCAN.
+//
+// max(x, 0)
+XC'Max0(x) := XC'Select(x, 0, x, 0);
+
+// the bound below which the generated code takes gamma for zero
+XC'EpsGamma := Atom("eps_gamma");
+
+// XC'Poly(x, c0, c1, ..., cn) is c0 + c1 x + ... + cn x^n, a function left
+// unevaluated and written in C++ in Horner's form.  Its derivative is again
+// one polynomial, times the derivative of x; differentiated as a tree, each
+// of its steps would be, with respect to each variable.  XC'Polynomial takes
+// the coefficients as a list.
+XC'Polynomial(cs, x) := UnList(Concat({Atom("XC'Poly"), x}, cs));
+
+UnProtect(Deriv);
+2 # (Deriv(_var)(_f))_(IsFunction(f) And Type(f) = "XC'Poly") <-- XC'Poly'Deriv(var, Tail(Listify(f)));
+Protect(Deriv);
+
+XC'Poly'Deriv(var, l) := [
+    Local(cs, i);
+    cs := {};
+    For(i := 3, i <= Length(l), i++)
+        DestructiveAppend(cs, (i - 2) * l[i]);
+    If(Length(cs) = 0, 0,
+       If(Length(cs) = 1, cs[1], XC'Polynomial(cs, l[1])) * (Deriv(var) l[1]));
+];
+
+// Exchange of a spin-polarized density is the sum over the spins of
+// (E_x[2 rho_s]) / 2.  XC'X'GGA and XC'X'MetaGGA write it as the exchange
+// energy of the uniform electron gas times the enhancement factor F, given by
+// name, as a function of
+//
+//   x2 = gamma_ss / rho_s^(8/3), the square of the reduced gradient, and
+//   t  = tau_s / rho_s^(5/3), tau_s = 1/2 sum_i |grad phi_is|^2.
+//
+// Taken as a function of x2, and not of its square root, F has derivatives
+// with respect to gamma that stay finite where gamma vanishes.
+
+XC'x2(rho, sigma) := sigma * rho^(-8./3.);
+XC't(rho, tau) := tau * rho^(-5./3.);
+
+// s^2 = XC'x2'to's2 x2, for s = |grad rho| / (2 (3 pi^2)^(1/3) rho^(4/3)) of
+// the density 2 rho_s
+XC'x2'to's2 := N(1 / (4 * (6 * Pi^2)^(2/3)));
+
+// tau_s / rho_s^(5/3) of the uniform electron gas
+XC't0 := N(3/10 * (6 * Pi^2)^(2/3));
+
+XC'X'Uniform(rho) := N(-3/2 * (3 / (4 * Pi))^(1/3)) * rho^(4./3.);
+
+XC'X'GGA(F, ra, rb, gaa, gbb) :=
+    XC'IfDensity(ra, XC'X'Uniform(ra) * Apply(F, {XC'x2(ra, gaa)})) +
+    XC'IfDensity(rb, XC'X'Uniform(rb) * Apply(F, {XC'x2(rb, gbb)}));
+
+XC'X'MetaGGA(F, ra, rb, gaa, gbb, ta, tb) :=
+    XC'IfDensity(ra, XC'X'Uniform(ra) * Apply(F, {XC'x2(ra, gaa), XC't(ra, ta)})) +
+    XC'IfDensity(rb, XC'X'Uniform(rb) * Apply(F, {XC'x2(rb, gbb), XC't(rb, tb)}));
+
+// Squares of the reduced gradients of the total density,
+// s^2 = gamma / (2 (3 pi^2)^(1/3) rho^(4/3))^2
+XC's2(rho, sigma) := N(1 / (4 * (3 * Pi^2)^(2/3))) * sigma * rho^(-8./3.);
+
+// tau of the uniform electron gas of density rho and polarization z:
+// XC'tau0(rho) XC'ds(z)
+XC'tau0(rho) := N(3/10 * (3 * Pi^2)^(2/3)) * rho^(5./3.);
+XC'ds(z) := 1./2.*XC'1pz(z, 1.-XC'Tiny)^(5./3.) + 1./2.*XC'1pz(z, -(1.-XC'Tiny))^(5./3.);
+
+// g x2 / (1 + g x2), the bounded variable of the expansions of Becke's B97
+// and of its descendants
+XC'u(g, x2) := g * x2 * (1 + g * x2)^(-1);

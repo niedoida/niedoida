@@ -1,0 +1,27 @@
+# ground-state gradient with an unrestricted Kohn-Sham reference: step 0 of
+# a geometry optimization of the formyl radical
+title: formyl radical utpssh gradient
+
+run_type: geometry_optimization
+basis_set: 6-31g*
+theory: tpssh
+use_input_coords: true
+multiplicity: 2
+
+geometry_optimization:
+  max_no_steps: 1
+
+scf:
+  method: uhf
+  max_no_iterations: 100
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C  0.010  0.020 -0.010
+ - O  1.190  0.000  0.030
+ - H -0.560  0.940  0.000

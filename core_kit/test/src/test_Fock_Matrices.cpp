@@ -11,25 +11,8 @@
 #include "gto_kit/gto_utils.hpp"
 #include "gto_kit/xc_integral_engine_factory.hpp"
 #include "core_kit/system.hpp"
-#include "xc_kit/xc_functionals.hpp"
+#include "xc_kit/xc_methods.hpp"
 #include "grid_kit/grid_kit.hpp"
-
-namespace {
-  using namespace niedoida;
-    struct DFTMethod {
-        DFTMethod(
-            xc::XCFunctional a_xc_functional,
-            double a_fock_exchange_contrib,
-            double a_mp2_correlation_contrib ):
-            xc_functional( a_xc_functional ),
-            fock_exchange_contrib( a_fock_exchange_contrib ),
-            mp2_correlation_contrib( a_mp2_correlation_contrib ) {}
-
-        const xc::XCFunctional xc_functional;
-        const double fock_exchange_contrib;
-        const double mp2_correlation_contrib;
-    };
-}
 
 std::shared_ptr<const niedoida::core::FockMatrixGeneratorFactory> create_simple_HF_Matrix_Generator( std::shared_ptr<niedoida::core::System> system ) {
     using namespace niedoida;
@@ -95,25 +78,14 @@ std::shared_ptr<const niedoida::core::FockMatrixGeneratorFactory> create_simple_
     grid::GridFactory::GridType grid_type = grid::GridFactory::PRUNED_GRID;
     grid::GridFactory::AngularGridType angular_grid_type = grid::GridFactory::GAUSS_LEGENDRE_ANGULAR_GRID;
 
-    std::shared_ptr<DFTMethod> dft_method;
-    switch( functional ) {
-  case SLATER:
-    dft_method = std::shared_ptr<DFTMethod>(new DFTMethod(&xc::slater_x_functional, 0, 0));
-  break;
-  
-  case SVWN:
-    dft_method = std::shared_ptr<DFTMethod>(new DFTMethod(&xc::svwn_xc_functional, 0, 0));
-  break;
-  
-  default:
-    dft_method = std::shared_ptr<DFTMethod>(new DFTMethod(&xc::slater_x_functional, 0, 0));
-  break;
-    }
+    const xc::XCFunctional& xc_functional =
+        xc::find_xc_method( functional == SVWN ? "svwn" : "slater" )->functional;
+
     grid_factory.reset(
         new grid::GridFactory(
             ao_value_engine_factory,
             &gto::gto_shell_range,
-            std::get<xc::LocalXCFunctional>( dft_method->xc_functional ),
+            xc_functional,
             grid_type,
             angular_grid_type,
             1e-6, //grid_params.accuracy
@@ -124,7 +96,7 @@ std::shared_ptr<const niedoida::core::FockMatrixGeneratorFactory> create_simple_
                 new gto::XCIntegralEngineFactory(
                     grid_factory,
                     ao_value_engine_factory,
-                    std::get<xc::LocalXCFunctional>(dft_method->xc_functional),
+                    xc_functional,
                     64)); //ao_cache_size      
 
         std::shared_ptr<const core::JMatrixGeneratorFactory> jm_gen_factory;

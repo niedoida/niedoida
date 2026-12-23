@@ -17,10 +17,24 @@
 // exp(-1.6455 x^2), which libxc writes as exp(-100 s^2) (that is
 // exp(-1.64553 x^2): the energies differ by up to 1.5e-8 of them).
 //
+// The line of a functional of the electrons that repel each other with
+// erfc(omega r) / r, the short-range part of 1 / r, ends with omega:
+//
+//   XC_SHORT_RANGE_FUNCTIONAL(family, name, formula, libxc id, omega)
+//
+// omega is the first argument of the formula, and the parameter of that name
+// of the functional of libxc.  Unless it is defined, this macro is
+// XC_FUNCTIONAL without omega.
+//
 // This list is all that is read: by xc_functionals.hpp, which declares the
 // functions, by xc_functionals.cpp, by libxc_functionals.cpp, by the tests and,
 // one line per functional, by CMakeLists.txt, which generates and builds them.
 // docs/dev/xc-functionals.md tells how to add a functional.
+
+#ifndef XC_SHORT_RANGE_FUNCTIONAL
+#define XC_SHORT_RANGE_FUNCTIONAL(family, name, formula, libxc_id, omega)      \
+    XC_FUNCTIONAL(family, name, formula, libxc_id)
+#endif
 
 // LDA
 XC_FUNCTIONAL(LDA, slater_x, "XC'XSlater", XC_LDA_X)
@@ -54,6 +68,16 @@ XC_FUNCTIONAL(GGA, hcth93_xc, "XC'XCHCTH'93", XC_GGA_XC_HCTH_93)
 XC_FUNCTIONAL(GGA, hcth120_xc, "XC'XCHCTH'120", XC_GGA_XC_HCTH_120)
 XC_FUNCTIONAL(GGA, hcth147_xc, "XC'XCHCTH'147", XC_GGA_XC_HCTH_147)
 XC_FUNCTIONAL(GGA, hcth407_xc, "XC'XCHCTH'407", XC_GGA_XC_HCTH_407)
+
+// GGA with short-range exchange; wpbeh_x is that with omega = 0, which HSE06
+// has as the exchange of the full range
+XC_SHORT_RANGE_FUNCTIONAL(GGA, becke88_sr033_x, "XC'XBecke88'SR", XC_GGA_X_ITYH, 0.33)
+XC_SHORT_RANGE_FUNCTIONAL(GGA, wpbeh_x, "XC'XwPBEh", XC_GGA_X_WPBEH, 0)
+XC_SHORT_RANGE_FUNCTIONAL(GGA, wpbeh_sr011_x, "XC'XwPBEh", XC_GGA_X_WPBEH, 0.11)
+XC_SHORT_RANGE_FUNCTIONAL(GGA, wb97_xc, "XC'XCwB97", XC_HYB_GGA_XC_WB97, 0.4)
+XC_SHORT_RANGE_FUNCTIONAL(GGA, wb97x_xc, "XC'XCwB97X", XC_HYB_GGA_XC_WB97X, 0.3)
+XC_SHORT_RANGE_FUNCTIONAL(GGA, wb97x_d3_xc, "XC'XCwB97X'D3", XC_HYB_GGA_XC_WB97X_D3, 0.25)
+XC_SHORT_RANGE_FUNCTIONAL(GGA, wb97x_v_xc, "XC'XCwB97X'V", XC_HYB_GGA_XC_WB97X_V, 0.3)
 
 // Meta-GGA
 XC_FUNCTIONAL(MGGA, tpss_x, "XC'XTPSS", XC_MGGA_X_TPSS)
@@ -89,5 +113,10 @@ XC_FUNCTIONAL(MGGA, mn15_l_x, "XC'XMN15'L", XC_MGGA_X_MN15_L)
 XC_FUNCTIONAL(MGGA, mn15_l_c, "XC'CMN15'L", XC_MGGA_C_MN15_L)
 XC_FUNCTIONAL(MGGA, mn15_x, "XC'XMN15", XC_HYB_MGGA_X_MN15)
 XC_FUNCTIONAL(MGGA, mn15_c, "XC'CMN15", XC_MGGA_C_MN15)
+XC_FUNCTIONAL(MGGA, b97m_v_xc, "XC'XCB97M'V", XC_MGGA_XC_B97M_V)
+
+// Meta-GGA with short-range exchange
+XC_SHORT_RANGE_FUNCTIONAL(MGGA, wb97m_v_xc, "XC'XCwB97M'V", XC_HYB_MGGA_XC_WB97M_V, 0.3)
 
 #undef XC_FUNCTIONAL
+#undef XC_SHORT_RANGE_FUNCTIONAL

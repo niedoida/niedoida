@@ -23,7 +23,8 @@ namespace niedoida {
             std::shared_ptr<const System> system,
             std::shared_ptr<const TwoElectronIntegralEngineFactory>
                 two_e_ie_factory,
-            double threshold) :
+            double threshold,
+            const TwoElectronOperator& exchange) :
             m_system(system),
             m_bs_info(system->basis_set),
             m_prescreening(threshold, *system, *two_e_ie_factory->make(system)),
@@ -34,12 +35,28 @@ namespace niedoida {
             // shell compressed density matrices
             m_max_P_shells = Eigen::MatrixXd::Zero(no_shells, no_shells);
 
+            const bool common_integrals = exchange == TwoElectronOperator();
+
+            if (!common_integrals && m_system->integral_cache) {
+                std::shared_ptr<IntegralCache>& cache =
+                    m_system->exchange_integral_cache;
+                if (!cache || cache->op() != exchange)
+                    cache = std::make_shared<IntegralCache>(
+                        m_system,
+                        m_system->integral_cache->max_size(),
+                        exchange);
+                m_exchange_cache = cache;
+            }
+
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
                 m_workhorses.emplace_back(system,
                                   two_e_ie_factory->make(system),
                                   m_system->integral_cache.get(),
-                                  m_cache_mutex,
+                                  common_integrals
+                                      ? nullptr
+                                      : two_e_ie_factory->make(system, exchange),
+                                  m_exchange_cache.get(),
                                   m_prescreening,
                                   m_P,
                                   m_max_P_shells,
@@ -258,18 +275,19 @@ namespace niedoida {
             std::shared_ptr<const System> system,
             std::unique_ptr<TwoElectronIntegralEngine> ie,
             IntegralCache* cache,
-            std::mutex& cache_mutex,
+            std::unique_ptr<TwoElectronIntegralEngine> exchange_ie,
+            IntegralCache* exchange_cache,
             const Prescreening& prescreening,
             const la::Tensor3* const P,
             const Eigen::MatrixXd& max_P_shells,
             Batch& batch,
             const BasisSetInfo& bs_info) :
             m_bs_info(bs_info),
-            m_cycle(0),
             m_2ie(std::move(ie)),
+            m_exchange_2ie(std::move(exchange_ie)),
             m_max_no_requests(m_2ie->preferred_no_requests()),
             m_cache(cache),
-            m_cache_mutex(cache_mutex),
+            m_exchange_cache(exchange_cache),
             m_prescreening(prescreening),
             m_P(P),
             m_max_P(new double[m_max_no_requests]),
@@ -297,8 +315,6 @@ namespace niedoida {
             m_K[SPIN_ALPHA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
             if (m_polarized)
                 m_K[SPIN_BETA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
-
-            m_cycle += 1;
         }
 
         double PseudoFockMultiMatrixGenerator::WorkHorse::max_P(
@@ -395,27 +411,36 @@ namespace niedoida {
                     }
                 }
 
-                // try to get the integrals from cache
-                if (m_cache && m_cycle > 1)
-                    for (Request& r : m_requests)
-                        m_cache->retrieve(r);
+                calc(*m_2ie, m_cache);
 
-                // get the integrals
-                m_2ie->calc(m_requests);
-
-                // try to cache integrals
-                if (m_cache && m_cycle <= 1) {
-                    std::unique_lock<std::mutex> lock(m_cache_mutex);
-                    for (Request& r : m_requests)
-                        m_cache->store(r);
+                if (!m_exchange_2ie) {
+                    for (unsigned r = 0; r < m_requests.size(); ++r)
+                        partial_update<true, true>(m_requests[r], m_max_P[r]);
+                    continue;
                 }
 
-                // and use'em
                 for (unsigned r = 0; r < m_requests.size(); ++r)
-                    partial_update(m_requests[r], m_max_P[r]);
+                    partial_update<true, false>(m_requests[r], m_max_P[r]);
+
+                for (Request& r : m_requests)
+                    r.done = false;
+                calc(*m_exchange_2ie, m_exchange_cache);
+
+                for (unsigned r = 0; r < m_requests.size(); ++r)
+                    partial_update<false, true>(m_requests[r], m_max_P[r]);
             }
         }
 
+        void PseudoFockMultiMatrixGenerator::WorkHorse::calc(
+            const TwoElectronIntegralEngine& ie, IntegralCache* cache)
+        {
+            if (cache)
+                cache->calc(ie, m_requests);
+            else
+                ie.calc(m_requests);
+        }
+
+        template <bool coulomb, bool exchange>
         void PseudoFockMultiMatrixGenerator::WorkHorse::partial_update(
             const Request& request, double max_P)
         {
@@ -456,7 +481,8 @@ namespace niedoida {
                                 if (std::abs(g) < current_threshold)
                                     continue;
 
-                                contract_integral(i, j, k, l, g);
+                                contract_integral<coulomb, exchange>(
+                                    i, j, k, l, g);
                             }
                 break;
             }
@@ -477,7 +503,8 @@ namespace niedoida {
                                 if (i == j)
                                     g /= 2;
 
-                                contract_integral(i, j, k, l, g);
+                                contract_integral<coulomb, exchange>(
+                                    i, j, k, l, g);
                             }
                 break;
             }
@@ -499,7 +526,8 @@ namespace niedoida {
                                 if (k == l)
                                     g *= 0.5;
 
-                                contract_integral(i, j, k, l, g);
+                                contract_integral<coulomb, exchange>(
+                                    i, j, k, l, g);
                             }
                 break;
             }
@@ -526,7 +554,8 @@ namespace niedoida {
                                 if (i == k && j == l)
                                     g *= 0.5;
 
-                                contract_integral(i, j, k, l, g);
+                                contract_integral<coulomb, exchange>(
+                                    i, j, k, l, g);
                             }
                         }
                     }

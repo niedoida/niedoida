@@ -20,24 +20,34 @@ using namespace xc_test;
 namespace {
     struct MethodReference {
         double exact_exchange;
+        // at long range
+        double long_range_exact_exchange;
+        double omega;
         std::vector<double> e;
     };
 
     const std::map<std::string, std::vector<double>> functional_reference = {
 #define XC_FUNCTIONAL_REFERENCE(name, ...) {name, {__VA_ARGS__}},
 #define XC_METHOD_REFERENCE(name, exact_exchange, ...)
+#define XC_RANGE_SEPARATED_METHOD_REFERENCE(name, short_range, long_range,     \
+                                            omega, ...)
 #include "reference_data.inc"
 #undef XC_FUNCTIONAL_REFERENCE
 #undef XC_METHOD_REFERENCE
+#undef XC_RANGE_SEPARATED_METHOD_REFERENCE
     };
 
     const std::map<std::string, MethodReference> method_reference = {
 #define XC_FUNCTIONAL_REFERENCE(name, ...)
 #define XC_METHOD_REFERENCE(name, exact_exchange, ...)                         \
-    {name, {exact_exchange, {__VA_ARGS__}}},
+    {name, {exact_exchange, exact_exchange, 0, {__VA_ARGS__}}},
+#define XC_RANGE_SEPARATED_METHOD_REFERENCE(name, short_range, long_range,     \
+                                            omega, ...)                        \
+    {name, {short_range, long_range, omega, {__VA_ARGS__}}},
 #include "reference_data.inc"
 #undef XC_FUNCTIONAL_REFERENCE
 #undef XC_METHOD_REFERENCE
+#undef XC_RANGE_SEPARATED_METHOD_REFERENCE
     };
 
     void check(const std::string& name,
@@ -93,6 +103,11 @@ BOOST_AUTO_TEST_CASE(methods)
         BOOST_REQUIRE(m);
         BOOST_TEST_INFO(name);
         BOOST_TEST(std::abs(m->exact_exchange - r.exact_exchange) < 1e-9);
+        BOOST_TEST_INFO(name);
+        BOOST_TEST(std::abs(m->exact_exchange + m->long_range.exact_exchange -
+                            r.long_range_exact_exchange) < 1e-9);
+        BOOST_TEST_INFO(name);
+        BOOST_TEST(std::abs(m->long_range.omega - r.omega) < 1e-9);
         check(name,
               m->functional,
               r.e,
@@ -138,6 +153,13 @@ BOOST_AUTO_TEST_CASE(fractions)
     for (const XCMethod& m : xc_methods()) {
         BOOST_TEST_INFO(m.name);
         BOOST_TEST((m.exact_exchange >= 0 && m.exact_exchange <= 1));
+        BOOST_TEST_INFO(m.name);
+        const double long_range =
+            m.exact_exchange + m.long_range.exact_exchange;
+        BOOST_TEST((long_range >= 0 && long_range <= 1));
+        BOOST_TEST_INFO(m.name);
+        BOOST_TEST((m.long_range.exact_exchange != 0) ==
+                   (m.long_range.omega > 0));
         BOOST_TEST_INFO(m.name);
         BOOST_TEST((m.mp2_correlation >= 0 && m.mp2_correlation < 1));
     }

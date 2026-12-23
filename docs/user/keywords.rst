@@ -58,6 +58,7 @@ General
    * *m06-l* [d3] - Zhao and Truhlar :cite:`zhao2006:m06-l`
    * *revm06-l* - revised M06-L :cite:`wang2017`
    * *mn15-l* [d3] - Yu, He and Truhlar :cite:`yu2016:mn15-l`
+   * *b97m-v* - B97M-V, with the non-local correlation VV10 :cite:`mardirossian2015`
 
    Hybrids, which contain the given fraction of the Hartree-Fock (exact) exchange
 
@@ -76,6 +77,18 @@ General
    * *pbe38* [d3], *revpbe0* [d3] - PBE0 with 37.5% exact exchange; with the exchange of revPBE
    * *b97* - 19.43%, Becke's 1997 functional :cite:`becke1997`
    * *b97-1* [d3], *b97-2* [d3], *b97-3* - 21%, 21% and 26.93%, its reparametrizations :cite:`hamprecht1998,wilson2001,keal2005`
+
+   Range-separated hybrids, whose fraction of the exact exchange changes from the
+   first of the given values for electrons close to each other to the second for
+   distant ones, as erf(ωr) does
+
+   * *cam-b3lyp* [d3] - 19% and 65%, ω = 0.33, B3LYP for charge-transfer and Rydberg excitations :cite:`yanai2004`
+   * *lc-blyp* - 0% and 100%, ω = 0.33, BLYP with the long-range correction :cite:`iikura2001,tawada2004`
+   * *hse06* [d3] - 25% and 0%, ω = 0.11, PBE0 with the exact exchange screened :cite:`heyd2003,krukau2006`; with the exchange hole and the scaling of the reduced gradient of :cite:`ernzerhof1998,henderson2009`, as in other programs
+   * *wb97*, *wb97x* - ωB97, 0% and 100%, ω = 0.4, and ωB97X, 15.77% and 100%, ω = 0.3 :cite:`chai2008`
+   * *wb97x-d3* [d3] - ωB97X-D3, 19.57% and 100%, ω = 0.25, fitted together with the D3 correction, which has to be turned on with :yml:item:`dispersion` :cite:`lin2013`
+   * *wb97x-v* - ωB97X-V, 16.7% and 100%, ω = 0.3, with the non-local correlation VV10 :cite:`mardirossian2014`
+   * *wb97m-v* - ωB97M-V, 15% and 100%, ω = 0.3, a meta-GGA with the non-local correlation VV10 :cite:`mardirossian2016`
 
    Hybrid meta-GGA
 
@@ -105,8 +118,25 @@ General
    * *pbe-qidh* - 69.3% and 33.3% :cite:`bremond2014`
    * *r2scan0-dh*, *r2scan-cidh*, *r2scan-qidh* - r\ :sup:`2`\ SCAN double hybrids with 50%, 55.0% and 69.3% exact exchange and 12.5%, 16.7% and 33.3% MP2 correlation :cite:`wittmann2023`
 
-   Geometry optimization of excited states and the coupled-perturbed
-   properties (polarizabilities) are not available with meta-GGA functionals.
+   The non-local correlation VV10 :cite:`vydrov2010` of *b97m-v*, *wb97x-v* and
+   *wb97m-v*, with *b* = 6 and *C* = 0.01, describes the dispersion interaction
+   from the density itself, so these need no :yml:item:`dispersion` correction,
+   and have none. It is a double integral over a grid of its own, see
+   :yml:item:`vv10_max_no_radial_points` in the grid section. The energy, the
+   potential and the gradient of the ground state include it, and the log gives
+   it as ``vv10_energy`` in the section ``vv10``. The TDA and RPA equations leave
+   its kernel out, as PySCF does by default: VV10 enters the excitation energies
+   through the orbitals and their energies only, and the log says so. In water
+   and formaldehyde the kernel would raise the lowest singlets by 1e-3 to
+   5e-3 eV; triplets of a closed-shell molecule do not depend on it.
+
+   Geometry optimization of excited states is available neither with meta-GGA
+   functionals nor with VV10, and the coupled-perturbed properties
+   (polarizabilities) are available neither with these nor with range-separated
+   hybrids.
+
+   With an auxiliary basis set (:yml:item:`aux_basis_set`) the Coulomb part is
+   fitted, and the exact exchange of all hybrids is computed exactly.
 
 .. yml:item:: dispersion:name
 
@@ -436,11 +466,25 @@ Integration params
 
    .. yml:item:: cache_size:value
      
-      Cache size used for two-electron integrals. Default *value* is *64*.
+      Memory for two-electron integrals, in the storage units of the
+      ``units`` section (megabytes by default). The integrals are kept as
+      they are computed, as long as they fit, and used again in the later
+      SCF iterations, by the default MP2 method and by the excited states;
+      the log gives the fraction found in the memory (``integral cache hit
+      ratio``). Default *value* is *256*, in the same units. In megabytes
+      this holds the integrals of benzene with cc-pVDZ; a larger molecule
+      gains from more.
+
+      This is a limit: a small molecule takes less. Every MPI process has a
+      cache of this size for its share of the integrals, and the
+      range-separated hybrids have another one, for the integrals of their
+      exact exchange. The memory of a geometry is freed before the next one
+      of a geometry optimization.
 
    .. yml:item:: aux_cache_size:value
 
-      Cache size used during density fitting. Default *value* is *64*.
+      The same for the three-centre integrals of density fitting, which have
+      a cache of their own. Default *value* is *256*.
 
    .. yml:item:: storage:name
  
@@ -1097,7 +1141,9 @@ Grid
       is too few for some meta-GGA functionals: for water with 6-31G* the
       energy is then 1.1e-3 hartree off with SCAN, 6e-5 with r2SCAN, 1e-5 with
       M06-2X and 2e-6 with TPSSh. With *150* the errors are 2e-5 with SCAN and
-      below 1e-5 with the others.
+      below 1e-5 with the others. The energy with HSE06, which jumps where the
+      reduced gradient of the density is 1, has an error of about 1e-5 hartree
+      with *75* and of less than 1e-6 with *300*.
 
    .. yml:item:: max_no_angular_points:value
 
@@ -1116,12 +1162,30 @@ Grid
       and 1568 with *gauss_legendre*, and the *pruned* grid takes the smaller
       ones as fractions of 1500 points.
 
-      A finer grid is not always better. The cut-offs for small weights and
-      small basis function values act on single points, and the more points
-      there are, the more is dropped near the heavier nuclei: in
+      Points with negligible weights and negligible values of the basis
+      functions are left out. The cut-offs follow the number of points of each
+      atom, so that what they leave out does not grow with the grid: in
       B3LYP/def2-SVP with the *simple* grid and 400 radial points, the energy
-      of HCl is 7e-8 hartree too high with 974 angular points and 2e-6 hartree
-      with 5810.
+      of HCl is within 5e-9 hartree of that without cut-offs from 974 to 5810
+      angular points.
+
+   .. yml:item:: vv10_max_no_radial_points:value
+
+      Maximal number of radial shells on the second grid, that of the
+      non-local correlation VV10 of the functionals *b97m-v*, *wb97x-v* and
+      *wb97m-v*. Default *value* is *50*. With it and 194 angular points the
+      energies of water, HCl, benzene and the dimers of water and of methane
+      (def2-SVP) are within 2e-6 hartree of those with 99 shells of 590
+      points. For better energies increase both numbers: with 50 shells of 302
+      points that of benzene is 5e-6 hartree off. The time of VV10 grows with the square of the number of points:
+      the SCF calculation of C10H22 with def2-SVP takes twice as long with
+      ωB97X-V as with ωB97X.
+
+   .. yml:item:: vv10_max_no_angular_points:value
+
+      Maximal number of angular points on a shell of the grid of VV10, as
+      :yml:item:`max_no_angular_points`. Default *value* is *194*. The rest of
+      the parameters of this grid is that of the main one.
 
    .. yml:item:: cache_size:value
 
@@ -1132,7 +1196,8 @@ Grid
       (``ao_cache_hit_ratio``). Default *value* is *64*, which holds a small
       part of them for a molecule of a few dozen atoms. All the values of
       C10H22 with B3LYP/def2-SVP take about 1.7 GB, and with them the grid
-      integration of the SCF takes 38% less time.
+      integration of the SCF takes 38% less time. The grid of VV10 has a
+      cache of its own, of the same size.
 
    .. yml:item:: weights_gradient:logical_value
 

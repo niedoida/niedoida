@@ -13,9 +13,12 @@ namespace niedoida {
     namespace grid {
         class AtomicGrid: public core::Grid {
         public:
+            // max_ao_value: the largest absolute value of a basis function
             AtomicGrid(
                 std::shared_ptr<const core::System> system,
-                std::unique_ptr<PartitionFunction> pf):
+                std::unique_ptr<PartitionFunction> pf,
+                double max_ao_value):
+                _max_ao_value(max_ao_value),
                 _system(system),
                 _pf(std::move(pf)) {}
 
@@ -38,6 +41,8 @@ namespace niedoida {
             // Whether make_atomic_grid may build the grids of different
             // atoms at the same time, on different threads.
             virtual bool concurrent_atoms() const { return false; }
+
+            const double _max_ao_value;
 
         private:
             void create_grid() const;

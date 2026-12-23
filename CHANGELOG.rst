@@ -13,8 +13,9 @@ TDA-TDDFT exchange-correlation kernel changes every TDA excitation energy
 computed with a functional, and a fix of the built-in GGA functionals changes
 diffuse virtual orbitals and the excited states made of them. DFT gradients
 include the derivatives of the grid weights. Closed-shell CCSD and CCSD(T)
-are new, and so are meta-GGA functionals: ``theory`` has 57 more functionals,
-from BP86 to MN15 and the r2SCAN double hybrids.
+are new, and so are meta-GGA functionals, range-separated hybrids and
+functionals with non-local correlation: ``theory`` has 66 more functionals, from
+BP86 to CAM-B3LYP, MN15, ωB97M-V and the r2SCAN double hybrids.
 
 Results that change
 ~~~~~~~~~~~~~~~~~~~
@@ -125,14 +126,20 @@ noted.
   the points of a block when its contribution stayed below 1e-10 at all of
   them, and the dropped contributions add up over the points: with 974
   angular points on 150 radial shells the energies of HCl and H2S were 2.1
-  and 1.3 microhartree off. The threshold is now 1e-12, which leaves them
-  3e-8 hartree off, and the grids choose the functions that reach each
-  radial shell from the same threshold instead of a far smaller one (near
-  1e-19) for all shells. The range of a shell of basis functions is now the
-  distance at which its functions fall below the threshold (it was up to 2.8
-  times larger for p to f shells, and slightly too small for s and p
-  shells). Energies with the default grid change by less than 1e-8 hartree;
-  a calculation on C10H22 takes 3% longer.
+  and 1.3 microhartree off, and the finer the grid, the larger the error.
+  The threshold is now 1e-8 divided by the number of points of the atom,
+  about 1e-12 on the default grid, so that what is dropped does not grow
+  with the number of points. The same rule gives the smallest weight of a
+  grid point that is kept. The energies of HCl and H2S are now within
+  1e-9 hartree of those without cut-offs on that grid, and with 400 radial
+  shells and 974 to 5810 angular points those of HCl, HBr and HI are within
+  5e-9 hartree. The grids choose the functions that reach each radial shell
+  from the same threshold instead of a far smaller one (near 1e-19) for all
+  shells. The range of a shell of basis functions is now the distance at
+  which its functions fall below the threshold (it was up to 2.8 times
+  larger for p to f shells, and slightly too small for s and p shells).
+  Energies of molecules of light elements with the default grid change by
+  less than 1e-8 hartree; a calculation on C10H22 takes 3% longer.
 * **Radial mapping of the grid.** ``grid: radial_mapping`` was read, but no
   grid used it: ``koester`` gave the grid of ``logm``, the default, in all
   earlier releases. Every type of grid now takes its radial shells from the
@@ -242,6 +249,35 @@ New features
   The functionals are now one list, from which the build, the libxc back end
   and the tests are made; ``docs/dev/xc-functionals.md`` tells how to add one.
   The libxc back end needs libxc 5.1 or newer (5.0 before), for r2SCAN.
+* **Range-separated hybrids** (``theory``): CAM-B3LYP, LC-BLYP, HSE06,
+  ωB97, ωB97X and ωB97X-D3, with the exact exchange of electrons that repel each
+  other with (α + β erf(ωr)) / r. Energies, with density fitting of the Coulomb
+  part too, ground-state gradients, TDA and RPA excitation energies, of closed
+  and open shells, dressed TDA and geometry optimization of excited states are
+  available with them; the coupled-perturbed properties are not. The electron
+  repulsion integrals and their derivatives are computed for this operator by
+  the default engine, and the integrals by libint too. An SCF calculation makes
+  the Coulomb and the exchange matrix of different integrals: that of benzene
+  with 6-31G* takes 1.4 times as long with CAM-B3LYP as with B3LYP, on 8 cores.
+  The energy densities agree with libxc 7.2.1 to 1e-9 relative; the energies,
+  gradients and excitation energies of water and NH2 agree with PySCF to 2e-7
+  hartree, 1e-5 hartree/bohr and 2e-5 eV with the same number of grid points.
+  The energies with HSE06 depend on the grid more, by 1e-5 hartree for water
+  with the default 75 radial shells, and agree with PySCF to 1e-7 with 800: the
+  functional jumps where the reduced gradient of the density is 1.
+* **Non-local correlation VV10** (``theory``): B97M-V, ωB97X-V and ωB97M-V,
+  which describe the dispersion interaction from the density. VV10 is a double
+  integral over a second, coarser grid (``grid: vv10_max_no_radial_points``,
+  *50* by default, and ``vv10_max_no_angular_points``, *194*); its energy is
+  ``vv10_energy`` in the log. Energies and ground-state gradients with the grid
+  response, of closed and open shells, are available, and TDA and RPA
+  excitation energies without the kernel of VV10, which is worth 1e-3 to 5e-3
+  eV in water and formaldehyde. Geometry optimization of excited states and the
+  coupled-perturbed properties are not. The energies of water and NH2 agree
+  with PySCF to 2e-7 hartree with fine grids and to 5e-7 with the default one
+  for VV10, and the gradients with finite differences. The time of VV10 grows
+  with the square of the number of points: C10H22 with def2-SVP takes twice as
+  long with ωB97X-V as with ωB97X.
 * **Full TDHF and TDDFT** (``td: type: rpa``): the random phase
   approximation (Casida's equations) for closed-shell RHF and RKS references,
   singlets and triplets, with LDA, GGA and hybrid functionals, solved by the
@@ -293,12 +329,7 @@ New features
   ``grid: max_no_angular_points`` takes values up to 5810. In B3LYP/def2-SVP
   with the ``simple`` grid, 974 points already give water to 5e-9 hartree
   (400 radial points) and benzene to 2e-7 hartree (150 radial points), and
-  from 1454 points on benzene stays within 7e-8 hartree. The cut-offs for
-  small weights and small basis function values act on single points, which
-  limits very fine grids: with 400 radial points the energy of HCl is 7e-8
-  hartree too high with 974 angular points and 2e-6 hartree with 5810.
-  Without these cut-offs water and HCl stay within 2e-9 hartree from 1202
-  points on.
+  from 1454 points on benzene stays within 7e-8 hartree.
 * **Coupled cluster** (``coupled_cluster: method: ccsd`` or ``ccsd(t)``):
   CCSD and CCSD(T) energies from a closed-shell RHF reference, with frozen
   occupied (``no_frozen``) and deleted virtual (``no_deleted``) orbitals.
@@ -357,6 +388,23 @@ Other fixes
   first SCF cycle and approached 1 however few blocks the cache held; it is
   now the fraction of the blocks found there. The documentation of ``grid:
   cache_size`` gives its unit and what a larger cache saves.
+* **Two-electron integral cache.** ``cache_size`` and ``aux_cache_size`` of
+  ``integration_params`` were taken in bytes, not in the storage units of the
+  ``units`` section, so that the default of 64 held 8 integrals instead of
+  64 MB, in all earlier releases. The default is now 256 MB. The integrals
+  are kept as they are computed, in every SCF iteration instead of the first
+  one only, where the superposition of atomic densities leaves most of the
+  four-centre integrals out; the memory is taken as it is needed, and the
+  index of the integrals counts towards the limit. The exchange of
+  range-separated hybrids has one cache, which the excited states use again,
+  and the default MP2 method no longer reads its cache while another thread
+  writes to it. The log gives the hit ratio of the molecule (``integral cache
+  hit ratio``), not only those of the atoms of the promolecule. With the
+  default input and 4 cores of a Xeon X3460, HF/cc-pVDZ of benzene takes
+  2.2 s instead of 8.3 s, HSE06/cc-pVDZ 14 s instead of 26 s, B3LYP/def2-SVP
+  of cysteine 22 s instead of 30 s, PBE/cc-pVDZ of C10H22 with density
+  fitting 41 s instead of 55 s, and HF/def2-SVP of C10H22 54 s instead of
+  60 s, or 41 s with ``cache_size: 1024``. The energies do not change.
 * **Grid construction for large molecules.** The Stratmann-Scuseria-Frisch
   partition weight of a point looped over all the atoms of the molecule. It
   now stops at the neighbours beyond the cut-off of the partition, where

@@ -96,7 +96,8 @@ namespace niedoida {
                         input_data.moller_plesset_params.no_frozen,
                         input_data.moller_plesset_params.no_deleted,
                         input_data.moller_plesset_params.eps,
-                        input_data.integration_params.cache_size,
+                        input_data.integration_params.cache_size *
+                            storage_unit_factor(input_data),
                         input_data.moller_plesset_params.degeneracy_corrected));
                 }
             } else {

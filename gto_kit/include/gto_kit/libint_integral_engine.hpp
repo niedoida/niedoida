@@ -9,6 +9,7 @@
 
 #include "core_kit/integral_engine.hpp"
 #include "core_kit/system.hpp"
+#include "core_kit/two_electron_operator.hpp"
 
 namespace niedoida {
     namespace gto {
@@ -72,8 +73,12 @@ namespace niedoida {
         class LibintTwoElectronIntegralEngine
             : public core::TwoElectronIntegralEngine {
         public:
-            LibintTwoElectronIntegralEngine(const core::BasisSet&,
-                                            double threshold);
+            /// The integrals are those of the electron repulsion 1 / r
+            /// unless another operator is given.
+            LibintTwoElectronIntegralEngine(
+                const core::BasisSet&,
+                double threshold,
+                const core::TwoElectronOperator& = {});
             ~LibintTwoElectronIntegralEngine();
 
             std::size_t preferred_no_requests() const override;

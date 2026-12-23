@@ -4,6 +4,8 @@
 
 #include "grid_kit/r_adaptive_product_grid.hpp"
 
+#include "grid_kit/grid_utils.hpp"
+
 #include <iostream>
 
 #include <numbers>
@@ -238,7 +240,9 @@ namespace niedoida {
             double accuracy,
             std::size_t max_radial_grid_size,
             std::size_t max_spherical_grid_size) :
-            AtomicGrid(system, std::move(pf)),
+            AtomicGrid(system,
+                       std::move(pf),
+                       max_ao_value(*system, *ao_value_engine)),
             GridIntegralImplementation(system, std::move(ao_value_engine)),
             _distance_angular_sizes(system->atoms.size()),
             _system(system),

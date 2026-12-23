@@ -1,0 +1,18 @@
+title: water, wB97M-V
+
+basis_set: 6-31g*
+theory: wb97m-v
+
+grid:
+  max_no_radial_points: 150
+  vv10_max_no_radial_points: 60
+  vv10_max_no_angular_points: 302
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O 0.0000 0.0000 0.1141
+ - H 0.0000 0.7803 -0.4563
+ - H 0.0000 -0.7803 -0.4563

@@ -54,6 +54,11 @@ void perturb_system( std::shared_ptr<niedoida::core::System> system,
                      unsigned atom_ind, unsigned coord_ind, double perturbation ) {
 
     system->atoms[atom_ind]->coords[coord_ind] += perturbation;
+
+    // the integrals kept are those of the old geometry
+    system->integral_cache.reset();
+    system->exchange_integral_cache.reset();
+    system->acd_integral_cache.reset();
 }
 
 std::shared_ptr<niedoida::core::System> create_system_H2_STO3G() {

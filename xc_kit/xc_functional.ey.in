@@ -12,5 +12,5 @@
     Use("xc.ys");
     Use("xc_generate.ys");
 
-    XCGenerate("c++", "@XC_NAME@_functional", "@XC_FAMILY@", "@XC_FORMULA@");
+    XCGenerate("c++", "@XC_NAME@_functional", "@XC_FAMILY@", "@XC_FORMULA@", {@XC_OMEGA@});
 ?>

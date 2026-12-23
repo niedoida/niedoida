@@ -125,7 +125,7 @@ namespace niedoida {
                    two_e_ie_factory,
                    scf_factory,
                    xcmkg_factory,
-                   input_data.theory.method().exact_exchange,
+                   exact_exchange_operator(input_data.theory.method()),
                    system,
                    {ig->density_matrix(core::SPIN_ALPHA),
                     ig->density_matrix(core::SPIN_BETA)},

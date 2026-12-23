@@ -24,7 +24,9 @@ namespace niedoida {
          *     COULOMB:   coefficient sum (mu nu|la si)^x a_{mu nu} b_{la si}
          *     EXCHANGE:  coefficient sum (mu la|nu si)^x a_{mu nu} b_{la si}
          *
-         * where ^x is the derivative with respect to a nuclear coordinate.
+         * or the integrals of the operator given instead of the electron
+         * repulsion, where ^x is the derivative with respect to a nuclear
+         * coordinate.
          * a and b need not be symmetric.
          */
         struct DensityProduct {
@@ -45,7 +47,8 @@ namespace niedoida {
         two_electron_gradient(std::shared_ptr<const core::System> system,
                               const std::vector<unsigned>& atoms,
                               const std::vector<DensityProduct>& terms,
-                              double threshold);
+                              double threshold,
+                              const core::TwoElectronOperator& op = {});
 
         /**
          * The gradient of the excitation energy of one closed-shell
@@ -66,7 +69,8 @@ namespace niedoida {
          * gradient includes unless grid: weights_gradient is false.
          *
          * @param kernel_generator the XC kernel; null for Hartree-Fock
-         * @param hf_exchange_contribution c_x, 1 for Hartree-Fock
+         * @param hf_exchange the operator of the exact exchange, or its
+         *        fraction c_x, 1 for Hartree-Fock
          * @param integral_threshold the screening of the two-electron
          *        integrals, tightened to at most 1e-12
          * @param z_vector_threshold the residual norm at which the Z-vector
@@ -82,7 +86,7 @@ namespace niedoida {
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
                 ie_factory,
             std::shared_ptr<XCMultiKernelGenerator> kernel_generator,
-            double hf_exchange_contribution,
+            const core::TwoElectronOperator& hf_exchange,
             const std::vector<unsigned>& atoms,
             double integral_threshold,
             double z_vector_threshold = 1e-9,

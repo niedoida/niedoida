@@ -25,6 +25,7 @@
 #include "core_kit/schwartz_estimator.hpp"
 #include "core_kit/os1_integral_gradient_engine.hpp"
 #include "core_kit/shell_quartet_blocks.hpp"
+#include "core_kit/two_electron_operator.hpp"
 
 #include "misc_kit/threadpool.hpp"
 #include "misc_kit/linear_algebra.hpp"
@@ -186,8 +187,6 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            std::mutex m_cache_mutex;
-
             unsigned long m_no_shell_quartets;
 
             Eigen::MatrixXd m_prev_P;
@@ -224,7 +223,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<TwoElectronIntegralEngine> ie,
                     IntegralCache& cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd& P,
                     const Eigen::MatrixXd& delta_P,
@@ -257,12 +255,9 @@ namespace niedoida {
 
                 BasisSetInfo m_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
 
                 IntegralCache& m_cache;
-                std::mutex& m_cache_mutex;
 
                 bool m_incremental;
                 const Prescreening& m_prescreening;
@@ -345,8 +340,6 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            std::mutex m_cache_mutex;
-
             unsigned long m_no_shell_quartets;
 
             Eigen::MatrixXd m_prev_P;
@@ -404,11 +397,16 @@ namespace niedoida {
 
         class StandardKMatrixGenerator: public KMatrixGenerator {
         public:
+            /// The exchange matrix of the electron repulsion 1 / r, or of
+            /// op, if it is given, with the coefficients of op in it.  The
+            /// Schwarz estimates of the system, those of 1 / r, have to
+            /// bound the integrals of op, see TwoElectronOperator.
             StandardKMatrixGenerator( std::shared_ptr<const System>,
                                       std::shared_ptr<const TwoElectronIntegralEngineFactory> two_e_ie_factory,
                                       double threshold,
                                       std::size_t cache_size,
-                                      std::unique_ptr<ShellQuartetPetiteList> );
+                                      std::unique_ptr<ShellQuartetPetiteList>,
+                                      const TwoElectronOperator& op = {} );
 
             void set_density_matrix( const Eigen::MatrixXd&,
                                      const Eigen::MatrixXd&,
@@ -440,7 +438,8 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            std::mutex m_cache_mutex;
+            // that of the system for the operator
+            std::shared_ptr<IntegralCache> m_cache;
 
             unsigned long m_no_shell_quartets;
 
@@ -479,7 +478,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<TwoElectronIntegralEngine> ie,
                     IntegralCache& cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd * const P,
                     const Eigen::MatrixXd * const delta_P,
@@ -527,12 +525,9 @@ namespace niedoida {
 
                 BasisSetInfo m_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
 
                 IntegralCache& m_cache;
-                std::mutex& m_cache_mutex;
 
                 bool m_polarized;
                 bool m_incremental;
@@ -643,8 +638,6 @@ namespace niedoida {
             };
 
             Prescreening m_prescreening;
-
-            std::mutex m_cache_mutex;
 
             unsigned long m_no_shell_quartets;
 
@@ -758,8 +751,6 @@ namespace niedoida {
             unsigned long m_no_shell_pairs;
             unsigned long m_no_shell_ACDs;
 
-            unsigned m_cycle;
-
             ShellPairIndexGenerator m_spig;
             ShellACDIndexGenerator m_saig;
 
@@ -775,8 +766,6 @@ namespace niedoida {
             };
 
             Prescreening m_prescreening;
-
-            std::mutex m_cache_mutex;
 
             struct W_Batch {
 
@@ -839,7 +828,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
                     ACDIntegralCache& aux_cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd * const P,
                     const Eigen::MatrixXd& max_P_shells,
@@ -847,7 +835,6 @@ namespace niedoida {
                     c_Batch& batch,
                     const BasisSetInfo& bs_info,
                     const BasisSetInfo& aux_bs_info,
-                    const unsigned cycle,
                     const bool unpolarized );
 
                 void run();
@@ -866,12 +853,9 @@ namespace niedoida {
                 BasisSetInfo m_bs_info;
                 BasisSetInfo m_aux_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<QuasiTwoElectronIntegralEngine> m_q_2ie;
 
                 ACDIntegralCache& m_aux_cache;
-                std::mutex& m_aux_cache_mutex;
 
                 bool m_unpolarized;
                 const Prescreening& m_prescreening;
@@ -892,15 +876,13 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
                     ACDIntegralCache& aux_cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::VectorXd& d,
                     const Eigen::VectorXd& max_d_shells,
                     const Eigen::VectorXd& max_W_shells,
                     c_Batch& batch,
                     const BasisSetInfo& bs_info,
-                    const BasisSetInfo& aux_bs_info,
-                    const unsigned cycle );
+                    const BasisSetInfo& aux_bs_info );
 
                 void run();
 
@@ -916,12 +898,9 @@ namespace niedoida {
                 BasisSetInfo m_bs_info;
                 BasisSetInfo m_aux_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<QuasiTwoElectronIntegralEngine> m_q_2ie;
 
                 ACDIntegralCache& m_aux_cache;
-                std::mutex& m_aux_cache_mutex;
 
                 const Prescreening& m_prescreening;
                 std::size_t m_max_no_ACD_requests;
@@ -976,8 +955,6 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            std::mutex m_cache_mutex;
-
             unsigned long m_no_shell_quartets;
 
             Eigen::MatrixXd m_prev_P[2];
@@ -1016,7 +993,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<TwoElectronIntegralEngine> ie,
                     IntegralCache& cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd * const P,
                     const Eigen::MatrixXd * const delta_P,
@@ -1063,12 +1039,9 @@ namespace niedoida {
 
                 BasisSetInfo m_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
 
                 IntegralCache& m_cache;
-                std::mutex& m_cache_mutex;
 
                 bool m_polarized;
                 bool m_incremental;
@@ -1223,8 +1196,6 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            std::mutex m_cache_mutex;
-
             unsigned long m_no_shell_quartets;
 
             Eigen::MatrixXd m_prev_P;
@@ -1365,14 +1336,15 @@ namespace niedoida {
             const Eigen::MatrixXd& W,
             const std::vector<unsigned>& atoms);
 
-        // ... and the Coulomb energy of P_alpha + P_beta plus
-        // exchange_factor times the Hartree-Fock exchange energy of
-        // P_alpha and P_beta.
+        // ... and the Coulomb energy of P_alpha + P_beta plus the
+        // exchange energy of P_alpha and P_beta with the given operator in
+        // place of the electron repulsion 1 / r (a number is a fraction of
+        // the Hartree-Fock exchange energy).
         Eigen::MatrixXd two_electron_energy_gradient(
             std::shared_ptr<const System> system,
             const Eigen::MatrixXd& P_alpha,
             const Eigen::MatrixXd& P_beta,
-            double exchange_factor,
+            const TwoElectronOperator& exchange,
             const std::vector<unsigned>& atoms);
 
         /**
@@ -1383,10 +1355,13 @@ namespace niedoida {
         */
         class HybridKSFockMatrixGenerator: public FockMatrixGenerator {
         public:
+            /// fock_exchange is the operator of the exact exchange;
+            /// JKMatrixGenerator has to provide the exchange matrix of
+            /// fock_exchange.integral_operator().
             HybridKSFockMatrixGenerator( std::shared_ptr<const System>,
                                          std::unique_ptr<JKMatrixGenerator>,
                                          std::unique_ptr<QuasiOneElectronIntegralEngine>,
-                                         double fock_exchange_contrib,
+                                         const TwoElectronOperator& fock_exchange,
                                          double xc_contrib );
 
             void set_density_matrix( const Eigen::MatrixXd&,
@@ -1430,7 +1405,7 @@ namespace niedoida {
             std::unique_ptr<JKMatrixGenerator> m_jk_matrix_generator;
             std::unique_ptr<JKMatrixCoreGradientGenerator>  m_JK_matrix_core_gradient_generator;
             std::unique_ptr<QuasiOneElectronIntegralEngine> m_xc_integral_engine;
-            const double m_fock_exchange_contrib;
+            const TwoElectronOperator m_fock_exchange;
             const double m_xc_contrib;
 
             Eigen::MatrixXd m_P[2];
@@ -1494,14 +1469,14 @@ namespace niedoida {
                 *m_system->basis_set.kinetic_matrix +
                 *m_system->external_potential_matrix +
                 0.5 * ( m_jk_matrix_generator->coulomb_matrix() +
-                        m_fock_exchange_contrib * m_jk_matrix_generator->exchange_matrix( SPIN_ALPHA ) );
+                        m_fock_exchange.factor() * m_jk_matrix_generator->exchange_matrix( SPIN_ALPHA ) );
 
             const Eigen::MatrixXd Pb = m_P[SPIN_BETA];
             const Eigen::MatrixXd Hb =
                 *m_system->basis_set.kinetic_matrix +
                 *m_system->external_potential_matrix +
                 0.5 * ( m_jk_matrix_generator->coulomb_matrix() +
-                        m_fock_exchange_contrib * m_jk_matrix_generator->exchange_matrix( SPIN_BETA ) );
+                        m_fock_exchange.factor() * m_jk_matrix_generator->exchange_matrix( SPIN_BETA ) );
 
             return (Pa * Ha + Pb * Hb).trace() + m_xc_contrib * m_xc_integral_engine->energy();
         }

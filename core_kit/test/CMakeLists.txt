@@ -24,8 +24,13 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/DFT_LDA_cpks_test.cpp
     src/integral_gradient_test.cpp
     src/xc_gradient_test.cpp
+    src/vv10_test.cpp
     src/threaded_gradient_test.cpp
     src/grid_test.cpp
+    src/integral_hessian_test.cpp
+    src/HF_hessian_test.cpp
+    src/range_separated_test.cpp
+    src/integral_cache_test.cpp
     src/radial_grid_test.cpp
     src/radial_mapping_keyword_test.cpp
     # radial_mapping_keyword_test reads an input
@@ -51,7 +56,7 @@ target_link_libraries (core_kit_test
     symmetry_kit
     scf_kit
     gto_d1_kit
-    #gto_d2_kit
+    gto_d2_kit
     cphf_kit
     grid_kit
     semi_empirical_kit

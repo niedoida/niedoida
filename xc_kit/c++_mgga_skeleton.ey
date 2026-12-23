@@ -1,0 +1,67 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+<? WriteString("// Auto-generated, do not modify"); ?>
+namespace niedoida {
+    namespace xc {
+        XCFunctionalData <? WriteString(fname); ?>(
+            double rhoa, double rhob,
+            double gammaaa, double gammaab, double gammabb,
+            double taua, double taub,
+            unsigned n)
+        {
+            const double eps = std::numeric_limits<double>::epsilon();
+            // gamma_aa, gamma_ab and gamma_bb are products of two density
+            // gradients, so they count as zero below eps^2, where the
+            // gradients are below eps, as the densities are in the guards
+            // by eps.  Far from the nuclei gamma drops below eps while the
+            // derivatives with respect to it stay large (those of B88 grow
+            // like 1/|grad rho|): guarding them by eps left the potential
+            // short of the derivative of the energy.
+            const double eps_gamma = eps * eps;
+            // tau vanishes where the density does and, for a single
+            // orbital, where its gradient does.  The functionals divide by
+            // it, but have a limit there.
+            const double eps_tau = 1e-20;
+            const double Pi = <? WriteString(CppForm(N(Pi, 32))); ?>;
+
+            XCFunctionalData result;
+
+            if (rhoa + rhob < 2 * eps)
+                return result;
+
+            const bool tau_a = taua >= eps_tau;
+            const bool tau_b = taub >= eps_tau;
+            taua = std::max(taua, eps_tau);
+            taub = std::max(taub, eps_tau);
+
+            // The derivatives share their subexpressions, so the variables
+            // of each order serve the higher orders too.  They are computed
+            // whatever the guards on the derivatives: those keep only the
+            // derivatives with respect to a density below eps, a gamma below
+            // eps_gamma, or a tau below eps_tau, zero, and the variables only they need may
+            // come out infinite or NaN, unused.
+
+            // Value of the functional itself
+
+<? XC'DAG'Write(XC'Outputs0, "            "); ?>
+
+            if (n < 1)
+                return result;
+
+            // First derivatives
+
+<? XC'DAG'Write(XC'Outputs1, "            "); ?>
+
+            if (n < 2)
+                return result;
+
+            // Second derivatives
+
+<? XC'DAG'Write(XC'Outputs2, "            "); ?>
+
+            return result;
+        }
+    }
+}

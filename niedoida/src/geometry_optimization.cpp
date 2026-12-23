@@ -37,8 +37,7 @@ namespace niedoida {
         std::shared_ptr<const core::FockMatrixGeneratorFactory> fmg_factory,
         std::shared_ptr<const core::AOValueEngineFactory>
             ao_value_engine_factory,
-        std::shared_ptr<const grid::GridFactory> grid_factory,
-        std::shared_ptr<const DFTMethod> dft_method)
+        std::shared_ptr<const grid::GridFactory> grid_factory)
     {
         io::Log::Section geometry_optimization_section("Geometry optimization");
 
@@ -111,11 +110,11 @@ namespace niedoida {
 
             std::shared_ptr<td::XCMultiKernelGeneratorFactory> xcmkg_factory;
 
-            if (input_data.theory != InputData::THEORY_HF)
+            if (input_data.theory.method().functional)
                 xcmkg_factory.reset(new td::XCMultiKernelGeneratorFactory(
                     grid_factory,
                     ao_value_engine_factory,
-                    dft_method->xc_functional,
+                    input_data.theory.method().functional,
                     1024,
                     input_data.grid_params.weights_gradient));
 
@@ -126,7 +125,7 @@ namespace niedoida {
                    two_e_ie_factory,
                    scf_factory,
                    xcmkg_factory,
-                   dft_method->fock_exchange_contrib,
+                   input_data.theory.method().exact_exchange,
                    system,
                    {ig->density_matrix(core::SPIN_ALPHA),
                     ig->density_matrix(core::SPIN_BETA)},
@@ -301,7 +300,6 @@ namespace niedoida {
                      two_e_ie_factory,
                      ao_value_engine_factory,
                      grid_factory,
-                     dft_method,
                      fmg_factory,
                      initial_guess_factory,
                      scf_factory);

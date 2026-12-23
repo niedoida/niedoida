@@ -15,7 +15,7 @@
 #include "misc_kit/quadratures.hpp"
 #include "niedoida/niedoida.hpp"
 #include "niedoida/parse_input.hpp"
-#include "xc_kit/xc_functionals.hpp"
+#include "xc_kit/xc_methods.hpp"
 
 #include "test_Fock_Matrices.hpp"
 #include "test_systems.hpp"
@@ -188,7 +188,7 @@ namespace {
                 const std::unique_ptr<const core::Grid> grid =
                     create_grid_factory(
                         input_data,
-                        xc::LocalXCFunctional(&xc::svwn_xc_functional),
+                        xc::find_xc_method("svwn")->functional,
                         aove_factory)
                         ->make(system);
 

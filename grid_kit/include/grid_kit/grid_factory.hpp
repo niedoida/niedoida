@@ -48,18 +48,7 @@ namespace niedoida {
             GridFactory(
                 std::shared_ptr<const core::AOValueEngineFactory> aove_factory,
                 std::function<double (const core::Shell&, double)> shell_range,
-                xc::LocalXCFunctional,
-                GridType grid_type,
-                AngularGridType angular_grid_type,
-                double accuracy,
-                unsigned max_no_radial_points,
-                std::optional<unsigned> max_no_angular_points,
-                RadialMappingType radial_mapping = LOGM_RADIAL_MAPPING);
-
-            GridFactory(
-                std::shared_ptr<const core::AOValueEngineFactory> aove_factory,
-                std::function<double (const core::Shell&, double)> shell_range,
-                xc::GGAXCFunctional, 
+                const xc::XCFunctional&,
                 GridType grid_type,
                 AngularGridType angular_grid_type,
                 double accuracy,
@@ -77,8 +66,7 @@ namespace niedoida {
                 std::shared_ptr<core::Grid> > SystemGridMap;
             std::shared_ptr<const core::AOValueEngineFactory> _aove_factory;
             std::function<double (const core::Shell&, double)> _shell_range;
-            xc::LocalXCFunctional _lda;
-            xc::GGAXCFunctional _gga;
+            xc::XCFunctional _xc_functional;
             GridType _grid_type;
             AngularGridType _angular_grid_type;
             RadialMappingType _radial_mapping;

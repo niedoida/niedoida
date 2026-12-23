@@ -92,7 +92,7 @@ namespace niedoida {
         GridFactory::GridFactory(
             std::shared_ptr<const core::AOValueEngineFactory> aove_factory,
             std::function<double(const core::Shell&, double)> shell_range,
-            xc::LocalXCFunctional lda,
+            const xc::XCFunctional& xc_functional,
             GridType grid_type,
             AngularGridType angular_grid_type,
             double accuracy,
@@ -101,31 +101,7 @@ namespace niedoida {
             RadialMappingType radial_mapping) :
             _aove_factory(aove_factory),
             _shell_range(shell_range),
-            _lda(lda),
-            _gga(0),
-            _grid_type(grid_type),
-            _angular_grid_type(angular_grid_type),
-            _radial_mapping(radial_mapping),
-            _accuracy(accuracy),
-            _max_no_radial_points(max_no_radial_points),
-            _max_no_angular_points(max_no_angular_points)
-        {
-        }
-
-        GridFactory::GridFactory(
-            std::shared_ptr<const core::AOValueEngineFactory> aove_factory,
-            std::function<double(const core::Shell&, double)> shell_range,
-            xc::GGAXCFunctional gga,
-            GridType grid_type,
-            AngularGridType angular_grid_type,
-            double accuracy,
-            unsigned max_no_radial_points,
-            std::optional<unsigned> max_no_angular_points,
-            RadialMappingType radial_mapping) :
-            _aove_factory(aove_factory),
-            _shell_range(shell_range),
-            _lda(0),
-            _gga(gga),
+            _xc_functional(xc_functional),
             _grid_type(grid_type),
             _angular_grid_type(angular_grid_type),
             _radial_mapping(radial_mapping),
@@ -287,28 +263,16 @@ namespace niedoida {
                 io::Log::instance().write(io::Logger::NORMAL,
                                           "requested_accuracy",
                                           -std::log10(_accuracy));
-                if (_lda)
-                    product_grid.reset(
-                        new Vxc0AdaptiveGrid(system,
-                                             _lda,
-                                             std::move(pf),
-                                             std::move(radial_grid),
-                                             std::move(spherical_grid),
-                                             _aove_factory,
-                                             _accuracy,
-                                             _max_no_radial_points,
-                                             max_no_angular_points));
-                else
-                    product_grid.reset(
-                        new Vxc0AdaptiveGrid(system,
-                                             _gga,
-                                             std::move(pf),
-                                             std::move(radial_grid),
-                                             std::move(spherical_grid),
-                                             _aove_factory,
-                                             _accuracy,
-                                             _max_no_radial_points,
-                                             max_no_angular_points));
+                product_grid.reset(
+                    new Vxc0AdaptiveGrid(system,
+                                         _xc_functional,
+                                         std::move(pf),
+                                         std::move(radial_grid),
+                                         std::move(spherical_grid),
+                                         _aove_factory,
+                                         _accuracy,
+                                         _max_no_radial_points,
+                                         max_no_angular_points));
                 break;
             case FULL_RHO0_ADAPTIVE_GRID:
                 io::Log::instance().write(

@@ -77,7 +77,7 @@ namespace niedoida {
             Eigen::MatrixXd g =
                 one_electron_energy_gradient(
                     system, P_alpha + P_beta, W, atoms) +
-                two_electron_energy_gradient(
+                m_jk_matrix_generator->two_electron_energy_gradient(
                     system, P_alpha, P_beta, m_fock_exchange, atoms);
 
             m_xc_integral_engine->set_density_matrix(P_alpha, P_beta);

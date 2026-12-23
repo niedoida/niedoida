@@ -1,0 +1,20 @@
+# RI-MP2 in the single point after a geometry optimization: the auxiliary
+# basis set has to follow the atoms
+title: water hf optimization and ri-mp2
+
+run_type: geometry_optimization
+basis_set: cc-pvdz
+posthf_aux_basis_set: cc-pvdz-ri
+theory: hf
+
+moller_plesset:
+  order: 2
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O  0.000000  0.000000  0.117300
+ - H  0.000000  0.757200 -0.469200
+ - H  0.000000 -0.757200 -0.469200

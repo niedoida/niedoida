@@ -1,0 +1,27 @@
+# ground-state gradient of a functional without exact exchange with density
+# fitting: step 0 of a geometry optimization of formaldehyde
+title: formaldehyde df-pbe gradient
+
+run_type: geometry_optimization
+basis_set: cc-pvdz
+aux_basis_set: df-weigend
+theory: pbe
+use_input_coords: true
+
+geometry_optimization:
+  max_no_steps: 1
+
+scf:
+  method: rhf
+  energy_threshold: 1e-11
+  density_threshold: 1e-10
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C  0.0100  0.0200  0.0000
+ - O  0.0500 -0.0300  1.2100
+ - H  0.1000  0.9400 -0.5900
+ - H -0.0500 -0.9600 -0.5500

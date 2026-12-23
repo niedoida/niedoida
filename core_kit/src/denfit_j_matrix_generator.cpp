@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include "core_kit/fitted_coulomb_gradient.hpp"
 #include "core_kit/fock_matrix_generator.hpp"
 
 #include <deque>
@@ -197,6 +198,20 @@ namespace niedoida {
         {
             niedoida::io::Log::Section section("DF-J");
 
+            fit_density_matrix(P_alpha, P_beta);
+
+            const Eigen::VectorXd d_total = m_d[SPIN_ALPHA] + m_d[SPIN_BETA];
+
+            set_max_d_shells(d_total);
+
+            update();
+
+            m_J = la::symmatu(m_J);
+        }
+
+        void DenFitJMatrixGenerator::fit_density_matrix(
+            const Eigen::MatrixXd& P_alpha, const Eigen::MatrixXd& P_beta)
+        {
             m_P[SPIN_ALPHA] = P_alpha;
             m_P[SPIN_BETA] = P_beta;
 
@@ -210,14 +225,32 @@ namespace niedoida {
 
             if (m_unpolarized)
                 m_d[SPIN_BETA] = m_d[SPIN_ALPHA];
+        }
 
-            const Eigen::VectorXd d_total = m_d[SPIN_ALPHA] + m_d[SPIN_BETA];
+        Eigen::MatrixXd DenFitJMatrixGenerator::two_electron_energy_gradient(
+            std::shared_ptr<const System> system,
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            const TwoElectronOperator& exchange,
+            const std::vector<unsigned>& atoms)
+        {
+            // the integrals of the fit are those of this system
+            assert(system == m_system);
 
-            set_max_d_shells(d_total);
+            fit_density_matrix(P_alpha, P_beta);
 
-            update();
+            const Eigen::VectorXd d = m_d[SPIN_ALPHA] + m_d[SPIN_BETA];
+            const double charge_bound =
+                d.cwiseAbs().dot(m_W.diagonal().cwiseAbs().cwiseSqrt());
 
-            m_J = la::symmatu(m_J);
+            Eigen::MatrixXd g = fitted_coulomb_gradient(
+                system, P_alpha + P_beta, d, charge_bound, atoms);
+
+            if (!exchange.zero())
+                g += exchange_energy_gradient(
+                    system, P_alpha, P_beta, exchange, atoms);
+
+            return g;
         }
 
         void DenFitJMatrixGenerator::set_max_P_shells(const Eigen::MatrixXd P[2])

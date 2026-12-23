@@ -457,7 +457,9 @@ Other fixes
   grid takes 26 angular points within 0.2 bohr of a nucleus (0.1 bohr for
   the d elements) instead of up to a quarter of ``max_no_angular_points``:
   it has 5% fewer points for C10H22/def2-SVP and up to 28% fewer for heavy
-  atoms (HI/3-21G), and the energies change by less than 0.1 microhartree.
+  atoms (HI/3-21G). The B3LYP energies change by less than 0.1 microhartree,
+  those with meta-GGA functionals by up to 3 microhartree (water with M06-L),
+  which is less than the error of the default grid with these functionals.
   The default grid already had 26 points there and now takes them without
   computing trial spheres. The atomic SCFs of the promolecule use 50 angular
   points (194 for the d elements) instead of up to 974, enough to integrate

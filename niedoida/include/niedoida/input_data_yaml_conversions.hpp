@@ -251,12 +251,12 @@ namespace YAML {
         }
     };
 
-    template<>
-    struct convert<std::optional<double>> {
-        static bool decode( const Node& n, std::optional<double>& v )
+    template<typename T>
+    struct convert<std::optional<T>> {
+        static bool decode( const Node& n, std::optional<T>& v )
         {
 	  try {
-	    v = n.as<double>();
+	    v = n.as<T>();
             return true;
 	  } catch (YAML::BadConversion&) {
 	    return false;

@@ -9,19 +9,6 @@
 #include "grid_kit/grid_utils.hpp"
 #include <iostream>
 
-namespace {
-    std::size_t
-    adjust_angular_size(std::size_t requested_size,
-                        const std::vector<std::size_t>& allowed_sizes)
-    {
-        for (std::size_t i = 0; i < allowed_sizes.size(); ++i)
-            if (allowed_sizes[i] >= requested_size)
-                return i;
-
-        return allowed_sizes.size() - 1;
-    }
-}
-
 namespace niedoida {
     namespace grid {
         SimpleGrid::SimpleGrid(std::shared_ptr<const core::System> system,
@@ -47,8 +34,7 @@ namespace niedoida {
                                         const PartitionFunction&,
                                         const SphericalGrid& sg) const
         {
-            return adjust_angular_size(_spherical_grid_size,
-                                       sg.allowed_sizes());
+            return sg.size_index(_spherical_grid_size);
         }
     }
 }

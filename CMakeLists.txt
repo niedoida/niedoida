@@ -196,7 +196,7 @@ add_subdirectory (tests)
 
 install (DIRECTORY data/ DESTINATION share/niedoida)
 install (DIRECTORY tests/niedoida DESTINATION share/niedoida/tests FILES_MATCHING PATTERN "*.inp" PATTERN "*.py")
-install (FILES COPYING.MPL2 README.rst CHANGELOG.rst DESTINATION share/doc/niedoida)
+install (FILES COPYING.MPL2 COPYING.getLebedevSphere README.rst CHANGELOG.rst DESTINATION share/doc/niedoida)
 
 # The shared libraries and the license files of the dependencies, collected
 # by conanfile.py (CMakeToolchain sets NIEDOIDA_BUNDLE_DIR).  Without Conan

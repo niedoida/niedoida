@@ -1051,7 +1051,7 @@ Grid
       Specifies type of angular mapping on grid. Valid *name* values are:
 
       * *gauss_legendre* - Gauss-Legendre quadrature 
-      * *lebedev_laikov* (default) - Lebedev-Laikov quadrature
+      * *lebedev_laikov* (default) - Lebedev-Laikov quadrature :cite:`lebedev1999`
 
    .. yml:item:: radial_mapping:name
 
@@ -1084,9 +1084,27 @@ Grid
 
    .. yml:item:: max_no_angular_points:value
 
-      Maximal number of angular points on a shell. Default *value* is *1500*.
-      Lebedev-Laikov grids stop at 974 points, which larger values give; the
-      log reports the largest angular grid used.
+      Maximal number of angular points on a shell, rounded up to the next
+      angular grid there is; the log reports it as ``largest angular grid``.
+      The Lebedev-Laikov grids have 14, 26, 38, 50, 86, 110, 146, 170, 194,
+      302, 350, 434, 590, 770, 974, 1202, 1454, 1730, 2030, 2354, 2702,
+      3074, 3470, 3890, 4334, 4802, 5294 or 5810 points, and the
+      Gauss-Legendre ones 2 *n*\ :sup:`2` points for *n* from 5 to 119. A
+      *value* above the largest of them (5810 and 28322) is an error.
+
+      The *simple* grid has this many points on every shell, the adaptive
+      grids at most this many, and the *pruned* grid takes 1/16, 1/4 and 1/2
+      of *value*, rounded up in the same way, closer to the nuclei. By
+      default the largest angular grid has 974 points with *lebedev_laikov*
+      and 1568 with *gauss_legendre*, and the *pruned* grid takes the smaller
+      ones as fractions of 1500 points.
+
+      A finer grid is not always better. The cut-offs for small weights and
+      small basis function values act on single points, and the more points
+      there are, the more is dropped near the heavier nuclei: in
+      B3LYP/def2-SVP with the *simple* grid and 400 radial points, the energy
+      of HCl is 7e-8 hartree too high with 974 angular points and 2e-6 hartree
+      with 5810.
 
    .. yml:item:: cache_size:value
 

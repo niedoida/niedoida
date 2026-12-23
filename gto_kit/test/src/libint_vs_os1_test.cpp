@@ -141,10 +141,13 @@ namespace {
                          li.external_potential_matrix_from_ext_chrgs());
     }
 
-    void compare_two_electron(const core::System& s)
+    void compare_two_electron(const core::System& s,
+                              const core::TwoElectronOperator& op = {})
     {
-        const gto::OS1TwoElectronIntegralEngine os1(s.basis_set, threshold);
-        const gto::LibintTwoElectronIntegralEngine li(s.basis_set, threshold);
+        const gto::OS1TwoElectronIntegralEngine os1(
+            s.basis_set, threshold, op);
+        const gto::LibintTwoElectronIntegralEngine li(
+            s.basis_set, threshold, op);
 
         const std::vector<unsigned> n = shell_sizes(s.basis_set);
         const unsigned ns = n.size();
@@ -176,7 +179,9 @@ namespace {
                         ++no_quartets;
                     }
 
-        BOOST_TEST_MESSAGE("ERI: " << no_quartets
+        BOOST_TEST_MESSAGE("ERI of (" << op.coulomb << " + " << op.erf
+                                   << " erf(" << op.omega
+                                   << " r)) / r: " << no_quartets
                                    << " shell quartets, max |OS1 - libint| = "
                                    << d_max);
         BOOST_CHECK_MESSAGE(d_max < tolerance,
@@ -420,6 +425,20 @@ BOOST_AUTO_TEST_CASE(hydrogen_fluoride_def2_tzvp_up_to_f)
     auto s = make_system(hydrogen_fluoride, "g94-def2-tzvp.base");
     compare_one_electron(*s);
     compare_two_electron(*s);
+}
+
+// the operators of the exact exchange of range-separated hybrids
+BOOST_AUTO_TEST_CASE(attenuated_operators)
+{
+    for (const auto& s :
+         {make_system(water, "g94-6-31g-star.base"),
+          make_system(hydrogen_fluoride, "g94-def2-tzvp.base")}) {
+        compare_two_electron(*s, core::TwoElectronOperator::long_range(0.33));
+        compare_two_electron(*s, core::TwoElectronOperator::short_range(0.11));
+        compare_two_electron(*s, {0.19, 0.46, 0.33}); // CAM-B3LYP
+        compare_two_electron(*s, {0.25, -0.25, 0.11}); // HSE06
+        compare_two_electron(*s, 0.2);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(g_functions_orthonormal)

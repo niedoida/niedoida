@@ -155,20 +155,35 @@ namespace niedoida {
         // four-centre ERIs
 
         struct LibintTwoElectronIntegralEngine::Impl {
-            Impl(const core::BasisSet& bs, double threshold) :
+            Impl(const core::BasisSet& bs,
+                 double threshold,
+                 const core::TwoElectronOperator& op) :
                 basis((libint::ensure_initialized(),
                        libint::make_basis(bs, LIBINT2_MAX_AM_eri))),
-                engine(libint2::Operator::coulomb,
-                       basis.max_nprim,
-                       basis.max_l,
-                       0,
-                       engine_precision(threshold)),
-                diagonal_engine(libint2::Operator::coulomb,
-                                basis.max_nprim,
-                                basis.max_l,
-                                0,
-                                0.0) // no primitive screening
+                factor(op.factor()),
+                engine(make_engine(basis, op, engine_precision(threshold))),
+                // no primitive screening
+                diagonal_engine(make_engine(basis, op, 0.0))
             {
+            }
+
+            static libint2::Engine
+            make_engine(const Basis& basis,
+                        const core::TwoElectronOperator& op,
+                        double precision)
+            {
+                libint2::Engine engine(op.range_separated()
+                                           ? libint2::Operator::erfx_coulomb
+                                           : libint2::Operator::coulomb,
+                                       basis.max_nprim,
+                                       basis.max_l,
+                                       0,
+                                       precision);
+                // (lambda erf(omega r) + sigma erfc(omega r)) / r
+                if (op.range_separated())
+                    engine.set_params(std::array<double, 3>{
+                        op.omega, op.coulomb + op.erf, op.coulomb});
+                return engine;
             }
 
             void calc(core::Request& r)
@@ -201,17 +216,27 @@ namespace niedoida {
                         return results[0];
                     },
                     r.results);
+                if (factor != 1) {
+                    std::size_t size = 1;
+                    for (const auto shell : r.shells)
+                        size *= basis.blocks[shell].size;
+                    for (std::size_t i = 0; i < size; ++i)
+                        r.results[i] *= factor;
+                }
                 r.done = true;
             }
 
             const Basis basis;
+            const double factor;
             libint2::Engine engine;
             libint2::Engine diagonal_engine;
         };
 
         LibintTwoElectronIntegralEngine::LibintTwoElectronIntegralEngine(
-            const core::BasisSet& bs, double threshold) :
-            m_impl(std::make_unique<Impl>(bs, threshold))
+            const core::BasisSet& bs,
+            double threshold,
+            const core::TwoElectronOperator& op) :
+            m_impl(std::make_unique<Impl>(bs, threshold, op))
         {
         }
 

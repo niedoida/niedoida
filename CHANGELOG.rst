@@ -452,6 +452,10 @@ Other fixes
   keep to the geometry of the first one: a rounding difference between them,
   which the threads of the gradient bring about, made the excited-state
   solver fail. The user's guide describes how to run on several nodes.
+* **Basis sets for density fitting.** *df-demon*, *df-dgauss-a1*,
+  *df-dgauss-a2* and *df-weigend*, listed in the user's guide and installed
+  with the program, were missing from ``niedoida.cfg``, so the program did
+  not know them.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

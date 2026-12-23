@@ -456,7 +456,8 @@ namespace {
         system->basis_set.schwartz_estimator.reset(new core::SchwartzEstimator(
             *system, *ie_factory()->make(system)));
         if (symmetric)
-            system->scf_symmetry = core::SymmetryData::abelian(*system);
+            system->scf_symmetry =
+                core::SymmetryData::create(*system, core::SymmetryData::Level::full);
         return system;
     }
 
@@ -475,98 +476,124 @@ namespace {
 
     // The pairs are closed under the group and sorted into orbits, and the
     // distinct quartets, with their weights, stand for every quartet of the
-    // closed list exactly once; without symmetry, the quartets are those of
-    // SignificantShellQuartetIndexGenerator.
+    // closed list exactly once.
+    void check_pairs(const core::System& system, const core::AOGroupAction& group)
+    {
+        const core::BasisSetInfo bs(system.basis_set);
+        const core::SchwartzEstimator& se = *system.basis_set.schwartz_estimator;
+        const double threshold = 1e-12;
+        const core::SymmetricShellPairs pairs(bs, se, threshold, &group);
+        const std::size_t n = pairs.size();
+        const std::size_t order = pairs.order();
+        BOOST_TEST(order == group.order());
+
+        // closed, in orbits whose first pair comes first
+        std::set<std::uint64_t> keys;
+        for (std::size_t p = 0; p < n; ++p) {
+            const auto [a, b] = pairs.pair(p);
+            BOOST_TEST(a <= b);
+            keys.insert(pair_key(a, b));
+            const std::uint32_t first = pairs.representatives()[pairs.orbit(p)];
+            BOOST_TEST(pairs.image(pairs.transporter(p), first) == p);
+            for (std::size_t h = 0; h < order; ++h) {
+                const auto [c, d] = pairs.pair(pairs.image(h, p));
+                BOOST_TEST(pair_key(c, d) == pair_key(pairs.shell_image(h, a),
+                                                     pairs.shell_image(h, b)));
+                BOOST_TEST(pairs.orbit(pairs.image(h, p)) == pairs.orbit(p));
+                BOOST_TEST(pairs.schwarz(pairs.image(h, p)) == pairs.schwarz(p));
+                BOOST_TEST(pairs.stabilizer(p).test(h) == (pairs.image(h, p) == p));
+                BOOST_TEST(pairs.image(h, p) >= first);
+            }
+            if (p > 0)
+                BOOST_TEST((pairs.orbit(p) == pairs.orbit(p - 1) ||
+                            pairs.orbit(p) == pairs.orbit(p - 1) + 1));
+        }
+        BOOST_TEST(keys.size() == n);
+        // every significant pair is there
+        const core::SignificantShellPairsGenerator sspg(bs.m_shell_sizes.size(), se, threshold);
+        for (const auto& [a, b] : sspg.shell_pairs())
+            BOOST_TEST(keys.count(pair_key(a, b)) == 1u);
+        BOOST_TEST(n >= sspg.shell_pairs().size());
+
+        // each distinct quartet stands for its whole orbit (its weight),
+        // and no two for the same one (the smallest quartets of their
+        // orbits differ); with the weights adding up to the number of
+        // quartets, they stand for each exactly once
+        std::set<std::pair<std::uint64_t, std::uint64_t>> smallest;
+        double sum_weights = 0;
+        std::size_t no_distinct = 0;
+        core::DistinctShellQuartetIndexGenerator g(pairs, true);
+        const core::DistinctShellQuartetIndexGenerator end = g.make_end();
+        for (; g != end; ++g) {
+            const core::ShellQuartetIndex& q = *g;
+            BOOST_TEST(q[0] <= q[1]);
+            BOOST_TEST(q[2] <= q[3]);
+            BOOST_TEST(pair_key(q[0], q[1]) <= pair_key(q[2], q[3]));
+            std::set<std::pair<std::uint64_t, std::uint64_t>> orbit;
+            for (std::size_t h = 0; h < order; ++h) {
+                core::ShellQuartetIndex hq;
+                for (int c = 0; c < 4; ++c)
+                    hq[c] = pairs.shell_image(h, q[c]);
+                orbit.insert(quartet_key(hq));
+            }
+            BOOST_TEST(g.weight() == double(orbit.size()));
+            BOOST_TEST(smallest.insert(*orbit.begin()).second);
+            // the largest bound of the orbit
+            BOOST_TEST(g.max_integral() >= se.max_integral(q));
+            sum_weights += g.weight();
+            no_distinct += 1;
+        }
+        BOOST_TEST(no_distinct == pairs.no_quartets(true));
+        BOOST_TEST(sum_weights == double(n * (n + 1) / 2));
+        // Burnside: the number of orbits is the mean number of the
+        // quartets an element leaves as they are, those of two fixed
+        // pairs and those of two pairs it swaps
+        std::size_t fixed = 0;
+        for (std::size_t h = 0; h < order; ++h) {
+            std::size_t no_fixed = 0, no_swapped = 0;
+            for (std::size_t p = 0; p < n; ++p) {
+                const std::size_t q = pairs.image(h, p);
+                if (q == p)
+                    no_fixed += 1;
+                else if (q > p && pairs.image(h, q) == p)
+                    no_swapped += 1;
+            }
+            fixed += no_fixed * (no_fixed + 1) / 2 + no_swapped;
+        }
+        BOOST_TEST(fixed == order * no_distinct);
+
+        // all the quartets of the list, with weight 1
+        std::size_t no_all = 0;
+        for (core::DistinctShellQuartetIndexGenerator a(pairs, false); a != a.make_end(); ++a) {
+            BOOST_TEST(a.weight() == 1.0);
+            BOOST_TEST(pair_key((*a)[0], (*a)[1]) <= pair_key((*a)[2], (*a)[3]));
+            no_all += 1;
+        }
+        BOOST_TEST(no_all == pairs.no_quartets(false));
+    }
+
+    // check_pairs with H and G; without symmetry, the quartets are those
+    // of SignificantShellQuartetIndexGenerator
     void test_symmetric_shell_pairs()
     {
-        for (const Molecule& m : molecules()) {
+        std::vector<Molecule> ms = molecules();
+        for (const Molecule& m : more_molecules())
+            ms.push_back(m);
+        for (const Molecule& m : ms) {
             BOOST_TEST_CONTEXT(m.name)
             {
                 const auto system = create_scf_system(m, true);
+                BOOST_REQUIRE(system->scf_symmetry);
+                const core::SymmetryData& sd = *system->scf_symmetry;
+                BOOST_TEST_CONTEXT("H") check_pairs(*system, sd.subgroup());
+                BOOST_TEST((sd.full_group() != nullptr) == (m.point_group != m.abelian_subgroup));
+                if (sd.full_group())
+                    BOOST_TEST_CONTEXT("G") check_pairs(*system, *sd.full_group());
+
                 const core::BasisSetInfo bs(system->basis_set);
                 const core::SchwartzEstimator& se = *system->basis_set.schwartz_estimator;
                 const double threshold = 1e-12;
-                const core::SymmetricShellPairs pairs(bs, se, threshold, system->scf_symmetry.get());
-                const std::size_t n = pairs.size();
-                const std::size_t order = pairs.order();
-                BOOST_TEST(order == system->scf_symmetry->order());
-
-                // closed, in orbits whose first pair comes first
-                std::set<std::uint64_t> keys;
-                for (std::size_t p = 0; p < n; ++p) {
-                    const auto [a, b] = pairs.pair(p);
-                    BOOST_TEST(a <= b);
-                    keys.insert(pair_key(a, b));
-                    for (std::size_t h = 0; h < order; ++h) {
-                        const auto [c, d] = pairs.pair(pairs.image(h, p));
-                        BOOST_TEST(pair_key(c, d) == pair_key(pairs.shell_image(h, a),
-                                                             pairs.shell_image(h, b)));
-                        BOOST_TEST(pairs.orbit(pairs.image(h, p)) == pairs.orbit(p));
-                        BOOST_TEST(pairs.schwarz(pairs.image(h, p)) == pairs.schwarz(p));
-                        BOOST_TEST(((pairs.stabilizer(p) >> h) & 1) == (pairs.image(h, p) == p));
-                        BOOST_TEST(pairs.image(h, p) >= pairs.representatives()[pairs.orbit(p)]);
-                    }
-                    if (p > 0)
-                        BOOST_TEST((pairs.orbit(p) == pairs.orbit(p - 1) ||
-                                    pairs.orbit(p) == pairs.orbit(p - 1) + 1));
-                }
-                BOOST_TEST(keys.size() == n);
-                // every significant pair is there
                 const core::SignificantShellPairsGenerator sspg(bs.m_shell_sizes.size(), se, threshold);
-                for (const auto& [a, b] : sspg.shell_pairs())
-                    BOOST_TEST(keys.count(pair_key(a, b)) == 1u);
-                BOOST_TEST(n >= sspg.shell_pairs().size());
-
-                // the orbits of all the quartets of the list
-                std::map<std::pair<std::uint64_t, std::uint64_t>, int> seen;
-                double sum_weights = 0;
-                std::size_t no_distinct = 0;
-                core::DistinctShellQuartetIndexGenerator g(pairs, true);
-                const core::DistinctShellQuartetIndexGenerator end = g.make_end();
-                for (; g != end; ++g) {
-                    const core::ShellQuartetIndex& q = *g;
-                    BOOST_TEST(q[0] <= q[1]);
-                    BOOST_TEST(q[2] <= q[3]);
-                    BOOST_TEST(pair_key(q[0], q[1]) <= pair_key(q[2], q[3]));
-                    std::set<std::pair<std::uint64_t, std::uint64_t>> orbit;
-                    for (std::size_t h = 0; h < order; ++h) {
-                        core::ShellQuartetIndex hq;
-                        for (int c = 0; c < 4; ++c)
-                            hq[c] = pairs.shell_image(h, q[c]);
-                        orbit.insert(quartet_key(hq));
-                    }
-                    BOOST_TEST(g.weight() == double(orbit.size()));
-                    for (const auto& k : orbit)
-                        BOOST_TEST(seen[k]++ == 0);
-                    // the largest bound of the orbit
-                    BOOST_TEST(g.max_integral() >= se.max_integral(q));
-                    sum_weights += g.weight();
-                    no_distinct += 1;
-                }
-                BOOST_TEST(no_distinct == pairs.no_quartets(true));
-                BOOST_TEST(sum_weights == double(n * (n + 1) / 2));
-                BOOST_TEST(seen.size() == n * (n + 1) / 2);
-                // Burnside: the number of orbits is the mean number of the
-                // quartets an element leaves as they are
-                std::size_t fixed = 0;
-                for (std::size_t h = 0; h < order; ++h)
-                    for (std::size_t p = 0; p < n; ++p)
-                        for (std::size_t k = p; k < n; ++k)
-                            if ((pairs.image(h, p) == p && pairs.image(h, k) == k) ||
-                                (pairs.image(h, p) == k && pairs.image(h, k) == p))
-                                fixed += 1;
-                BOOST_TEST(fixed == order * no_distinct);
-
-                // all the quartets of the list, with weight 1
-                std::size_t no_all = 0;
-                for (core::DistinctShellQuartetIndexGenerator a(pairs, false); a != a.make_end(); ++a) {
-                    BOOST_TEST(a.weight() == 1.0);
-                    BOOST_TEST(pair_key((*a)[0], (*a)[1]) <= pair_key((*a)[2], (*a)[3]));
-                    no_all += 1;
-                }
-                BOOST_TEST(no_all == pairs.no_quartets(false));
-
-                // without symmetry: those of SignificantShellQuartetIndexGenerator
                 const core::SymmetricShellPairs plain(bs, se, threshold);
                 BOOST_TEST(plain.order() == 1u);
                 BOOST_TEST(plain.size() == sspg.shell_pairs().size());
@@ -593,16 +620,19 @@ namespace {
 
     // J and K of the distinct quartets against those of all the quartets,
     // of CombinedJK, StandardJ and StandardK (also with an erf operator),
-    // for densities invariant under the group, and the fallback to all the
-    // quartets for those that are not
+    // for densities invariant under G, under H only, and under neither: the
+    // builders reduce with the largest group the densities (and their
+    // changes, in an incremental build) are invariant under
     void test_skeleton_jk()
     {
         const double threshold = 1e-14;
         const std::size_t cache_size = 64 << 20;
         const core::TwoElectronOperator cam(0.19, 0.46, 0.33);
 
-        for (const Molecule& m : molecules()) {
-            if (m.name == "benzene" || m.name == "BF3" || m.name == "CO2")
+        std::vector<Molecule> ms = molecules();
+        ms.push_back(more_molecules()[1]); // ethane
+        for (const Molecule& m : ms) {
+            if (m.name == "benzene" || m.name == "CO2")
                 continue;
             BOOST_TEST_CONTEXT(m.name)
             {
@@ -628,27 +658,35 @@ namespace {
                 core::StandardKMatrixGenerator kr_c1(sys_c1, ie_factory(), threshold, cache_size,
                                                      std::make_unique<core::NoSymmetryPetiteList>(), cam);
 
-                std::mt19937 rng(17);
-                // invariant: polarized, then incremental, then closed-shell
-                // and incremental; then not invariant, and incremental again
+                using core::Reduction;
+                // the densities: averaged over this group (none: not at all)
                 struct Step {
-                    bool invariant;
+                    Reduction invariance;
                     bool closed_shell;
                     bool incremental;
                 };
-                const Step steps[] = {{true, false, false},
-                                      {true, false, true},
-                                      {true, true, true},
-                                      {false, false, true},
-                                      {true, false, true},
-                                      {true, false, false}};
+                const Step steps[] = {{Reduction::full, false, false},
+                                      {Reduction::full, false, true},
+                                      {Reduction::subgroup, true, true},
+                                      {Reduction::full, false, true},
+                                      {Reduction::full, false, true},
+                                      {Reduction::none, false, true},
+                                      {Reduction::full, false, true},
+                                      {Reduction::full, false, false},
+                                      {Reduction::subgroup, false, false}};
+                // without G, the densities averaged over G are those of H
+                const auto group_of = [&sd](Reduction r) {
+                    return r == Reduction::full && !sd.full_group() ? Reduction::subgroup : r;
+                };
+                std::mt19937 rng(17);
                 for (std::size_t i = 0; i < std::size(steps); ++i) {
                     const Step& step = steps[i];
                     Eigen::MatrixXd Pa = 0.1 * random_symmetric(n, rng);
                     Eigen::MatrixXd Pb = 0.1 * random_symmetric(n, rng);
-                    if (step.invariant) {
-                        Pa = sd.symmetrize(Pa);
-                        Pb = sd.symmetrize(Pb);
+                    if (const core::AOGroupAction* group =
+                            core::reduction_group(&sd, group_of(step.invariance))) {
+                        Pa = group->symmetrize(Pa);
+                        Pb = group->symmetrize(Pb);
                     }
                     if (step.closed_shell)
                         Pb = Pa;
@@ -662,29 +700,35 @@ namespace {
                     kr.set_density_matrix(Pa, Pb, step.incremental);
                     kr_c1.set_density_matrix(Pa, Pb, step.incremental);
 
-                    // the step after a density that is not invariant is
-                    // incremental, so it cannot use the symmetry either
-                    const bool expected =
-                        step.invariant &&
-                        (!step.incremental || i == 0 || steps[i - 1].invariant);
-                    BOOST_TEST(jk.used_distinct_quartets() == expected);
-                    BOOST_TEST(j.used_distinct_quartets() == expected);
-                    BOOST_TEST(k.used_distinct_quartets() == expected);
-                    BOOST_TEST(kr.used_distinct_quartets() == expected);
-                    BOOST_TEST(!jk_c1.used_distinct_quartets());
+                    // an incremental build needs the change of the density
+                    // invariant too, so the smaller group of the two
+                    Reduction expected = group_of(step.invariance);
+                    if (step.incremental && i > 0)
+                        expected = std::min(expected, group_of(steps[i - 1].invariance));
+                    BOOST_TEST_CONTEXT("step " << i)
+                    {
+                        BOOST_TEST((jk.reduction() == expected));
+                        BOOST_TEST((j.reduction() == expected));
+                        BOOST_TEST((k.reduction() == expected));
+                        BOOST_TEST((kr.reduction() == expected));
+                        BOOST_TEST((jk_c1.reduction() == Reduction::none));
 
-                    const double tol = 1e-11;
-                    BOOST_TEST(max_difference(jk.coulomb_matrix(), jk_c1.coulomb_matrix()) < tol);
-                    BOOST_TEST(max_difference(j.coulomb_matrix(), j_c1.coulomb_matrix()) < tol);
-                    for (core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
-                        BOOST_TEST(max_difference(jk.exchange_matrix(s), jk_c1.exchange_matrix(s)) < tol);
-                        BOOST_TEST(max_difference(k.exchange_matrix(s), k_c1.exchange_matrix(s)) < tol);
-                        BOOST_TEST(max_difference(kr.exchange_matrix(s), kr_c1.exchange_matrix(s)) < tol);
-                    }
-                    // the results of the symmetric densities are symmetric
-                    if (expected) {
-                        BOOST_TEST(sd.asymmetry(jk.coulomb_matrix()) < 1e-13 * std::max(1.0, jk.coulomb_matrix().cwiseAbs().maxCoeff()));
-                        BOOST_TEST(sd.asymmetry(k.exchange_matrix(core::SPIN_BETA)) < 1e-13 * std::max(1.0, k.exchange_matrix(core::SPIN_BETA).cwiseAbs().maxCoeff()));
+                        const double tol = 1e-11;
+                        BOOST_TEST(max_difference(jk.coulomb_matrix(), jk_c1.coulomb_matrix()) < tol);
+                        BOOST_TEST(max_difference(j.coulomb_matrix(), j_c1.coulomb_matrix()) < tol);
+                        for (core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+                            BOOST_TEST(max_difference(jk.exchange_matrix(s), jk_c1.exchange_matrix(s)) < tol);
+                            BOOST_TEST(max_difference(k.exchange_matrix(s), k_c1.exchange_matrix(s)) < tol);
+                            BOOST_TEST(max_difference(kr.exchange_matrix(s), kr_c1.exchange_matrix(s)) < tol);
+                        }
+                        // the results of the symmetric densities are
+                        // symmetric
+                        if (const core::AOGroupAction* group = core::reduction_group(&sd, expected)) {
+                            const Eigen::MatrixXd& J = jk.coulomb_matrix();
+                            const Eigen::MatrixXd& K = k.exchange_matrix(core::SPIN_BETA);
+                            BOOST_TEST(group->asymmetry(J) < 1e-13 * std::max(1.0, J.cwiseAbs().maxCoeff()));
+                            BOOST_TEST(group->asymmetry(K) < 1e-13 * std::max(1.0, K.cwiseAbs().maxCoeff()));
+                        }
                     }
                 }
             }

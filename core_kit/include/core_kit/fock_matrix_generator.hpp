@@ -191,8 +191,11 @@ namespace niedoida {
             const Eigen::MatrixXd& coulomb_matrix() const;
 
             /// whether the last density matrix used the distinct shell
-            /// quartets of the symmetry of the SCF
-            bool used_distinct_quartets() const { return m_distinct; }
+            /// quartets of a group of the symmetry of the SCF
+            bool used_distinct_quartets() const { return m_pairs.distinct(); }
+
+            /// the group the last density matrix was reduced with
+            Reduction reduction() const { return m_pairs.reduction(); }
 
         private:
             void update( bool incremental );
@@ -226,13 +229,9 @@ namespace niedoida {
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
-            // the significant shell pairs, in orbits when the SCF uses
-            // symmetry
-            SymmetricShellPairs m_pairs;
-
-            // whether this density matrix uses the distinct quartets of the
-            // symmetry (see use_distinct_quartets())
-            bool m_distinct = false;
+            // the significant shell pairs, in orbits of the groups of the
+            // symmetry of the SCF, and the group of the current build
+            ReducedShellPairs m_pairs;
 
             struct Batch {
 
@@ -452,8 +451,11 @@ namespace niedoida {
             const Eigen::MatrixXd& exchange_matrix( Spin ) const;
 
             /// whether the last density matrix used the distinct shell
-            /// quartets of the symmetry of the SCF
-            bool used_distinct_quartets() const { return m_distinct; }
+            /// quartets of a group of the symmetry of the SCF
+            bool used_distinct_quartets() const { return m_pairs.distinct(); }
+
+            /// the group the last density matrix was reduced with
+            Reduction reduction() const { return m_pairs.reduction(); }
 
         private:
             void update( bool incremental, bool polarized );
@@ -492,13 +494,9 @@ namespace niedoida {
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
-            // the significant shell pairs, in orbits when the SCF uses
-            // symmetry
-            SymmetricShellPairs m_pairs;
-
-            // whether this density matrix uses the distinct quartets of the
-            // symmetry (see use_distinct_quartets())
-            bool m_distinct = false;
+            // the significant shell pairs, in orbits of the groups of the
+            // symmetry of the SCF, and the group of the current build
+            ReducedShellPairs m_pairs;
 
             struct Batch {
 
@@ -992,8 +990,11 @@ namespace niedoida {
             const Eigen::MatrixXd& exchange_matrix( Spin ) const;
 
             /// whether the last density matrix used the distinct shell
-            /// quartets of the symmetry of the SCF
-            bool used_distinct_quartets() const { return m_distinct; }
+            /// quartets of a group of the symmetry of the SCF
+            bool used_distinct_quartets() const { return m_pairs.distinct(); }
+
+            /// the group the last density matrix was reduced with
+            Reduction reduction() const { return m_pairs.reduction(); }
 
         private:
             void update( bool incremental, bool polarized );
@@ -1031,13 +1032,9 @@ namespace niedoida {
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
-            // the significant shell pairs, in orbits when the SCF uses
-            // symmetry
-            SymmetricShellPairs m_pairs;
-
-            // whether this density matrix uses the distinct quartets of the
-            // symmetry (see use_distinct_quartets())
-            bool m_distinct = false;
+            // the significant shell pairs, in orbits of the groups of the
+            // symmetry of the SCF, and the group of the current build
+            ReducedShellPairs m_pairs;
 
             struct Batch {
 

@@ -8,6 +8,7 @@
 #include <Eigen/Dense>
 #include <Eigen/SparseCore>
 
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <vector>
@@ -157,6 +158,24 @@ namespace niedoida {
             std::shared_ptr<const AOGroupAction> m_full_group;
             std::string m_why_no_full_group;
         };
+
+        /**
+         * The group a J or K matrix (or V_xc) of some densities may be
+         * averaged over: G (full) when they are symmetric and invariant
+         * under it, else H (subgroup) when they are invariant under H,
+         * else none. Invariant means to tol relative to the largest
+         * element, on every process. Null pointers and empty matrices
+         * among the densities are skipped; none without symmetry.
+         */
+        enum class Reduction { none, subgroup, full };
+
+        Reduction choose_reduction(const SymmetryData* symmetry,
+                                   std::initializer_list<const Eigen::MatrixXd*> densities,
+                                   const boost::mpi::communicator& comm,
+                                   double tol = 1e-10);
+
+        /// the action of the group of the reduction: nullptr for none
+        const AOGroupAction* reduction_group(const SymmetryData* symmetry, Reduction r);
 
         /**
          * Replaces the exchange-correlation matrices V[0] and V[1] (alpha,

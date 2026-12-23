@@ -128,6 +128,39 @@ noted.
   AgCl2 changes by 2.5 and that of TiCl4 by 0.5 microhartree. The grids of
   these molecules have 1-5% more points. Molecules without d elements keep
   their grids and energies.
+* **Initial guess and grids of transition metal compounds.** The atoms of
+  the promolecule, from which the initial guess and the default grid are
+  made, were not spherical in the d elements: the electrons of the last
+  subshell were spread over the orbitals next in energy, a mixture of 3d and
+  4s. The atoms now have whole subshells occupied. H2O, NH3, CH3OH, C10H22,
+  NO2, SiH4, H2S, HCl, GeH4, HBr and HI keep their grid points, energies (to
+  1e-8 hartree) and numbers of SCF iterations. For CuCl2, NiCl2, AgCl2, TiCl4
+  and Fe(CO)5:
+
+  - the number of points of the default grid changes by up to 1% (1.5% for
+    NiCl2 with r2SCAN/def2-SVP). The energy changes by up to 0.6 microhartree
+    (CuCl2, B3LYP/3-21G) where the SCF ends in the same solution;
+  - most SCFs take fewer iterations, such as 15 instead of 56 for CuCl2 with
+    B3LYP/3-21G and 15 instead of 75 with HF/3-21G, but some take more: 87
+    instead of 20 for CuCl2 with TPSS/3-21G and 80 instead of 69 for NiCl2
+    with PBE/3-21G;
+  - **the SCF of NiCl2 can end in another solution, with a higher energy**:
+    by 2.3 millihartree with B3LYP/def2-SVP, in 14 iterations instead of 161,
+    by 6.9 with r2SCAN/def2-SVP, in 13 instead of 98, and by 15.6 with
+    HF/3-21G, in 15 instead of 47. PySCF finds the new HF and B3LYP
+    solutions, too, from its guesses made of spherical atoms (the energies
+    agree to 1e-8 hartree with HF and 6e-5 with B3LYP), and its stability
+    analysis shows that they are not minima. The old HF solution, which had
+    lost the axial symmetry of the molecule, was not the lowest either: PySCF
+    finds one 3.1 millihartree lower.
+* **Default grids of compounds of Li, Na and K with some functionals.** The
+  atoms of the promolecule are better converged now, or Hartree-Fock ones
+  where the functional has no solution (see "Convergence of the atoms of the
+  promolecule" below). Of LiH, NaH and KH with B3LYP, HCTH407, M06-L, M06-2X,
+  M06-HF and SCAN (def2-SVP), the energy changes the most for LiH with SCAN,
+  by -13.9 microhartree; its error against 974 angular points drops from 15.3
+  to 1.4. The energy of LiH with M06-L changes by -1.3 microhartree, and its
+  error grows from 0.7 to 1.9. The other changes are 0.6 microhartree or less.
 * **Adaptive grids keep their angular grids through a run.** The adaptive
   grids chose the angular grids anew at every geometry, so in geometry
   optimizations and finite-difference gradients the energy jumped wherever
@@ -395,6 +428,30 @@ Other fixes
   atom per thread, instead of one atom after another: building the default
   grid takes 6.6 s instead of 20.7 s for C10H22/def2-SVP and 16 s instead of
   51 s for C40H82/STO-3G (4 cores).
+* **Convergence of the atoms of the promolecule.** The thresholds of the
+  atomic SCFs, 1e-8 for the energy and 1e-6 for the density, were passed as
+  level shifts, so the atoms converged only to the default 1e-2, and their
+  densities differed between runs by up to 5e-5 (Fe, B3LYP/def2-SVP). They
+  now converge to the thresholds in at most 19 iterations, and to the same
+  density in every run: to 1e-8 with HF and B3LYP, for the 54 elements up to
+  Cs of the basis sets distributed with niedoida, and to 2e-6 with all the
+  other functionals, for the elements up to Kr with def2-SVP. The exceptions
+  are Sc to Zn with cc-pVQZ and aug-cc-pVQZ, which have h functions (see the
+  known issues) and still stop with an error, and the atoms below.
+
+  With some functionals an alkali atom has no density to converge to: the
+  exchange potential of the single s electron jumps at the node of its
+  orbital, and the node falls on a radial shell of the grid. If the SCF of an
+  atom does not converge in 30 iterations, or drifts away from a density it
+  was close to, the promolecule now takes the Hartree-Fock atom, with a
+  warning in the log. In these tests it happened for Li with B3LYP/cc-pVTZ
+  and, with def2-SVP, for Li (SCAN, SCAN0, revTPSSh, HCTH407, M06-L,
+  revM06-L, M06-HF), Na (HCTH407, M06-L) and K (M06-L, M06-2X, M06-HF, wB97).
+* DIIS leaves out the error vectors that depend linearly on the newer ones.
+  Their coefficients were made of rounding errors, and in small systems, such
+  as an H atom with two s functions, the SCF could stop at a density that was
+  not converged. The SCFs of the molecules tested have no such vectors and
+  do not change.
 * **Fewer angular points where the density is spherical.** The ``pruned``
   grid takes 26 angular points within 0.2 bohr of a nucleus (0.1 bohr for
   the d elements) instead of up to a quarter of ``max_no_angular_points``:
@@ -402,11 +459,11 @@ Other fixes
   atoms (HI/3-21G), and the energies change by less than 0.1 microhartree.
   The default grid already had 26 points there and now takes them without
   computing trial spheres. The atomic SCFs of the promolecule use 50 angular
-  points (194 for the d elements) instead of up to 974, enough to integrate
-  their densities exactly: the promolecule of water (B3LYP/def2-SVP) takes
-  0.09 s instead of 0.56 s (4 cores of a Xeon X3460). The radial shells
-  that no basis function reaches are skipped before their angular points are
-  made; those points were dropped before.
+  points (110 with functions beyond g) instead of up to 974, enough to
+  integrate their densities exactly: the promolecule of water
+  (B3LYP/def2-SVP) takes 0.09 s instead of 0.56 s (4 cores of a Xeon X3460).
+  The radial shells that no basis function reaches are skipped before their
+  angular points are made; those points were dropped before.
 * **Values of the basis functions on the grid.** They were computed point by
   point, each point going over a list of the shells in range of it, and
   these lists were kept with every point of the grid (about 260 MB per

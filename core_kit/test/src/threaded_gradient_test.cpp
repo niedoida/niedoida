@@ -243,6 +243,66 @@ namespace {
         BOOST_CHECK_LT(count.load(), expected.size());
     }
 
+    // the shares of several processes together hold every quartet once, with
+    // one thread each and with several
+    void test_shell_quartet_shares()
+    {
+        std::shared_ptr<core::System> system = create_system();
+        create_simple_HF_Matrix_Generator(system);
+
+        const core::SignificantShellPairsGenerator sspg(
+            core::BasisSetInfo(system->basis_set).m_shell_sizes.size(),
+            *system->basis_set.schwartz_estimator,
+            1e-12);
+        const core::SignificantShellQuartetIndexGenerator first(sspg);
+        const core::SignificantShellQuartetIndexGenerator last = first.make_end();
+
+        const std::vector<core::ShellQuartetIndex> quartets(first, last);
+        const std::size_t n = quartets.size();
+        BOOST_REQUIRE_GT(n, 100u);
+
+        // operator+= goes where as many increments go, and stops at the end
+        for (std::size_t start : {std::size_t(0), std::size_t(1), n / 2, n - 1})
+            for (std::size_t step : {std::size_t(0), std::size_t(1), std::size_t(16), n / 3, n - 1, n, 2 * n}) {
+                core::SignificantShellQuartetIndexGenerator it = first;
+                it += start;
+                it += step;
+                if (start + step < n)
+                    BOOST_CHECK(it != last && *it == quartets[start + step]);
+                else
+                    BOOST_CHECK(it == last);
+            }
+
+        std::vector<core::ShellQuartetIndex> expected = quartets;
+        std::sort(expected.begin(), expected.end());
+
+        for (std::size_t no_threads : {serial, parallel})
+            // the last with shares that get no quartets
+            for (std::size_t no_shares : {std::size_t(1), std::size_t(2), std::size_t(3), std::size_t(7), n / 16 + 3}) {
+                const ThreadCount threads(no_threads);
+                std::vector<core::ShellQuartetIndex> all;
+                for (std::size_t share = 0; share < no_shares; ++share) {
+                    std::vector<std::vector<core::ShellQuartetIndex>> visited(core::no_shell_quartet_tasks());
+                    core::for_each_shell_quartet(
+                        first,
+                        last,
+                        [&](const core::ShellQuartetIndex& sq, std::size_t t) { visited.at(t).push_back(sq); },
+                        core::ShellQuartetShare{share, no_shares});
+
+                    std::size_t size = 0;
+                    for (const std::vector<core::ShellQuartetIndex>& v : visited) {
+                        all.insert(all.end(), v.begin(), v.end());
+                        size += v.size();
+                    }
+                    // a chunk of 16 more or less than the others
+                    BOOST_CHECK_LE(size, n / no_shares + 16);
+                    BOOST_CHECK_GE(size + 16, n / no_shares);
+                }
+                std::sort(all.begin(), all.end());
+                BOOST_CHECK(all == expected);
+            }
+    }
+
     void test_HF_energy_gradient()
     {
         std::shared_ptr<core::System> system = create_system();
@@ -405,6 +465,7 @@ test_suite* test_threaded_gradient_suite()
 {
     test_suite* suite = BOOST_TEST_SUITE("threaded_gradient");
     suite->add(BOOST_TEST_CASE(&test_for_each_shell_quartet));
+    suite->add(BOOST_TEST_CASE(&test_shell_quartet_shares));
     suite->add(BOOST_TEST_CASE(&test_HF_energy_gradient));
     suite->add(BOOST_TEST_CASE(&test_pure_KS_energy_gradient));
     suite->add(BOOST_TEST_CASE(&test_hybrid_KS_energy_gradient));

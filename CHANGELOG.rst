@@ -324,6 +324,15 @@ Other fixes
   with cc-pVDZ after the SCF takes 65 s instead of 220 s with HF, 71 s
   instead of 225 s with B3LYP and 70 s instead of 223 s with PBE (4 cores of
   a Xeon X3460). The gradients change only by rounding.
+* **Analytic gradients on several nodes.** With more than one MPI process
+  every process computed the whole two-electron part of the gradient, so that
+  a gradient took as long on many nodes as on one. The processes now share
+  out the shell quartets: the gradient of cysteine with HF/cc-pVDZ after the
+  SCF takes 34 s on 2 nodes, 17 s on 4 and 12 s on 6 instead of 65 s (nodes
+  with the 4 cores of a Xeon X3460). The processes of a geometry optimization
+  keep to the geometry of the first one: a rounding difference between them,
+  which the threads of the gradient bring about, made the excited-state
+  solver fail. The user's guide describes how to run on several nodes.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the
@@ -447,6 +456,10 @@ Known issues
   active orbitals are kept in memory, the four-virtual block among them
   (8 n_v⁴ bytes, 0.8 GB for 100 virtual orbitals); with MPI every process
   repeats the whole calculation.
+* With MPI, excited states need nodes with processors of the same kind.
+  Where OpenBLAS uses different kernels, the orbitals of the processes differ
+  by rounding, and the excited-state solver, which magnifies the difference,
+  hangs or fails.
 
 niedoida 26.12.0
 ----------------

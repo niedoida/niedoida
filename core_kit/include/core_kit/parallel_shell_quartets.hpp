@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstddef>
 #include <exception>
+#include <functional>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -16,6 +17,10 @@
 #if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
 #include <immintrin.h>
 #endif
+
+#include <Eigen/Core>
+#include <boost/mpi/collectives.hpp>
+#include <boost/mpi/communicator.hpp>
 
 #include "core_kit/shell_quartet.hpp"
 #include "misc_kit/threadpool.hpp"
@@ -31,6 +36,21 @@ namespace niedoida {
             return std::max<std::size_t>(1, misc::GlobalThreadPool::no_threads());
         }
 
+        // Which of the shell quartets for_each_shell_quartet visits: those
+        // of one of no_shares processes, or all of them by default.
+        struct ShellQuartetShare {
+            std::size_t share = 0;
+            std::size_t no_shares = 1;
+        };
+
+        // The share of this process among those of comm.  What the processes
+        // add up over their shares has to be summed, see sum_shares.
+        inline ShellQuartetShare
+        shell_quartet_share(const boost::mpi::communicator& comm)
+        {
+            return {std::size_t(comm.rank()), std::size_t(comm.size())};
+        }
+
         // Calls body(sq, task) for each shell quartet index sq from first up
         // to last, and returns when all the calls are done.  The calls run
         // in no_shell_quartet_tasks() tasks on the threads of the global
@@ -40,6 +60,12 @@ namespace niedoida {
         // a single task the calls are made in order, in the calling thread.
         // If a call throws, the tasks take no more quartets, and the first
         // exception is rethrown here.
+        //
+        // With a share given, only the quartets of that share are visited:
+        // the shares deal the chunks out in turn, so that each gets its part
+        // of the expensive quartets, which come in long runs.  first and
+        // last have to be the same for all the shares, i.e. come from the
+        // same list of significant pairs in every process.
         //
         // body runs in several threads at once, so it may change only what
         // belongs to its task (accumulators of its own, say, to be added up
@@ -55,15 +81,29 @@ namespace niedoida {
         void for_each_shell_quartet(Iterator first,
                                     const Iterator last,
                                     Body body,
+                                    const ShellQuartetShare& share = {},
                                     const std::size_t chunk_size = 16)
         {
             const std::size_t no_tasks = no_shell_quartet_tasks();
 
+            // the next chunk of the share, empty if there are no more
+            const auto take_chunk = [&](std::vector<ShellQuartetIndex>& chunk) {
+                chunk.clear();
+                for (; first != last && chunk.size() < chunk_size; ++first)
+                    chunk.push_back(*first);
+                if (share.no_shares > 1)
+                    first += (share.no_shares - 1) * chunk_size;
+            };
+
+            if (share.no_shares > 1)
+                first += share.share * chunk_size;
+
             if (no_tasks == 1) {
-                for (; first != last; ++first) {
-                    const ShellQuartetIndex sq = *first;
-                    body(sq, std::size_t(0));
-                }
+                std::vector<ShellQuartetIndex> chunk;
+                chunk.reserve(chunk_size);
+                for (take_chunk(chunk); !chunk.empty(); take_chunk(chunk))
+                    for (const ShellQuartetIndex& sq : chunk)
+                        body(sq, std::size_t(0));
                 return;
             }
 
@@ -75,13 +115,11 @@ namespace niedoida {
                 chunk.reserve(chunk_size);
                 try {
                     for (;;) {
-                        chunk.clear();
                         {
                             std::lock_guard<std::mutex> lock(mutex);
                             if (error)
                                 return;
-                            for (; first != last && chunk.size() < chunk_size; ++first)
-                                chunk.push_back(*first);
+                            take_chunk(chunk);
                         }
                         if (chunk.empty())
                             return;
@@ -102,6 +140,25 @@ namespace niedoida {
 
             if (error)
                 std::rethrow_exception(error);
+        }
+
+        // The sum of what the tasks of for_each_shell_quartet added up, each
+        // to a matrix of its own, over the tasks and the processes of comm.
+        // All the processes have to call it, and all get the same matrix.
+        inline Eigen::MatrixXd
+        sum_shares(const boost::mpi::communicator& comm,
+                   const std::vector<Eigen::MatrixXd>& of_tasks)
+        {
+            Eigen::MatrixXd sum = of_tasks.front();
+            for (std::size_t t = 1; t < of_tasks.size(); ++t)
+                sum += of_tasks[t];
+
+            if (comm.size() > 1)
+                boost::mpi::all_reduce(comm,
+                                       boost::mpi::inplace(sum.data()),
+                                       int(sum.size()),
+                                       std::plus<double>());
+            return sum;
         }
 
         // A mutex for the tasks of for_each_shell_quartet to hold while they

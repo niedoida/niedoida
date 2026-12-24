@@ -805,6 +805,29 @@ namespace {
             return Eigen::Matrix3d::Identity();
         return Eigen::AngleAxisd(angle, w / angle).toRotationMatrix();
     }
+
+    /**
+     * Whether turns about z leave the group, in its standard frame, as it
+     * is: C1, Ci, Cs, Cn, Cnh and S2n, whose standard frame fixes only z.
+     */
+    bool allows_turns_about_z(const FiniteSymmetryGroup& fg)
+    {
+        const Eigen::Matrix3d t =
+            Eigen::AngleAxisd(1.0, Eigen::Vector3d::UnitZ()).toRotationMatrix();
+        return std::all_of(fg.elements().begin(),
+                           fg.elements().end(),
+                           [&](const Eigen::MatrixXd& e) {
+                               return (t * e - e * t).cwiseAbs().maxCoeff() < 1e-8;
+                           });
+    }
+
+    // the turn about z that brings the rotation T nearest to the identity:
+    // the largest trace of the turn times T
+    Eigen::Matrix3d nearest_turn_about_z(const Eigen::Matrix3d& T)
+    {
+        const double angle = std::atan2(T(0, 1) - T(1, 0), T(0, 0) + T(1, 1));
+        return Eigen::AngleAxisd(angle, Eigen::Vector3d::UnitZ()).toRotationMatrix();
+    }
 }
 
 namespace niedoida {
@@ -825,7 +848,7 @@ namespace niedoida {
                                    const std::vector<unsigned>& q,
                                    const SymmetryTolerances& tol,
                                    unsigned max_axis_rep) :
-            SymmetryInfo(coords_start, q, tol, nullptr, max_axis_rep)
+            SymmetryInfo(coords_start, q, tol, nullptr, CONVENTIONAL_FRAME, max_axis_rep)
         {
         }
 
@@ -834,7 +857,7 @@ namespace niedoida {
                                    const SymmetryTolerances& tol,
                                    const SymmetryGroup& requested,
                                    unsigned max_axis_rep) :
-            SymmetryInfo(coords_start, q, tol, &requested, max_axis_rep)
+            SymmetryInfo(coords_start, q, tol, &requested, CONVENTIONAL_FRAME, max_axis_rep)
         {
         }
 
@@ -842,6 +865,7 @@ namespace niedoida {
                                    const std::vector<unsigned>& q,
                                    const SymmetryTolerances& tol,
                                    const SymmetryGroup* requested,
+                                   FrameChoice frame,
                                    unsigned max_axis_rep) :
             _symmetry_group(&SymmetryGroups::instance().get("C1")),
             _requested_group(requested),
@@ -856,6 +880,8 @@ namespace niedoida {
             _detected_group = _symmetry_group;
             if (requested)
                 lower(coords_start, *requested, tol, max_axis_rep);
+            if (frame == NEAREST_FRAME)
+                choose_nearest_frame(coords_start, tol.dist);
         }
 
         void SymmetryInfo::detect(const Eigen::MatrixXd& coords_start,
@@ -1187,6 +1213,63 @@ namespace niedoida {
             }
 
             _symmetrized_coords = s.transpose();
+        }
+
+        void SymmetryInfo::choose_nearest_frame(const Eigen::MatrixXd& coords_start,
+                                                double tol_dist)
+        {
+            // an atom stays at the origin, and the axis of a linear
+            // molecule is turned onto z by the smallest rotation already
+            if (_symmetry_type != NON_LINEAR_SYMMETRY)
+                return;
+
+            const FiniteSymmetryGroup& fg = *_finite_symmetry_group;
+            const Eigen::Matrix3d R = _rotation_to_std_frame;
+
+            // the standard orientations to choose from, R first, so that a
+            // tie keeps it
+            std::vector<Eigen::Matrix3d> frames{R};
+            if (allows_turns_about_z(fg)) {
+                // R turned about z, and these with z flipped
+                const Eigen::Matrix3d flip_z = Eigen::Vector3d(1, -1, -1).asDiagonal();
+                frames.push_back(flip_z * R);
+                if (_top_type == ASYMMETRIC_TOP) {
+                    // x and y are principal axes: only their signs are free
+                    const Eigen::Matrix3d half_turn = Eigen::Vector3d(-1, -1, 1).asDiagonal();
+                    frames.push_back(half_turn * R);
+                    frames.push_back(half_turn * flip_z * R);
+                } else {
+                    // x and y are arbitrary: any turn
+                    for (Eigen::Matrix3d& T : frames)
+                        T = nearest_turn_about_z(T) * T;
+                }
+            } else {
+                // finitely many: N R for the rotations N that take fg onto
+                // itself, found in the standard frame, where the axes of fg
+                // are exact (in the frame of the coordinates they may come
+                // within the tolerance of the unit axes, which are tried too)
+                const std::vector<Eigen::Matrix3d> elements(fg.elements().begin(),
+                                                            fg.elements().end());
+                for (const Eigen::Matrix3d& N : subgroup_orientations(fg, elements, 1e-6))
+                    frames.push_back(N * R);
+            }
+
+            // the rotation by the smallest angle has the largest trace
+            const Eigen::Matrix3d* nearest = &frames.front();
+            for (const Eigen::Matrix3d& T : frames)
+                if (T.trace() > nearest->trace() + 1e-10)
+                    nearest = &T;
+
+            if ((*nearest - R).cwiseAbs().maxCoeff() < 1e-12)
+                return;
+
+            const Eigen::Matrix3d D = *nearest * R.transpose();
+            for (Eigen::Matrix3d& g : _group_elements)
+                g = D * g * D.transpose();
+
+            _rotation_to_std_frame = *nearest;
+            symmetrize_coords(
+                *nearest * (coords_start.colwise() - _translation_to_std_frame), tol_dist);
         }
 
         SymmetryInfo::SymmetryType SymmetryInfo::symmetry_type() const

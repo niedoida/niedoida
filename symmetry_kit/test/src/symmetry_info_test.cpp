@@ -703,6 +703,147 @@ BOOST_AUTO_TEST_CASE(water_orientation)
     BOOST_CHECK_SMALL(info.symmetrized_coords().col(0).norm(), 1e-10);
 }
 
+namespace {
+    double rotation_angle(const Eigen::MatrixXd& R)
+    {
+        return std::acos(std::clamp(0.5 * (R.trace() - 1), -1.0, 1.0));
+    }
+
+    // how far the symmetrized coordinates are from symmetric
+    double asymmetry(const SymmetryInfo& si)
+    {
+        const FiniteSymmetryGroup& g = si.finite_symmetry_group();
+        const Eigen::MatrixXd& sc = si.symmetrized_coords(); // n x 3
+        double d = 0;
+        for (std::size_t e = 0; e < g.rank(); ++e)
+            for (Eigen::Index a = 0; a < sc.rows(); ++a)
+                d = std::max(d,
+                             (g.elements()[e] * sc.row(a).transpose() -
+                              sc.row(si.perm_rep()[e][a]).transpose())
+                                 .norm());
+        return d;
+    }
+
+    std::string group_name(const SymmetryInfo& si)
+    {
+        return si.symmetry_group().name();
+    }
+
+    /**
+     * NEAREST_FRAME: a molecule in any of its standard orientations, with
+     * noise, stays in it, rotated by no more than the noise; from a random
+     * orientation it gets the group of CONVENTIONAL_FRAME, symmetrized
+     * coordinates as symmetric, and a rotation by no larger an angle.
+     */
+    void nearest_frame_survey(const std::vector<Case>& cases)
+    {
+        std::mt19937 gen(20261224);
+        const SymmetryTolerances tol =
+            SymmetryTolerances::uniform(5e-3).scaled(misc::angstrom_to_bohr);
+        std::uniform_real_distribution<double> noise(-1e-6 * misc::angstrom_to_bohr,
+                                                     1e-6 * misc::angstrom_to_bohr);
+
+        for (const Case& c : cases) {
+            const Eigen::MatrixXd x0 = random_rotation(gen) * c.m.coords();
+            const SymmetryInfo conventional(
+                x0, c.m.q, tol, nullptr, SymmetryInfo::CONVENTIONAL_FRAME);
+            const SymmetryInfo nearest(x0, c.m.q, tol, nullptr, SymmetryInfo::NEAREST_FRAME);
+            BOOST_CHECK_EQUAL(group_name(nearest), group_name(conventional));
+            BOOST_CHECK_MESSAGE(rotation_angle(nearest.rotation_to_std_frame()) <=
+                                    rotation_angle(conventional.rotation_to_std_frame()) + 1e-8,
+                                c.label << ": the nearest frame is further away");
+            if (c.m.q.size() > 1)
+                BOOST_CHECK_MESSAGE(asymmetry(nearest) < 1e-10,
+                                    c.label << ": symmetrized coordinates off by "
+                                            << asymmetry(nearest));
+
+            // the standard orientations: the rotations that take the group,
+            // in its standard frame, onto itself; for a linear molecule,
+            // the standard frame only
+            const Eigen::MatrixXd s = conventional.symmetrized_coords().transpose();
+            std::vector<Eigen::Matrix3d> frames{Eigen::Matrix3d::Identity()};
+            if (conventional.symmetry_type() == SymmetryInfo::NON_LINEAR_SYMMETRY) {
+                const FiniteSymmetryGroup& g = conventional.finite_symmetry_group();
+                frames = subgroup_orientations(
+                    g, std::vector<Eigen::Matrix3d>(g.elements().begin(), g.elements().end()),
+                    1e-6);
+            }
+            BOOST_CHECK_MESSAGE(!frames.empty(), c.label << ": no standard orientation");
+
+            for (const Eigen::Matrix3d& N : frames) {
+                Eigen::MatrixXd x = N * s;
+                for (Eigen::Index i = 0; i < x.size(); ++i)
+                    x(i) += noise(gen);
+                const SymmetryInfo info(x, c.m.q, tol, nullptr, SymmetryInfo::NEAREST_FRAME);
+                BOOST_CHECK_EQUAL(group_name(info), group_name(conventional));
+                BOOST_CHECK_MESSAGE(rotation_angle(info.rotation_to_std_frame()) < 1e-4,
+                                    c.label << ": a standard orientation turned by "
+                                            << rotation_angle(info.rotation_to_std_frame()));
+            }
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(nearest_frame_generic) { nearest_frame_survey(generic_cases()); }
+BOOST_AUTO_TEST_CASE(nearest_frame_molecules) { nearest_frame_survey(molecule_cases()); }
+
+// The steps of a geometry optimization of NH3 (C3v): the conventional
+// frame takes the in-plane axes from the degenerate principal axes, so
+// rounding decides which of the six frames about z the step gets, half of
+// them with the H triangle mirrored; the nearest frame stays put.
+BOOST_AUTO_TEST_CASE(nearest_frame_ammonia)
+{
+    const SymmetryTolerances tol = SymmetryTolerances::uniform(1e-3);
+    const double pi = std::numbers::pi;
+    Eigen::MatrixXd x(3, 4);
+    x.col(0) = Eigen::Vector3d(0, 0, 0.2);
+    for (int k = 0; k < 3; ++k)
+        x.col(k + 1) = Eigen::Vector3d(1.8 * std::cos(2 * pi * k / 3),
+                                       1.8 * std::sin(2 * pi * k / 3),
+                                       -0.5);
+    const std::vector<unsigned> q{7, 1, 1, 1};
+
+    std::mt19937 gen(37);
+    std::uniform_real_distribution<double> noise(-1e-9, 1e-9);
+    std::set<long> conventional_frames;
+    for (int trial = 0; trial < 50; ++trial) {
+        Eigen::MatrixXd y = x;
+        for (Eigen::Index i = 0; i < y.size(); ++i)
+            y(i) += noise(gen);
+
+        const SymmetryInfo nearest(y, q, tol, nullptr, SymmetryInfo::NEAREST_FRAME);
+        BOOST_CHECK_EQUAL(nearest.finite_symmetry_group().name(), "C3v");
+        BOOST_CHECK_SMALL(rotation_angle(nearest.rotation_to_std_frame()), 1e-6);
+        BOOST_CHECK_SMALL((nearest.symmetrized_coords().transpose() -
+                           (x.colwise() - nearest.translation_to_std_frame()))
+                              .cwiseAbs()
+                              .maxCoeff(),
+                          1e-6);
+
+        // the turn about z of the conventional frame, in degrees
+        const SymmetryInfo conventional(y, q, tol);
+        const Eigen::MatrixXd& R = conventional.rotation_to_std_frame();
+        conventional_frames.insert(
+            std::lround(std::atan2(R(1, 0), R(0, 0)) * 180 / pi) % 360);
+    }
+    BOOST_TEST_MESSAGE("conventional frames turned by " << conventional_frames.size()
+                                                         << " different angles");
+
+    // lowered to Cs, as with symmetry_group: z along the normal of one of
+    // the planes, and any turn about it allowed
+    const SymmetryGroup& cs = SymmetryGroups::instance().get("Cs");
+    const SymmetryInfo lowered(x, q, tol, &cs, SymmetryInfo::CONVENTIONAL_FRAME);
+    const Eigen::MatrixXd s = lowered.symmetrized_coords().transpose();
+    for (int trial = 0; trial < 10; ++trial) {
+        Eigen::MatrixXd y = s;
+        for (Eigen::Index i = 0; i < y.size(); ++i)
+            y(i) += noise(gen);
+        const SymmetryInfo nearest(y, q, tol, &cs, SymmetryInfo::NEAREST_FRAME);
+        BOOST_CHECK_EQUAL(nearest.finite_symmetry_group().name(), "Cs");
+        BOOST_CHECK_SMALL(rotation_angle(nearest.rotation_to_std_frame()), 1e-6);
+    }
+}
+
 BOOST_AUTO_TEST_SUITE_END()
 
 // Symmetry lowered on request to a subgroup of that of the molecule

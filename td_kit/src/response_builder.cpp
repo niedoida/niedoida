@@ -90,7 +90,7 @@ namespace niedoida {
 
             std::vector<la::Tensor3> symmetrized_P;
             if (m_kernel_generator) {
-                symmetrized_P.resize(2);
+                symmetrized_P.resize(1);
                 symmetrized_P[core::SPIN_ALPHA].resize(n, n, no_vectors);
             }
 
@@ -109,15 +109,15 @@ namespace niedoida {
             P[core::SPIN_BETA] = P[core::SPIN_ALPHA];
             m_fock_generator->set_density_matrix(P);
 
-            if (m_kernel_generator) {
-                symmetrized_P[core::SPIN_BETA] =
-                    symmetrized_P[core::SPIN_ALPHA];
-                m_kernel_generator->set_density_matrix(m_ground_state_density,
-                                                       m_ground_state_density,
-                                                       symmetrized_P);
-            }
-
             const bool singlet = m_multiplicity == RestrictedTD::SINGLET;
+
+            if (m_kernel_generator)
+                m_kernel_generator->set_density_matrix(
+                    m_ground_state_density,
+                    m_ground_state_density,
+                    symmetrized_P,
+                    singlet ? XCMultiKernelGenerator::Perturbation::SINGLET
+                            : XCMultiKernelGenerator::Perturbation::TRIPLET);
 
             std::vector<Terms> t(static_cast<std::size_t>(no_vectors));
 
@@ -126,17 +126,9 @@ namespace niedoida {
                     ? m_fock_generator->coulomb_matrix(std::size_t(k))
                     : Eigen::MatrixXd(Eigen::MatrixXd::Zero(n, n));
 
-                if (m_kernel_generator) {
-                    const auto faa = m_kernel_generator->integrals(
-                        std::size_t(k), core::SPIN_ALPHA, core::SPIN_ALPHA);
-                    const auto fab = m_kernel_generator->integrals(
-                        std::size_t(k), core::SPIN_ALPHA, core::SPIN_BETA);
-
-                    if (singlet)
-                        F += faa + fab;
-                    else
-                        F += faa - fab;
-                }
+                if (m_kernel_generator)
+                    F += m_kernel_generator->response_potential(
+                        std::size_t(k), core::SPIN_ALPHA);
 
                 Terms& tk = t[std::size_t(k)];
 

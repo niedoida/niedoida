@@ -49,32 +49,35 @@ namespace niedoida {
                 std::size_t max_cache_size,
                 bool grid_response = true);
 
+            // How the densities of the two spins change.
+            enum class Perturbation {
+                SINGLET,       // both by the same density
+                TRIPLET,       // alpha by a density and beta by its negative
+                SPIN_RESOLVED  // each by its own density
+            };
+
             /*
              * Integrates the XC kernel of the ground-state spin densities
              * P_alpha, P_beta (per-spin density matrices) with the
-             * perturbation densities fake_P[spin] (n slices each).
+             * perturbation densities fake_P[spin] (n slices each), which
+             * gives the first-order XC potentials of perturbation n,
              *
-             * Closed shell (spin_resolved false; P_alpha must equal
-             * P_beta): only fake_P[SPIN_ALPHA] is used, and
-             * integrals(n, alpha, alpha) and integrals(n, alpha, beta) are
-             * the f_aa and f_ab kernel blocks applied to it.
+             *   dV_s = f_s,alpha d(rho_alpha) + f_s,beta d(rho_beta).
              *
-             * Spin resolved (spin_resolved true; any P_alpha, P_beta): the
-             * first-order XC potentials of perturbation n,
-             *   dV_s = f_s,alpha d(rho_alpha) + f_s,beta d(rho_beta),
-             * are read with response_potential(n, s).
+             * SINGLET and TRIPLET need a closed shell (P_alpha equal to
+             * P_beta) and use only fake_P[SPIN_ALPHA], the change of the
+             * alpha density.  dV_alpha is then f_aa + f_ab or f_aa - f_ab
+             * applied to it.
              */
             void set_density_matrix(
                 const Eigen::MatrixXd& P_alpha,
                 const Eigen::MatrixXd& P_beta,
                 const std::vector<la::Tensor3>& fake_P,
-                bool spin_resolved = false);
+                Perturbation perturbation);
 
-            // view of slice n of the stored kernel tensor (valid while *this lives)
-            Eigen::Map<const Eigen::MatrixXd> integrals(std::size_t, core::Spin, core::Spin) const;
-
-            // dV_s of perturbation n after a spin-resolved set_density_matrix
-            // (valid while *this lives)
+            // dV_s of perturbation n (valid while *this lives); dV_beta only
+            // of SPIN_RESOLVED ones, as it is dV_alpha for SINGLET and
+            // -dV_alpha for TRIPLET
             Eigen::Map<const Eigen::MatrixXd> response_potential(std::size_t, core::Spin) const;
 
             /*
@@ -174,7 +177,7 @@ namespace niedoida {
                                   const std::vector<unsigned>& atoms,
                                   Eigen::MatrixXd& result) const;
 
-            bool m_polarized;
+            Perturbation m_perturbation;
             Cache m_cache;
             Queue m_queue;
 
@@ -184,7 +187,7 @@ namespace niedoida {
             std::vector<la::Tensor3> m_fake_P;
 
             // What the potentials need of the ground state at the points of
-            // a block (a row per point): 2, 11 or 17 numbers per point for a
+            // a block (a row per point): 1, 7 or 10 numbers per point for a
             // closed shell with an LDA, GGA or meta-GGA functional, and 3,
             // 24 or 37 spin resolved.
             struct BlockGroundState {
@@ -198,17 +201,17 @@ namespace niedoida {
                 // The derivatives of the functional times the weights of the
                 // points.  Spin resolved, the first ones with respect to
                 // g_aa, g_ab and g_bb and the matrix H of the second ones;
-                // for a closed shell, c_a and c_b, and J_a^T H J_a and
-                // J_a^T H J_b (see xc_multi_kernel_generator.cpp).  Of the
-                // symmetric matrices, the lower triangles row by row.
+                // for a closed shell, c and J_a^T H J (see
+                // xc_multi_kernel_generator.cpp).  Of the symmetric
+                // matrices, the lower triangles row by row.
                 Eigen::MatrixXd first;
-                std::vector<Eigen::MatrixXd> second;
+                Eigen::MatrixXd second;
             };
 
             // The ground state in each block of the grid, or null where this
             // process has not needed it yet.  The iterations of the solvers
-            // differ in the perturbations only, so it is kept until m_P or
-            // m_polarized change.
+            // differ in the perturbation densities only, so it is kept until
+            // m_P or m_perturbation change.
             std::vector<std::unique_ptr<const BlockGroundState>>
                 m_ground_states;
 
@@ -219,12 +222,13 @@ namespace niedoida {
                 std::unique_ptr<std::size_t[]> b2g_map;
                 la::Tensor3 P;
                 std::vector<la::Tensor3> fake_P;
-                std::vector<la::Tensor3> xc_ints;
+                std::vector<la::Tensor3> potentials;
             };
 
             struct Result {
                 std::mutex mutex;
-                std::vector<la::Tensor3> xc_ints;
+                // dV_alpha and, spin resolved, dV_beta
+                std::vector<la::Tensor3> potentials;
                 double density_integral;
             };
 
@@ -256,7 +260,7 @@ namespace niedoida {
                     _ground_states(ground_states),
                     _cycle(0) {}
 
-                void reset(bool polarized);
+                void reset(Perturbation perturbation);
                 void run();
                 
             private:
@@ -286,7 +290,8 @@ namespace niedoida {
                 const std::vector<la::Tensor3>& _fake_P;
                 std::vector<std::unique_ptr<const BlockGroundState>>&
                     _ground_states;
-                bool _polarized;
+                Perturbation _perturbation;
+                std::size_t _no_spins; // with a density of their own
                 unsigned _cycle;
                 std::size_t _no_matrices;
             };

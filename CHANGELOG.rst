@@ -618,12 +618,21 @@ Other fixes
   solvers, and of the Z-vector equations of the gradients, computed the
   ground-state density and the second derivatives of the functional on the
   grid again. They are now computed in the first iteration and kept in a
-  reduced form: 11 numbers per grid point for a closed shell with a GGA
+  reduced form: 7 numbers per grid point for a closed shell with a GGA
   functional, 24 for an open one. The whole B3LYP/def2-SVP calculation of 3
   singlets and 3 triplets with TDA, SCF included, takes 25% less time for
   water and 7% less for benzene, and that of the gradient of an excited state
-  of formamide 15% less (4 cores of a Xeon X3460). It takes 12 MB more
+  of formamide 15% less (4 cores of a Xeon X3460). It takes about 5 MB more
   memory for benzene. The results change only by rounding.
+* **One TDDFT kernel matrix per state.** For a closed-shell ground state the
+  exchange-correlation kernel integrated two matrices for every trial vector,
+  f_aa and f_ab applied to it, but the excited-state solvers and gradients use
+  only their sum (singlets) or their difference (triplets). The sum or the
+  difference is now taken at the grid points, and one matrix is integrated.
+  The kernel takes about a third less time; the calculations above take 22%
+  less time for benzene, 14% less for water and 21% less for the gradient of
+  formamide, and 7 MB less memory for benzene. The results change only by
+  rounding.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each

@@ -47,12 +47,12 @@ namespace niedoida {
 
             /*
              * J[M], K[M] (with K[M]_{mu nu} = sum (mu la|nu si) M_{la si},
-             * the exchange integrals with a positive sign) and the XC
-             * kernel blocks f_aa[M_s] and f_ab[M_s] of the symmetric part
+             * the exchange integrals with a positive sign) and the singlet
+             * XC kernel f[M_s] = (f_aa + f_ab)[M_s] of the symmetric part
              * M_s of each matrix M.
              */
             struct Potentials {
-                std::vector<Eigen::MatrixXd> J, K, f_aa, f_ab;
+                std::vector<Eigen::MatrixXd> J, K, f;
             };
 
             Potentials potentials(const std::vector<Eigen::MatrixXd>& M,
@@ -83,26 +83,24 @@ namespace niedoida {
                 }
 
                 if (kernel) {
-                    std::vector<la::Tensor3> S(2);
+                    std::vector<la::Tensor3> S(1);
                     S[core::SPIN_ALPHA].resize(n, n, k);
                     for (Eigen::Index i = 0; i < k; ++i)
                         la::slice(S[core::SPIN_ALPHA], i) =
                             0.5 * (M[std::size_t(i)] +
                                    M[std::size_t(i)].transpose());
-                    S[core::SPIN_BETA] = S[core::SPIN_ALPHA];
 
-                    kernel->set_density_matrix(P0, P0, S);
+                    kernel->set_density_matrix(
+                        P0,
+                        P0,
+                        S,
+                        XCMultiKernelGenerator::Perturbation::SINGLET);
 
-                    for (Eigen::Index i = 0; i < k; ++i) {
-                        p.f_aa.push_back(kernel->integrals(
-                            std::size_t(i), core::SPIN_ALPHA, core::SPIN_ALPHA));
-                        p.f_ab.push_back(kernel->integrals(
-                            std::size_t(i), core::SPIN_ALPHA, core::SPIN_BETA));
-                    }
-                } else {
-                    p.f_aa.assign(std::size_t(k), Eigen::MatrixXd::Zero(n, n));
-                    p.f_ab.assign(std::size_t(k), Eigen::MatrixXd::Zero(n, n));
-                }
+                    for (Eigen::Index i = 0; i < k; ++i)
+                        p.f.push_back(kernel->response_potential(
+                            std::size_t(i), core::SPIN_ALPHA));
+                } else
+                    p.f.assign(std::size_t(k), Eigen::MatrixXd::Zero(n, n));
 
                 return p;
             }
@@ -450,7 +448,7 @@ namespace niedoida {
             // times the derivative of the kernel term of the excitation
             // energy with respect to the ground-state density
             Eigen::MatrixXd FT = 4 * pot.J[0] - 2 * cx * pot.K[0] +
-                                 2 * (pot.f_aa[0] + pot.f_ab[0]);
+                                 2 * pot.f[0];
             if (kernel_generator)
                 FT += 4 * kernel_generator->excitation_potential(D, Xps);
 
@@ -458,9 +456,7 @@ namespace niedoida {
             // and XC part of the excitation energy
             Eigen::MatrixXd Hp = -2 * cx * pot.K[1];
             if (singlet)
-                Hp += 4 * pot.J[1] + 2 * (pot.f_aa[1] + pot.f_ab[1]);
-            else
-                Hp += 2 * (pot.f_aa[1] - pot.f_ab[1]);
+                Hp += 4 * pot.J[1] + 2 * pot.f[1];
             const Eigen::MatrixXd Hm = -2 * cx * pot.K[2];
 
             const Eigen::MatrixXd Hp_oo = Co.transpose() * Hp * Co;
@@ -498,7 +494,7 @@ namespace niedoida {
             const Potentials pot_z =
                 potentials({Zs}, fm_gen, kernel_generator.get(), P0, cx != 0);
             const Eigen::MatrixXd FZ = 4 * pot_z.J[0] - 2 * cx * pot_z.K[0] +
-                                       2 * (pot_z.f_aa[0] + pot_z.f_ab[0]);
+                                       2 * pot_z.f[0];
 
             // the energy-weighted density W = Lambda / 2, Lambda the
             // derivative of the Lagrangian with respect to orbital

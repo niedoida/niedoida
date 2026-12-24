@@ -305,6 +305,8 @@ namespace {
 
     const Eigen::Index no_occ = 5;
 
+    using Perturbation = td::XCMultiKernelGenerator::Perturbation;
+
     // dE_xc/dP_s = V_s, the reference of the tests below; with a closed-
     // shell ground state, V at the centre comes from the unpolarized
     // integrator and the energies from the polarized one
@@ -349,27 +351,27 @@ namespace {
                 s.transition_density(no_occ, 0.7), s.difference_density(2.3)};
 
             const auto kernel = s.kernel_generator();
-            kernel->set_density_matrix(P, P, perturbations(d, d));
 
-            for (std::size_t k = 0; k < d.size(); ++k) {
-                const Eigen::MatrixXd faa =
-                    kernel->integrals(k, core::SPIN_ALPHA, core::SPIN_ALPHA);
-                const Eigen::MatrixXd fab =
-                    kernel->integrals(k, core::SPIN_ALPHA, core::SPIN_BETA);
+            for (const auto perturbation :
+                 {Perturbation::SINGLET, Perturbation::TRIPLET}) {
+                kernel->set_density_matrix(P, P, perturbations(d, d),
+                                           perturbation);
 
-                const Eigen::MatrixXd singlet =
-                    (s.potentials(P + h * d[k], P + h * d[k])[0] -
-                     s.potentials(P - h * d[k], P - h * d[k])[0]) /
-                    (2 * h);
-                const Eigen::MatrixXd triplet =
-                    (s.potentials(P + h * d[k], P - h * d[k])[0] -
-                     s.potentials(P - h * d[k], P + h * d[k])[0]) /
-                    (2 * h);
+                const bool singlet = perturbation == Perturbation::SINGLET;
 
-                const std::string what =
-                    f.name + " perturbation " + std::to_string(k);
-                check(what + ", f_aa + f_ab", faa + fab, singlet, f.tolerance);
-                check(what + ", f_aa - f_ab", faa - fab, triplet, f.tolerance);
+                for (std::size_t k = 0; k < d.size(); ++k) {
+                    const Eigen::MatrixXd da = h * d[k];
+                    const Eigen::MatrixXd db = singlet ? da : -da;
+                    const Eigen::MatrixXd fd =
+                        (s.potentials(P + da, P + db)[0] -
+                         s.potentials(P - da, P - db)[0]) /
+                        (2 * h);
+
+                    check(f.name + " perturbation " + std::to_string(k) +
+                              (singlet ? ", f_aa + f_ab" : ", f_aa - f_ab"),
+                          kernel->response_potential(k, core::SPIN_ALPHA), fd,
+                          f.tolerance);
+                }
             }
         }
     }
@@ -395,7 +397,7 @@ namespace {
 
                 const auto kernel = s.kernel_generator();
                 kernel->set_density_matrix(Pa, Pb, perturbations(da, db),
-                                           true);
+                                           Perturbation::SPIN_RESOLVED);
 
                 for (std::size_t k = 0; k < da.size(); ++k) {
                     const auto plus = s.potentials(Pa + h * da[k],
@@ -420,9 +422,9 @@ namespace {
     }
 
     // The solvers of the excited states call one generator many times.  It
-    // keeps what it computed for the ground state until the ground state, or
-    // whether the potentials are spin resolved, changes: every call must
-    // give the same as a new generator.
+    // keeps what it computed for the ground state until the ground state or
+    // the kind of the perturbations changes: every call must give the same
+    // as a new generator.
     void test_repeated_calls()
     {
         for (const auto& f : functionals()) {
@@ -433,32 +435,34 @@ namespace {
             const auto matrices = [](td::XCMultiKernelGenerator& kernel,
                                      const Eigen::MatrixXd& Pa,
                                      const Eigen::MatrixXd& Pb,
-                                     bool spin_resolved,
+                                     Perturbation perturbation,
                                      const std::vector<la::Tensor3>& d) {
-                kernel.set_density_matrix(Pa, Pb, d, spin_resolved);
+                kernel.set_density_matrix(Pa, Pb, d, perturbation);
 
                 std::vector<Eigen::MatrixXd> r;
-                for (Eigen::Index k = 0; k < d[0].dimension(2); ++k)
-                    for (const core::Spin spin :
-                         {core::SPIN_ALPHA, core::SPIN_BETA})
-                        if (spin_resolved)
-                            r.push_back(kernel.response_potential(
-                                std::size_t(k), spin));
-                        else
-                            r.push_back(kernel.integrals(
-                                std::size_t(k), core::SPIN_ALPHA, spin));
+                for (Eigen::Index k = 0; k < d[0].dimension(2); ++k) {
+                    r.push_back(kernel.response_potential(std::size_t(k),
+                                                          core::SPIN_ALPHA));
+                    if (perturbation == Perturbation::SPIN_RESOLVED)
+                        r.push_back(kernel.response_potential(
+                            std::size_t(k), core::SPIN_BETA));
+                }
                 return r;
             };
 
             struct Call {
                 const Eigen::MatrixXd& Pa;
                 const Eigen::MatrixXd& Pb;
-                bool spin_resolved;
+                Perturbation perturbation;
             };
+            const Perturbation singlet = Perturbation::SINGLET;
+            const Perturbation triplet = Perturbation::TRIPLET;
+            const Perturbation resolved = Perturbation::SPIN_RESOLVED;
             const std::vector<Call> calls = {
-                {P5, P5, false}, {P5, P5, false}, {P4, P4, false},
-                {P4, P4, true},  {P5, P4, true},  {P5, P4, true},
-                {P4, P5, true},  {P5, P5, true},  {P5, P5, false}};
+                {P5, P5, singlet},  {P5, P5, singlet},  {P5, P5, triplet},
+                {P4, P4, triplet},  {P4, P4, singlet},  {P4, P4, resolved},
+                {P5, P4, resolved}, {P5, P4, resolved}, {P4, P5, resolved},
+                {P5, P5, resolved}, {P5, P5, triplet}};
 
             const auto kept = s.kernel_generator();
 
@@ -474,9 +478,9 @@ namespace {
                 const Call& x = calls[c];
                 const auto fresh = s.kernel_generator();
                 const auto r =
-                    matrices(*kept, x.Pa, x.Pb, x.spin_resolved, d);
+                    matrices(*kept, x.Pa, x.Pb, x.perturbation, d);
                 const auto reference =
-                    matrices(*fresh, x.Pa, x.Pb, x.spin_resolved, d);
+                    matrices(*fresh, x.Pa, x.Pb, x.perturbation, d);
 
                 // the order in which the threads add the blocks varies
                 for (std::size_t i = 0; i < r.size(); ++i)
@@ -493,9 +497,9 @@ namespace {
                                    const Eigen::MatrixXd& X)
     {
         const auto kernel = s.kernel_generator();
-        kernel->set_density_matrix(0.5 * M, 0.5 * M, perturbations({X}, {X}));
-        return kernel->integrals(0, core::SPIN_ALPHA, core::SPIN_ALPHA) +
-               kernel->integrals(0, core::SPIN_ALPHA, core::SPIN_BETA);
+        kernel->set_density_matrix(0.5 * M, 0.5 * M, perturbations({X}, {X}),
+                                   Perturbation::SINGLET);
+        return kernel->response_potential(0, core::SPIN_ALPHA);
     }
 
     // With E(M) the XC energy of the spin densities M/2, M/2, the second
@@ -671,13 +675,15 @@ namespace {
                 no_radial_points, no_angular_points);
             td::XCMultiKernelGenerator kernel(atom, factory.make(atom),
                                               aove_factory, functional, 0);
-            kernel.set_density_matrix(P, P, perturbations({X}, {X}));
-            const Eigen::MatrixXd faa =
-                kernel.integrals(0, core::SPIN_ALPHA, core::SPIN_ALPHA);
-            const Eigen::MatrixXd fab =
-                kernel.integrals(0, core::SPIN_ALPHA, core::SPIN_BETA);
-            return {X.cwiseProduct(faa + fab).sum(),
-                    X.cwiseProduct(faa - fab).sum(),
+            const auto term = [&](Perturbation perturbation) {
+                kernel.set_density_matrix(P, P, perturbations({X}, {X}),
+                                          perturbation);
+                return X
+                    .cwiseProduct(kernel.response_potential(0, core::SPIN_ALPHA))
+                    .sum();
+            };
+            return {term(Perturbation::SINGLET),
+                    term(Perturbation::TRIPLET),
                     P.cwiseProduct(kernel.excitation_potential(2 * P, X))
                         .sum()};
         };

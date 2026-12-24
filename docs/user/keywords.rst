@@ -381,7 +381,7 @@ SCF
       Whether the SCF uses the point-group symmetry of the molecule. Valid
       *names* are:
 
-      * *none* (default) - no symmetry
+      * *none* - no symmetry
       * *abelian* - the symmetry of the largest subgroup of the point group
         whose operations reverse coordinate axes of the standard frame
         (D2h or one of its subgroups: C2v for water and for BF3, D2h for
@@ -392,10 +392,10 @@ SCF
         the subgroup, up to as many times fewer as it has operations (half
         as many for a planar molecule): 3.5 times faster for benzene.
         *simple* is accepted for the same.
-      * *full* - the same symmetry blocks, but the Coulomb and exchange
-        matrices, the exchange-correlation potential and the initial guess
-        use the whole point group (D6h for benzene, C3v for ammonia, Ih for
-        C60) whenever the densities are invariant under it, and the
+      * *full* (default) - the same symmetry blocks, but the Coulomb and
+        exchange matrices, the exchange-correlation potential and the initial
+        guess use the whole point group (D6h for benzene, C3v for ammonia,
+        Ih for C60) whenever the densities are invariant under it, and the
         subgroup otherwise; each build says which group it used
         (``symmetry:`` in the output). A closed-shell molecule, or an open
         shell without a partly filled degenerate level, keeps the whole

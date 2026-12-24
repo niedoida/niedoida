@@ -43,7 +43,8 @@
         - cpp-name: SymmetryLevel
           cpp-values: 
             - SYMMETRY_LEVEL_NONE
-            - SYMMETRY_LEVEL_SIMPLE
+            - SYMMETRY_LEVEL_ABELIAN
+            - SYMMETRY_LEVEL_FULL
       fields:
         - { cpp-type: InitialGuess, cpp-name: initial_guess, cpp-init: =INITIAL_GUESS_FRAGMENTS, fill-strategy: optional-scalar}
         - { cpp-type: 'std::string', cpp-name: initial_guess_fname, fill-strategy: optional-scalar, input-key: initial_guess_filename}
@@ -60,7 +61,7 @@
         - { cpp-type: Occupations, cpp-name: occupations, cpp-init: =OCCUPATIONS_AUFBAU, fill-strategy: optional-scalar}
         - { cpp-type: 'std::optional<double>', cpp-name: degeneracy_threshold, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: smear, cpp-init: = 0.001, fill-strategy: optional-scalar}
-        - { cpp-type: SymmetryLevel, cpp-name: symmetry_level, cpp-init: =SYMMETRY_LEVEL_NONE, fill-strategy: optional-scalar, input-key: symmetry}
+        - { cpp-type: SymmetryLevel, cpp-name: symmetry_level, cpp-init: =SYMMETRY_LEVEL_FULL, fill-strategy: optional-scalar, input-key: symmetry}
     - name: CDFTParams
       enums:
         - cpp-name: PopulationType

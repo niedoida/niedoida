@@ -21,8 +21,9 @@ the exchange-correlation potential and the initial guess use the whole
 point group G whenever the densities are invariant under it (see [The full
 point group](#the-full-point-group)).
 
-The default, `none`, leaves `System::scf_symmetry` empty, and the program
-then does what it did before, with the same quartets in the same order.
+The default is `full`. With `none`, `System::scf_symmetry` is empty, and
+the program does what it did before symmetry, with the same quartets in
+the same order.
 
 ## The pieces
 

@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Wed Dec 23 18:44:37 2026
+ * File generation date: Thu Dec 24 08:10:10 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -84,12 +84,7 @@ namespace niedoida {
             };
             enum SymmetryLevel {
                 SYMMETRY_LEVEL_NONE,
-                // the abelian subgroup of the point group whose elements
-                // are diagonal in the standard frame (see core::SymmetryData)
                 SYMMETRY_LEVEL_ABELIAN,
-                // the blocks of the abelian subgroup, and J, K, V_xc and
-                // the initial guess averaged over the whole point group
-                // when the densities allow it
                 SYMMETRY_LEVEL_FULL
             };
             InitialGuess initial_guess=INITIAL_GUESS_FRAGMENTS; // fill-strategy: optional-scalar, yaml-key: "initial_guess"
@@ -107,7 +102,7 @@ namespace niedoida {
             Occupations occupations=OCCUPATIONS_AUFBAU; // fill-strategy: optional-scalar, yaml-key: "occupations"
             std::optional<double> degeneracy_threshold; // fill-strategy: optional-scalar, yaml-key: "degeneracy_threshold"
             double smear= 0.001; // fill-strategy: optional-scalar, yaml-key: "smear"
-            SymmetryLevel symmetry_level=SYMMETRY_LEVEL_NONE; // fill-strategy: optional-scalar, yaml-key: "symmetry"
+            SymmetryLevel symmetry_level=SYMMETRY_LEVEL_FULL; // fill-strategy: optional-scalar, yaml-key: "symmetry"
         };
         struct CDFTParams {
             enum PopulationType {

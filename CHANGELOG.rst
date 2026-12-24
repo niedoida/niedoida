@@ -463,6 +463,11 @@ New features
   subgroup with no element besides E, as for C1, C3 and C5, external
   charges, an electric field, ``use_input_coords: true`` or different
   basis sets on equivalent atoms) runs as before, and the log says why.
+* **Energies of the doubles in dressed TDA** (``td: dress_double_energies:
+  excitation``): the energy of the doubly excited configuration j,j -> b,b is
+  twice the calculated energy of the single excitation j -> b instead of
+  2 (eps_b - eps_j), which depends strongly on the amount of exact exchange in
+  the functional. The default, ``orbital``, gives the same results as before.
 
 Other fixes
 ~~~~~~~~~~~

@@ -450,6 +450,20 @@ namespace YAML {
     };
 
     template<>
+    struct convert<niedoida::InputData::TDParams::DressDoubleEnergies> {
+        static bool decode( const Node& n, niedoida::InputData::TDParams::DressDoubleEnergies& v )
+        {
+            const std::string s = n.as<std::string>();
+
+            if( s == "orbital" ) v = niedoida::InputData::TDParams::ORBITAL_ENERGIES;
+            else if( s == "excitation" ) v = niedoida::InputData::TDParams::EXCITATION_ENERGIES;
+            else return false;
+
+            return true;
+        }
+    };
+
+    template<>
     struct convert<niedoida::InputData::GridType> {
         static bool decode( const Node& n, niedoida::InputData::GridType& v )
         {

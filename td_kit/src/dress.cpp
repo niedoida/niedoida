@@ -7,9 +7,31 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <optional>
+#include <string>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
+
+namespace {
+    // The energy of the state in which a single excitation has its largest
+    // weight, or nothing if the states hold less than half of the excitation.
+    // amplitudes: those of the excitation in all the states
+    std::optional<double>
+    single_excitation_energy(const Eigen::VectorXd& amplitudes,
+                             const Eigen::VectorXd& energies)
+    {
+        const Eigen::VectorXd weights = amplitudes.cwiseAbs2();
+
+        if (weights.sum() < 0.5)
+            return std::nullopt;
+
+        Eigen::Index n = 0;
+        weights.maxCoeff(&n);
+
+        return energies(n);
+    }
+}
 
 namespace niedoida {
     namespace td {
@@ -18,7 +40,10 @@ namespace niedoida {
             std::vector<Double>& H_dd_vector,
             const double double_excitation_min_energy,
             const double double_excitation_max_energy,
-            const Eigen::VectorXd& eps)
+            const Eigen::VectorXd& eps,
+            const Eigen::MatrixXd& tddft_coeffs,
+            const Eigen::VectorXd& tddft_energies,
+            DoubleEnergies double_energies)
         {
 
             // I - poszukiwanie wzbudzen podwojnych o energiach od
@@ -26,14 +51,44 @@ namespace niedoida {
             for (std::size_t j = no_occ; j > no_frozen; --j) {
                 for (std::size_t b = 0; b < no_virt; ++b) {
                     // koniecznosc wywolywania [j-1]-tego elementu
-                    const double H_dd = 2 * (eps(b + no_occ) - eps(j - 1));
+                    double H_dd = 2 * (eps(b + no_occ) - eps(j - 1));
+
+                    if (double_energies == EXCITATION) {
+                        const std::optional<double> omega =
+                            single_excitation_energy(
+                                tddft_coeffs
+                                    .row(la::idx((j - 1 - no_frozen) * no_virt +
+                                                 b))
+                                    .transpose(),
+                                tddft_energies);
+
+                        if (!omega) {
+                            // tell only about those which the orbital energies
+                            // place in the window
+                            if (H_dd >= double_excitation_min_energy &&
+                                H_dd <= double_excitation_max_energy)
+                                io::Log::instance().write(
+                                    io::Logger::TERSE,
+                                    "skipped double excitation (its single "
+                                    "excitation is not among the calculated "
+                                    "states)",
+                                    std::to_string(j) + "->" +
+                                        std::to_string(b + no_occ + 1));
+                            continue;
+                        }
+
+                        H_dd = 2 * *omega;
+                    }
 
                     if (H_dd < double_excitation_min_energy) {
                         continue;
                     }
 
                     if (H_dd > double_excitation_max_energy) {
-                        break;
+                        // only the orbital energies grow with b
+                        if (double_energies == ORBITAL)
+                            break;
+                        continue;
                     }
 
                     std::pair<std::pair<std::size_t, std::size_t>, double>
@@ -88,7 +143,8 @@ namespace niedoida {
                 two_e_ie_factory,
             double integral_threshold,
             const double delta,
-            unsigned state) :
+            unsigned state,
+            DoubleEnergies double_energies) :
             no_occ(system->no_electrons(core::SPIN_ALPHA)),
             no_frozen(no_frozen),
             no_virt(eps.size() - no_occ - no_deleted),
@@ -130,7 +186,10 @@ namespace niedoida {
             getHdd(H_dd_vector,
                    double_excitation_min_energy,
                    double_excitation_max_energy,
-                   eps);
+                   eps,
+                   tddft_coeffs,
+                   energies,
+                   double_energies);
 
             // the couplings need the integrals (pd|dq), i.e. the exchange
             // matrices of the pseudo-densities of the orbitals d of the

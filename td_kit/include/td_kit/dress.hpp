@@ -56,13 +56,22 @@ namespace niedoida {
          * dressing iterations.
          *
          * The states are taken in the order of their energies; a state counts
-         * if it couples with a configuration whose energy, 2 (eps_b - eps_j),
-         * is within delta of its own, and the state-th one which counts is
+         * if it couples with a configuration whose energy (DoubleEnergies) is
+         * within delta of its own, and the state-th one which counts is
          * dressed with the nearest such configuration. All the single
          * excitations are coupled with it.
          */
         class Dress {
         public:
+            // the energy of the doubly excited configuration j,j -> b,b
+            enum DoubleEnergies {
+                ORBITAL,   // 2 (eps_b - eps_j)
+                EXCITATION // 2 Omega_jb, Omega_jb being the energy of the
+                           // calculated state in which j -> b has its largest
+                           // weight; configurations whose j -> b is not in
+                           // the calculated states are left out
+            };
+
             /**
              * @param tddft_coeffs amplitudes of the calculated states, in
              *        the active windows given by no_frozen and no_deleted
@@ -81,7 +90,8 @@ namespace niedoida {
                 std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
                 double integral_threshold,
                 const double delta,
-                unsigned state);
+                unsigned state,
+                DoubleEnergies double_energies = ORBITAL);
 
             // whether there is a state to dress
             bool is_active() const { return m_dress_matrix.has_value(); }
@@ -110,7 +120,10 @@ namespace niedoida {
             void getHdd(std::vector<Double>& H_dd_vector,
                         const double double_excitation_min_energy,
                         const double double_excitation_max_energy,
-                        const Eigen::VectorXd& eps);
+                        const Eigen::VectorXd& eps,
+                        const Eigen::MatrixXd& tddft_coeffs,
+                        const Eigen::VectorXd& tddft_energies,
+                        DoubleEnergies double_energies);
 
             void makePseudoDensityMatrix(const std::vector<Double>& H_dd_vector,
                                          std::vector<la::Tensor3>& fakeP);

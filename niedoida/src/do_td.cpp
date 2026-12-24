@@ -588,7 +588,11 @@ namespace niedoida {
                               two_e_ie_factory,
                               tp.integral_threshold,
                               dress_delta_energy,
-                              tp.dress_state);
+                              tp.dress_state,
+                              tp.dress_double_energies ==
+                                      InputData::TDParams::EXCITATION_ENERGIES
+                                  ? td::Dress::EXCITATION
+                                  : td::Dress::ORBITAL);
 
             if (!dresser.is_active())
                 return;

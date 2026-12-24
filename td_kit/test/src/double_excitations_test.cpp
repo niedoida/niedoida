@@ -13,7 +13,9 @@
 //    weights of the single excitations;
 //  - the same border of A + B and A - B, solved with davidson_rpa as
 //    TDKS_LinearDressedRPA does, against the dense RPA matrix, and the sum
-//    rule of the oscillator strengths.
+//    rule of the oscillator strengths;
+//  - that subtraction keeps the bordered matrix positive definite and leaves
+//    the static response alone.
 
 #include <boost/test/unit_test.hpp>
 
@@ -249,6 +251,49 @@ namespace {
         BOOST_CHECK_CLOSE(sum, mu.dot((a - b) * mu), 1e-8);
     }
 
+    void test_subtraction()
+    {
+        std::srand(20261224);
+
+        const Eigen::Index n = 20;
+        const Eigen::MatrixXd s = create_a(n);
+
+        // couplings too large for the energies
+        auto doubles = create_doubles(n, {0.05, 0.1});
+        for (td::DoubleExcitation& d : doubles)
+            d.couplings *= 5;
+
+        const auto bordered = [&](const td::DoublesBorder& border) {
+            const Eigen::MatrixXd unit =
+                Eigen::MatrixXd::Identity(n + 2, n + 2);
+            return Eigen::MatrixXd(
+                border.product(s * border.singles_part(unit), unit));
+        };
+        const auto lowest = [](const Eigen::MatrixXd& m) {
+            return Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd>(m)
+                .eigenvalues()(0);
+        };
+
+        BOOST_REQUIRE(lowest(s) > 0);
+        BOOST_CHECK(lowest(bordered(td::DoublesBorder(doubles))) < 0);
+
+        const td::DoublesBorder border(doubles, true);
+        const Eigen::MatrixXd m = bordered(border);
+
+        Eigen::MatrixXd shifted = s;
+        for (const td::DoubleExcitation& d : doubles)
+            shifted += d.couplings * d.couplings.transpose() / d.energy;
+
+        BOOST_CHECK_SMALL((m - dense(shifted, doubles)).norm(), 1e-12);
+        BOOST_CHECK_SMALL((m.diagonal() - border.diagonal(s.diagonal())).norm(),
+                          1e-12);
+        BOOST_CHECK(lowest(m) > 0);
+
+        // the response of the single excitations at zero frequency
+        BOOST_CHECK_SMALL(
+            (m.inverse().topLeftCorner(n, n) - s.inverse()).norm(), 1e-9);
+    }
+
     void test_main_state()
     {
         const auto found = td::main_state(Eigen::Vector3d(0.16, 0.36, 0.01));
@@ -269,6 +314,7 @@ test_suite* test_double_excitations_suite()
     suite->add(BOOST_TEST_CASE(&test_diagonalization));
     suite->add(BOOST_TEST_CASE(&test_frequency_dependent_matrix));
     suite->add(BOOST_TEST_CASE(&test_rpa));
+    suite->add(BOOST_TEST_CASE(&test_subtraction));
     suite->add(BOOST_TEST_CASE(&test_main_state));
 
     return suite;

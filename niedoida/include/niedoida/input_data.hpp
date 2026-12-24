@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Thu Dec 24 11:54:19 2026
+ * File generation date: Thu Dec 24 12:48:25 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -228,6 +228,7 @@ namespace niedoida {
             unsigned dress_state=1; // fill-strategy: optional-scalar, yaml-key: "dress_state"
             DressMethod dress_method=TDParams::ITERATIVE_DRESSING; // fill-strategy: optional-scalar, yaml-key: "dress_method"
             std::vector<unsigned> dress_double; // fill-strategy: optional, yaml-key: "dress_double"
+            bool dress_subtraction=false; // fill-strategy: optional-scalar, yaml-key: "dress_subtraction"
             unsigned state_of_interest=0; // fill-strategy: optional-scalar, yaml-key: "state_of_interest"
         };
         struct Properties {

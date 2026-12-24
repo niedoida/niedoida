@@ -793,7 +793,8 @@ Excited states
 
         In full linear response, TDDFT or TDHF (*type* *rpa*), :math:`A` is extended in the same way and :math:`B` is not, as in
         second RPA. This keeps the sum of the oscillator strengths. The energies can become imaginary if :math:`E_D` is low and
-        the couplings are large; the calculation stops then. Those of *type* *tda* are always real.
+        the couplings are large; the calculation stops then. Those of *type* *tda* are always real, and
+        :yml:item:`dress_subtraction` makes those of *rpa* real too.
 
       With *linear* the keywords :yml:item:`max_no_dressing_iterations`, :yml:item:`max_no_davidson_dressing_iterations`,
       :yml:item:`dress_diagonalization_threshold`, :yml:item:`dress_delta_energy` and :yml:item:`dress_state` have no
@@ -801,7 +802,8 @@ Excited states
       The :yml:item:`no_states` lowest states are printed, so a state made mostly of the configuration can replace one made of
       single excitations, or lie above them. The log gives *double excitation weights*, the weight of the configuration in each
       state, and its amplitudes above 0.05 (*double excitation coefficients*). The squares of the coefficients of the single
-      excitations (for *rpa*, less those of the deexcitation coefficients) add up to the rest. The method for *tda* is due to
+      excitations (for *rpa*, less those of the deexcitation coefficients) add up to the rest. With *rpa* the weight of the
+      configuration is reduced in the same way, and can be slightly negative. The method for *tda* is due to
       Taylor and Maitra, `arXiv:2611.33377 <https://arxiv.org/abs/2611.33377>`_. For full linear response they propose another
       form, with the configuration in :math:`A + B` only.
 
@@ -813,6 +815,19 @@ Excited states
       Only with :yml:item:`dress_method` *linear*: the numbers, from 1, of the occupied orbital :math:`j` and the virtual orbital
       :math:`b` of the doubly excited configuration :math:`j^2 \to b^2`. By default they are the highest occupied and the lowest
       unoccupied orbital.
+
+   .. yml:item:: dress_subtraction:flag
+
+      Only with :yml:item:`dress_method` *linear*: if *true*, :math:`H H^T / E_D` is added to :math:`A`, so that the configuration
+      changes nothing at zero frequency, where the adiabatic kernel should already be right. This is the subtraction method of
+      second RPA. Default *flag* is *false*.
+
+      * If the reference is stable, the energies of *type* *rpa* are real. That does not make them accurate if :math:`E_D` is much
+        too low.
+      * All the energies are higher than without the subtraction, or the same: the dressing lowers them less.
+      * The static polarizability of *type* *rpa* is that without dressing. The sum of the oscillator strengths is larger than
+        without dressing if the couplings have a component along the transition dipoles of the single excitations; in molecules
+        with an inversion centre they have none.
 
    .. yml:item:: dress_diagonalization_threshold:value
 

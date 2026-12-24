@@ -460,6 +460,16 @@ Other fixes
   reference, dressing with ``type: rpa`` or a UHF reference, and
   excited-state geometry optimizations the gradient does not cover (a UHF
   reference, frozen or deleted orbitals, dressing, and DFT triplets).
+* **Excited-state gradients of molecules from about the size of benzene.**
+  They could stop with "td gradient: the Z-vector equations did not
+  converge", with HF and with DFT: the residual stalled at the noise of the
+  screened two-electron integrals, which grows about as the square of the
+  number of basis functions. The integrals are now screened relative to the
+  vectors of the iteration. Benzene with B3LYP/def2-SVP converges in 8
+  iterations instead of failing after 200, and its gradient agrees with
+  finite differences of the excited-state energy to 7e-7 hartree/bohr (2e-7
+  with HF/6-31G). The error message gives the residual and the threshold in
+  scientific notation, not as 0.000000.
 * Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) works: it
   crashed in the first dressing iteration, in all earlier releases.
 * The threshold of the Davidson diagonalization of the ``td`` section is now

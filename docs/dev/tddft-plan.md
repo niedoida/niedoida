@@ -406,6 +406,12 @@ is shared. Dressed TDA stays TDA-only.
   - The response builds and the two-electron gradient screen at
     min(`integral_threshold`, 1e-12): with 1e-10 the Z-vector residual
     stalls near 1e-8 and the iterations did not converge.
+    The noise of the screened products grows about as the square of the
+    number of basis functions, and with 1e-12 the residual still stalled for
+    benzene, at 2e-9 to 4e-8. The solver therefore scales the vectors
+    shorter than 1 to the norm 1 before the screening, so the noise is
+    relative to them; benzene (B3LYP/def2-SVP) then converges in 8
+    iterations, to the residual of a screening at 1e-14.
 - `evaluate_gradient.cpp` computes the excited state at every step (TDA or
   RPA from `td: type`, CIS for HF with TDA), follows `state_of_interest` by
   the overlap of the X amplitudes with the previous step, and adds the

@@ -393,8 +393,7 @@ New features
   used (external charges, an electric field, ``use_input_coords``, no
   element besides E, or different basis sets on equivalent atoms). The
   exchange-correlation potential, whose integration grid is not symmetric,
-  is averaged over the subgroup. The default is ``none``; ``simple`` is the
-  same as ``abelian``.
+  is averaged over the subgroup. ``simple`` is the same as ``abelian``.
 * **The whole point group in the SCF** (``scf: symmetry: full``): the
   orbitals keep the blocks of the abelian subgroup, but the Coulomb and
   exchange matrices are built from one shell quartet of each orbit of the
@@ -408,12 +407,19 @@ New features
   (HF/6-31G*), with the same energies and iterations; against ``none``,
   14 to 86 times less. Ferrocene (D5d, HF/cc-pVDZ) also converges in 14
   iterations instead of 32: its initial guess averaged over C2h alone is
-  not invariant under D5d. A closed shell keeps the whole group in every iteration;
-  in O2+, whose pi* level holds one electron, the builds from the second
-  on use D2h. The log gives the group as ``reduction group`` in the
+  not invariant under D5d. A closed shell keeps the whole group in every
+  iteration; in O2+, whose pi* level holds one electron, the builds from
+  the second on use D2h. The log gives the group as ``reduction group`` in the
   ``SCF symmetry`` section and in each build (``symmetry: D6h``). For a
   molecule with an abelian point group, ``full`` is the same as
   ``abelian``.
+* **Symmetry is on by default**: ``scf: symmetry`` defaults to ``full``.
+  The orbitals then keep the symmetry of the abelian subgroup, so a
+  solution of lower symmetry, such as a symmetry-broken UHF state, needs
+  ``scf: symmetry: none``. A calculation that cannot use symmetry (a
+  subgroup with no element besides E, as for C1, C3 and C5, external
+  charges, an electric field, ``use_input_coords: true`` or different
+  basis sets on equivalent atoms) runs as before, and the log says why.
 
 Other fixes
 ~~~~~~~~~~~

@@ -13,9 +13,9 @@ TDA-TDDFT exchange-correlation kernel changes every TDA excitation energy
 computed with a functional, and a fix of the built-in GGA functionals changes
 diffuse virtual orbitals and the excited states made of them. DFT gradients
 include the derivatives of the grid weights. Closed-shell CCSD and CCSD(T)
-are new, and so are meta-GGA functionals and range-separated hybrids:
-``theory`` has 63 more functionals, from BP86 to CAM-B3LYP, MN15 and the r2SCAN
-double hybrids.
+are new, and so are meta-GGA functionals, range-separated hybrids and
+functionals with non-local correlation: ``theory`` has 66 more functionals, from
+BP86 to CAM-B3LYP, MN15, ωB97M-V and the r2SCAN double hybrids.
 
 Results that change
 ~~~~~~~~~~~~~~~~~~~
@@ -174,14 +174,41 @@ noted.
   the points of a block when its contribution stayed below 1e-10 at all of
   them, and the dropped contributions add up over the points: with 974
   angular points on 150 radial shells the energies of HCl and H2S were 2.1
-  and 1.3 microhartree off. The threshold is now 1e-12, which leaves them
-  3e-8 hartree off, and the grids choose the functions that reach each
-  radial shell from the same threshold instead of a far smaller one (near
-  1e-19) for all shells. The range of a shell of basis functions is now the
-  distance at which its functions fall below the threshold (it was up to 2.8
-  times larger for p to f shells, and slightly too small for s and p
-  shells). Energies with the default grid change by less than 1e-8 hartree;
-  a calculation on C10H22 takes 3% longer.
+  and 1.3 microhartree off, and the finer the grid, the larger the error.
+  The threshold is now 1e-8 divided by the number of points of the atom,
+  about 1e-12 on the default grid, so that what is dropped does not grow
+  with the number of points. The same rule gives the smallest weight of a
+  grid point that is kept. The energies of HCl and H2S are now within
+  1e-9 hartree of those without cut-offs on that grid, and with 400 radial
+  shells and 974 to 5810 angular points those of HCl, HBr and HI are within
+  5e-9 hartree. The grids choose the functions that reach each radial shell
+  from the same threshold instead of a far smaller one (near 1e-19) for all
+  shells. The range of a shell of basis functions is now the distance at
+  which its functions fall below the threshold (it was up to 2.8 times
+  larger for p to f shells, and slightly too small for s and p shells).
+  Energies of molecules of light elements with the default grid change by
+  less than 1e-8 hartree; a calculation on C10H22 takes 3% longer.
+* **Screening of the basis functions in TDDFT.** The exchange-correlation
+  kernel of the excited states, and the terms of their gradients, had a fixed
+  threshold of the same kind, 1e-10, and their errors grew with the grid in
+  the same way: with 5810 angular points on 400 radial shells the TDA and RPA
+  excitation energies of HCl, HBr and HI (B3LYP) were up to 1.9e-7 hartree
+  off and the gradients up to 1.0e-6 hartree/bohr. The threshold is now 1e-6
+  divided by the number of points of the atom, and the energies are within
+  1e-9 hartree, the gradients within 3e-9 hartree/bohr, of those without the
+  cut-off. On the default grid the threshold is about what it was, and the
+  excitation energies change by less than 1e-10 hartree.
+* **Radial mapping of the grid.** ``grid: radial_mapping`` was read, but no
+  grid used it: ``koester`` gave the grid of ``logm``, the default, in all
+  earlier releases. Every type of grid now takes its radial shells from the
+  mapping named, and ``koester`` is the radial grid of Krack and Köster
+  (J. Chem. Phys. 108, 3226 (1998)). Energies with ``koester`` change, with
+  the default 75 radial shells by 1.6e-6 hartree for water and 7e-6 for HCl
+  (B3LYP/6-31G*, ``simple`` grid), and converge to those of ``logm``: with
+  300 shells they agree to 1e-8. Energies with ``logm``, or without the
+  keyword, do not change. An unknown value stops the calculation with a
+  message that gives the valid ones, and the log gives the mapping used
+  (``radial grid generator``).
 * **max_no_angular_points above 974.** The Lebedev grids stopped at 974
   points, which any larger value gave without a message. Now a value from 975
   to 5810 gives the grid asked for, rounded up to the next size (see New
@@ -296,6 +323,19 @@ New features
   The energies with HSE06 depend on the grid more, by 1e-5 hartree for water
   with the default 75 radial shells, and agree with PySCF to 1e-7 with 800: the
   functional jumps where the reduced gradient of the density is 1.
+* **Non-local correlation VV10** (``theory``): B97M-V, ωB97X-V and ωB97M-V,
+  which describe the dispersion interaction from the density. VV10 is a double
+  integral over a second, coarser grid (``grid: vv10_max_no_radial_points``,
+  *50* by default, and ``vv10_max_no_angular_points``, *194*); its energy is
+  ``vv10_energy`` in the log. Energies and ground-state gradients with the grid
+  response, of closed and open shells, are available, and TDA and RPA
+  excitation energies without the kernel of VV10, which is worth 1e-3 to 5e-3
+  eV in water and formaldehyde. Geometry optimization of excited states and the
+  coupled-perturbed properties are not. The energies of water and NH2 agree
+  with PySCF to 2e-7 hartree with fine grids and to 5e-7 with the default one
+  for VV10, and the gradients with finite differences. The time of VV10 grows
+  with the square of the number of points: C10H22 with def2-SVP takes twice as
+  long with ωB97X-V as with ωB97X.
 * **Full TDHF and TDDFT** (``td: type: rpa``): the random phase
   approximation (Casida's equations) for closed-shell RHF and RKS references,
   singlets and triplets, with LDA, GGA and hybrid functionals, solved by the
@@ -347,12 +387,7 @@ New features
   ``grid: max_no_angular_points`` takes values up to 5810. In B3LYP/def2-SVP
   with the ``simple`` grid, 974 points already give water to 5e-9 hartree
   (400 radial points) and benzene to 2e-7 hartree (150 radial points), and
-  from 1454 points on benzene stays within 7e-8 hartree. The cut-offs for
-  small weights and small basis function values act on single points, which
-  limits very fine grids: with 400 radial points the energy of HCl is 7e-8
-  hartree too high with 974 angular points and 2e-6 hartree with 5810.
-  Without these cut-offs water and HCl stay within 2e-9 hartree from 1202
-  points on.
+  from 1454 points on benzene stays within 7e-8 hartree.
 * **Coupled cluster** (``coupled_cluster: method: ccsd`` or ``ccsd(t)``):
   CCSD and CCSD(T) energies from a closed-shell RHF reference, with frozen
   occupied (``no_frozen``) and deleted virtual (``no_deleted``) orbitals.
@@ -363,6 +398,9 @@ New features
   amplitudes. The correlation energies agree with PySCF to 3e-10 hartree
   (water/STO-3G, cc-pVDZ and cc-pVTZ, NH3/6-31G**, N2/aug-cc-pVDZ and
   formaldehyde/def2-SVP, with frozen cores and deleted virtuals).
+  With MPI the processes share the work and the integrals with three and four
+  virtual orbitals, so that a calculation too large for the memory of one node
+  can run on several.
 * **Lower symmetry on request** (``symmetry_group``): the calculation uses
   the requested point group, a subgroup of the symmetry group of the
   molecule, instead of the latter, e.g. Cs for water; a group that is not a
@@ -373,10 +411,82 @@ New features
   only, so that a distortion within ``tol_dist`` that the group allows is
   kept; geometry optimizations keep the group. The key was read before, but
   ignored. The log gives the group found as ``detected_group``.
+* **Symmetry-adapted SCF** (``scf: symmetry: abelian``): the orbitals of
+  RHF, UHF, ROHF and Kohn-Sham calculations are made from the symmetry
+  orbitals of the largest abelian subgroup of the point group whose elements
+  leave the axes of the standard orientation in place (D2h and its
+  subgroups), and the Fock matrix is diagonalized one irreducible
+  representation at a time. The orbitals keep that symmetry, and the SCF
+  takes the same iterations to the same energy as without symmetry, to the
+  1e-8 hartree printed, for benzene (RHF, D2h), triplet O2 (UHF, D2h),
+  triplet methylene (ROHF, C2v), ammonia (B3LYP, Cs) and water (CAM-B3LYP,
+  C2v), and at every step of a geometry optimization of water; benzene and
+  O2 agree with PySCF to 4e-9 hartree. The Coulomb and exchange matrices
+  are built from one shell quartet of each orbit of the subgroup, times the
+  size of the orbit, and then averaged over the subgroup (the skeleton
+  matrices of Dupuis and King), whenever the density is invariant under it:
+  they take 3.5 to 4 times less time for benzene and naphthalene
+  (HF/cc-pVTZ), coronene (HF/cc-pVDZ) and adamantane (B3LYP/cc-pVDZ, D2),
+  and 7 times less for C60 (HF/6-31G*), with the same energies. Each time
+  the matrices are formed, the log says ``symmetry: D2h`` (the subgroup)
+  or ``C1``, for a density that is not invariant, such as the transition
+  densities of TD.
+  The ``SCF symmetry`` section of the log gives the subgroup and the number
+  of orbitals of each irreducible representation, or why symmetry is not
+  used (external charges, an electric field, ``use_input_coords``, no
+  element besides E, or different basis sets on equivalent atoms). The
+  exchange-correlation potential, whose integration grid is not symmetric,
+  is averaged over the subgroup. ``simple`` is the same as ``abelian``.
+* **The whole point group in the SCF** (``scf: symmetry: full``): the
+  orbitals keep the blocks of the abelian subgroup, but the Coulomb and
+  exchange matrices are built from one shell quartet of each orbit of the
+  whole point group (D6h for benzene, Td for adamantane, Ih for C60),
+  whenever the densities are invariant under it, and of the subgroup
+  otherwise. The exchange-correlation potential and the initial guess are
+  averaged over the same group. Against ``abelian``, the matrices take
+  4.4 times less time for benzene (HF/cc-pVTZ), 3.4 times less for
+  coronene (HF/cc-pVDZ), 8.7 times less for adamantane (B3LYP/cc-pVDZ),
+  5.9 times less for SF6 (HF/cc-pVTZ) and 10.8 times less for C60
+  (HF/6-31G*), with the same energies and iterations; against ``none``,
+  14 to 86 times less. Ferrocene (D5d, HF/cc-pVDZ) also converges in 14
+  iterations instead of 32: its initial guess averaged over C2h alone is
+  not invariant under D5d. A closed shell keeps the whole group in every
+  iteration; in O2+, whose pi* level holds one electron, the builds from
+  the second on use D2h. The log gives the group as ``reduction group`` in the
+  ``SCF symmetry`` section and in each build (``symmetry: D6h``). For a
+  molecule with an abelian point group, ``full`` is the same as
+  ``abelian``.
+* **Symmetry is on by default**: ``scf: symmetry`` defaults to ``full``.
+  The orbitals then keep the symmetry of the abelian subgroup, so a
+  solution of lower symmetry, such as a symmetry-broken UHF state, needs
+  ``scf: symmetry: none``. A calculation that cannot use symmetry (a
+  subgroup with no element besides E, as for C1, C3 and C5, external
+  charges, an electric field, ``use_input_coords: true`` or different
+  basis sets on equivalent atoms) runs as before, and the log says why.
 
 Other fixes
 ~~~~~~~~~~~
 
+* **SCF convergence with incremental Fock builds.** An incremental build
+  leaves out the terms dP_kl (ij|kl) below the integral threshold, and near
+  convergence, where the change of the density matrix dP is small, that is
+  most of them. Their sum, different in every build, added up over as many
+  as 11 incremental builds in a row, so the energy wandered by 1e-9 to 1e-8
+  hartree after the density matrix had converged, and the SCF stopped only
+  when a full build happened to land within the energy threshold of the
+  incremental energy before it. When that happened depended on rounding
+  noise from the order in which the threads add up J and K, so the same
+  input took a different number of iterations from run to run: SF6/6-31G*
+  with thresholds 1e-9 and 1e-8 took 21 to 45 iterations or did not
+  converge in 50, against 12 with ``incremental: false``, and
+  test-basis-6-311-plus-plus-g-2p2d of the test suite, with the default
+  thresholds, took 15 iterations in six runs of nine, 25 and 35 in two, and
+  did not converge in 50 in one. Once the largest element of dP is below ten
+  times ``density_threshold``, the remaining builds are now all full; these
+  SCFs take 12 and 15 iterations in every run, and the energies do not
+  change. The last two or three builds of an SCF are full instead of
+  incremental, which makes test-basis-cc-pvqz, an SCF that converged without
+  the tail, about 4% slower.
 * ``use_input_coords: true`` can be used: the calculation stopped with "Do
   not apply.". The molecule is kept where the input puts it, its
   coordinates are not symmetrized and it is treated as C1, also in geometry
@@ -393,6 +503,16 @@ Other fixes
   reference, dressing with ``type: rpa`` or a UHF reference, and
   excited-state geometry optimizations the gradient does not cover (a UHF
   reference, frozen or deleted orbitals, dressing, and DFT triplets).
+* **Excited-state gradients of molecules from about the size of benzene.**
+  They could stop with "td gradient: the Z-vector equations did not
+  converge", with HF and with DFT: the residual stalled at the noise of the
+  screened two-electron integrals, which grows about as the square of the
+  number of basis functions. The integrals are now screened relative to the
+  vectors of the iteration. Benzene with B3LYP/def2-SVP converges in 8
+  iterations instead of failing after 200, and its gradient agrees with
+  finite differences of the excited-state energy to 7e-7 hartree/bohr (2e-7
+  with HF/6-31G). The error message gives the residual and the threshold in
+  scientific notation, not as 0.000000.
 * Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) works: it
   crashed in the first dressing iteration, in all earlier releases.
 * The threshold of the Davidson diagonalization of the ``td`` section is now
@@ -411,6 +531,23 @@ Other fixes
   first SCF cycle and approached 1 however few blocks the cache held; it is
   now the fraction of the blocks found there. The documentation of ``grid:
   cache_size`` gives its unit and what a larger cache saves.
+* **Two-electron integral cache.** ``cache_size`` and ``aux_cache_size`` of
+  ``integration_params`` were taken in bytes, not in the storage units of the
+  ``units`` section, so that the default of 64 held 8 integrals instead of
+  64 MB, in all earlier releases. The default is now 256 MB. The integrals
+  are kept as they are computed, in every SCF iteration instead of the first
+  one only, where the superposition of atomic densities leaves most of the
+  four-centre integrals out; the memory is taken as it is needed, and the
+  index of the integrals counts towards the limit. The exchange of
+  range-separated hybrids has one cache, which the excited states use again,
+  and the default MP2 method no longer reads its cache while another thread
+  writes to it. The log gives the hit ratio of the molecule (``integral cache
+  hit ratio``), not only those of the atoms of the promolecule. With the
+  default input and 4 cores of a Xeon X3460, HF/cc-pVDZ of benzene takes
+  2.2 s instead of 8.3 s, HSE06/cc-pVDZ 14 s instead of 26 s, B3LYP/def2-SVP
+  of cysteine 22 s instead of 30 s, PBE/cc-pVDZ of C10H22 with density
+  fitting 41 s instead of 55 s, and HF/def2-SVP of C10H22 54 s instead of
+  60 s, or 41 s with ``cache_size: 1024``. The energies do not change.
 * **Grid construction for large molecules.** The Stratmann-Scuseria-Frisch
   partition weight of a point looped over all the atoms of the molecule. It
   now stops at the neighbours beyond the cut-off of the partition, where
@@ -456,7 +593,9 @@ Other fixes
   grid takes 26 angular points within 0.2 bohr of a nucleus (0.1 bohr for
   the d elements) instead of up to a quarter of ``max_no_angular_points``:
   it has 5% fewer points for C10H22/def2-SVP and up to 28% fewer for heavy
-  atoms (HI/3-21G), and the energies change by less than 0.1 microhartree.
+  atoms (HI/3-21G). The B3LYP energies change by less than 0.1 microhartree,
+  those with meta-GGA functionals by up to 3 microhartree (water with M06-L),
+  which is less than the error of the default grid with these functionals.
   The default grid already had 26 points there and now takes them without
   computing trial spheres. The atomic SCFs of the promolecule use 50 angular
   points (110 with functions beyond g) instead of up to 974, enough to
@@ -475,6 +614,16 @@ Other fixes
   X3460; 27% and 29% on a Xeon Silver 4310), building the grid 10% less,
   and the largest memory use of these runs drops from 467 MB to 197 MB and
   from 669 MB to 215 MB. The energies and gradients do not change.
+* **Ground state in the TDDFT kernel.** Every iteration of the excited-state
+  solvers, and of the Z-vector equations of the gradients, computed the
+  ground-state density and the second derivatives of the functional on the
+  grid again. They are now computed in the first iteration and kept in a
+  reduced form: 11 numbers per grid point for a closed shell with a GGA
+  functional, 24 for an open one. The whole B3LYP/def2-SVP calculation of 3
+  singlets and 3 triplets with TDA, SCF included, takes 25% less time for
+  water and 7% less for benzene, and that of the gradient of an excited state
+  of formamide 15% less (4 cores of a Xeon X3460). It takes 12 MB more
+  memory for benzene. The results change only by rounding.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each
@@ -505,6 +654,25 @@ Other fixes
   keep to the geometry of the first one: a rounding difference between them,
   which the threads of the gradient bring about, made the excited-state
   solver fail. The user's guide describes how to run on several nodes.
+* **Geometry optimization with density fitting.** Every geometry optimization
+  with ``aux_basis_set`` ended in a segmentation fault at the first gradient,
+  and RI-MP2 (``posthf_aux_basis_set``) after an optimization in one, too: the
+  copies of the molecule at the new geometries had no auxiliary basis sets.
+  The gradient is now that of the fitted energy. The only one there was, with
+  exact Coulomb integrals, differs from it by up to 8e-5 hartree/bohr in
+  triplet CH2 (UHF, cc-pVDZ with cc-pVDZ-RI). It agrees with finite
+  differences of density-fitted PySCF energies within 5e-9 hartree/bohr for
+  HF and, with 150 radial shells and an accuracy of 1e-10, within 3e-6 for
+  PBE and B3LYP. The auxiliary functions may have any angular momentum, the
+  regular ones up to d, as before. Functionals without exact exchange need no
+  derivatives of four-centre integrals: the gradient of cysteine
+  (PBE/cc-pVDZ, df-weigend) takes 7 s instead of 71 s after the SCF on a
+  4-core Xeon X3460. The optimization of an excited state with density fitting
+  now stops before the SCF.
+* **Basis sets for density fitting.** *df-demon*, *df-dgauss-a1*,
+  *df-dgauss-a2* and *df-weigend*, listed in the user's guide and installed
+  with the program, were missing from ``niedoida.cfg``, so the program did
+  not know them.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the
@@ -619,7 +787,8 @@ Known issues
 * Excited states cannot be computed from an ROHF reference, and geometry
   optimizations cannot use one either.
   Excited-state geometry optimization needs an RHF reference with all
-  orbitals active, and with DFT it is available for singlets only.
+  orbitals active and without density fitting, and with DFT it is available
+  for singlets only.
 * Coupled cluster needs a closed-shell RHF reference without density
   fitting and runs in single-point calculations only. All integrals over the
   active orbitals are kept in memory, the four-virtual block among them

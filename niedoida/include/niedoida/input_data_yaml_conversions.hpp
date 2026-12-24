@@ -6,6 +6,8 @@
 #define INPUT_DATA_YAML_CONVERSIONS_HPP
 
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include<yaml-cpp/yaml.h>
 
 #include<niedoida/input_data.hpp>
@@ -244,7 +246,8 @@ namespace YAML {
             const std::string s = n.as<std::string>();
 
             if( s == "none" ) v = niedoida::InputData::SCFParams::SYMMETRY_LEVEL_NONE;
-            else if( s == "simple" ) v = niedoida::InputData::SCFParams::SYMMETRY_LEVEL_SIMPLE;
+            else if( s == "abelian" || s == "simple" ) v = niedoida::InputData::SCFParams::SYMMETRY_LEVEL_ABELIAN;
+            else if( s == "full" ) v = niedoida::InputData::SCFParams::SYMMETRY_LEVEL_FULL;
             else return false;
 
             return true;
@@ -486,7 +489,9 @@ namespace YAML {
 
             if( s == "logm" ) v = niedoida::InputData::LOGM_RADIAL_MAPPING;
             else if( s == "koester" ) v = niedoida::InputData::KOESTER_RADIAL_MAPPING;
-            else return false;
+            else throw std::runtime_error(
+                "grid: unknown radial_mapping \"" + s +
+                "\", the values are logm and koester");
 
             return true;
         }

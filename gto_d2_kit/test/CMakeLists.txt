@@ -17,8 +17,7 @@ add_executable (gto_d2_kit_test src/gto_d2_kit_test.cpp
   src/overlap_test.cpp
   src/kinetic_test.cpp
   src/vne_test.cpp
-  #src/vee_test.cpp)
-  src/vee_test_numerical.cpp)
+  src/eri_hessian_test.cpp)
 
 add_test (NAME gto_d2_kit_test COMMAND gto_d2_kit_test)
 

@@ -4,6 +4,41 @@
 
 #include "niedoida/niedoida.hpp"
 
+namespace {
+    using namespace niedoida;
+
+    // adds the shells of old_basis_set to new_basis_set, on the atoms of
+    // new_system
+    void copy_shells(const core::BasisSet& old_basis_set,
+                     core::BasisSet& new_basis_set,
+                     core::System& new_system)
+    {
+        for (std::size_t a = 0; a < new_system.atoms.size(); ++a) {
+            core::AtomicBasisSet& new_abs =
+                new_basis_set.add_atomic_basis_set(*new_system.atoms[a]);
+
+            for (const core::Shell* old_shell :
+                 old_basis_set.atomic_basis_sets()[a]->valence_shells())
+                new_abs.add_valence_shell().fill(
+                    old_shell->l(),
+                    old_shell->primitive_exps(),
+                    old_shell->contraction_coeffs());
+        }
+    }
+
+    std::unique_ptr<core::BasisSet>
+    copy(const std::unique_ptr<core::BasisSet>& old_basis_set,
+         core::System& new_system)
+    {
+        if (!old_basis_set)
+            return nullptr;
+
+        auto new_basis_set = std::make_unique<core::BasisSet>();
+        copy_shells(*old_basis_set, *new_basis_set, new_system);
+        return new_basis_set;
+    }
+}
+
 namespace niedoida {
     std::shared_ptr<core::System> deep_copy(const core::System& old_system)
     {
@@ -17,25 +52,13 @@ namespace niedoida {
                 *old_atom.isotope, old_atom.coords, old_atom.label));
         }
 
-        for (std::size_t a = 0; a < no_atoms; ++a) {
-            const core::AtomicBasisSet& old_abs =
-                *old_system.basis_set.atomic_basis_sets()[a];
-
-            core::Atom& new_atom = *new_system->atoms[a];
-            core::AtomicBasisSet& new_abs =
-                new_system->basis_set.add_atomic_basis_set(new_atom);
-
-            const std::size_t no_shells = old_abs.valence_shells().size();
-
-            for (std::size_t s = 0; s < no_shells; ++s) {
-                const core::Shell& old_shell = *old_abs.valence_shells()[s];
-                core::Shell& new_shell = new_abs.add_valence_shell();
-
-                new_shell.fill(old_shell.l(),
-                               old_shell.primitive_exps(),
-                               old_shell.contraction_coeffs());
-            }
-        }
+        copy_shells(old_system.basis_set, new_system->basis_set, *new_system);
+        new_system->aux_basis_set =
+            copy(old_system.aux_basis_set, *new_system);
+        new_system->posthf_aux_basis_set =
+            copy(old_system.posthf_aux_basis_set, *new_system);
+        new_system->poisson_basis_set =
+            copy(old_system.poisson_basis_set, *new_system);
 
         // update_coords() keeps the input frame of use_input_coords, and a
         // symmetry lowered with symmetry_group

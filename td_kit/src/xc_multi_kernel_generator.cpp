@@ -20,9 +20,99 @@ namespace la = niedoida::la;
 namespace {
     using namespace niedoida;
 
-    const double threshold = 1e-10;
-
     inline std::size_t _index(core::Spin s1, core::Spin s2) { return s1 + s2; }
+
+    typedef Eigen::
+        Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
+            RowMatrix;
+    // a vector per point
+    typedef Eigen::Matrix<double, Eigen::Dynamic, 3> PointVectors;
+
+    // the values and the gradients (only for a functional that needs them)
+    // of the functions of a block, a row per point
+    struct Functions {
+        typedef Eigen::Map<const RowMatrix> Matrix;
+
+        Functions(const grid::GridIntegralImplementation::BlockAOData& data,
+                  const xc::XCFunctional& xc_functional) :
+            no_points(la::idx(data.no_points)),
+            no_functions(la::idx(data.no_contractions / data.no_points)),
+            C(data.values.get(), no_points, no_functions)
+        {
+            if (xc_functional.needs_gradient())
+                for (const auto* m :
+                     {&data.derivs_x, &data.derivs_y, &data.derivs_z})
+                    D.emplace_back(m->get(), no_points, no_functions);
+        }
+
+        Eigen::Index no_points;
+        Eigen::Index no_functions;
+        Matrix C;
+        std::vector<Matrix> D;
+    };
+
+    // the density of a matrix, its gradient and its kinetic energy density
+    // at the points, zero beyond what the functional needs
+    struct Density {
+        template <typename Matrix>
+        Density(const Functions& phi,
+                const Matrix& P,
+                const xc::XCFunctional& xc_functional) :
+            grad(PointVectors::Zero(phi.no_points, 3)),
+            tau(Eigen::VectorXd::Zero(phi.no_points))
+        {
+            const RowMatrix G = phi.C * P;
+            rho = G.cwiseProduct(phi.C).rowwise().sum();
+            if (xc_functional.needs_gradient())
+                for (int x = 0; x < 3; ++x)
+                    grad.col(x) =
+                        2 * G.cwiseProduct(phi.D[x]).rowwise().sum();
+            if (xc_functional.needs_tau())
+                for (int x = 0; x < 3; ++x) {
+                    const RowMatrix H = phi.D[x] * P;
+                    tau += 0.5 * H.cwiseProduct(phi.D[x]).rowwise().sum();
+                }
+        }
+
+        Eigen::VectorXd rho;
+        PointVectors grad;
+        Eigen::VectorXd tau;
+    };
+
+    // the variables of a functional, in the order of their families: the
+    // first 2 for LDA, 5 for GGA, all for meta-GGA
+    enum Variable { RHOA, RHOB, GAMMAAA, GAMMAAB, GAMMABB, TAUA, TAUB };
+    constexpr int no_variables = 7;
+
+    typedef Eigen::Matrix<double, no_variables, no_variables> Hessian;
+
+    Hessian hessian(const xc::XCFunctionalData& f)
+    {
+        Hessian h;
+#define XC_DERIVATIVE_2(member, u, v) h(u, v) = h(v, u) = f.member;
+#include "xc_kit/xc_derivatives.def"
+        return h;
+    }
+
+    // Per point (row), the product of the symmetric matrix h, stored as its
+    // lower triangle row by row, and the vector x.
+    Eigen::MatrixXd product(const Eigen::MatrixXd& h, const Eigen::MatrixXd& x)
+    {
+        Eigen::MatrixXd y = Eigen::MatrixXd::Zero(x.rows(), x.cols());
+        for (Eigen::Index i = 0, k = 0; i < x.cols(); ++i)
+            for (Eigen::Index j = 0; j <= i; ++j, ++k) {
+                y.col(i) += h.col(k).cwiseProduct(x.col(j));
+                if (j != i)
+                    y.col(j) += h.col(k).cwiseProduct(x.col(i));
+            }
+        return y;
+    }
+
+    // a . b at the points
+    Eigen::VectorXd dot(const PointVectors& a, const PointVectors& b)
+    {
+        return a.cwiseProduct(b).rowwise().sum();
+    }
 }
 
 namespace niedoida {
@@ -53,6 +143,7 @@ namespace niedoida {
                                    ao_value_engine_factory->make(system),
                                    m_P,
                                    m_fake_P,
+                                   m_ground_states,
                                    m_cache,
                                    m_queue,
                                    m_result);
@@ -66,9 +157,21 @@ namespace niedoida {
         {
             io::Log::Section section("grid integration");
 
-            m_P.resize(P_alpha.rows(), P_alpha.cols(), 2);
-            la::slice(m_P, core::SPIN_ALPHA) = P_alpha;
-            la::slice(m_P, core::SPIN_BETA) = P_beta;
+            // the solvers call with the same ground state again and again
+            const bool same_ground_state =
+                spin_resolved == m_polarized &&
+                m_P.dimension(0) == P_alpha.rows() &&
+                la::slice(m_P, core::SPIN_ALPHA) == P_alpha &&
+                la::slice(m_P, core::SPIN_BETA) == P_beta;
+
+            if (!same_ground_state) {
+                m_ground_states.clear();
+                m_ground_states.resize(m_grid->no_blocks());
+
+                m_P.resize(P_alpha.rows(), P_alpha.cols(), 2);
+                la::slice(m_P, core::SPIN_ALPHA) = P_alpha;
+                la::slice(m_P, core::SPIN_BETA) = P_beta;
+            }
 
             m_no_matrices = fake_P[core::SPIN_ALPHA].dimension(2);
 
@@ -276,30 +379,40 @@ namespace niedoida {
             for (std::size_t c = 0; c < no_block_contractions; ++c)
                 _block_data.b2g_map[c] = data->indices[c];
 
-            _block_data.P.resize(la::idx(no_block_contractions),
-                                   la::idx(no_block_contractions),
-                                   _polarized ? 2 : 1);
+            // The thread that integrates the block is the only one to use its
+            // ground state in this call, and the calls are separated by
+            // waiting for the thread pool (update()): no lock is needed.
+            std::unique_ptr<const BlockGroundState>& ground_state =
+                _ground_states[b];
 
-            for (std::size_t i = 0; i < no_block_contractions; ++i)
-                for (std::size_t j = 0; j <= i; ++j)
-                    _block_data.P(i, j, core::SPIN_ALPHA) =
-                        _P(_block_data.b2g_map[i],
-                           _block_data.b2g_map[j],
-                           core::SPIN_ALPHA);
+            if (!ground_state) {
+                _block_data.P.resize(la::idx(no_block_contractions),
+                                     la::idx(no_block_contractions),
+                                     _polarized ? 2 : 1);
 
-            la::slice(_block_data.P, core::SPIN_ALPHA) =
-                la::symmatl(la::slice(_block_data.P, core::SPIN_ALPHA));
-
-            if (_polarized) {
                 for (std::size_t i = 0; i < no_block_contractions; ++i)
                     for (std::size_t j = 0; j <= i; ++j)
-                        _block_data.P(i, j, core::SPIN_BETA) =
+                        _block_data.P(i, j, core::SPIN_ALPHA) =
                             _P(_block_data.b2g_map[i],
                                _block_data.b2g_map[j],
-                               core::SPIN_BETA);
+                               core::SPIN_ALPHA);
 
-                la::slice(_block_data.P, core::SPIN_BETA) =
-                    la::symmatl(la::slice(_block_data.P, core::SPIN_BETA));
+                la::slice(_block_data.P, core::SPIN_ALPHA) =
+                    la::symmatl(la::slice(_block_data.P, core::SPIN_ALPHA));
+
+                if (_polarized) {
+                    for (std::size_t i = 0; i < no_block_contractions; ++i)
+                        for (std::size_t j = 0; j <= i; ++j)
+                            _block_data.P(i, j, core::SPIN_BETA) =
+                                _P(_block_data.b2g_map[i],
+                                   _block_data.b2g_map[j],
+                                   core::SPIN_BETA);
+
+                    la::slice(_block_data.P, core::SPIN_BETA) =
+                        la::symmatl(la::slice(_block_data.P, core::SPIN_BETA));
+                }
+
+                ground_state = make_ground_state(*block, *data);
             }
 
             _block_data.fake_P[core::SPIN_ALPHA].resize(
@@ -342,15 +455,13 @@ namespace niedoida {
                 }
             }
 
-            _density_integral = 0;
-
             // calculate the integrals
-            integrate_block(*block, *data);
+            integrate_block(*data, *ground_state);
 
             // propagate the block integrals to global matrices
             std::unique_lock<std::mutex> lock(_result.mutex);
 
-            _result.density_integral += _density_integral;
+            _result.density_integral += ground_state->density_integral;
 
             for (Eigen::Index n = 0; n < la::idx(_no_matrices); ++n) {
 
@@ -403,174 +514,132 @@ namespace niedoida {
         // 2 grad rho_b . grad drho_b).  LDA keeps the first term, GGA the
         // first two.
         //
+        // Spin resolved, d(.) = H (drho_a, drho_b, dg_aa, dg_ab, dg_bb,
+        // dtau_a, dtau_b), H the second derivatives of e.
+        //
+        // For a closed shell and a perturbation density drho of one spin,
+        // everything depends on x = (drho, grad rho_s . grad drho, dtau).
+        // With J_s the matrix that makes the changes of the seven variables
+        // out of x when drho is the density of the spin s,
+        //
+        //   y = J_a^T H J_s x,
+        //   dV_a,uv = int y_1 phi_u phi_v
+        //             + [y_2 grad rho_a + c_s grad drho] . grad(phi_u phi_v)
+        //             + 1/2 y_3 grad phi_u . grad phi_v,
+        //
+        // c_a = 2 e_gaa and c_b = e_gab.  J_a^T H J_b is symmetric, too, as
+        // e does not change when the spins are exchanged.
+        std::unique_ptr<const XCMultiKernelGenerator::BlockGroundState>
+        XCMultiKernelGenerator::Integrator::make_ground_state(
+            const core::Grid::Block& block, const BlockAOData& data) const
+        {
+            const bool gga = _xc_functional.needs_gradient();
+            const bool mgga = _xc_functional.needs_tau();
+
+            const Functions phi(data, _xc_functional);
+            const Eigen::Index np = phi.no_points;
+
+            std::vector<Density> density;
+            for (int s = 0; s < (_polarized ? 2 : 1); ++s)
+                density.emplace_back(
+                    phi, la::slice(_block_data.P, s), _xc_functional);
+            const Density& a = density.front();
+            const Density& b = density.back();
+
+            // J_a and J_b
+            std::array<Eigen::Matrix<double, no_variables, 3>, 2> J;
+            for (auto& j : J)
+                j.setZero();
+            J[0](RHOA, 0) = J[1](RHOB, 0) = 1;
+            J[0](GAMMAAA, 1) = J[1](GAMMABB, 1) = 2;
+            J[0](GAMMAAB, 1) = J[1](GAMMAAB, 1) = 1;
+            J[0](TAUA, 2) = J[1](TAUB, 2) = 1;
+
+            // the number of variables, 7 or 3 for a meta-GGA functional
+            const Eigen::Index nv = _polarized ? (mgga ? 7 : gga ? 5 : 2)
+                                               : (mgga ? 3 : gga ? 2 : 1);
+
+            auto g = std::make_unique<BlockGroundState>();
+            g->density_integral = 0;
+            g->second.assign(_polarized ? 1 : 2,
+                             Eigen::MatrixXd(np, nv * (nv + 1) / 2));
+            if (gga) {
+                for (const Density& d : density)
+                    g->grad.push_back(d.grad);
+                g->first.resize(np, _polarized ? 3 : 2);
+            }
+
+            for (Eigen::Index p = 0; p < np; ++p) {
+                const double w = block.weights[p];
+
+                xc::XCVariables x;
+                x.rhoa = std::max(a.rho(p), 0.0);
+                x.rhob = std::max(b.rho(p), 0.0);
+                x.gammaaa = a.grad.row(p).squaredNorm();
+                x.gammaab = a.grad.row(p).dot(b.grad.row(p));
+                x.gammabb = b.grad.row(p).squaredNorm();
+                x.taua = a.tau(p);
+                x.taub = b.tau(p);
+
+                const xc::XCFunctionalData f = _xc_functional(x, 2);
+                const Hessian H = w * hessian(f);
+
+                const auto store = [&](const auto& h, Eigen::MatrixXd& to) {
+                    for (Eigen::Index i = 0, k = 0; i < nv; ++i)
+                        for (Eigen::Index j = 0; j <= i; ++j, ++k)
+                            to(p, k) = h(i, j);
+                };
+
+                if (_polarized) {
+                    store(H, g->second[0]);
+                    if (gga)
+                        g->first.row(p)
+                            << w * f.de_dgaa, w * f.de_dgab, w * f.de_dgbb;
+                } else {
+                    for (int s = 0; s < 2; ++s)
+                        store((J[0].transpose() * H * J[s]).eval(),
+                              g->second[s]);
+                    if (gga)
+                        g->first.row(p) << 2 * w * f.de_dgaa, w * f.de_dgab;
+                }
+
+                g->density_integral += (x.rhoa + x.rhob) * w;
+            }
+
+            return g;
+        }
+
         // Spin resolved, the xc_ints slots (alpha, alpha) and (beta, beta)
         // receive dV_alpha and dV_beta of both perturbation densities.  For a
         // closed shell with a single perturbation density, (alpha, alpha) and
         // (alpha, beta) receive dV_alpha with that density as drho_a alone
         // and as drho_b alone.
         void XCMultiKernelGenerator::Integrator::integrate_block(
-            const core::Grid::Block& block, const BlockAOData& data)
+            const BlockAOData& data, const BlockGroundState& g)
         {
-            typedef Eigen::Matrix<double,
-                                  Eigen::Dynamic,
-                                  Eigen::Dynamic,
-                                  Eigen::RowMajor>
-                RowMatrix;
-            typedef Eigen::Map<const RowMatrix> AOMatrix;
-
             const bool gga = _xc_functional.needs_gradient();
             const bool mgga = _xc_functional.needs_tau();
 
-            const Eigen::Index np = la::idx(block.size);
-            const Eigen::Index nbc = la::idx(data.no_contractions) / np;
-            const Eigen::Index nk = la::idx(_no_matrices);
-            const int no_spins = _polarized ? 2 : 1;
+            const Functions phi(data, _xc_functional);
+            const Eigen::Index np = phi.no_points;
+            const Eigen::Index nbc = phi.no_functions;
 
-            // values and gradients of the functions, a row per point
-            const AOMatrix C(data.values.get(), np, nbc);
-            std::vector<AOMatrix> D;
-            if (gga)
-                for (const auto* m :
-                     {&data.derivs_x, &data.derivs_y, &data.derivs_z})
-                    D.emplace_back(m->get(), np, nbc);
-
-            // the density of a matrix, its gradient and its kinetic energy
-            // density at the points, zero beyond what the functional needs
-            struct Density {
-                Eigen::VectorXd rho;
-                Eigen::Matrix<double, 3, Eigen::Dynamic> grad;
-                Eigen::VectorXd tau;
+            // what multiplies phi_u phi_v, grad(phi_u phi_v) and
+            // 1/2 grad phi_u . grad phi_v in a potential, times the weights
+            struct Potential {
+                Eigen::VectorXd v;
+                PointVectors u;
+                Eigen::VectorXd t;
             };
 
-            const auto density = [&](const auto& P) {
-                Density r;
-                const RowMatrix G = C * P;
-                r.rho = G.cwiseProduct(C).rowwise().sum();
-                r.grad.setZero(3, np);
-                r.tau.setZero(np);
-                if (gga)
-                    for (int x = 0; x < 3; ++x)
-                        r.grad.row(x) =
-                            2 * G.cwiseProduct(D[x]).rowwise().sum();
-                if (mgga)
-                    for (int x = 0; x < 3; ++x) {
-                        const RowMatrix H = D[x] * P;
-                        r.tau += 0.5 * H.cwiseProduct(D[x]).rowwise().sum();
-                    }
-                return r;
-            };
-
-            // the ground state and the functional at the points
-            std::array<Density, 2> ground;
-            for (int s = 0; s < no_spins; ++s)
-                ground[s] = density(la::slice(_block_data.P, s));
-            const Density& ground_a = ground[0];
-            const Density& ground_b = ground[no_spins - 1];
-
-            std::vector<xc::XCFunctionalData> functional(np);
-
-            for (Eigen::Index p = 0; p < np; ++p) {
-                xc::XCVariables x;
-                x.rhoa = std::max(ground_a.rho(p), 0.0);
-                x.rhob = std::max(ground_b.rho(p), 0.0);
-                x.gammaaa = ground_a.grad.col(p).squaredNorm();
-                x.gammaab = ground_a.grad.col(p).dot(ground_b.grad.col(p));
-                x.gammabb = ground_b.grad.col(p).squaredNorm();
-                x.taua = ground_a.tau(p);
-                x.taub = ground_b.tau(p);
-
-                functional[p] = _xc_functional(x, 2);
-                _density_integral += (x.rhoa + x.rhob) * block.weights[p];
-            }
-
-            // Put into slot the potential of the spin s for the perturbation
-            // densities drho_a and drho_b, either of which may be null.
-            const auto potential = [&](core::Spin s,
-                                       const Density* pa,
-                                       const Density* pb,
+            const auto integrate = [&](const Potential& p,
                                        Eigen::Map<Eigen::MatrixXd> ints) {
-                // half the weighted change of e_rho_s, the weighted vector
-                // multiplying grad(phi_u phi_v) and half the weighted change
-                // of e_tau_s
-                Eigen::VectorXd v(np), t(np);
-                Eigen::Matrix<double, 3, Eigen::Dynamic> u(3, np);
-
-                const Eigen::Vector3d zero = Eigen::Vector3d::Zero();
-
-                for (Eigen::Index p = 0; p < np; ++p) {
-                    const xc::XCFunctionalData& f = functional[p];
-                    const double w = block.weights[p];
-
-                    const Eigen::Vector3d ga = ground_a.grad.col(p);
-                    const Eigen::Vector3d gb = ground_b.grad.col(p);
-                    const Eigen::Vector3d Ga = pa ? pa->grad.col(p) : zero;
-                    const Eigen::Vector3d Gb = pb ? pb->grad.col(p) : zero;
-
-                    const double dra = pa ? pa->rho(p) : 0;
-                    const double drb = pb ? pb->rho(p) : 0;
-                    const double dta = pa ? pa->tau(p) : 0;
-                    const double dtb = pb ? pb->tau(p) : 0;
-                    const double dgaa = 2 * ga.dot(Ga);
-                    const double dgab = ga.dot(Gb) + gb.dot(Ga);
-                    const double dgbb = 2 * gb.dot(Gb);
-
-                    const double de_gab =
-                        f.d2e_dragab * dra + f.d2e_drbgab * drb +
-                        f.d2e_dgaagab * dgaa + f.d2e_dgabgab * dgab +
-                        f.d2e_dgbbgab * dgbb + f.d2e_dgabta * dta +
-                        f.d2e_dgabtb * dtb;
-
-                    if (s == core::SPIN_ALPHA) {
-                        const double de_ra =
-                            f.d2e_drara * dra + f.d2e_drarb * drb +
-                            f.d2e_dragaa * dgaa + f.d2e_dragab * dgab +
-                            f.d2e_dragbb * dgbb + f.d2e_drata * dta +
-                            f.d2e_dratb * dtb;
-                        const double de_gaa =
-                            f.d2e_dragaa * dra + f.d2e_drbgaa * drb +
-                            f.d2e_dgaagaa * dgaa + f.d2e_dgaagab * dgab +
-                            f.d2e_dgaagbb * dgbb + f.d2e_dgaata * dta +
-                            f.d2e_dgaatb * dtb;
-                        const double de_ta =
-                            f.d2e_drata * dra + f.d2e_drbta * drb +
-                            f.d2e_dgaata * dgaa + f.d2e_dgabta * dgab +
-                            f.d2e_dgbbta * dgbb + f.d2e_dtata * dta +
-                            f.d2e_dtatb * dtb;
-
-                        v(p) = 0.5 * w * de_ra;
-                        u.col(p) = w * (2 * de_gaa * ga + 2 * f.de_dgaa * Ga +
-                                        de_gab * gb + f.de_dgab * Gb);
-                        t(p) = 0.5 * w * de_ta;
-                    } else {
-                        const double de_rb =
-                            f.d2e_drarb * dra + f.d2e_drbrb * drb +
-                            f.d2e_drbgaa * dgaa + f.d2e_drbgab * dgab +
-                            f.d2e_drbgbb * dgbb + f.d2e_drbta * dta +
-                            f.d2e_drbtb * dtb;
-                        const double de_gbb =
-                            f.d2e_dragbb * dra + f.d2e_drbgbb * drb +
-                            f.d2e_dgaagbb * dgaa + f.d2e_dgbbgab * dgab +
-                            f.d2e_dgbbgbb * dgbb + f.d2e_dgbbta * dta +
-                            f.d2e_dgbbtb * dtb;
-                        const double de_tb =
-                            f.d2e_dratb * dra + f.d2e_drbtb * drb +
-                            f.d2e_dgaatb * dgaa + f.d2e_dgabtb * dgab +
-                            f.d2e_dgbbtb * dgbb + f.d2e_dtatb * dta +
-                            f.d2e_dtbtb * dtb;
-
-                        v(p) = 0.5 * w * de_rb;
-                        u.col(p) = w * (2 * de_gbb * gb + 2 * f.de_dgbb * Gb +
-                                        de_gab * ga + f.de_dgab * Ga);
-                        t(p) = 0.5 * w * de_tb;
-                    }
-                }
-
-                RowMatrix B = v.asDiagonal() * C;
+                RowMatrix B = (0.5 * p.v).asDiagonal() * phi.C;
                 if (gga)
                     for (int x = 0; x < 3; ++x)
-                        B += u.row(x).transpose().asDiagonal() * D[x];
+                        B += p.u.col(x).asDiagonal() * phi.D[x];
 
-                Eigen::MatrixXd V = C.transpose() * B;
+                Eigen::MatrixXd V = phi.C.transpose() * B;
 
                 for (Eigen::Index j = 0; j < nbc; ++j)
                     for (Eigen::Index i = j; i < nbc; ++i)
@@ -578,39 +647,88 @@ namespace niedoida {
 
                 if (mgga)
                     for (int x = 0; x < 3; ++x) {
-                        B = t.asDiagonal() * D[x];
-                        V.noalias() = D[x].transpose() * B;
+                        B = (0.5 * p.t).asDiagonal() * phi.D[x];
+                        V.noalias() = phi.D[x].transpose() * B;
                         ints.triangularView<Eigen::Lower>() += V;
                     }
-            };
-
-            const auto slot = [&](core::Spin s1, core::Spin s2, Eigen::Index k) {
-                return la::slice(_block_data.xc_ints[_index(s1, s2)], k);
             };
 
             using core::SPIN_ALPHA;
             using core::SPIN_BETA;
 
-            for (Eigen::Index k = 0; k < nk; ++k) {
-                const Density pa =
-                    density(la::slice(_block_data.fake_P[SPIN_ALPHA], k));
+            const auto density = [&](core::Spin s, Eigen::Index k) {
+                return Density(phi,
+                               la::slice(_block_data.fake_P[s], k),
+                               _xc_functional);
+            };
+            const auto slot = [&](core::Spin s1, core::Spin s2, Eigen::Index k) {
+                return la::slice(_block_data.xc_ints[_index(s1, s2)], k);
+            };
 
-                if (_polarized) {
-                    const Density pb =
-                        density(la::slice(_block_data.fake_P[SPIN_BETA], k));
-                    potential(
-                        SPIN_ALPHA, &pa, &pb, slot(SPIN_ALPHA, SPIN_ALPHA, k));
-                    potential(
-                        SPIN_BETA, &pa, &pb, slot(SPIN_BETA, SPIN_BETA, k));
-                } else {
-                    potential(SPIN_ALPHA,
-                              &pa,
-                              nullptr,
-                              slot(SPIN_ALPHA, SPIN_ALPHA, k));
-                    potential(SPIN_ALPHA,
-                              nullptr,
-                              &pa,
-                              slot(SPIN_ALPHA, SPIN_BETA, k));
+            for (Eigen::Index k = 0; k < la::idx(_no_matrices); ++k) {
+                Potential p;
+
+                if (!_polarized) {
+                    const Density d = density(SPIN_ALPHA, k);
+
+                    Eigen::MatrixXd x(np, mgga ? 3 : gga ? 2 : 1);
+                    x.col(0) = d.rho;
+                    if (gga)
+                        x.col(1) = dot(g.grad[0], d.grad);
+                    if (mgga)
+                        x.col(2) = d.tau;
+
+                    for (const core::Spin s : {SPIN_ALPHA, SPIN_BETA}) {
+                        const Eigen::MatrixXd y = product(g.second[s], x);
+
+                        p.v = y.col(0);
+                        if (gga)
+                            p.u = y.col(1).asDiagonal() * g.grad[0] +
+                                  g.first.col(s).asDiagonal() * d.grad;
+                        if (mgga)
+                            p.t = y.col(2);
+
+                        integrate(p, slot(SPIN_ALPHA, s, k));
+                    }
+
+                    continue;
+                }
+
+                const std::array<Density, 2> d = {density(SPIN_ALPHA, k),
+                                                  density(SPIN_BETA, k)};
+
+                Eigen::MatrixXd x(np, mgga ? 7 : gga ? 5 : 2);
+                x.col(RHOA) = d[0].rho;
+                x.col(RHOB) = d[1].rho;
+                if (gga) {
+                    x.col(GAMMAAA) = 2 * dot(g.grad[0], d[0].grad);
+                    x.col(GAMMAAB) =
+                        dot(g.grad[0], d[1].grad) + dot(g.grad[1], d[0].grad);
+                    x.col(GAMMABB) = 2 * dot(g.grad[1], d[1].grad);
+                }
+                if (mgga) {
+                    x.col(TAUA) = d[0].tau;
+                    x.col(TAUB) = d[1].tau;
+                }
+
+                const Eigen::MatrixXd y = product(g.second[0], x);
+
+                for (const int s : {0, 1}) {
+                    const int t = 1 - s; // the other spin
+
+                    p.v = y.col(RHOA + s);
+                    if (gga)
+                        p.u = (2 * y.col(GAMMAAA + 2 * s)).asDiagonal() *
+                                  g.grad[s] +
+                              y.col(GAMMAAB).asDiagonal() * g.grad[t] +
+                              (2 * g.first.col(2 * s)).asDiagonal() *
+                                  d[s].grad +
+                              g.first.col(1).asDiagonal() * d[t].grad;
+                    if (mgga)
+                        p.t = y.col(TAUA + s);
+
+                    const core::Spin spin = s == 0 ? SPIN_ALPHA : SPIN_BETA;
+                    integrate(p, slot(spin, spin, k));
                 }
             }
         }
@@ -620,6 +738,9 @@ namespace niedoida {
             std::size_t block_idx,
             std::shared_ptr<const core::Grid::Block> block)
         {
+            const double threshold = grid::xc_ao_threshold(
+                block->no_atom_points, xc_kernel_ao_error);
+
             // fast path for all cycles except the first one
             if (_cycle > 1) {
                 // retrieve or create block AO data, do not try to put it to the

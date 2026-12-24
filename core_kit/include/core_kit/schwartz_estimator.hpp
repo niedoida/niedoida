@@ -24,6 +24,14 @@ namespace niedoida {
                 const TwoElectronIntegralEngine& ie);
 
             double max_integral(const ShellQuartetIndex&) const;
+
+            /// the square root of the largest |(ij|ij)| of the shells i
+            /// and j, of which max_integral() is the product for the bra
+            /// and the ket
+            double pair_factor(std::size_t i, std::size_t j) const
+            {
+                return m_max_diagonal_ints(i, j);
+            }
             double max_integral_orb(std::size_t, std::size_t, std::size_t, std::size_t) const;
             double max_integral_orb2(std::size_t, std::size_t) const;
 

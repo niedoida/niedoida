@@ -8,9 +8,21 @@ set (CTEST_PROJECT_NAME "posthf_kit_test")
 
 add_executable (posthf_kit_test
     src/posthf_kit_test_suite.cpp
+    src/cc_distribution_test.cpp
     src/cc_tensor_test.cpp)
 
 add_test (NAME posthf_kit_test COMMAND posthf_kit_test)
+
+# the exchange between processes; see tests/CMakeLists.txt for the variables
+if (MPIEXEC_EXECUTABLE)
+    add_test (NAME posthf_kit_mpi_test
+        COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3
+            $<TARGET_FILE:posthf_kit_test> --run_test=cc_distribution)
+    set (_env
+        "OMPI_MCA_rmaps_base_oversubscribe=1"
+        "PRTE_MCA_rmaps_default_mapping_policy=:oversubscribe")
+    set_tests_properties (posthf_kit_mpi_test PROPERTIES ENVIRONMENT "${_env}")
+endif ()
 
 # the coupled-cluster tensors are internal to posthf_kit
 target_include_directories (posthf_kit_test PRIVATE ../src)

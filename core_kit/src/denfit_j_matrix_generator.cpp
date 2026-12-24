@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include "core_kit/fitted_coulomb_gradient.hpp"
 #include "core_kit/fock_matrix_generator.hpp"
 
 #include <deque>
@@ -48,7 +49,6 @@ namespace niedoida {
             std::shared_ptr<const System> system,
             std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
             ACDIntegralCache& aux_cache,
-            std::mutex& cache_mutex,
             const Prescreening& prescreening,
             const Eigen::MatrixXd* const P,
             const Eigen::MatrixXd& max_P_shells,
@@ -56,14 +56,11 @@ namespace niedoida {
             c_Batch& batch,
             const BasisSetInfo& bs_info,
             const BasisSetInfo& aux_bs_info,
-            const unsigned cycle,
             const bool unpolarized) :
             m_bs_info(bs_info),
             m_aux_bs_info(aux_bs_info),
-            m_cycle(cycle),
             m_q_2ie(std::move(q_ie)),
             m_aux_cache(aux_cache),
-            m_aux_cache_mutex(cache_mutex),
             m_unpolarized(unpolarized),
             m_prescreening(prescreening),
             m_P(P),
@@ -94,21 +91,17 @@ namespace niedoida {
             std::shared_ptr<const System> system,
             std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
             ACDIntegralCache& aux_cache,
-            std::mutex& cache_mutex,
             const Prescreening& prescreening,
             const Eigen::VectorXd& d,
             const Eigen::VectorXd& max_d_shells,
             const Eigen::VectorXd& max_W_shells,
             c_Batch& batch,
             const BasisSetInfo& bs_info,
-            const BasisSetInfo& aux_bs_info,
-            const unsigned cycle) :
+            const BasisSetInfo& aux_bs_info) :
             m_bs_info(bs_info),
             m_aux_bs_info(aux_bs_info),
-            m_cycle(cycle),
             m_q_2ie(std::move(q_ie)),
             m_aux_cache(aux_cache),
-            m_aux_cache_mutex(cache_mutex),
             m_prescreening(prescreening),
             m_d(d),
             m_max_d_shells(max_d_shells),
@@ -138,7 +131,6 @@ namespace niedoida {
             m_bs_info(system->basis_set),
             m_aux_bs_info(*system->aux_basis_set),
             m_q_2ie_factory(quasi_two_e_ie_factory),
-            m_cycle(0),
             m_spig(m_aux_bs_info.m_no_shells),
             m_saig(m_bs_info.m_no_shells, m_aux_bs_info.m_no_shells),
             m_prescreening(threshold, *system),
@@ -206,8 +198,20 @@ namespace niedoida {
         {
             niedoida::io::Log::Section section("DF-J");
 
-            m_cycle += 1;
+            fit_density_matrix(P_alpha, P_beta);
 
+            const Eigen::VectorXd d_total = m_d[SPIN_ALPHA] + m_d[SPIN_BETA];
+
+            set_max_d_shells(d_total);
+
+            update();
+
+            m_J = la::symmatu(m_J);
+        }
+
+        void DenFitJMatrixGenerator::fit_density_matrix(
+            const Eigen::MatrixXd& P_alpha, const Eigen::MatrixXd& P_beta)
+        {
             m_P[SPIN_ALPHA] = P_alpha;
             m_P[SPIN_BETA] = P_beta;
 
@@ -221,14 +225,32 @@ namespace niedoida {
 
             if (m_unpolarized)
                 m_d[SPIN_BETA] = m_d[SPIN_ALPHA];
+        }
 
-            const Eigen::VectorXd d_total = m_d[SPIN_ALPHA] + m_d[SPIN_BETA];
+        Eigen::MatrixXd DenFitJMatrixGenerator::two_electron_energy_gradient(
+            std::shared_ptr<const System> system,
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            const TwoElectronOperator& exchange,
+            const std::vector<unsigned>& atoms)
+        {
+            // the integrals of the fit are those of this system
+            assert(system == m_system);
 
-            set_max_d_shells(d_total);
+            fit_density_matrix(P_alpha, P_beta);
 
-            update();
+            const Eigen::VectorXd d = m_d[SPIN_ALPHA] + m_d[SPIN_BETA];
+            const double charge_bound =
+                d.cwiseAbs().dot(m_W.diagonal().cwiseAbs().cwiseSqrt());
 
-            m_J = la::symmatu(m_J);
+            Eigen::MatrixXd g = fitted_coulomb_gradient(
+                system, P_alpha + P_beta, d, charge_bound, atoms);
+
+            if (!exchange.zero())
+                g += exchange_energy_gradient(
+                    system, P_alpha, P_beta, exchange, atoms);
+
+            return g;
         }
 
         void DenFitJMatrixGenerator::set_max_P_shells(const Eigen::MatrixXd P[2])
@@ -433,7 +455,6 @@ namespace niedoida {
                 c_workhorses.emplace_back(m_system,
                                     m_q_2ie_factory->make(m_system),
                                     *m_system->acd_integral_cache,
-                                    m_cache_mutex,
                                     m_prescreening,
                                     m_P,
                                     m_max_P_shells,
@@ -441,7 +462,6 @@ namespace niedoida {
                                     m_c_batch,
                                     m_bs_info,
                                     m_aux_bs_info,
-                                    m_cycle,
                                     m_unpolarized);
             m_c[SPIN_ALPHA].setZero();
             m_c[SPIN_BETA].setZero();
@@ -558,20 +578,8 @@ namespace niedoida {
                     }
                 }
 
-                // try to get the integrals from cache
-                if (m_cycle > 1)
-                    for (ACDRequest& r : m_ACD_requests)
-                        m_aux_cache.retrieve(r);
-
-                // calc remaining ones
-                m_q_2ie->calc_ACD(m_ACD_requests);
-
-                // try to cache integrals
-                if (m_cycle <= 1) {
-                    std::unique_lock<std::mutex> lock(m_aux_cache_mutex);
-                    for (ACDRequest& r : m_ACD_requests)
-                        m_aux_cache.store(r);
-                }
+                // get the integrals, from the cache if they are there
+                m_aux_cache.calc_ACD(*m_q_2ie, m_ACD_requests);
 
                 for (unsigned r = 0; r < m_ACD_requests.size(); ++r) {
 
@@ -713,15 +721,13 @@ namespace niedoida {
                 d_workhorses.emplace_back(m_system,
                                     m_q_2ie_factory->make(m_system),
                                     *m_system->acd_integral_cache,
-                                    m_cache_mutex,
                                     m_prescreening,
                                     d_total,
                                     m_max_d_shells,
                                     m_max_W_shells,
                                     m_d_batch,
                                     m_bs_info,
-                                    m_aux_bs_info,
-                                    m_cycle);
+                                    m_aux_bs_info);
             m_J.setZero();
             {
                 std::unique_ptr<niedoida::misc::Dispatcher> d(
@@ -818,20 +824,8 @@ namespace niedoida {
                     }
                 }
 
-                // try to get the integrals from cache
-                if (m_cycle > 1)
-                    for (ACDRequest& r : m_ACD_requests)
-                        m_aux_cache.retrieve(r);
-
-                // calc remaining ones
-                m_q_2ie->calc_ACD(m_ACD_requests);
-
-                // try to cache integrals
-                if (m_cycle <= 1) {
-                    std::unique_lock<std::mutex> lock(m_aux_cache_mutex);
-                    for (ACDRequest& r : m_ACD_requests)
-                        m_aux_cache.store(r);
-                }
+                // get the integrals, from the cache if they are there
+                m_aux_cache.calc_ACD(*m_q_2ie, m_ACD_requests);
 
                 for (unsigned r = 0; r < m_ACD_requests.size(); ++r) {
 

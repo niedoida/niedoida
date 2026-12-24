@@ -19,8 +19,8 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <format>
 #include <stdexcept>
-#include <string>
 
 namespace la = niedoida::la;
 
@@ -111,9 +111,20 @@ namespace niedoida {
              * Solves (A + B) z = r for the singlet orbital Hessian A + B
              * of the closed-shell ground state by conjugate gradients
              * preconditioned with the orbital energy differences (A + B is
-             * positive definite for a stable reference).  The products
-             * come from screened integrals, so the residual is recomputed
-             * and the iteration restarted every 20 steps.
+             * positive definite for a stable reference).
+             *
+             * The screening of the integrals drops contributions below an
+             * absolute threshold, so the error of a product is about the
+             * same for every vector.  It grows about as the square of the
+             * number of basis functions: 1e-8 for benzene (66 functions)
+             * and a threshold of 1e-12.  For the short vectors of the last
+             * iterations it would exceed the product itself, and the
+             * residual would stall.  So a vector shorter than 1 is scaled
+             * to the norm 1 before the screening, which makes the errors
+             * relative to it.
+             *
+             * The residual is recomputed and the iteration restarted every
+             * 20 steps.
              */
             Eigen::VectorXd solve_z_vector(const ResponseBuilder& builder,
                                            const Eigen::VectorXd& r,
@@ -123,9 +134,13 @@ namespace niedoida {
                 const Eigen::VectorXd& d = builder.delta_eps();
 
                 auto apply = [&builder](const Eigen::VectorXd& v) {
+                    const double norm = v.norm();
+                    // a longer vector is screened as it is: scaling it down
+                    // would loosen the screening
+                    const double scale = norm > 0 && norm < 1 ? 1 / norm : 1;
                     Eigen::MatrixXd apb, amb;
-                    builder.apb_amb(v, apb, amb);
-                    return Eigen::VectorXd(apb.col(0));
+                    builder.apb_amb(scale * v, apb, amb);
+                    return Eigen::VectorXd(apb.col(0) / scale);
                 };
 
                 io::Log::Section section("z-vector");
@@ -147,7 +162,7 @@ namespace niedoida {
 
                     norm = res.norm();
                     io::Log::instance().write(
-                        io::Logger::VERBOSE, "residuum_norm", norm);
+                        io::Logger::VERBOSE, "residuum_norm", norm, "%.3e");
                     if (norm < threshold) {
                         io::Log::instance().write(
                             io::Logger::NORMAL, "no_iterations", it);
@@ -166,10 +181,12 @@ namespace niedoida {
                 }
 
                 throw std::runtime_error(
-                    "td gradient: the Z-vector equations did not converge in " +
-                    std::to_string(max_no_iterations) +
-                    " iterations (residual norm " + std::to_string(norm) +
-                    ", threshold " + std::to_string(threshold) + ")");
+                    std::format("td gradient: the Z-vector equations did not "
+                                "converge in {} iterations (residual norm "
+                                "{:.2e}, threshold {:.2e})",
+                                max_no_iterations,
+                                norm,
+                                threshold));
             }
         }
 
@@ -419,8 +436,7 @@ namespace niedoida {
             const Eigen::MatrixXd D = 2 * P0;
 
             // the response builds screen the integrals more tightly than
-            // the excitation energies need: the Z-vector iterations stall
-            // at about 1e2 times the screening threshold
+            // the excitation energies need
             const double threshold = std::min(integral_threshold, 1e-12);
 
             core::PseudoFockMultiMatrixGenerator fm_gen(

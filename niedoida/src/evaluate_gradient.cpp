@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include "core_kit/integral_cache.hpp"
 #include "gto_kit/default_integral_engines.hpp"
 #include "io_kit/log.hpp"
 #include "niedoida/niedoida.hpp"
@@ -30,6 +31,20 @@ namespace niedoida {
         // copy system
         std::shared_ptr<const core::System> old_system = ctx->system;
         std::shared_ptr<core::System> new_system = deep_copy(*old_system);
+
+        // The grid factory keeps the systems of the last few geometries. Their
+        // integrals are not needed again; they are freed last, after all that
+        // uses them below.
+        const struct IntegralCacheRelease {
+            const core::System& system;
+
+            ~IntegralCacheRelease()
+            {
+                system.integral_cache.reset();
+                system.exchange_integral_cache.reset();
+                system.acd_integral_cache.reset();
+            }
+        } integral_cache_release{*new_system};
 
         const std::size_t no_atoms = old_system->atoms.size();
 
@@ -80,26 +95,8 @@ namespace niedoida {
         new_system->basis_set.kinetic_matrix.reset(
             new Eigen::MatrixXd(one_e_ie->kinetic_matrix()));
 
-        const double threshold = 0;
-
-        Eigen::MatrixXd fS(one_e_ie->overlap_matrix());
-
-        const std::size_t n = fS.rows();
-        Eigen::VectorXd lambda = Eigen::VectorXd::Zero(n);
-        Eigen::MatrixXd beta;
-        la::eig_sym(lambda, beta, fS);
-        fS = beta;
-
-        std::size_t granica = 0;
-        while (lambda(granica) < threshold && granica < n - 1)
-            granica++;
-
-        fS = fS.middleCols(granica, (n - 1) - granica + 1).eval();
-
-        for (std::size_t i = 0; i < n - granica; i++)
-            fS.col(i) /= std::sqrt(lambda(i + granica));
-
-        new_system->basis_set.the_basis.reset(new Eigen::MatrixXd(fS));
+        // no basis functions dropped, as always here
+        prepare_scf_basis(*new_system, 0, ctx->scf_params.symmetry_level);
 
         new_system->basis_set.schwartz_estimator.reset(
             new core::SchwartzEstimator(

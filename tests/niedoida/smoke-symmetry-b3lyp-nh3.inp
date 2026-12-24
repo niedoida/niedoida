@@ -1,0 +1,24 @@
+# Kohn-Sham with a subgroup (Cs) smaller than the point group (C3v):
+# ammonia, B3LYP/cc-pVDZ. The integration grid is not invariant under Cs, so
+# the exchange-correlation potential is averaged over Cs; the energy must
+# equal that of the same calculation without symmetry.
+title: ammonia b3lyp with symmetry
+
+run_type: single_point
+basis_set: cc-pvdz
+theory: b3lyp
+
+scf:
+  symmetry: abelian
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - N   0.0000000000  0.0000000000  0.1162000000
+ - H   0.9397000000  0.0000000000 -0.2711000000
+ - H  -0.4698500000  0.8138040719 -0.2711000000
+ - H  -0.4698500000 -0.8138040719 -0.2711000000

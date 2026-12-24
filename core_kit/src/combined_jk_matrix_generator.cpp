@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "core_kit/fock_matrix_generator.hpp"
+#include "core_kit/symmetry_data.hpp"
 
 #include <cassert>
 
@@ -29,10 +30,11 @@ namespace niedoida {
             m_bs_info(system->basis_set),
             m_prescreening(threshold, *system),
             m_sq_petite_list(std::move(sq_petite_list)),
-            m_sspg(m_bs_info.m_shell_sizes.size(),
-                   m_prescreening.schwartz,
-                   m_prescreening.threshold * 0.01),
-            m_batch(m_sspg)
+            m_pairs(m_bs_info,
+                    m_prescreening.schwartz,
+                    m_prescreening.threshold * 0.01,
+                    system->scf_symmetry.get()),
+            m_batch(m_pairs.pairs())
         {
             if (!m_system->integral_cache)
                 m_system->integral_cache.reset(
@@ -42,8 +44,6 @@ namespace niedoida {
 
             // shell compressed density matrices
             m_max_P_shells = Eigen::MatrixXd::Zero(no_shells, no_shells);
-
-            m_no_shell_quartets = m_batch.end;
 
             m_P[SPIN_ALPHA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
             m_P[SPIN_BETA] = Eigen::MatrixXd::Zero(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions);
@@ -60,7 +60,6 @@ namespace niedoida {
                 m_workhorses.emplace_back(system,
                                   two_e_ie_factory->make(system),
                                   *m_system->integral_cache,
-                                  m_cache_mutex,
                                   m_prescreening,
                                   m_P,
                                   m_delta_P,
@@ -92,6 +91,24 @@ namespace niedoida {
             niedoida::io::Log::instance().write(
                 niedoida::io::Logger::NORMAL, "incremental", int(incremental));
 
+            // the distinct quartets of G or H, the larger group the
+            // densities are invariant under (all the quartets if neither);
+            // they are then made exactly symmetric
+            const SymmetryData* symmetry = m_system->scf_symmetry.get();
+            m_pairs.choose(
+                {&m_P[SPIN_ALPHA],
+                 &m_P[SPIN_BETA],
+                 incremental ? &m_delta_P[SPIN_ALPHA] : nullptr,
+                 incremental ? &m_delta_P[SPIN_BETA] : nullptr},
+                m_comm);
+            if (symmetry)
+                niedoida::io::Log::instance().write(
+                    niedoida::io::Logger::NORMAL,
+                    "symmetry",
+                    m_pairs.group_name());
+            if (m_pairs.distinct())
+                m_pairs.symmetrize_densities(m_P, m_delta_P, m_prev_P);
+
             bool polarized = la::norm_inf(P_alpha - P_beta) != 0;
 
             niedoida::io::Log::instance().write(
@@ -100,6 +117,8 @@ namespace niedoida {
             set_max_P_shells(m_bs_info.m_shell_sizes.size(),
                              incremental ? m_delta_P : m_P,
                              polarized);
+            if (m_pairs.distinct())
+                m_pairs.pairs().orbit_max(m_max_P_shells);
 
             for (std::size_t i = 0;
                  i < niedoida::misc::GlobalThreadPool::no_threads();
@@ -140,6 +159,16 @@ namespace niedoida {
             m_J = la::symmatu(m_J);
             m_K[SPIN_ALPHA] = la::symmatu(m_K[SPIN_ALPHA]);
             m_K[SPIN_BETA] = la::symmatu(m_K[SPIN_BETA]);
+
+            // the sums over the orbits of the distinct quartets
+            if (m_pairs.distinct()) {
+                m_J = m_pairs.symmetrize(m_J);
+                m_K[SPIN_ALPHA] = m_pairs.symmetrize(m_K[SPIN_ALPHA]);
+                m_K[SPIN_BETA] = polarized
+                                     ? m_pairs.symmetrize(m_K[SPIN_BETA])
+                                     : m_K[SPIN_ALPHA];
+            }
+            m_pairs.log_times();
         }
 
         void CombinedJKMatrixGenerator::set_max_P_shells(
@@ -174,10 +203,12 @@ namespace niedoida {
         {
             {
                 std::unique_ptr<niedoida::misc::Dispatcher> d(
-                    niedoida::misc::dispatcher(m_comm, m_no_shell_quartets));
-                const SignificantShellQuartetIndexGenerator sq_begin(m_sspg);
+                    niedoida::misc::dispatcher(m_comm,
+                                               m_pairs.pairs().no_quartets(m_pairs.distinct())));
+                const DistinctShellQuartetIndexGenerator sq_begin(m_pairs.pairs(),
+                                                                 m_pairs.distinct());
                 ShellQuartetIndexGeneratorCache<
-                    SignificantShellQuartetIndexGenerator>
+                    DistinctShellQuartetIndexGenerator>
                     sqic(sq_begin);
 
                 while (niedoida::misc::Dispatcher::TaskInfo task_info =
@@ -258,7 +289,6 @@ namespace niedoida {
             std::shared_ptr<const System> system,
             std::unique_ptr<TwoElectronIntegralEngine> ie,
             IntegralCache& cache,
-            std::mutex& cache_mutex,
             const Prescreening& prescreening,
             const Eigen::MatrixXd* const P,
             const Eigen::MatrixXd* const delta_P,
@@ -266,15 +296,14 @@ namespace niedoida {
             Batch& batch,
             const BasisSetInfo& bs_info) :
             m_bs_info(bs_info),
-            m_cycle(0),
             m_2ie(std::move(ie)),
             m_cache(cache),
-            m_cache_mutex(cache_mutex),
             m_prescreening(prescreening),
             m_P(P),
             m_delta_P(delta_P),
             m_max_no_requests(m_2ie->preferred_no_requests()),
             m_max_P(new double[m_max_no_requests]),
+            m_weight(new double[m_max_no_requests]),
             m_max_P_shells(max_P_shells),
             m_batch(batch)
         {
@@ -302,8 +331,6 @@ namespace niedoida {
             m_J.setZero();
             m_K[SPIN_ALPHA].setZero();
             m_K[SPIN_BETA].setZero();
-
-            m_cycle += 1;
         }
 
         void CombinedJKMatrixGenerator::WorkHorse::run()
@@ -361,10 +388,10 @@ namespace niedoida {
                     while (m_batch.begin < m_batch.end) {
 
                         // Schwartz inequality based prescreening
-                        const double max_integral =
-                            m_prescreening.schwartz.max_integral(*m_batch.sq);
+                        const double max_integral = m_batch.sq.max_integral();
 
                         m_max_P[r] = max_P(*m_batch.sq);
+                        m_weight[r] = m_batch.sq.weight();
 
                         const double max_element =
                             std::abs(m_max_P[r] * max_integral);
@@ -387,20 +414,8 @@ namespace niedoida {
                     }
                 }
 
-                // try to get the integrals from cache
-                if (m_cycle > 1)
-                    for (Request& r : m_requests)
-                        m_cache.retrieve(r);
-
-                // get the integrals
-                m_2ie->calc(m_requests);
-
-                // try to cache integrals
-                if (m_cycle <= 1) {
-                    std::unique_lock<std::mutex> lock(m_cache_mutex);
-                    for (Request& r : m_requests)
-                        m_cache.store(r);
-                }
+                // get the integrals, from the cache if they are there
+                m_cache.calc(*m_2ie, m_requests);
 
                 // and use'em
                 for (unsigned r = 0; r < m_requests.size(); ++r) {
@@ -409,16 +424,20 @@ namespace niedoida {
                     const double max_P = m_max_P[r];
 
                     if (m_polarized)
-                        partial_update_polarized(P, base_request, max_P);
+                        partial_update_polarized(
+                            P, base_request, max_P, m_weight[r]);
                     else
                         partial_update_unpolarized(
-                            P[SPIN_ALPHA], base_request, max_P);
+                            P[SPIN_ALPHA], base_request, max_P, m_weight[r]);
                 }
             }
         }
 
         void CombinedJKMatrixGenerator::WorkHorse::partial_update_polarized(
-            const Eigen::MatrixXd P[2], const Request& request, double max_P)
+            const Eigen::MatrixXd P[2],
+            const Request& request,
+            double max_P,
+            double weight)
         {
             const unsigned s1 = request.shells[0];
             const unsigned s2 = request.shells[1];
@@ -457,7 +476,7 @@ namespace niedoida {
                                 if (std::abs(g) < current_threshold)
                                     continue;
 
-                                contract_integral_polarized(P, i, j, k, l, g);
+                                contract_integral_polarized(P, i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -478,7 +497,7 @@ namespace niedoida {
                                 if (i == j)
                                     g /= 2;
 
-                                contract_integral_polarized(P, i, j, k, l, g);
+                                contract_integral_polarized(P, i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -500,7 +519,7 @@ namespace niedoida {
                                 if (k == l)
                                     g *= 0.5;
 
-                                contract_integral_polarized(P, i, j, k, l, g);
+                                contract_integral_polarized(P, i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -527,7 +546,7 @@ namespace niedoida {
                                 if (i == k && j == l)
                                     g *= 0.5;
 
-                                contract_integral_polarized(P, i, j, k, l, g);
+                                contract_integral_polarized(P, i, j, k, l, weight * g);
                             }
                         }
                     }
@@ -537,7 +556,10 @@ namespace niedoida {
         }
 
         void CombinedJKMatrixGenerator::WorkHorse::partial_update_unpolarized(
-            const Eigen::MatrixXd& P, const Request& request, double max_P)
+            const Eigen::MatrixXd& P,
+            const Request& request,
+            double max_P,
+            double weight)
         {
             const unsigned s1 = request.shells[0];
             const unsigned s2 = request.shells[1];
@@ -576,7 +598,7 @@ namespace niedoida {
                                 if (std::abs(g) < current_threshold)
                                     continue;
 
-                                contract_integral_unpolarized(P, i, j, k, l, g);
+                                contract_integral_unpolarized(P, i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -597,7 +619,7 @@ namespace niedoida {
                                 if (i == j)
                                     g /= 2;
 
-                                contract_integral_unpolarized(P, i, j, k, l, g);
+                                contract_integral_unpolarized(P, i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -619,7 +641,7 @@ namespace niedoida {
                                 if (k == l)
                                     g *= 0.5;
 
-                                contract_integral_unpolarized(P, i, j, k, l, g);
+                                contract_integral_unpolarized(P, i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -646,7 +668,7 @@ namespace niedoida {
                                 if (i == k && j == l)
                                     g *= 0.5;
 
-                                contract_integral_unpolarized(P, i, j, k, l, g);
+                                contract_integral_unpolarized(P, i, j, k, l, weight * g);
                             }
                         }
                     }

@@ -7,9 +7,11 @@
 #include "cc_tensor.hpp"
 #include "misc_kit/threadpool.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <random>
+#include <stdexcept>
 #include <string>
 
 using namespace niedoida::posthf::cc;
@@ -129,28 +131,21 @@ namespace {
         BOOST_CHECK_SMALL(max_difference(c, expected), 1e-11);
     }
 
-    // the contractions of the CCSD equations, covering every layout case
-    // of einsum (operands in place or transposed or permuted, result in
-    // place, transposed or permuted)
-    const char* const SPECS[] = {"klij,klab->ijab",
-                                 "abcd,ijcd->ijab",
-                                 "kdac,ijcd->kaij",
-                                 "kcld,ilcd->ki",
-                                 "kcld,klad->ac",
-                                 "kcld,ld->kc",
-                                 "ia,jb->ijab",
-                                 "kc,kica->ia",
-                                 "kc,ikca->ia",
-                                 "kcia,kc->ia",
-                                 "kibc,ka->abic",
-                                 "abic,jc->ijab",
-                                 "akij,kb->ijab",
-                                 "ldkc,ilda->akic",
-                                 "lckd,ilad->akic",
-                                 "akic,kjcb->ijab",
-                                 "akic,kjbc->ijab",
-                                 "bkci,kjac->ijab",
-                                 "lcki,klac->ia"};
+    // contractions covering every layout case of einsum (operands in place
+    // or transposed or permuted, result in place, transposed or permuted),
+    // most of them from the CCSD equations
+    const char* const SPECS[] = {
+        "klij,klab->ijab", "abcd,ijcd->ijab", "kdac,ijcd->kaij",
+        "kcld,ilcd->ki",   "kcld,klad->ac",   "kcld,ld->kc",
+        "ia,jb->ijab",     "kc,kica->ia",     "kc,ikca->ia",
+        "kcia,kc->ia",     "kibc,ka->abic",   "abic,jc->ijab",
+        "akij,kb->ijab",   "ldkc,ilda->akic", "lckd,ilad->akic",
+        "akic,kjcb->ijab", "akic,kjbc->ijab", "bkci,kjac->ijab",
+        "lcki,klac->ia",   "ckdl,cidl->ki",   "cdkl,cdij->klij",
+        "akdl,ckdl->ac",   "akdc,kdci->ai",   "akdc,dcji->akji",
+        "akji,bk->aibj",   "ajbc,ci->aibj",   "ac,cibj->aibj",
+        "ki,akbj->aibj",   "akcd,di->aick",   "al,di->aidl",
+        "aidl,dlck->aick"};
 
     struct Threads {
         explicit Threads(std::size_t n) :
@@ -220,17 +215,117 @@ BOOST_AUTO_TEST_CASE(permutations)
     }
 }
 
-BOOST_AUTO_TEST_CASE(full_contraction)
+BOOST_AUTO_TEST_CASE(all_permutations)
 {
-    const Tensor a = random_tensor({3, 4, 3, 4}, 6);
-    const Tensor b = random_tensor({3, 3, 4, 4}, 7);
+    // longer than the blocks of the transpositions, and large enough for
+    // the threads
+    const std::vector<std::size_t> dims = {19, 7, 33, 18};
+    const Tensor x = random_tensor(dims, 10);
+    for (std::size_t no_threads : {1, 4}) {
+        Threads threads(no_threads);
+        std::string to = "abcd";
+        do {
+            std::vector<std::size_t> d;
+            for (char l : to)
+                d.push_back(dims[l - 'a']);
+            const Tensor y0 = random_tensor(d, 11);
+            for (double beta : {0.0, 1.0, 0.5}) {
+                Tensor y = y0;
+                permute_add(3, x, "abcd", y, to, beta);
+                double error = 0;
+                std::map<char, std::size_t> i;
+                for (i['a'] = 0; i['a'] < dims[0]; ++i['a'])
+                    for (i['b'] = 0; i['b'] < dims[1]; ++i['b'])
+                        for (i['c'] = 0; i['c'] < dims[2]; ++i['c'])
+                            for (i['d'] = 0; i['d'] < dims[3]; ++i['d']) {
+                                const std::size_t o = offset(y, to, i);
+                                const double expected =
+                                    beta * y0.data()[o] +
+                                    3 * x.data()[offset(x, "abcd", i)];
+                                error = std::max(
+                                    error, std::abs(y.data()[o] - expected));
+                            }
+                BOOST_TEST_INFO("abcd -> " << to << ", beta " << beta);
+                BOOST_CHECK_SMALL(error, 1e-14);
+            }
+        } while (std::next_permutation(to.begin(), to.end()));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(views_of_rows)
+{
+    Threads threads(4);
+    const Tensor a = random_tensor({9, 4, 5}, 12);
+    const Tensor b = random_tensor({5, 3}, 13);
+    const Tensor all = einsum("aic,cj->aij", a, b);
+
+    // the rows of the result from those of the operand
+    Tensor parts({9, 4, 3});
+    for (const auto& [begin, end] :
+         {std::pair<std::size_t, std::size_t>(0, 4), {4, 4}, {4, 9}})
+        einsum("aic,cj->aij",
+               1,
+               rows(a, begin, end),
+               b,
+               0,
+               rows(parts, begin, end));
+    BOOST_CHECK_SMALL(max_difference(parts, all), 1e-13);
+
+    // sums over a contracted index in parts, one of them empty
+    const Tensor sum = einsum("aic,aid->cd", a, a);
+    Tensor sum_of_parts({5, 5});
+    for (const auto& [begin, end] :
+         {std::pair<std::size_t, std::size_t>(0, 4), {4, 4}, {4, 9}})
+        sum_of_parts +=
+            einsum("aic,aid->cd", rows(a, begin, end), rows(a, begin, end));
+    BOOST_CHECK_SMALL(max_difference(sum_of_parts, sum), 1e-13);
+
+    BOOST_CHECK_THROW(rows(a, 5, 10), std::logic_error);
+}
+
+BOOST_AUTO_TEST_CASE(dot_products)
+{
+    const Tensor x = random_tensor({300, 301}, 6);
+    const Tensor y = random_tensor({300, 301}, 7);
     double expected = 0;
-    for (std::size_t i = 0; i < 3; ++i)
-        for (std::size_t a_ = 0; a_ < 4; ++a_)
-            for (std::size_t j = 0; j < 3; ++j)
-                for (std::size_t b_ = 0; b_ < 4; ++b_)
-                    expected += a(i, a_, j, b_) * b(i, j, a_, b_);
-    BOOST_CHECK_SMALL(contract_all("iajb,ijab", a, b) - expected, 1e-12);
+    for (std::size_t i = 0; i < x.size(); ++i)
+        expected += x.data()[i] * y.data()[i];
+    for (std::size_t no_threads : {1, 4}) {
+        Threads threads(no_threads);
+        BOOST_CHECK_SMALL(x.dot(y) - expected, 1e-10);
+        BOOST_CHECK_SMALL(dot(rows(x, 0, 100), rows(y, 0, 100)) +
+                              dot(rows(x, 100, 300), rows(y, 100, 300)) -
+                              expected,
+                          1e-10);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(tiles_of_products)
+{
+    for (std::size_t no_threads : {1, 2, 3, 4, 8, 24})
+        for (std::size_t m : {1, 5, 180, 1395, 8000})
+            for (std::size_t n : {1, 15, 225, 1395, 8000}) {
+                const auto [pm, pn] = gemm_tiles(m, n, no_threads);
+                BOOST_TEST_INFO(m << " x " << n << " for " << no_threads
+                                  << " threads: " << pm << " x " << pn);
+                BOOST_TEST((pm >= 1 && pm <= m && pn >= 1 && pn <= n));
+                // enough for the threads, and evenly shared
+                if (std::max(m, n) >= 8 * no_threads)
+                    BOOST_TEST((pm * pn) % no_threads == 0);
+            }
+}
+
+BOOST_AUTO_TEST_CASE(exceptions_in_threads)
+{
+    for (std::size_t no_threads : {1, 4}) {
+        Threads threads(no_threads);
+        BOOST_CHECK_THROW(parallel_tasks(100,
+                                         [](std::size_t i) {
+                                             if (i == 42)
+                                                 throw std::runtime_error("42");
+                                         }),
+                          std::runtime_error);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(bad_specs)

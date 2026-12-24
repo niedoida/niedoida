@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "core_kit/fock_matrix_generator.hpp"
+#include "core_kit/symmetry_data.hpp"
 
 #include <cassert>
 
@@ -58,6 +59,8 @@ namespace niedoida {
                 m_fock_exchange.factor() *
                     m_jk_matrix_generator->exchange_matrix(SPIN_BETA) +
                 m_xc_contrib * m_xc_integral_engine->integrals(SPIN_BETA);
+
+            symmetrize_xc(m_system->scf_symmetry.get(), P_alpha, P_beta, m_K);
         }
 
         void HybridKSFockMatrixGenerator::calc_matrix_core_gradient(
@@ -77,7 +80,7 @@ namespace niedoida {
             Eigen::MatrixXd g =
                 one_electron_energy_gradient(
                     system, P_alpha + P_beta, W, atoms) +
-                two_electron_energy_gradient(
+                m_jk_matrix_generator->two_electron_energy_gradient(
                     system, P_alpha, P_beta, m_fock_exchange, atoms);
 
             m_xc_integral_engine->set_density_matrix(P_alpha, P_beta);

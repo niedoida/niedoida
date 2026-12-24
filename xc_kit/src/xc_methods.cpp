@@ -19,6 +19,7 @@ namespace niedoida {
 #include "xc_kit/xc_functionals.def"
 
                 typedef D3Parameters D3;
+                typedef VV10Parameters VV10;
                 const std::nullopt_t none = std::nullopt;
 
                 // The Slater exchange and the B88 correction of B3LYP and
@@ -35,7 +36,7 @@ namespace niedoida {
                 // name, name in the output, functional, fraction of the
                 // exact exchange, fraction of the MP2 correlation, D3,
                 // fraction of the exact exchange added at long range and
-                // its omega
+                // its omega, b and C of VV10
                 return {
                     {"hf", "HF", {}, 1, 0, D3{1.158, 1.746}},
 
@@ -135,6 +136,8 @@ namespace niedoida {
                      none, {1 - 0.157706, 0.3}},
                     {"wb97x-d3", "wB97X-D3", wb97x_d3_xc, 0.195728, 0,
                      D3{1.281, 1.0, 1, 1.094}, {1 - 0.195728, 0.25}},
+                    {"wb97x-v", "wB97X-V", wb97x_v_xc, 0.167, 0,
+                     none, {1 - 0.167, 0.3}, VV10{6.0, 0.01}},
 
                     // meta-GGA
                     {"tpss", "TPSS", tpss_x + tpss_c, 0, 0,
@@ -149,6 +152,8 @@ namespace niedoida {
                     {"revm06-l", "revM06-L", revm06_l_x + revm06_l_c},
                     {"mn15-l", "MN15-L", mn15_l_x + mn15_l_c, 0, 0,
                      D3{3.3388, 0}},
+                    {"b97m-v", "B97M-V", b97m_v_xc, 0, 0,
+                     none, {}, VV10{6.0, 0.01}},
 
                     // hybrid meta-GGA
                     {"tpssh", "TPSSh", 0.90 * tpss_x + tpss_c, 0.10, 0,
@@ -187,6 +192,10 @@ namespace niedoida {
                     {"m08-hx", "M08-HX", m08_hx_x + m08_hx_c, 0.5223, 0,
                      D3{1.6247, 0}},
                     {"mn15", "MN15", mn15_x + mn15_c, 0.44},
+
+                    // range-separated hybrid meta-GGA
+                    {"wb97m-v", "wB97M-V", wb97m_v_xc, 0.15, 0,
+                     none, {1 - 0.15, 0.3}, VV10{6.0, 0.01}},
 
                     // double hybrids
                     {"b2plyp", "B2PLYP", 0.47 * becke88_x + 0.73 * lyp_c,

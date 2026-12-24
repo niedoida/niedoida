@@ -31,7 +31,8 @@ namespace niedoida {
                     size(size),
                     coords(Eigen::MatrixXd::Zero(3, size)),
                     weights(Eigen::VectorXd::Zero(size)),
-                    atom(NO_ATOM)
+                    atom(NO_ATOM),
+                    no_atom_points(size)
                     {
                     }
 
@@ -101,6 +102,10 @@ namespace niedoida {
                 // the atom the points of the block are attached to, or
                 // NO_ATOM
                 std::size_t atom;
+
+                // the number of points attached to that atom in all the
+                // blocks of the grid; without an atom, that of the block
+                std::size_t no_atom_points;
             };
 
             virtual std::size_t no_blocks() const = 0;

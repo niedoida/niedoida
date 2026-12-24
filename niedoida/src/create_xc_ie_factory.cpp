@@ -7,7 +7,7 @@
 namespace niedoida {
     std::shared_ptr<const core::QuasiOneElectronIntegralEngineFactory>
     create_xc_ie_factory(const InputData& input_data,
-                         const xc::XCFunctional& xc_functional,
+                         const xc::XCMethod& xc_method,
                          std::shared_ptr<const grid::GridFactory> grid_factory,
                          std::shared_ptr<const core::AOValueEngineFactory>
                              ao_value_engine_factory)
@@ -15,11 +15,26 @@ namespace niedoida {
         const std::size_t ao_cache_size =
             input_data.grid_params.cache_size * storage_unit_factor(input_data);
 
+        std::optional<gto::XCIntegralEngineFactory::NonLocalCorrelation> vv10;
+        if (xc_method.vv10) {
+            // a grid of the same kind, with fewer points
+            InputData vv10_data = input_data;
+            InputData::GridParams& gp = vv10_data.grid_params;
+            gp.max_no_radial_points = gp.vv10_max_no_radial_points;
+            gp.max_no_angular_points = gp.vv10_max_no_angular_points;
+
+            vv10 = {*xc_method.vv10,
+                    create_grid_factory(vv10_data,
+                                        xc_method.functional,
+                                        ao_value_engine_factory)};
+        }
+
         return std::make_shared<gto::XCIntegralEngineFactory>(
             grid_factory,
             ao_value_engine_factory,
-            xc_functional,
+            xc_method.functional,
             ao_cache_size,
-            input_data.grid_params.weights_gradient);
+            input_data.grid_params.weights_gradient,
+            std::move(vv10));
     }
 }

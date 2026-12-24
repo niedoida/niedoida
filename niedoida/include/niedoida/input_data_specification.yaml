@@ -43,7 +43,8 @@
         - cpp-name: SymmetryLevel
           cpp-values: 
             - SYMMETRY_LEVEL_NONE
-            - SYMMETRY_LEVEL_SIMPLE
+            - SYMMETRY_LEVEL_ABELIAN
+            - SYMMETRY_LEVEL_FULL
       fields:
         - { cpp-type: InitialGuess, cpp-name: initial_guess, cpp-init: =INITIAL_GUESS_FRAGMENTS, fill-strategy: optional-scalar}
         - { cpp-type: 'std::string', cpp-name: initial_guess_fname, fill-strategy: optional-scalar, input-key: initial_guess_filename}
@@ -60,7 +61,7 @@
         - { cpp-type: Occupations, cpp-name: occupations, cpp-init: =OCCUPATIONS_AUFBAU, fill-strategy: optional-scalar}
         - { cpp-type: 'std::optional<double>', cpp-name: degeneracy_threshold, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: smear, cpp-init: = 0.001, fill-strategy: optional-scalar}
-        - { cpp-type: SymmetryLevel, cpp-name: symmetry_level, cpp-init: =SYMMETRY_LEVEL_NONE, fill-strategy: optional-scalar, input-key: symmetry}
+        - { cpp-type: SymmetryLevel, cpp-name: symmetry_level, cpp-init: =SYMMETRY_LEVEL_FULL, fill-strategy: optional-scalar, input-key: symmetry}
     - name: CDFTParams
       enums:
         - cpp-name: PopulationType
@@ -108,8 +109,8 @@
       fields:
         - { cpp-type: Engine, cpp-name: engine, cpp-init: =OS1_ENGINE, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: threshold, cpp-init: =1e-12, fill-strategy: optional-scalar}
-        - { cpp-type: 'std::size_t', cpp-name: cache_size, cpp-init: =64, fill-strategy: optional-scalar}
-        - { cpp-type: 'std::size_t', cpp-name: aux_cache_size, cpp-init: =64, fill-strategy: optional-scalar}
+        - { cpp-type: 'std::size_t', cpp-name: cache_size, cpp-init: =256, fill-strategy: optional-scalar}
+        - { cpp-type: 'std::size_t', cpp-name: aux_cache_size, cpp-init: =256, fill-strategy: optional-scalar}
         - { cpp-type: Storage, cpp-name: storage, cpp-init: =NO_STORAGE, fill-strategy: optional-scalar}
     - name: MollerPlessetParams
       enums:
@@ -268,10 +269,12 @@
       fields:
         - { cpp-type: GridType, cpp-name: grid_type, cpp-init: =ANGULAR_RHO0_ADAPTIVE_GRID, fill-strategy: optional-scalar, input-key: type}
         - { cpp-type: AngularGridType, cpp-name: angular_grid_type, cpp-init: =LEBEDEV_LAIKOV_ANGULAR_GRID, fill-strategy: optional-scalar, input-key: angular}
-        - { cpp-type: RadialMapping, cpp-name: radial_mapping, fill-strategy: optional-scalar}
+        - { cpp-type: RadialMapping, cpp-name: radial_mapping, cpp-init: =LOGM_RADIAL_MAPPING, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: accuracy, cpp-init: =1e-7, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: max_no_radial_points, cpp-init: =75, fill-strategy: optional-scalar}
         - { cpp-type: 'std::optional<unsigned>', cpp-name: max_no_angular_points, fill-strategy: optional-scalar}
+        - { cpp-type: unsigned, cpp-name: vv10_max_no_radial_points, cpp-init: =50, fill-strategy: optional-scalar}
+        - { cpp-type: unsigned, cpp-name: vv10_max_no_angular_points, cpp-init: =194, fill-strategy: optional-scalar}
         - { cpp-type: 'std::size_t', cpp-name: cache_size, cpp-init: =64, fill-strategy: optional-scalar}
         - { cpp-type: bool, cpp-name: weights_gradient, cpp-init: =true, fill-strategy: optional-scalar}
   enums:

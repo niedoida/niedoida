@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Wed Dec 23 11:00:56 2026
+ * File generation date: Thu Dec 24 08:10:10 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -84,7 +84,8 @@ namespace niedoida {
             };
             enum SymmetryLevel {
                 SYMMETRY_LEVEL_NONE,
-                SYMMETRY_LEVEL_SIMPLE
+                SYMMETRY_LEVEL_ABELIAN,
+                SYMMETRY_LEVEL_FULL
             };
             InitialGuess initial_guess=INITIAL_GUESS_FRAGMENTS; // fill-strategy: optional-scalar, yaml-key: "initial_guess"
             std::string initial_guess_fname; // fill-strategy: optional-scalar, yaml-key: "initial_guess_filename"
@@ -101,7 +102,7 @@ namespace niedoida {
             Occupations occupations=OCCUPATIONS_AUFBAU; // fill-strategy: optional-scalar, yaml-key: "occupations"
             std::optional<double> degeneracy_threshold; // fill-strategy: optional-scalar, yaml-key: "degeneracy_threshold"
             double smear= 0.001; // fill-strategy: optional-scalar, yaml-key: "smear"
-            SymmetryLevel symmetry_level=SYMMETRY_LEVEL_NONE; // fill-strategy: optional-scalar, yaml-key: "symmetry"
+            SymmetryLevel symmetry_level=SYMMETRY_LEVEL_FULL; // fill-strategy: optional-scalar, yaml-key: "symmetry"
         };
         struct CDFTParams {
             enum PopulationType {
@@ -146,8 +147,8 @@ namespace niedoida {
             };
             Engine engine=OS1_ENGINE; // fill-strategy: optional-scalar, yaml-key: "engine"
             double threshold=1e-12; // fill-strategy: optional-scalar, yaml-key: "threshold"
-            std::size_t cache_size=64; // fill-strategy: optional-scalar, yaml-key: "cache_size"
-            std::size_t aux_cache_size=64; // fill-strategy: optional-scalar, yaml-key: "aux_cache_size"
+            std::size_t cache_size=256; // fill-strategy: optional-scalar, yaml-key: "cache_size"
+            std::size_t aux_cache_size=256; // fill-strategy: optional-scalar, yaml-key: "aux_cache_size"
             Storage storage=NO_STORAGE; // fill-strategy: optional-scalar, yaml-key: "storage"
         };
         struct MollerPlessetParams {
@@ -301,10 +302,12 @@ namespace niedoida {
         struct GridParams {
             GridType grid_type=ANGULAR_RHO0_ADAPTIVE_GRID; // fill-strategy: optional-scalar, yaml-key: "type"
             AngularGridType angular_grid_type=LEBEDEV_LAIKOV_ANGULAR_GRID; // fill-strategy: optional-scalar, yaml-key: "angular"
-            RadialMapping radial_mapping; // fill-strategy: optional-scalar, yaml-key: "radial_mapping"
+            RadialMapping radial_mapping=LOGM_RADIAL_MAPPING; // fill-strategy: optional-scalar, yaml-key: "radial_mapping"
             double accuracy=1e-7; // fill-strategy: optional-scalar, yaml-key: "accuracy"
             unsigned max_no_radial_points=75; // fill-strategy: optional-scalar, yaml-key: "max_no_radial_points"
             std::optional<unsigned> max_no_angular_points; // fill-strategy: optional-scalar, yaml-key: "max_no_angular_points"
+            unsigned vv10_max_no_radial_points=50; // fill-strategy: optional-scalar, yaml-key: "vv10_max_no_radial_points"
+            unsigned vv10_max_no_angular_points=194; // fill-strategy: optional-scalar, yaml-key: "vv10_max_no_angular_points"
             std::size_t cache_size=64; // fill-strategy: optional-scalar, yaml-key: "cache_size"
             bool weights_gradient=true; // fill-strategy: optional-scalar, yaml-key: "weights_gradient"
         };

@@ -30,11 +30,18 @@ namespace niedoida {
             double omega = 0;
         };
 
+        // The parameters b and C of the non-local correlation VV10,
+        // grid_kit/vv10.hpp.
+        struct VV10Parameters {
+            double b;
+            double c;
+        };
+
         // A method of the Kohn-Sham calculations, as the user chooses it:
         //
         //   E = E_xc[functional] + exact_exchange E_x[HF]
         //       + long_range.exact_exchange E_x[HF, erf(omega r) / r]
-        //       + mp2_correlation E_c[MP2]
+        //       + mp2_correlation E_c[MP2] + E_c[VV10]
         struct XCMethod {
             // in the input: lower case
             std::string name;
@@ -56,6 +63,8 @@ namespace niedoida {
             // For large distances the fraction of the exact exchange is
             // exact_exchange + long_range.exact_exchange.
             LongRangeExchange long_range = {};
+
+            std::optional<VV10Parameters> vv10 = std::nullopt;
         };
 
         // All methods, Hartree-Fock ("hf") the first.  The list is in

@@ -26,9 +26,12 @@ namespace niedoida {
         const core::TwoElectronOperator& dft_fock_exchange)
     {
         const double threshold = input_data.integration_params.threshold;
-        const std::size_t cache_size = input_data.integration_params.cache_size;
+        const std::size_t cache_size =
+            input_data.integration_params.cache_size *
+            storage_unit_factor(input_data);
         const std::size_t aux_cache_size =
-            input_data.integration_params.aux_cache_size;
+            input_data.integration_params.aux_cache_size *
+            storage_unit_factor(input_data);
 
         std::shared_ptr<const core::JMatrixGeneratorFactory> jm_gen_factory;
         std::shared_ptr<const core::KMatrixGeneratorFactory> km_gen_factory;

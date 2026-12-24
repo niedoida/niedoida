@@ -58,6 +58,7 @@ General
    * *m06-l* [d3] - Zhao and Truhlar :cite:`zhao2006:m06-l`
    * *revm06-l* - revised M06-L :cite:`wang2017`
    * *mn15-l* [d3] - Yu, He and Truhlar :cite:`yu2016:mn15-l`
+   * *b97m-v* - B97M-V, with the non-local correlation VV10 :cite:`mardirossian2015`
 
    Hybrids, which contain the given fraction of the Hartree-Fock (exact) exchange
 
@@ -86,6 +87,8 @@ General
    * *hse06* [d3] - 25% and 0%, ω = 0.11, PBE0 with the exact exchange screened :cite:`heyd2003,krukau2006`; with the exchange hole and the scaling of the reduced gradient of :cite:`ernzerhof1998,henderson2009`, as in other programs
    * *wb97*, *wb97x* - ωB97, 0% and 100%, ω = 0.4, and ωB97X, 15.77% and 100%, ω = 0.3 :cite:`chai2008`
    * *wb97x-d3* [d3] - ωB97X-D3, 19.57% and 100%, ω = 0.25, fitted together with the D3 correction, which has to be turned on with :yml:item:`dispersion` :cite:`lin2013`
+   * *wb97x-v* - ωB97X-V, 16.7% and 100%, ω = 0.3, with the non-local correlation VV10 :cite:`mardirossian2014`
+   * *wb97m-v* - ωB97M-V, 15% and 100%, ω = 0.3, a meta-GGA with the non-local correlation VV10 :cite:`mardirossian2016`
 
    Hybrid meta-GGA
 
@@ -115,9 +118,22 @@ General
    * *pbe-qidh* - 69.3% and 33.3% :cite:`bremond2014`
    * *r2scan0-dh*, *r2scan-cidh*, *r2scan-qidh* - r\ :sup:`2`\ SCAN double hybrids with 50%, 55.0% and 69.3% exact exchange and 12.5%, 16.7% and 33.3% MP2 correlation :cite:`wittmann2023`
 
-   Geometry optimization of excited states is not available with meta-GGA
-   functionals, and the coupled-perturbed properties (polarizabilities) are
-   available neither with these nor with range-separated hybrids.
+   The non-local correlation VV10 :cite:`vydrov2010` of *b97m-v*, *wb97x-v* and
+   *wb97m-v*, with *b* = 6 and *C* = 0.01, describes the dispersion interaction
+   from the density itself, so these need no :yml:item:`dispersion` correction,
+   and have none. It is a double integral over a grid of its own, see
+   :yml:item:`vv10_max_no_radial_points` in the grid section. The energy, the
+   potential and the gradient of the ground state include it, and the log gives
+   it as ``vv10_energy`` in the section ``vv10``. The TDA and RPA equations leave
+   its kernel out, as PySCF does by default: VV10 enters the excitation energies
+   through the orbitals and their energies only, and the log says so. In water
+   and formaldehyde the kernel would raise the lowest singlets by 1e-3 to
+   5e-3 eV; triplets of a closed-shell molecule do not depend on it.
+
+   Geometry optimization of excited states is available neither with meta-GGA
+   functionals nor with VV10, and the coupled-perturbed properties
+   (polarizabilities) are available neither with these nor with range-separated
+   hybrids.
 
    With an auxiliary basis set (:yml:item:`aux_basis_set`) the Coulomb part is
    fitted, and the exact exchange of all hybrids is computed exactly.
@@ -190,8 +206,20 @@ General
 
 .. yml:item:: aux_basis_set:name
 
-   Specifies name of a basis set used during density fitting process. If not specified 
-   no density fitting is performed.
+   Specifies the auxiliary basis set of density fitting in the SCF. If it is not
+   specified, no density fitting is performed.
+
+   Only the Coulomb matrix is fitted. The exact exchange of Hartree-Fock and of
+   hybrid functionals still comes from the four-centre integrals, so it is the
+   functionals without it that become much faster. *df-weigend*, *df-ahlrichs*,
+   *df-demon*, *df-dgauss-a1* and *df-dgauss-a2* are meant for fitting the Coulomb
+   matrix.
+
+   The geometry optimization of the ground state uses the gradient of the fitted
+   energy. What follows the SCF, i.e. excitation energies, MP2 (see
+   :yml:item:`posthf_aux_basis_set`) and polarizabilities, takes its orbitals but
+   uses exact integrals. Neither geometry optimization of excited states nor
+   :yml:section:`coupled_cluster` is available with it.
 
 .. yml:item:: posthf_aux_basis_set:name
 
@@ -348,10 +376,44 @@ SCF
       Then electrons are distributed with respect to the Fermi-Dirac statistics with :math:`kT=value`. 
       Fermi level is set to :math:`(E_{HOMO} + E_{LUMO})/2`. The default *value* is *0.001*.
 
-   .. .. yml:item:: symmetry:name
+   .. yml:item:: symmetry:name
 
-      none (default)
-      simple
+      Whether the SCF uses the point-group symmetry of the molecule. Valid
+      *names* are:
+
+      * *none* - no symmetry
+      * *abelian* - the symmetry of the largest subgroup of the point group
+        whose operations reverse coordinate axes of the standard frame
+        (D2h or one of its subgroups: C2v for water and for BF3, D2h for
+        benzene, Cs for ammonia). The Fock matrix is diagonalized in
+        symmetry blocks, one per irreducible representation of the subgroup,
+        and every orbital belongs to one of them. The Coulomb and exchange
+        matrices are built from the shell quartets that are distinct under
+        the subgroup, up to as many times fewer as it has operations (half
+        as many for a planar molecule): 3.5 times faster for benzene.
+        *simple* is accepted for the same.
+      * *full* (default) - the same symmetry blocks, but the Coulomb and
+        exchange matrices, the exchange-correlation potential and the initial
+        guess use the whole point group (D6h for benzene, C3v for ammonia,
+        Ih for C60) whenever the densities are invariant under it, and the
+        subgroup otherwise; each build says which group it used
+        (``symmetry:`` in the output). A closed-shell molecule, or an open
+        shell without a partly filled degenerate level, keeps the whole
+        group in every iteration. In O2+, whose pi* level holds one
+        electron, the densities have only the symmetry of the subgroup. For
+        a molecule whose point group is abelian, *full* is the same as
+        *abelian*.
+
+      With *abelian* or *full* the orbitals keep the symmetry of the
+      subgroup, so a solution of lower
+      symmetry, such as a symmetry-broken UHF state, cannot be reached; use
+      *none* for it. When an orbital level of the point group is partly
+      filled, the orbitals occupied are the components of the level that
+      come first in the blocks. Symmetry is not used, and a note in the
+      output says why, when the molecule is kept in the input frame
+      (``use_input_coords: true``), when external charges or a uniform
+      electric field are present, or when the subgroup has no operation
+      besides the identity (C3, for instance).
 
    .. yml:item:: shift_1:value
       
@@ -373,6 +435,11 @@ SCF
       incrementally, from the change of the density matrix since the previous
       iteration, whenever that change is small. A full build is done
       periodically, and convergence is always confirmed with a full build.
+      An incremental build leaves out the terms below the integral
+      threshold, and near convergence these add up to errors of the energy
+      of about 1e-9 to 1e-8 hartree, so once the largest change of the
+      density matrix is below ten times ``density_threshold`` all the
+      remaining builds are full.
       Default *logical_value* is *true*.
 
 .. .. yml:section:: cdft:
@@ -450,13 +517,25 @@ Integration params
 
    .. yml:item:: cache_size:value
      
-      Cache size used for two-electron integrals. Default *value* is *64*.
-      The range-separated hybrids have another cache of this size, for the
-      integrals of their exact exchange.
+      Memory for two-electron integrals, in the storage units of the
+      ``units`` section (megabytes by default). The integrals are kept as
+      they are computed, as long as they fit, and used again in the later
+      SCF iterations, by the default MP2 method and by the excited states;
+      the log gives the fraction found in the memory (``integral cache hit
+      ratio``). Default *value* is *256*, in the same units. In megabytes
+      this holds the integrals of benzene with cc-pVDZ; a larger molecule
+      gains from more.
+
+      This is a limit: a small molecule takes less. Every MPI process has a
+      cache of this size for its share of the integrals, and the
+      range-separated hybrids have another one, for the integrals of their
+      exact exchange. The memory of a geometry is freed before the next one
+      of a geometry optimization.
 
    .. yml:item:: aux_cache_size:value
 
-      Cache size used during density fitting. Default *value* is *64*.
+      The same for the three-centre integrals of density fitting, which have
+      a cache of their own. Default *value* is *256*.
 
    .. yml:item:: storage:name
  
@@ -550,12 +629,20 @@ Coupled cluster
    determinant (*theory* *hf*, *scf* *method* *rhf*, *multiplicity* *1*,
    without *aux_basis_set*), and only single-point runs are supported.
 
-   This is a first, in-core implementation: the two-electron integrals over
-   the correlated orbitals, the block with four virtual indices included,
-   are kept in memory. The memory grows as the fourth power of the number
-   of correlated virtual orbitals (about 0.6 GB for 100 of them), so it is
-   meant for small molecules. The work is spread over the threads of a
-   process (*-n*); MPI processes all repeat the same calculation.
+   The two-electron integrals over the correlated orbitals are kept in
+   memory. Those with four virtual indices take the most, about 0.4 GB for
+   100 correlated virtual orbitals and growing as the fourth power of their
+   number, together with the half-transformed integrals they are made from.
+   The work is spread over the threads of a process (*-n*) and over the MPI
+   processes, which also share out these integrals and, except in the
+   triples correction, those with three virtual indices. Each process has a
+   copy of everything smaller, so one process on each node, with all the
+   cores of the node, takes the least memory. ``integral_memory_mb`` in the
+   log is what each process needs at the peak of the transformation of the
+   integrals. The triples correction then needs, in each process, 8 *v*\
+   :sup:`3` (*o* + *t*) bytes for *o* correlated occupied and *v* virtual
+   orbitals and *t* threads, in place of the integrals with four virtual
+   indices.
 
    The log's ``coupled cluster`` section gives the MP2 correlation energy
    of the first-order amplitudes (``mp2_energy_correction``, with the same
@@ -1082,12 +1169,29 @@ Grid
 
    .. yml:item:: radial_mapping:name
 
-      Specifies type of radial mapping on grid. Valid *name* values are:
+      The mapping that places the radial shells of the atomic grids: it takes
+      the points of a Gauss-Chebyshev quadrature on a finite interval to radii
+      between zero and infinity. Every *type* of grid uses it. Valid
+      *name* values are:
 
-      * *logm* (default)
-      * *koester*
+      * *logm* (default) - :math:`r = \alpha \, \mathrm{artanh}^m x`, or
+        :math:`r = \alpha (-\ln x)^m` for He, Li and Be, with :math:`\alpha`
+        and :math:`m` optimized for every element up to Ne; the heavier ones
+        use those of Ne. H and He get 0.8, and F and the heavier elements 1.1,
+        of the number of shells given by :yml:item:`max_no_radial_points`
+        (not with *full_rho0_adaptive*).
+      * *koester* - the radial grid of Krack and Köster (J. Chem. Phys. 108,
+        3226 (1998)): :math:`r = \log_2 \frac{2}{1 - x}` on the points
+        :math:`x` of the transformed Gauss-Chebyshev quadrature of the second
+        kind, the same for every element, with
+        :yml:item:`max_no_radial_points` shells. The shells end closer to the
+        nucleus than those of *logm* (at 25 bohr with 75 shells), so very
+        diffuse densities need more of them.
 
-   ..    .. todo:: znowu nie ma defaulta..
+      Any other *name* stops the calculation with an error. The energy
+      converges to the same value with both as
+      :yml:item:`max_no_radial_points` grows. The log gives the mapping as
+      ``radial grid generator`` (``gc-logm`` or ``gc-koester``).
 
    .. yml:item:: accuracy:value
 
@@ -1129,12 +1233,31 @@ Grid
       and 1568 with *gauss_legendre*, and the *pruned* grid takes the smaller
       ones as fractions of 1500 points.
 
-      A finer grid is not always better. The cut-offs for small weights and
-      small basis function values act on single points, and the more points
-      there are, the more is dropped near the heavier nuclei: in
+      Points with negligible weights and negligible values of the basis
+      functions are left out. The cut-offs follow the number of points of each
+      atom, so that what they leave out does not grow with the grid: in
       B3LYP/def2-SVP with the *simple* grid and 400 radial points, the energy
-      of HCl is 7e-8 hartree too high with 974 angular points and 2e-6 hartree
-      with 5810.
+      of HCl is within 5e-9 hartree of that without cut-offs from 974 to 5810
+      angular points, and its TDDFT excitation energies are within 1e-9
+      hartree.
+
+   .. yml:item:: vv10_max_no_radial_points:value
+
+      Maximal number of radial shells on the second grid, that of the
+      non-local correlation VV10 of the functionals *b97m-v*, *wb97x-v* and
+      *wb97m-v*. Default *value* is *50*. With it and 194 angular points the
+      energies of water, HCl, benzene and the dimers of water and of methane
+      (def2-SVP) are within 2e-6 hartree of those with 99 shells of 590
+      points. For better energies increase both numbers: with 50 shells of 302
+      points that of benzene is 5e-6 hartree off. The time of VV10 grows with the square of the number of points:
+      the SCF calculation of C10H22 with def2-SVP takes twice as long with
+      ωB97X-V as with ωB97X.
+
+   .. yml:item:: vv10_max_no_angular_points:value
+
+      Maximal number of angular points on a shell of the grid of VV10, as
+      :yml:item:`max_no_angular_points`. Default *value* is *194*. The rest of
+      the parameters of this grid is that of the main one.
 
    .. yml:item:: cache_size:value
 
@@ -1145,7 +1268,8 @@ Grid
       (``ao_cache_hit_ratio``). Default *value* is *64*, which holds a small
       part of them for a molecule of a few dozen atoms. All the values of
       C10H22 with B3LYP/def2-SVP take about 1.7 GB, and with them the grid
-      integration of the SCF takes 38% less time.
+      integration of the SCF takes 38% less time. The grid of VV10 has a
+      cache of its own, of the same size.
 
    .. yml:item:: weights_gradient:logical_value
 

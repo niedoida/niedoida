@@ -1,0 +1,30 @@
+# Excited states after an SCF with symmetry: full: ammonia, CIS/6-31G*.
+# The SCF reduces J and K with C3v; the excited states use a two-electron
+# builder of their own, without symmetry. The excitation energies, those
+# of the degenerate E states included, must equal those without symmetry.
+title: ammonia cis with the full point group
+
+run_type: single_point
+basis_set: 6-31g*
+theory: hf
+
+scf:
+  symmetry: full
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+td:
+  type: tda
+  multiplicity: 1
+  no_states: 6
+  diagonalization_threshold: 1e-7
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - N   0.0000000000  0.0000000000  0.1162000000
+ - H   0.9397000000  0.0000000000 -0.2711000000
+ - H  -0.4698500000  0.8138040719 -0.2711000000
+ - H  -0.4698500000 -0.8138040719 -0.2711000000

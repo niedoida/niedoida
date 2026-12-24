@@ -37,9 +37,16 @@ namespace niedoida {
 
             const bool common_integrals = exchange == TwoElectronOperator();
 
-            if (!common_integrals && m_system->integral_cache)
-                m_exchange_cache = std::make_shared<IntegralCache>(
-                    m_system, m_system->integral_cache->max_size());
+            if (!common_integrals && m_system->integral_cache) {
+                std::shared_ptr<IntegralCache>& cache =
+                    m_system->exchange_integral_cache;
+                if (!cache || cache->op() != exchange)
+                    cache = std::make_shared<IntegralCache>(
+                        m_system,
+                        m_system->integral_cache->max_size(),
+                        exchange);
+                m_exchange_cache = cache;
+            }
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
@@ -50,7 +57,6 @@ namespace niedoida {
                                       ? nullptr
                                       : two_e_ie_factory->make(system, exchange),
                                   m_exchange_cache.get(),
-                                  m_cache_mutex,
                                   m_prescreening,
                                   m_P,
                                   m_max_P_shells,
@@ -271,20 +277,17 @@ namespace niedoida {
             IntegralCache* cache,
             std::unique_ptr<TwoElectronIntegralEngine> exchange_ie,
             IntegralCache* exchange_cache,
-            std::mutex& cache_mutex,
             const Prescreening& prescreening,
             const la::Tensor3* const P,
             const Eigen::MatrixXd& max_P_shells,
             Batch& batch,
             const BasisSetInfo& bs_info) :
             m_bs_info(bs_info),
-            m_cycle(0),
             m_2ie(std::move(ie)),
             m_exchange_2ie(std::move(exchange_ie)),
             m_max_no_requests(m_2ie->preferred_no_requests()),
             m_cache(cache),
             m_exchange_cache(exchange_cache),
-            m_cache_mutex(cache_mutex),
             m_prescreening(prescreening),
             m_P(P),
             m_max_P(new double[m_max_no_requests]),
@@ -312,8 +315,6 @@ namespace niedoida {
             m_K[SPIN_ALPHA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
             if (m_polarized)
                 m_K[SPIN_BETA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
-
-            m_cycle += 1;
         }
 
         double PseudoFockMultiMatrixGenerator::WorkHorse::max_P(
@@ -433,20 +434,10 @@ namespace niedoida {
         void PseudoFockMultiMatrixGenerator::WorkHorse::calc(
             const TwoElectronIntegralEngine& ie, IntegralCache* cache)
         {
-            // try to get the integrals from cache
-            if (cache && m_cycle > 1)
-                for (Request& r : m_requests)
-                    cache->retrieve(r);
-
-            // get the integrals
-            ie.calc(m_requests);
-
-            // try to cache integrals
-            if (cache && m_cycle <= 1) {
-                std::unique_lock<std::mutex> lock(m_cache_mutex);
-                for (Request& r : m_requests)
-                    cache->store(r);
-            }
+            if (cache)
+                cache->calc(ie, m_requests);
+            else
+                ie.calc(m_requests);
         }
 
         template <bool coulomb, bool exchange>

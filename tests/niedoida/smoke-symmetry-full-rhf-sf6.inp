@@ -1,0 +1,28 @@
+# Closed-shell SCF with J and K reduced with the whole point group (Oh):
+# SF6, RHF/6-31G*. The energy must equal that of the same calculation
+# without symmetry. The energy of SF6 is noisy at about 1e-8 hartree
+# between iterations, with or without symmetry, so tighter thresholds can
+# keep the SCF from converging.
+title: sf6 rhf with the full point group
+
+run_type: single_point
+basis_set: 6-31g*
+theory: hf
+
+scf:
+  symmetry: full
+  energy_threshold: 1e-8
+  density_threshold: 1e-7
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - S   0.0000000000  0.0000000000  0.0000000000
+ - F   1.5640000000  0.0000000000  0.0000000000
+ - F  -1.5640000000  0.0000000000  0.0000000000
+ - F   0.0000000000  1.5640000000  0.0000000000
+ - F   0.0000000000 -1.5640000000  0.0000000000
+ - F   0.0000000000  0.0000000000  1.5640000000
+ - F   0.0000000000  0.0000000000 -1.5640000000

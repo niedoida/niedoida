@@ -62,8 +62,8 @@ namespace niedoida {
                 system->atoms[a]->isotope->element->atomic_number);
         }
 
-        std::unique_ptr<core::InitialGuess> ig =
-            initial_guess_factory->make(system);
+        const std::array<Eigen::MatrixXd, 2> P0 = initial_density_matrices(
+            *system, *initial_guess_factory->make(system));
 
         GeometryOptimizationMonitorContext mctx = {system};
 
@@ -87,8 +87,7 @@ namespace niedoida {
                 nullptr,
                 0,
                 system,
-                {ig->density_matrix(core::SPIN_ALPHA),
-                 ig->density_matrix(core::SPIN_BETA)},
+                {P0[0], P0[1]},
                 input_data.scf_params,
                 energy_unit,
             };
@@ -127,8 +126,7 @@ namespace niedoida {
                    xcmkg_factory,
                    exact_exchange_operator(input_data.theory.method()),
                    system,
-                   {ig->density_matrix(core::SPIN_ALPHA),
-                    ig->density_matrix(core::SPIN_BETA)},
+                   {P0[0], P0[1]},
                    input_data.scf_params,
                    energy_unit};
         }
@@ -267,26 +265,8 @@ namespace niedoida {
         new_system->basis_set.kinetic_matrix.reset(
             new Eigen::MatrixXd(one_e_ie->kinetic_matrix()));
 
-        const double threshold = 0;
-
-        Eigen::MatrixXd fS(one_e_ie->overlap_matrix());
-
-        const std::size_t n = fS.rows();
-        Eigen::VectorXd lambda = Eigen::VectorXd::Zero(n);
-        Eigen::MatrixXd beta;
-        la::eig_sym(lambda, beta, fS);
-        fS = beta;
-
-        std::size_t granica = 0;
-        while (lambda(granica) < threshold && granica < n - 1)
-            granica++;
-
-        fS = fS.middleCols(granica, (n - 1) - granica + 1).eval();
-
-        for (std::size_t i = 0; i < n - granica; i++)
-            fS.col(i) /= std::sqrt(lambda(i + granica));
-
-        new_system->basis_set.the_basis.reset(new Eigen::MatrixXd(fS));
+        // no basis functions dropped, as always here
+        prepare_scf_basis(*new_system, 0, input_data.scf_params.symmetry_level);
 
         new_system->basis_set.schwartz_estimator.reset(
             new core::SchwartzEstimator(*new_system,

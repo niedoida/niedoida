@@ -24,6 +24,7 @@ Use("functionals/optx.ys");
 Use("functionals/lyp.ys");
 Use("functionals/p86.ys");
 Use("functionals/b97.ys");
+Use("functionals/b97m.ys");
 Use("functionals/short_range.ys");
 Use("functionals/tpss.ys");
 Use("functionals/scan.ys");

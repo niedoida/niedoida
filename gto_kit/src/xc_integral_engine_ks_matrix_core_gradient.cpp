@@ -716,6 +716,9 @@ namespace niedoida {
             if (m_xc_functional.needs_tau())
                 throw std::logic_error(
                     "KS matrix core gradient of a meta-GGA functional");
+            if (m_non_local)
+                throw std::logic_error(
+                    "KS matrix core gradient of a functional with VV10");
 
             m_P[core::SPIN_ALPHA] = P;
             std::size_t no_orbitals = m_P->rows();
@@ -724,34 +727,11 @@ namespace niedoida {
                 la::zeros(no_orbitals, no_orbitals, 3));
             m_result.density_integral = 0;
             m_result.energy = 0;
-            {
-                boost::mpi::communicator comm;
-                std::unique_ptr<misc::Dispatcher> d(
-                    misc::dispatcher(comm, m_grid->no_blocks()));
-
-                while (const misc::Dispatcher::TaskInfo task_info =
-                           d->get_task()) {
-                    {
-                        std::lock_guard<std::mutex> queue_lock(m_queue.mutex);
-
-                        for (std::size_t b = task_info->first;
-                             b < task_info->second;
-                             ++b)
-                            m_queue.blocks.push(b);
-                    }
-
-                    // m_result.ks_matrix_core_gradient is shared by all
-                    // integrators and was zeroed above; resetting it here
-                    // raced with integrators already running.
-                    for (Integrator& w : m_integrators) {
-                        misc::ThreadPool::Task t(std::bind(
-                            &Integrator::matrix_core_gradient, &w, atoms));
-                        misc::GlobalThreadPool::instance().schedule(t);
-                    }
-
-                    misc::GlobalThreadPool::instance().wait();
-                }
-            }
+            // m_result.ks_matrix_core_gradient is shared by all integrators:
+            // they add to it, and may not reset it.
+            run_integrators(m_grid->no_blocks(), [&atoms](Integrator& w) {
+                w.matrix_core_gradient(atoms);
+            });
         }
     }
 }

@@ -32,6 +32,38 @@ class NiedoidaTestCase(unittest.TestCase):
         log.logger.setLevel(logging.WARNING)
         return log.parse()
 
+    @classmethod
+    def run_variant(cls, fname, suffix, old, new):
+        """Runs the input of FNAME with the text OLD replaced by NEW, written
+        next to it as FNAME-SUFFIX.inp, and returns the parsed results: the
+        same calculation done another way, e.g. without symmetry."""
+        with open(fname + '.inp') as f:
+            text = f.read()
+        if old not in text:
+            raise ValueError(repr(old) + ' is not in ' + fname + '.inp')
+        variant = fname + '-' + suffix
+        with open(variant + '.inp', 'w') as f:
+            f.write(text.replace(old, new))
+        return cls.run_calculations(variant)
+
+    @staticmethod
+    def log_value(log_fname, key):
+        """The value of the first "KEY: value" line of the niedoida log
+        LOG_FNAME, in any section, or None."""
+        with open(log_fname) as f:
+            for line in f:
+                if line.startswith(key + ':'):
+                    return line.split(':', 1)[1].strip()
+        return None
+
+    @staticmethod
+    def log_values(log_fname, key):
+        """The values of all the "KEY: value" lines of the niedoida log
+        LOG_FNAME, in order."""
+        with open(log_fname) as f:
+            return [line.split(':', 1)[1].strip() for line in f
+                    if line.startswith(key + ':')]
+
     @staticmethod
     def excitation_energies_ev(data):
         """cclib's excitation energies (cm-1) in eV"""

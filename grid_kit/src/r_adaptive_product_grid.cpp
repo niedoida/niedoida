@@ -4,6 +4,8 @@
 
 #include "grid_kit/r_adaptive_product_grid.hpp"
 
+#include "grid_kit/grid_utils.hpp"
+
 #include <iostream>
 
 #include <numbers>
@@ -22,108 +24,6 @@ namespace la = niedoida::la;
 
 
 namespace {
-    class Transformation {
-    public:
-        virtual ~Transformation() {}
-
-        virtual double coord(double x) const = 0;
-        virtual double weight(double x) const = 0;
-    };
-
-    class IdentityTransformation : public Transformation {
-    public:
-        double coord(double x) const { return x; }
-        double weight(double) const { return 1; }
-    };
-
-    class LogmTransformation : public Transformation {
-    public:
-        LogmTransformation(unsigned no_electrons);
-
-        double coord(double x) const;
-        double weight(double x) const;
-
-    private:
-        double _alpha;
-        double _m;
-        bool _hyperbolic;
-    };
-
-    LogmTransformation::LogmTransformation(unsigned no_electrons)
-    {
-        _hyperbolic = false;
-
-        switch (no_electrons) {
-        case 1: // H
-            _alpha = 5.0;
-            _m = 1.7;
-            _hyperbolic = true;
-            break;
-        case 2: // He
-            _alpha = 3.0;
-            _m = 1.9;
-            break;
-        case 3: // Li
-            _alpha = 3.1;
-            _m = 2.0;
-            break;
-        case 4: // Be
-            _alpha = 3.0;
-            _m = 2.2;
-            break;
-        case 5: // B
-            _alpha = 5.0;
-            _m = 2.4;
-            _hyperbolic = true;
-            break;
-        case 6: // C
-            _alpha = 6.0;
-            _m = 2.4;
-            _hyperbolic = true;
-            break;
-        case 7: // N
-            _alpha = 4.0;
-            _m = 2.6;
-            _hyperbolic = true;
-            break;
-        case 8: // O
-            _alpha = 5.0;
-            _m = 2.7;
-            _hyperbolic = true;
-            break;
-        case 9: // F
-            _alpha = 6.0;
-            _m = 2.8;
-            _hyperbolic = true;
-            break;
-        case 10: // Ne
-            _alpha = 5.0;
-            _m = 2.9;
-            _hyperbolic = true;
-            break;
-        default: // others - unoptimized
-            _alpha = 5.0;
-            _m = 2.9;
-            _hyperbolic = true;
-        }
-    }
-
-    inline double LogmTransformation::coord(double x) const
-    {
-        if (_hyperbolic)
-            return _alpha * std::pow(atanh(x), _m);
-        else
-            return _alpha * std::pow((-std::log(x)), _m);
-    }
-
-    inline double LogmTransformation::weight(double x) const
-    {
-        if (_hyperbolic)
-            return _alpha * _m * std::pow(atanh(x), _m - 1.0) / (1 - x * x);
-        else
-            return _alpha * _m * std::pow((-std::log(x)), _m - 1.0) / x;
-    }
-
     typedef std::map<boost::rational<unsigned>, std::pair<double, unsigned>>
         Cache;
 
@@ -157,7 +57,7 @@ namespace {
                        std::function<std::pair<double, unsigned>(double)> fun,
                        double eps,
                        unsigned max_n,
-                       const Transformation& t = IdentityTransformation())
+                       const niedoida::grid::RadialMapping& t)
     {
         if (x2 < x1)
             std::swap(x1, x2);
@@ -186,9 +86,9 @@ namespace {
             q = 0;
             quadrature.clear();
             for (unsigned i = 0; i < sizes[n]; ++i) {
-                const double x = t.coord(x1 + d * (1 + std::cos((i + 1) * s)));
+                const double x = t.radius(x1 + d * (1 + std::cos((i + 1) * s)));
                 const double w =
-                    t.weight(x1 + d * (1 + std::cos((i + 1) * s))) * d * s *
+                    t.derivative(x1 + d * (1 + std::cos((i + 1) * s))) * d * s *
                     sin((i + 1) * s);
 
                 std::pair<double, unsigned> v;
@@ -240,7 +140,7 @@ namespace {
         std::function<std::pair<double, unsigned>(double)> fun,
         double eps,
         unsigned max_n,
-        const Transformation& t = IdentityTransformation())
+        const niedoida::grid::RadialMapping& t)
     {
         if (x2 < x1)
             std::swap(x1, x2);
@@ -271,8 +171,8 @@ namespace {
             for (unsigned i = 1; i < s; ++i) {
                 const double qi =
                     static_cast<double>(i) / static_cast<double>(s);
-                const double x = t.coord(qi);
-                const double w = t.weight(qi) / s;
+                const double x = t.radius(qi);
+                const double w = t.derivative(qi) / s;
 
                 std::cout << "i: " << i << ", " << x << ", " << w << std::endl;
 
@@ -335,15 +235,19 @@ namespace niedoida {
             std::shared_ptr<const core::System> system,
             std::unique_ptr<PartitionFunction> pf,
             std::unique_ptr<SphericalGrid> sg,
+            RadialMappingFactory radial_mapping,
             std::unique_ptr<core::AOValueEngine> ao_value_engine,
             double accuracy,
             std::size_t max_radial_grid_size,
             std::size_t max_spherical_grid_size) :
-            AtomicGrid(system, std::move(pf)),
+            AtomicGrid(system,
+                       std::move(pf),
+                       max_ao_value(*system, *ao_value_engine)),
             GridIntegralImplementation(system, std::move(ao_value_engine)),
             _distance_angular_sizes(system->atoms.size()),
             _system(system),
             _sg(std::move(sg)),
+            _radial_mapping(std::move(radial_mapping)),
             _accuracy(accuracy),
             _angular_accuracy(accuracy),
             _max_radial_grid_size(max_radial_grid_size),
@@ -364,16 +268,16 @@ namespace niedoida {
         class TransformedFunction {
         public:
             TransformedFunction(std::function<double(double)> f,
-                                const Transformation& t);
+                                const RadialMapping& t);
 
             double operator()(double x) const
             {
-                return _t.weight(x) * _f(_t.coord(x));
+                return _t.derivative(x) * _f(_t.radius(x));
             }
 
         private:
             std::function<double(double)> _f;
-            const Transformation& _t;
+            const RadialMapping& _t;
         };
 
         std::vector<std::shared_ptr<core::Grid::Block>>
@@ -394,13 +298,11 @@ namespace niedoida {
                 std::mem_fn(&RAdaptiveProductGrid::adapt_spherical_grid),
                 this, std::placeholders::_1);
 
-            const unsigned no_electrons =
-                _system->atoms[a]->isotope->element->atomic_number;
-
-            LogmTransformation lmt(no_electrons);
+            const std::unique_ptr<RadialMapping> mapping = _radial_mapping(
+                _system->atoms[a]->isotope->element->atomic_number);
 
             std::tie(Q, total, q, nf) = simple_adaptive_gc(
-                0, 1, f, _accuracy, _max_radial_grid_size, lmt);
+                0, 1, f, _accuracy, _max_radial_grid_size, *mapping);
 
             std::vector<std::shared_ptr<core::Grid::Block>> grid;
 

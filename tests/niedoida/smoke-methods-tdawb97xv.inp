@@ -1,0 +1,17 @@
+title: water, TDDFT (TDA) singlet and triplet excited states with non-local correlation
+
+basis_set: 6-31g*
+theory: wb97x-v
+td:
+  type: tda
+  no_states: 4
+  multiplicity: 3
+  diagonalization_threshold: 1e-6
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O 0.0000 0.0000 0.1141
+ - H 0.0000 0.7803 -0.4563
+ - H 0.0000 -0.7803 -0.4563

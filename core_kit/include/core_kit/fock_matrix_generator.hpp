@@ -20,6 +20,7 @@
 #include "core_kit/efield.hpp"
 #include "core_kit/shell_quartet_index_generator.hpp"
 #include "core_kit/significant_shell_quartet_index_generator.hpp"
+#include "core_kit/symmetric_shell_pairs.hpp"
 #include "core_kit/shell_ACD_index_generator.hpp"
 #include "core_kit/shell_quartet_petite_list.hpp"
 #include "core_kit/schwartz_estimator.hpp"
@@ -61,6 +62,19 @@ namespace niedoida {
         class JMatrixGenerator: virtual public MatrixGenerator {
         public:
             virtual const Eigen::MatrixXd& coulomb_matrix() const = 0;
+
+            // The part of FockMatrixGenerator::energy_gradient due to the
+            // repulsion of the electrons: the derivatives, at fixed density
+            // matrices, of the Coulomb energy that belongs to the Coulomb
+            // matrices of this generator and of the exchange energy with the
+            // operator exchange.  Unless overridden, those of
+            // core::two_electron_energy_gradient, all from exact integrals.
+            virtual Eigen::MatrixXd two_electron_energy_gradient(
+                std::shared_ptr<const System> system,
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const TwoElectronOperator& exchange,
+                const std::vector<unsigned>& atoms );
         };
 
         class JMatrixCoreGradientGenerator: virtual public MatrixCoreGradientGenerator {
@@ -116,6 +130,17 @@ namespace niedoida {
                 return _k->exchange_matrix( s );
             }
 
+            Eigen::MatrixXd two_electron_energy_gradient(
+                std::shared_ptr<const System> system,
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const TwoElectronOperator& exchange,
+                const std::vector<unsigned>& atoms ) override
+            {
+                return _j->two_electron_energy_gradient(
+                    system, P_alpha, P_beta, exchange, atoms );
+            }
+
         private:
             std::unique_ptr<JMatrixGenerator> _j;
             std::unique_ptr<KMatrixGenerator> _k;
@@ -165,6 +190,13 @@ namespace niedoida {
 
             const Eigen::MatrixXd& coulomb_matrix() const;
 
+            /// whether the last density matrix used the distinct shell
+            /// quartets of a group of the symmetry of the SCF
+            bool used_distinct_quartets() const { return m_pairs.distinct(); }
+
+            /// the group the last density matrix was reduced with
+            Reduction reduction() const { return m_pairs.reduction(); }
+
         private:
             void update( bool incremental );
             void set_max_P_shells( const std::size_t no_shells,
@@ -187,10 +219,6 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            std::mutex m_cache_mutex;
-
-            unsigned long m_no_shell_quartets;
-
             Eigen::MatrixXd m_prev_P;
             Eigen::MatrixXd m_P;
             Eigen::MatrixXd m_delta_P;
@@ -201,18 +229,20 @@ namespace niedoida {
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
-            SignificantShellPairsGenerator m_sspg;
+            // the significant shell pairs, in orbits of the groups of the
+            // symmetry of the SCF, and the group of the current build
+            ReducedShellPairs m_pairs;
 
             struct Batch {
 
-                Batch( SignificantShellPairsGenerator sspg ):
-                    sq( sspg ), begin( 0 ), end( std::distance( sq, sq.make_end() ) )
+                explicit Batch( const SymmetricShellPairs& pairs ):
+                    sq( pairs, false ), begin( 0 ), end( sq.count() )
                 {
                 }
 
                 std::mutex mutex;
 
-                SignificantShellQuartetIndexGenerator sq;
+                DistinctShellQuartetIndexGenerator sq;
                 unsigned long begin;
                 unsigned long end;
             };
@@ -225,7 +255,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<TwoElectronIntegralEngine> ie,
                     IntegralCache& cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd& P,
                     const Eigen::MatrixXd& delta_P,
@@ -246,7 +275,8 @@ namespace niedoida {
                 void partial_update(
                     const Eigen::MatrixXd& P,
                     const Request& request,
-                    double max_P );
+                    double max_P,
+                    double weight );
 
                 void contract_integral(
                     const Eigen::MatrixXd& P,
@@ -258,12 +288,9 @@ namespace niedoida {
 
                 BasisSetInfo m_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
 
                 IntegralCache& m_cache;
-                std::mutex& m_cache_mutex;
 
                 bool m_incremental;
                 const Prescreening& m_prescreening;
@@ -273,6 +300,8 @@ namespace niedoida {
                 std::vector<Request> m_requests;
                 boost::multi_array<double, 2> m_buf;
                 std::unique_ptr<double[] > m_max_P;
+                // the weights of the quartets of m_requests
+                std::unique_ptr<double[] > m_weight;
                 const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
             };
@@ -345,8 +374,6 @@ namespace niedoida {
             };
 
             Prescreening m_prescreening;
-
-            std::mutex m_cache_mutex;
 
             unsigned long m_no_shell_quartets;
 
@@ -423,6 +450,13 @@ namespace niedoida {
 
             const Eigen::MatrixXd& exchange_matrix( Spin ) const;
 
+            /// whether the last density matrix used the distinct shell
+            /// quartets of a group of the symmetry of the SCF
+            bool used_distinct_quartets() const { return m_pairs.distinct(); }
+
+            /// the group the last density matrix was reduced with
+            Reduction reduction() const { return m_pairs.reduction(); }
+
         private:
             void update( bool incremental, bool polarized );
             void set_max_P_shells( const std::size_t no_shells,
@@ -446,12 +480,8 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            // that of the system for 1 / r, which the Coulomb matrix
-            // generators share, otherwise one of its own
+            // that of the system for the operator
             std::shared_ptr<IntegralCache> m_cache;
-            std::mutex m_cache_mutex;
-
-            unsigned long m_no_shell_quartets;
 
             Eigen::MatrixXd m_prev_P[2];
             Eigen::MatrixXd m_P[2];
@@ -464,18 +494,20 @@ namespace niedoida {
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
-            SignificantShellPairsGenerator m_sspg;
+            // the significant shell pairs, in orbits of the groups of the
+            // symmetry of the SCF, and the group of the current build
+            ReducedShellPairs m_pairs;
 
             struct Batch {
 
-                Batch( SignificantShellPairsGenerator sspg ):
-                    sq( sspg ), begin( 0 ), end( std::distance( sq, sq.make_end() ) )
+                explicit Batch( const SymmetricShellPairs& pairs ):
+                    sq( pairs, false ), begin( 0 ), end( sq.count() )
                 {
                 }
 
                 std::mutex mutex;
 
-                SignificantShellQuartetIndexGenerator sq;
+                DistinctShellQuartetIndexGenerator sq;
                 unsigned long begin;
                 unsigned long end;
             };
@@ -488,7 +520,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<TwoElectronIntegralEngine> ie,
                     IntegralCache& cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd * const P,
                     const Eigen::MatrixXd * const delta_P,
@@ -511,12 +542,14 @@ namespace niedoida {
                 void partial_update_polarized(
                     const Eigen::MatrixXd P[2],
                     const Request& request,
-                    double max_P );
+                    double max_P,
+                    double weight );
 
                 void partial_update_unpolarized(
                     const Eigen::MatrixXd& P,
                     const Request& request,
-                    double max_P );
+                    double max_P,
+                    double weight );
 
                 void contract_integral_polarized(
                     const Eigen::MatrixXd P[2],
@@ -536,12 +569,9 @@ namespace niedoida {
 
                 BasisSetInfo m_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
 
                 IntegralCache& m_cache;
-                std::mutex& m_cache_mutex;
 
                 bool m_polarized;
                 bool m_incremental;
@@ -552,6 +582,8 @@ namespace niedoida {
                 std::vector<Request> m_requests;
                 boost::multi_array<double, 2> m_buf;
                 std::unique_ptr<double[] > m_max_P;
+                // the weights of the quartets of m_requests
+                std::unique_ptr<double[] > m_weight;
                 const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
             };
@@ -653,8 +685,6 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            std::mutex m_cache_mutex;
-
             unsigned long m_no_shell_quartets;
 
             Eigen::MatrixXd m_prev_P;
@@ -729,7 +759,19 @@ namespace niedoida {
 
             const Eigen::VectorXd& d_beta() const;
 
+            // with the fitted Coulomb energy
+            Eigen::MatrixXd two_electron_energy_gradient(
+                std::shared_ptr<const System> system,
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const TwoElectronOperator& exchange,
+                const std::vector<unsigned>& atoms ) override;
+
         private:
+
+            // sets d_alpha() and d_beta()
+            void fit_density_matrix( const Eigen::MatrixXd& P_alpha,
+                                     const Eigen::MatrixXd& P_beta );
 
             void set_max_P_shells( const Eigen::MatrixXd P[2] );
 
@@ -767,8 +809,6 @@ namespace niedoida {
             unsigned long m_no_shell_pairs;
             unsigned long m_no_shell_ACDs;
 
-            unsigned m_cycle;
-
             ShellPairIndexGenerator m_spig;
             ShellACDIndexGenerator m_saig;
 
@@ -784,8 +824,6 @@ namespace niedoida {
             };
 
             Prescreening m_prescreening;
-
-            std::mutex m_cache_mutex;
 
             struct W_Batch {
 
@@ -848,7 +886,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
                     ACDIntegralCache& aux_cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd * const P,
                     const Eigen::MatrixXd& max_P_shells,
@@ -856,7 +893,6 @@ namespace niedoida {
                     c_Batch& batch,
                     const BasisSetInfo& bs_info,
                     const BasisSetInfo& aux_bs_info,
-                    const unsigned cycle,
                     const bool unpolarized );
 
                 void run();
@@ -875,12 +911,9 @@ namespace niedoida {
                 BasisSetInfo m_bs_info;
                 BasisSetInfo m_aux_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<QuasiTwoElectronIntegralEngine> m_q_2ie;
 
                 ACDIntegralCache& m_aux_cache;
-                std::mutex& m_aux_cache_mutex;
 
                 bool m_unpolarized;
                 const Prescreening& m_prescreening;
@@ -901,15 +934,13 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<QuasiTwoElectronIntegralEngine> q_ie,
                     ACDIntegralCache& aux_cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::VectorXd& d,
                     const Eigen::VectorXd& max_d_shells,
                     const Eigen::VectorXd& max_W_shells,
                     c_Batch& batch,
                     const BasisSetInfo& bs_info,
-                    const BasisSetInfo& aux_bs_info,
-                    const unsigned cycle );
+                    const BasisSetInfo& aux_bs_info );
 
                 void run();
 
@@ -925,12 +956,9 @@ namespace niedoida {
                 BasisSetInfo m_bs_info;
                 BasisSetInfo m_aux_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<QuasiTwoElectronIntegralEngine> m_q_2ie;
 
                 ACDIntegralCache& m_aux_cache;
-                std::mutex& m_aux_cache_mutex;
 
                 const Prescreening& m_prescreening;
                 std::size_t m_max_no_ACD_requests;
@@ -961,6 +989,13 @@ namespace niedoida {
             const Eigen::MatrixXd& coulomb_matrix() const;
             const Eigen::MatrixXd& exchange_matrix( Spin ) const;
 
+            /// whether the last density matrix used the distinct shell
+            /// quartets of a group of the symmetry of the SCF
+            bool used_distinct_quartets() const { return m_pairs.distinct(); }
+
+            /// the group the last density matrix was reduced with
+            Reduction reduction() const { return m_pairs.reduction(); }
+
         private:
             void update( bool incremental, bool polarized );
             void reduce( bool polarized );
@@ -985,10 +1020,6 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
-            std::mutex m_cache_mutex;
-
-            unsigned long m_no_shell_quartets;
-
             Eigen::MatrixXd m_prev_P[2];
             Eigen::MatrixXd m_P[2];
             Eigen::MatrixXd m_delta_P[2];
@@ -1001,18 +1032,20 @@ namespace niedoida {
 
             std::unique_ptr<ShellQuartetPetiteList> m_sq_petite_list;
 
-            SignificantShellPairsGenerator m_sspg;
+            // the significant shell pairs, in orbits of the groups of the
+            // symmetry of the SCF, and the group of the current build
+            ReducedShellPairs m_pairs;
 
             struct Batch {
 
-                Batch( SignificantShellPairsGenerator sspg ):
-                    sq( sspg ), begin( 0 ), end( std::distance( sq, sq.make_end() ) )
+                explicit Batch( const SymmetricShellPairs& pairs ):
+                    sq( pairs, false ), begin( 0 ), end( sq.count() )
                 {
                 }
 
                 std::mutex mutex;
 
-                SignificantShellQuartetIndexGenerator sq;
+                DistinctShellQuartetIndexGenerator sq;
                 unsigned long begin;
                 unsigned long end;
             };
@@ -1025,7 +1058,6 @@ namespace niedoida {
                     std::shared_ptr<const System> system,
                     std::unique_ptr<TwoElectronIntegralEngine> ie,
                     IntegralCache& cache,
-                    std::mutex& cache_mutex,
                     const Prescreening& prescreening,
                     const Eigen::MatrixXd * const P,
                     const Eigen::MatrixXd * const delta_P,
@@ -1047,12 +1079,14 @@ namespace niedoida {
                 void partial_update_polarized(
                     const Eigen::MatrixXd P[2],
                     const Request& request,
-                    double max_P );
+                    double max_P,
+                    double weight );
 
                 void partial_update_unpolarized(
                     const Eigen::MatrixXd& P,
                     const Request& request,
-                    double max_P );
+                    double max_P,
+                    double weight );
 
                 void contract_integral_polarized(
                     const Eigen::MatrixXd P[2],
@@ -1072,12 +1106,9 @@ namespace niedoida {
 
                 BasisSetInfo m_bs_info;
 
-                unsigned m_cycle;
-
                 std::unique_ptr<TwoElectronIntegralEngine> m_2ie;
 
                 IntegralCache& m_cache;
-                std::mutex& m_cache_mutex;
 
                 bool m_polarized;
                 bool m_incremental;
@@ -1088,6 +1119,8 @@ namespace niedoida {
                 std::vector<Request> m_requests;
                 boost::multi_array<double, 2> m_buf;
                 std::unique_ptr<double[] > m_max_P;
+                // the weights of the quartets of m_requests
+                std::unique_ptr<double[] > m_weight;
                 const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
             };
@@ -1231,8 +1264,6 @@ namespace niedoida {
             };
 
             Prescreening m_prescreening;
-
-            std::mutex m_cache_mutex;
 
             unsigned long m_no_shell_quartets;
 
@@ -1379,6 +1410,14 @@ namespace niedoida {
         // place of the electron repulsion 1 / r (a number is a fraction of
         // the Hartree-Fock exchange energy).
         Eigen::MatrixXd two_electron_energy_gradient(
+            std::shared_ptr<const System> system,
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            const TwoElectronOperator& exchange,
+            const std::vector<unsigned>& atoms);
+
+        // the exchange energy alone
+        Eigen::MatrixXd exchange_energy_gradient(
             std::shared_ptr<const System> system,
             const Eigen::MatrixXd& P_alpha,
             const Eigen::MatrixXd& P_beta,

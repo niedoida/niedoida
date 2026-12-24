@@ -18,6 +18,9 @@
 namespace niedoida {
 
     namespace core {
+
+        class SymmetryData;
+
 /**
  * @ingroup core_kit
  * 
@@ -61,6 +64,13 @@ namespace niedoida {
 	    std::unique_ptr<const symmetry::AbstractSymmetryInfo> symmetry_info;
 
             /**
+             * The symmetry the SCF uses (see SymmetryData), or nullptr
+             * when it uses none. It belongs to the geometry and the basis
+             * set and is rebuilt with the_basis.
+             */
+            std::shared_ptr<const SymmetryData> scf_symmetry;
+
+            /**
              * @brief Returns number of electrons of given spin in the system.
              *
              * Unpaired electrons are assigned alpha spin.
@@ -88,8 +98,12 @@ namespace niedoida {
             // subject of a calculation need not be.
             bool atomic_fragment = false;
 
+            // The integrals of 1 / r, those of the exact exchange of a
+            // range-separated hybrid and those of density fitting. They are
+            // valid for these coordinates of the atoms.
             mutable std::shared_ptr<IntegralCache> integral_cache;
-            mutable std::shared_ptr<ACDIntegralCache> acd_integral_cache;   
+            mutable std::shared_ptr<IntegralCache> exchange_integral_cache;
+            mutable std::shared_ptr<ACDIntegralCache> acd_integral_cache;
         };
 
     }

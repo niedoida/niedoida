@@ -62,9 +62,7 @@ namespace {
     // spherical, so the integrals over a sphere are those of the products of
     // two basis functions, of a degree up to twice the largest angular
     // momentum: 50 points are exact to degree 11 (Lebedev; 9 for
-    // Gauss-Legendre), 110 to 17 (13).  In the d and f elements the average
-    // is taken over the orbitals next in energy, which need not be a whole
-    // shell, so they get the points they need in a molecule.
+    // Gauss-Legendre), 110 to 17 (13).
     std::size_t fragment_angular_size(const core::System& system)
     {
         unsigned max_l = 0;
@@ -73,12 +71,7 @@ namespace {
             for (const unsigned l : shell->l())
                 max_l = std::max(max_l, l);
 
-        const unsigned z = system.atoms[0]->isotope->element->atomic_number;
-        const double outside_the_core = 1;
-
-        return std::max<std::size_t>(
-            max_l <= 4 ? 50 : 110,
-            grid::angular_bounds(z, outside_the_core).min);
+        return max_l <= 4 ? 50 : 110;
     }
 }
 

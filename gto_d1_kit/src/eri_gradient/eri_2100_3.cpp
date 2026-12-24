@@ -13,9 +13,9 @@ namespace niedoida::gto_d1::eri_gradient_kernels {
 // (2, 1, 0, 0): the Cartesian derivatives with respect to centre 4 (of 1 to 4),
 // gc[2 * 54 + i * 18 + index], from the sums of the primitive quartets
 void eri_2100_3(
-    const double* const A, const double* const B, const double* const C,
-    const double* const D, const double* const w0, const double* const w1,
-    const double* const w2, const double* const w3, double* const gc)
+    const double* A, const double* B, const double* C, const double* D,
+    const double* w0, const double* w1, const double* w2, const double* w3,
+    double* gc)
 {
     const double ABx = A[0] - B[0];
     const double CDx = C[0] - D[0];

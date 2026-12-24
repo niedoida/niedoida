@@ -303,14 +303,19 @@ Function("D1'Canonical", {lmax})
 
 D1'File(name) := WriteString("//@file " : name : ".cpp" : Nl());
 
-D1'PrimArgs := "    const double ae, const double* const A, const double be, const double* const B," : Nl()
-             : "    const double ce, const double* const C, const double de, const double* const D," : Nl()
-             : "    const double* const bs, double* const w0, double* const w1, double* const w2," : Nl()
-             : "    double* const w3)";
+// The parameters of the kernels, without a const of their own (const double*
+// A, not const double* const A), just as PrimFunction and ContFunction in
+// ../src/eri_gradient_kernels.hpp have them, by which eri_gradient_table.cpp
+// declares the kernels.  Such a const does not change the type of a function,
+// but Visual C++ puts that of a pointer into the name for the linker, which
+// then does not find the function.
+D1'PrimArgs := "    double ae, const double* A, double be, const double* B," : Nl()
+             : "    double ce, const double* C, double de, const double* D," : Nl()
+             : "    const double* bs, double* w0, double* w1, double* w2, double* w3)";
 
-D1'ContArgs := "    const double* const A, const double* const B, const double* const C," : Nl()
-             : "    const double* const D, const double* const w0, const double* const w1," : Nl()
-             : "    const double* const w2, const double* const w3, double* const gc)";
+D1'ContArgs := "    const double* A, const double* B, const double* C, const double* D," : Nl()
+             : "    const double* w0, const double* w1, const double* w2, const double* w3," : Nl()
+             : "    double* gc)";
 
 // The definitions the body of a function may use, as {name, expression,
 // names it uses}, each after the ones it uses; D1'Prelude writes those the

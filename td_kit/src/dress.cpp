@@ -13,26 +13,6 @@
 
 namespace la = niedoida::la;
 
-namespace {
-    // The energy of the state in which a single excitation has its largest
-    // weight, or nothing if the states hold less than half of the excitation.
-    // amplitudes: those of the excitation in all the states
-    std::optional<double>
-    single_excitation_energy(const Eigen::VectorXd& amplitudes,
-                             const Eigen::VectorXd& energies)
-    {
-        const Eigen::VectorXd weights = amplitudes.cwiseAbs2();
-
-        if (weights.sum() < 0.5)
-            return std::nullopt;
-
-        Eigen::Index n = 0;
-        weights.maxCoeff(&n);
-
-        return energies(n);
-    }
-}
-
 namespace niedoida {
     namespace td {
 
@@ -54,15 +34,12 @@ namespace niedoida {
                     double H_dd = 2 * (eps(b + no_occ) - eps(j - 1));
 
                     if (double_energies == EXCITATION) {
-                        const std::optional<double> omega =
-                            single_excitation_energy(
-                                tddft_coeffs
-                                    .row(la::idx((j - 1 - no_frozen) * no_virt +
-                                                 b))
-                                    .transpose(),
-                                tddft_energies);
+                        const auto single = main_state(
+                            tddft_coeffs
+                                .row(la::idx((j - 1 - no_frozen) * no_virt + b))
+                                .transpose());
 
-                        if (!omega) {
+                        if (!single) {
                             // tell only about those which the orbital energies
                             // place in the window
                             if (H_dd >= double_excitation_min_energy &&
@@ -77,7 +54,7 @@ namespace niedoida {
                             continue;
                         }
 
-                        H_dd = 2 * *omega;
+                        H_dd = 2 * tddft_energies(single->first);
                     }
 
                     if (H_dd < double_excitation_min_energy) {
@@ -138,7 +115,6 @@ namespace niedoida {
             const Eigen::VectorXd& eps,
             unsigned no_frozen,
             unsigned no_deleted,
-            const MOOneEIntGenerator& mo_one_e_int_gen,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
                 two_e_ie_factory,
             double integral_threshold,
@@ -148,8 +124,6 @@ namespace niedoida {
             no_occ(system->no_electrons(core::SPIN_ALPHA)),
             no_frozen(no_frozen),
             no_virt(eps.size() - no_occ - no_deleted),
-            m_mo_coeffs(mo_coeffs),
-            m_ground_state_fakePind(0),
             m_H_dd(0),
             m_omega(0)
         {
@@ -191,22 +165,21 @@ namespace niedoida {
                    energies,
                    double_energies);
 
-            // the couplings need the integrals (pd|dq), i.e. the exchange
-            // matrices of the pseudo-densities of the orbitals d of the
-            // double excitations
-            core::PseudoFockMultiMatrixGenerator fm_gen(
-                system, two_e_ie_factory, integral_threshold);
+            std::vector<DoubleCouplings::Configuration> configurations;
+            for (const Double& d : H_dd_vector)
+                configurations.push_back(d.first);
 
-            if (!H_dd_vector.empty()) {
-                std::vector<la::Tensor3> fakeP(2);
-                makePseudoDensityMatrix(H_dd_vector, fakeP);
-                fm_gen.set_density_matrix(fakeP);
-            }
+            const DoubleCouplings couplings(system,
+                                            mo_coeffs,
+                                            no_frozen,
+                                            no_deleted,
+                                            two_e_ie_factory,
+                                            integral_threshold,
+                                            configurations);
 
             std::vector<Eigen::VectorXd> h_vector;
-            for (const Double& d : H_dd_vector)
-                h_vector.push_back(couplings(
-                    d.first.first, d.first.second, fm_gen, mo_one_e_int_gen));
+            for (const DoubleCouplings::Configuration& d : configurations)
+                h_vector.push_back(couplings(d));
 
             // A state couples with a double excitation D if |<state|H|D>| is
             // above this. Without the threshold the numerical noise would
@@ -276,57 +249,6 @@ namespace niedoida {
                     " states couple with a double excitation within "
                     "dress_delta_energy, dress_state is " +
                     std::to_string(state));
-        }
-
-        // The Slater-Condon rules give, for D = j,j -> b,b,
-        //
-        //     <S(i -> a)|H|D> = sqrt(2) [delta_ij (ab|bj) - delta_ab (ij|jb)
-        //                                + delta_ij delta_ab F_jb],
-        //
-        // where F is the Fock matrix of the Hartree-Fock theory made of the
-        // ground-state orbitals. F_jb vanishes for the Hartree-Fock orbitals,
-        // but not for the Kohn-Sham ones.
-        Eigen::VectorXd Dress::couplings(
-            std::size_t j,
-            std::size_t b,
-            const core::PseudoFockMultiMatrixGenerator& fm_gen,
-            const MOOneEIntGenerator& mo_one_e_int_gen) const
-        {
-            const Eigen::MatrixXd K_j = -fm_gen.exchange_matrix(
-                m_ia2fakePind.at(j), core::SPIN_ALPHA);
-            const Eigen::MatrixXd K_b = -fm_gen.exchange_matrix(
-                m_ia2fakePind.at(b + no_occ), core::SPIN_ALPHA);
-
-            const Eigen::VectorXd C_j = m_mo_coeffs.col(la::idx(j));
-            const Eigen::VectorXd C_b = m_mo_coeffs.col(la::idx(b + no_occ));
-
-            // (pj|jb) and (pb|bj) for all orbitals p
-            const Eigen::VectorXd pjjb = m_mo_coeffs.transpose() * (K_j * C_b);
-            const Eigen::VectorXd pbbj = m_mo_coeffs.transpose() * (K_b * C_j);
-
-            // the two-electron part of F
-            const Eigen::MatrixXd G =
-                fm_gen.coulomb_matrix(m_ground_state_fakePind) +
-                fm_gen.exchange_matrix(m_ground_state_fakePind,
-                                       core::SPIN_ALPHA);
-
-            const auto ia = [this](std::size_t i, std::size_t a) {
-                return la::idx((i - no_frozen) * no_virt + a);
-            };
-
-            Eigen::VectorXd h =
-                Eigen::VectorXd::Zero(la::idx((no_occ - no_frozen) * no_virt));
-
-            for (std::size_t a = 0; a < no_virt; ++a)
-                h(ia(j, a)) += pbbj(la::idx(a + no_occ));
-
-            for (std::size_t i = no_frozen; i < no_occ; ++i)
-                h(ia(i, b)) -= pjjb(la::idx(i));
-
-            h(ia(j, b)) +=
-                mo_one_e_int_gen.value(j, b + no_occ) + C_j.dot(G * C_b);
-
-            return std::sqrt(2.0) * h;
         }
 
         Eigen::Index Dress::find_state(const Eigen::MatrixXd& new_coeffs) const

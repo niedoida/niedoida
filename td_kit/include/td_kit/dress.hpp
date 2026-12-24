@@ -5,14 +5,12 @@
 #ifndef NIEDOIDA_TDK_KIT_DRESS_HPP
 #define NIEDOIDA_TDK_KIT_DRESS_HPP
 
-#include <map>
 #include <optional>
 #include <utility>
 #include <vector>
 
-#include "td_kit/mo_integral.hpp"
-#include "core_kit/pseudo_fock_matrix_generator.hpp"
-#include "misc_kit/linear_algebra.hpp"
+#include "core_kit/system.hpp"
+#include "td_kit/double_excitations.hpp"
 
 namespace niedoida {
     namespace td {
@@ -86,7 +84,6 @@ namespace niedoida {
                 const Eigen::VectorXd& eps,
                 unsigned no_frozen,
                 unsigned no_deleted,
-                const MOOneEIntGenerator& mo_one_e_int_gen,
                 std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
                 double integral_threshold,
                 const double delta,
@@ -115,7 +112,7 @@ namespace niedoida {
                               const Eigen::MatrixXd& new_coeffs);
 
         private:
-            typedef std::pair<std::pair<std::size_t, std::size_t>, double> Double;
+            typedef std::pair<DoubleCouplings::Configuration, double> Double;
 
             void getHdd(std::vector<Double>& H_dd_vector,
                         const double double_excitation_min_energy,
@@ -125,23 +122,9 @@ namespace niedoida {
                         const Eigen::VectorXd& tddft_energies,
                         DoubleEnergies double_energies);
 
-            void makePseudoDensityMatrix(const std::vector<Double>& H_dd_vector,
-                                         std::vector<la::Tensor3>& fakeP);
-
-            // <S(i -> a)|H|j,j -> b,b> for all the active i, a
-            Eigen::VectorXd couplings(
-                std::size_t j,
-                std::size_t b,
-                const core::PseudoFockMultiMatrixGenerator& fm_gen,
-                const MOOneEIntGenerator& mo_one_e_int_gen) const;
-
             const std::size_t no_occ;
             const std::size_t no_frozen;
             const std::size_t no_virt; // active ones
-            const Eigen::MatrixXd m_mo_coeffs;
-
-            std::map<std::size_t, std::size_t> m_ia2fakePind;
-            std::size_t m_ground_state_fakePind;
 
             std::optional<Dress_matrix> m_dress_matrix;
             double m_H_dd;

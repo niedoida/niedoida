@@ -464,6 +464,20 @@ namespace YAML {
     };
 
     template<>
+    struct convert<niedoida::InputData::TDParams::DressMethod> {
+        static bool decode( const Node& n, niedoida::InputData::TDParams::DressMethod& v )
+        {
+            const std::string s = n.as<std::string>();
+
+            if( s == "iterative" ) v = niedoida::InputData::TDParams::ITERATIVE_DRESSING;
+            else if( s == "linear" ) v = niedoida::InputData::TDParams::LINEAR_DRESSING;
+            else return false;
+
+            return true;
+        }
+    };
+
+    template<>
     struct convert<niedoida::InputData::GridType> {
         static bool decode( const Node& n, niedoida::InputData::GridType& v )
         {

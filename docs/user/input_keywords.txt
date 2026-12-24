@@ -77,6 +77,8 @@
     read_field(inp, "td", "max_no_dressing_iterations", id.td_params.dress_no_iterations);
     read_field(inp, "td", "max_no_davidson_dressing_iterations", id.td_params.dress_no_davidson_iterations);
     read_field(inp, "td", "dress_state", id.td_params.dress_state);
+    read_field(inp, "td", "dress_method", id.td_params.dress_method);
+    read_field(inp, "td", "dress_double", id.td_params.dress_double);
 
     read_field(inp, "properties", "population_analyses", "mulliken", id.properties.population_analyses.mulliken);
     read_field(inp, "properties", "population_analyses", "lowdin", id.properties.population_analyses.lowdin);

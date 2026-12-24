@@ -261,14 +261,23 @@ namespace niedoida {
     std::shared_ptr<core::System> create_system( const Config& config,
             const InputData& input_data );
     // requested: the symmetry group to use, a subgroup of that of the
-    // molecule, or nullptr for that of the molecule
+    // molecule, or nullptr for that of the molecule; frame: which standard
+    // orientation the molecule is moved to
     void update_symmetry_info( core::System& system, double eps,
-                               const symmetry::SymmetryGroup* requested = nullptr );
+                               const symmetry::SymmetryGroup* requested = nullptr,
+                               symmetry::SymmetryInfo::FrameChoice frame =
+                                   symmetry::SymmetryInfo::CONVENTIONAL_FRAME );
     void update_symmetry_info( core::System& system,
                                const symmetry::SymmetryTolerances& tol,
-                               const symmetry::SymmetryGroup* requested = nullptr );
+                               const symmetry::SymmetryGroup* requested = nullptr,
+                               symmetry::SymmetryInfo::FrameChoice frame =
+                                   symmetry::SymmetryInfo::CONVENTIONAL_FRAME );
     // use_input_coords: C1, the atoms stay where they are
     void set_input_frame_symmetry_info( core::System& system );
+    // moves the atoms to coords and on to the standard orientation nearest
+    // to the frame of coords: the steps of a geometry optimization, whose
+    // coordinates are in the standard orientation of the start, stay in it,
+    // and the density of the step before suits as the guess
     void update_coords( core::System& system, const Eigen::VectorXd& coords );
     void update_center_of_mass( core::System& system );
     std::shared_ptr<core::System> deep_copy( const core::System& old_system );

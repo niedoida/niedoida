@@ -5,14 +5,12 @@
 #ifndef NIEDOIDA_TDK_KIT_DRESS_HPP
 #define NIEDOIDA_TDK_KIT_DRESS_HPP
 
-#include <map>
 #include <optional>
 #include <utility>
 #include <vector>
 
-#include "td_kit/mo_integral.hpp"
-#include "core_kit/pseudo_fock_matrix_generator.hpp"
-#include "misc_kit/linear_algebra.hpp"
+#include "core_kit/system.hpp"
+#include "td_kit/double_excitations.hpp"
 
 namespace niedoida {
     namespace td {
@@ -56,13 +54,22 @@ namespace niedoida {
          * dressing iterations.
          *
          * The states are taken in the order of their energies; a state counts
-         * if it couples with a configuration whose energy, 2 (eps_b - eps_j),
-         * is within delta of its own, and the state-th one which counts is
+         * if it couples with a configuration whose energy (DoubleEnergies) is
+         * within delta of its own, and the state-th one which counts is
          * dressed with the nearest such configuration. All the single
          * excitations are coupled with it.
          */
         class Dress {
         public:
+            // the energy of the doubly excited configuration j,j -> b,b
+            enum DoubleEnergies {
+                ORBITAL,   // 2 (eps_b - eps_j)
+                EXCITATION // 2 Omega_jb, Omega_jb being the energy of the
+                           // calculated state in which j -> b has its largest
+                           // weight; configurations whose j -> b is not in
+                           // the calculated states are left out
+            };
+
             /**
              * @param tddft_coeffs amplitudes of the calculated states, in
              *        the active windows given by no_frozen and no_deleted
@@ -77,11 +84,11 @@ namespace niedoida {
                 const Eigen::VectorXd& eps,
                 unsigned no_frozen,
                 unsigned no_deleted,
-                const MOOneEIntGenerator& mo_one_e_int_gen,
                 std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
                 double integral_threshold,
                 const double delta,
-                unsigned state);
+                unsigned state,
+                DoubleEnergies double_energies = ORBITAL);
 
             // whether there is a state to dress
             bool is_active() const { return m_dress_matrix.has_value(); }
@@ -105,30 +112,19 @@ namespace niedoida {
                               const Eigen::MatrixXd& new_coeffs);
 
         private:
-            typedef std::pair<std::pair<std::size_t, std::size_t>, double> Double;
+            typedef std::pair<DoubleCouplings::Configuration, double> Double;
 
             void getHdd(std::vector<Double>& H_dd_vector,
                         const double double_excitation_min_energy,
                         const double double_excitation_max_energy,
-                        const Eigen::VectorXd& eps);
-
-            void makePseudoDensityMatrix(const std::vector<Double>& H_dd_vector,
-                                         std::vector<la::Tensor3>& fakeP);
-
-            // <S(i -> a)|H|j,j -> b,b> for all the active i, a
-            Eigen::VectorXd couplings(
-                std::size_t j,
-                std::size_t b,
-                const core::PseudoFockMultiMatrixGenerator& fm_gen,
-                const MOOneEIntGenerator& mo_one_e_int_gen) const;
+                        const Eigen::VectorXd& eps,
+                        const Eigen::MatrixXd& tddft_coeffs,
+                        const Eigen::VectorXd& tddft_energies,
+                        DoubleEnergies double_energies);
 
             const std::size_t no_occ;
             const std::size_t no_frozen;
             const std::size_t no_virt; // active ones
-            const Eigen::MatrixXd m_mo_coeffs;
-
-            std::map<std::size_t, std::size_t> m_ia2fakePind;
-            std::size_t m_ground_state_fakePind;
 
             std::optional<Dress_matrix> m_dress_matrix;
             double m_H_dd;

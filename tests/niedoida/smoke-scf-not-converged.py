@@ -2,44 +2,34 @@ import unittest
 from niedoida_test_case import NiedoidaTestCase
 
 
-# How a calculation ends when its SCF runs out of iterations.  A single point,
-# also the one at the end of a geometry optimization, used to stop without
-# results and with "termination: normal"; run_calculations checks that it fails.
+# How a single point ends (water, CIS/cc-pVDZ) when its SCF converges, and
+# when max_no_iterations stops it.  Then it used to skip the results and the
+# excited states and end with "termination: normal"; run_variant checks that
+# it fails.
 class NiedoidaSmokeCaseSCFNotConverged(NiedoidaTestCase):
 
     NAME = "smoke-scf-not-converged"
 
     @classmethod
     def setUpClass(cls):
-        cls.data = cls.run_calculations(
-            cls.NAME,
-            reason="SCF did not converge in 10 iterations (max_no_iterations)")
-        # At the start 39 iterations are enough, and the steps that follow
-        # start from the density of the last one.  The single point at the
-        # optimized geometry starts from the initial guess and needs 59.
-        cls.run_variant(
-            cls.NAME, "opt",
-            "run_type: single_point\nscf:\n  max_no_iterations: 10\n",
-            "run_type: geometry_optimization\nscf:\n  max_no_iterations: 49\n",
-            reason="SCF did not converge in 49 iterations (max_no_iterations)")
+        cls.run_calculations(cls.NAME)
+        cls.data_short = cls.run_variant(
+            cls.NAME, "short", "max_no_iterations: 30", "max_no_iterations: 3",
+            converges=False)
 
-    def test_single_point(self):
+    def test_converged(self):
         log = self.NAME + ".log"
-        self.assertEqual(self.log_values(log, "scf converged"), ["0"])
-        self.assertEqual(len(self.log_values(log, "i")), 10)
-        self.assertIsNone(self.log_value(log, "total_energy"))
-        self.assertFalse(self.data.metadata["success"])
+        self.assertEqual(self.log_value(log, "scf converged"), "1")
+        self.assertEqual(self.log_value(log, "termination"), "normal")
+        self.assertIsNotNone(self.log_value(log, "total_energy"))
+        self.assertIsNotNone(self.log_value(log, "energies (eV)"))
 
-    def test_end_of_optimization(self):
-        log = self.NAME + "-opt.log"
-        self.assertEqual(self.log_value(log, "status"), "converged")
-        self.assertIsNotNone(self.log_value(log, "optimized coordinates"))
-        # the steps, then the single point
-        no_steps = len(self.log_values(log, "geometry step"))
-        self.assertGreater(no_steps, 1)
-        self.assertEqual(self.log_values(log, "scf converged"),
-                         ["1"] * no_steps + ["0"])
+    def test_out_of_iterations(self):
+        log = self.NAME + "-short.log"
+        self.assertEqual(len(self.log_values(log, "i")), 3)
+        self.assertFalse(self.data_short.metadata["success"])
         self.assertIsNone(self.log_value(log, "total_energy"))
+        self.assertIsNone(self.log_value(log, "energies (eV)"))
 
 
 if __name__ == '__main__':

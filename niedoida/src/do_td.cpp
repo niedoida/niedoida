@@ -7,13 +7,14 @@
 #include "io_kit/log.hpp"
 
 #include "td_kit/cis.hpp"
+#include "td_kit/double_excitations.hpp"
 #include "td_kit/dress.hpp"
 #include "td_kit/dressed_cis.hpp"
-#include "td_kit/mo_integral.hpp"
 #include "td_kit/nto.hpp"
 
 #include "misc_kit/phys_consts.hpp"
 #include "td_kit/tdks_dressed_tda.hpp"
+#include "td_kit/tdks_linear_dressed_tda.hpp"
 #include "td_kit/tdks_rpa.hpp"
 #include "td_kit/tdks_tda.hpp"
 #include "td_kit/unrestricted_td.hpp"
@@ -31,6 +32,54 @@ namespace {
     const td::TDKS_RPA* full_response(const td::RestrictedTD& rtd)
     {
         return dynamic_cast<const td::TDKS_RPA*>(&rtd);
+    }
+
+    // the doubly excited configurations of linear dressing; null for the
+    // other methods
+    const td::TDKS_LinearDressedTDA*
+    linear_dressing(const td::RestrictedTD& rtd)
+    {
+        return dynamic_cast<const td::TDKS_LinearDressedTDA*>(&rtd);
+    }
+
+    // "j->b,j->b" with the MOs counted from 1
+    std::string label(const td::DoubleCouplings::Configuration& d,
+                      unsigned no_occ)
+    {
+        const std::string excitation = std::to_string(d.first + 1) + "->" +
+                                       std::to_string(d.second + no_occ + 1);
+
+        return excitation + "," + excitation;
+    }
+
+    // whether an MO, counted from 0, belongs to a degenerate level
+    bool is_degenerate(
+        std::size_t mo,
+        const Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>& degeneracy)
+    {
+        std::size_t end = 0;
+        for (Eigen::Index level = 0; level < degeneracy.size(); ++level) {
+            end += degeneracy(level);
+            if (mo < end)
+                return degeneracy(level) > 1;
+        }
+
+        return false;
+    }
+
+    void write_labelled(const std::string& key,
+                        const std::vector<std::string>& labels,
+                        const std::vector<double>& values)
+    {
+        io::Logger::VectorFormatInfo vfi = io::Logger::DEFAULT_VECTOR_FORMAT;
+        vfi.labels = labels;
+
+        io::Log::instance().write(
+            io::Logger::TERSE,
+            key,
+            Eigen::VectorXd(Eigen::Map<const Eigen::VectorXd>(
+                values.data(), Eigen::Index(values.size()))),
+            vfi);
     }
 
     // the amplitudes t of one state above 0.05, labelled
@@ -60,15 +109,7 @@ namespace {
         if (values.empty() && skip_if_none)
             return;
 
-        io::Logger::VectorFormatInfo vfi = io::Logger::DEFAULT_VECTOR_FORMAT;
-        vfi.labels = labels;
-
-        io::Log::instance().write(
-            io::Logger::TERSE,
-            key,
-            Eigen::VectorXd(Eigen::Map<const Eigen::VectorXd>(
-                values.data(), Eigen::Index(values.size()))),
-            vfi);
+        write_labelled(key, labels, values);
     }
 
     void print_excitation_info(const td::RestrictedTD& rtd,
@@ -100,6 +141,12 @@ namespace {
         const Eigen::MatrixXd y =
             rpa ? rpa->y_coefficients() : Eigen::MatrixXd();
 
+        // the doubly excited configurations of linear dressing, normalized
+        // with X, as X^T X + d^T d = 1
+        const td::TDKS_LinearDressedTDA* dressed = linear_dressing(rtd);
+        const Eigen::MatrixXd d =
+            dressed ? dressed->double_amplitudes() : Eigen::MatrixXd();
+
         io::Log::instance().write(io::Logger::NORMAL, "energies", energies);
         io::Log::instance().write(
             io::Logger::NORMAL,
@@ -111,6 +158,12 @@ namespace {
                 io::Logger::NORMAL,
                 "deexcitation weights",
                 Eigen::VectorXd(y.colwise().squaredNorm().transpose()));
+
+        if (dressed)
+            io::Log::instance().write(
+                io::Logger::NORMAL,
+                "double excitation weights",
+                Eigen::VectorXd(d.colwise().squaredNorm().transpose()));
 
         const Eigen::MatrixXd rct = fsg.real_character_table();
         const std::vector<std::string>& rcl = fsg.real_character_labels();
@@ -124,17 +177,34 @@ namespace {
 
             // the dominant configuration of this state gives its symmetry
             Eigen::Index ia_max = 0;
-            x.col(n).cwiseAbs().maxCoeff(&ia_max);
+            const double x_max = x.col(n).cwiseAbs().maxCoeff(&ia_max);
 
             // occupations of all MOs (as mo_symmetry)
             Eigen::VectorXd occ = Eigen::VectorXd::Zero(no_occ + no_virt);
             for (unsigned i = 0; i < no_occ; ++i)
                 occ(i) = 2;
-            occ(ia_max / eff_no_virt + no_frozen) -= 1;
-            occ(ia_max % eff_no_virt + no_occ) += 1;
 
-            const std::size_t ss = core::state_symmetry(
-                rct, cc_sizes, occ, degeneracy, mo_symmetry);
+            // two electrons in one of several degenerate MOs do not make an
+            // irrep
+            bool one_irrep = true;
+
+            Eigen::Index k_max = 0;
+            if (dressed && d.col(n).cwiseAbs().maxCoeff(&k_max) > x_max) {
+                const auto [j, b] =
+                    dressed->doubles()[std::size_t(k_max)].configuration;
+                occ(Eigen::Index(j)) -= 2;
+                occ(Eigen::Index(b + no_occ)) += 2;
+                one_irrep = !is_degenerate(j, degeneracy) &&
+                            !is_degenerate(b + no_occ, degeneracy);
+            } else {
+                occ(ia_max / eff_no_virt + no_frozen) -= 1;
+                occ(ia_max % eff_no_virt + no_occ) += 1;
+            }
+
+            const std::size_t ss =
+                one_irrep ? core::state_symmetry(
+                                rct, cc_sizes, occ, degeneracy, mo_symmetry)
+                          : std::size_t(-1);
 
             io::Log::instance().write(
                 io::Logger::NORMAL,
@@ -159,6 +229,22 @@ namespace {
                                  eff_no_occ,
                                  eff_no_virt,
                                  true);
+
+            if (dressed) {
+                std::vector<std::string> labels;
+                std::vector<double> values;
+                for (Eigen::Index k = 0; k < d.rows(); ++k)
+                    if (std::abs(d(k, n)) > 5e-2) {
+                        labels.push_back(label(
+                            dressed->doubles()[std::size_t(k)].configuration,
+                            no_occ));
+                        values.push_back(d(k, n));
+                    }
+
+                if (!values.empty())
+                    write_labelled(
+                        "double excitation coefficients", labels, values);
+            }
         }
 
         io::Log::instance().write(
@@ -203,6 +289,11 @@ namespace {
             for (std::size_t i = 0; i < eff_no_occ; ++i)
                 for (std::size_t a = 0; a < eff_no_virt; ++a)
                     T(i, a) = amplitudes(i * eff_no_virt + a, n);
+
+            // a doubly excited configuration (linear dressing) which couples
+            // with nothing
+            if (T.norm() < 1e-6)
+                continue;
 
             T /= T.norm();
 
@@ -575,8 +666,6 @@ namespace niedoida {
 
             Eigen::VectorXd energies = rtd->energies();
 
-            const td::MOOneEIntGenerator mo_one_e_int_gen(*system, C);
-
             td::Dress dresser(system,
                               rtd->coefficients(),
                               energies,
@@ -584,11 +673,14 @@ namespace niedoida {
                               eps,
                               no_frozen,
                               no_deleted,
-                              mo_one_e_int_gen,
                               two_e_ie_factory,
                               tp.integral_threshold,
                               dress_delta_energy,
-                              tp.dress_state);
+                              tp.dress_state,
+                              tp.dress_double_energies ==
+                                      InputData::TDParams::EXCITATION_ENERGIES
+                                  ? td::Dress::EXCITATION
+                                  : td::Dress::ORBITAL);
 
             if (!dresser.is_active())
                 return;
@@ -670,6 +762,108 @@ namespace niedoida {
                                 "converged states below, increase no_states"));
         };
 
+        // the same, with the doubly excited configuration as one more row of
+        // the matrix
+        auto linear_dress = [&]() -> std::unique_ptr<td::RestrictedTD> {
+            // j -> b, both counted from 0, b from the first virtual MO
+            td::DoubleCouplings::Configuration d(no_occ - 1, 0);
+            if (!tp.dress_double.empty()) {
+                const unsigned j = tp.dress_double[0];
+                const unsigned b = tp.dress_double[1];
+
+                if (j <= no_frozen || j > no_occ || b <= no_occ ||
+                    b > no_occ + eff_no_virt)
+                    throw std::runtime_error(
+                        "dress_double: " + std::to_string(j) + "->" +
+                        std::to_string(b) +
+                        " is not an excitation from an active occupied to an "
+                        "active virtual orbital");
+
+                d = {j - 1, b - no_occ - 1};
+            }
+            const auto [j, b] = d;
+
+            double energy = 2 * (eps(b + no_occ) - eps(j));
+            Eigen::MatrixXd v_0;
+
+            if (tp.dress_double_energies ==
+                InputData::TDParams::EXCITATION_ENERGIES) {
+                const std::unique_ptr<td::RestrictedTD> undressed =
+                    solve(td::RestrictedTD::SINGLET);
+                print_info(*undressed);
+
+                const auto single =
+                    td::main_state(undressed->coefficients()
+                                       .row((j - no_frozen) * eff_no_virt + b)
+                                       .transpose());
+
+                if (!single)
+                    throw std::runtime_error(
+                        "dress_double_energies excitation: the single "
+                        "excitation of the double excitation " +
+                        label(d, no_occ) +
+                        " is not among the calculated states, increase "
+                        "no_states");
+
+                energy = 2 * undressed->energies()(single->first);
+                v_0 = undressed->coefficients(true);
+
+                io::Log::instance().write(io::Logger::NORMAL,
+                                          "state of the single excitation",
+                                          std::size_t(single->first + 1));
+                io::Log::instance().write(io::Logger::NORMAL,
+                                          "its weight in that state",
+                                          single->second);
+                if (single->second < 0.8)
+                    io::Log::instance().write(
+                        io::Logger::TERSE,
+                        "warning",
+                        std::string("the single excitation is spread over "
+                                    "several states, the energy of the double "
+                                    "excitation is uncertain"));
+            }
+
+            io::Log::instance().write(io::Logger::NORMAL,
+                                      "dressed with double excitation",
+                                      label(d, no_occ));
+            io::Log::instance().write(
+                io::Logger::NORMAL, "energy of the double excitation", energy);
+
+            if (is_degenerate(j, degeneracy) ||
+                is_degenerate(b + no_occ, degeneracy))
+                io::Log::instance().write(
+                    io::Logger::TERSE,
+                    "warning",
+                    std::string("the double excitation involves one of "
+                                "several degenerate orbitals, the results "
+                                "depend on their choice"));
+
+            const td::DoubleCouplings couplings(system,
+                                                C,
+                                                no_frozen,
+                                                no_deleted,
+                                                two_e_ie_factory,
+                                                tp.integral_threshold,
+                                                {d});
+
+            return std::make_unique<td::TDKS_LinearDressedTDA>(
+                system,
+                C,
+                eps,
+                two_e_ie_factory,
+                no_frozen,
+                no_deleted,
+                no_states,
+                no_roots,
+                tp.no_iterations,
+                tp.diagonalization_threshold,
+                tp.integral_threshold,
+                xc_kernel_gen,
+                td::DoublesBorder({{d, energy, couplings(d)}}),
+                v_0,
+                hf_exchange);
+        };
+
         // singlets (bit 0 of td multiplicity), then triplets (bit 1)
         for (const td::RestrictedTD::Multiplicity multiplicity :
              {td::RestrictedTD::SINGLET, td::RestrictedTD::TRIPLET}) {
@@ -681,9 +875,14 @@ namespace niedoida {
             io::Log::Section section(singlet ? "singlet states"
                                              : "triplet states");
 
-            std::unique_ptr<td::RestrictedTD> rtd = solve(multiplicity);
+            const bool linear =
+                singlet &&
+                tp.dress_method == InputData::TDParams::LINEAR_DRESSING;
 
-            if (singlet && tp.dress_no_iterations > 0)
+            std::unique_ptr<td::RestrictedTD> rtd =
+                linear ? linear_dress() : solve(multiplicity);
+
+            if (singlet && !linear && tp.dress_no_iterations > 0)
                 dress(rtd);
 
             print_info(*rtd);

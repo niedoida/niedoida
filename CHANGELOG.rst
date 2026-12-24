@@ -70,7 +70,7 @@ noted.
   derivatives with respect to gamma_aa, gamma_ab and gamma_bb to zero wherever
   that gamma was below machine epsilon, i.e. where the density gradient is
   below 1.5e-8, far from the nuclei. The derivatives do not vanish there, and
-  those of B88 exchange grow like 1/|grad rho|, so the exchange-correlation
+  those of B88 exchange grow like 1/\|grad rho\|, so the exchange-correlation
   potential of B88, BLYP, B3LYP, B3LYP5, mB3LYP, B2PLYP and B3PW91 lacked part
   of its slowly decaying tail, and was about 2e-7 relative short of the
   derivative of the XC energy. Diffuse virtual orbitals and the excited states
@@ -373,7 +373,7 @@ New features
   false`` leaves it out, as in the comparison with PySCF above. The old CIS
   gradient, which crashed, is gone.
 * **Excited-state output.** With ``td: type: rpa`` the log gives the
-  de-excitation weight |Y|² of each state (``deexcitation weights``) and its
+  de-excitation weight \|Y\|² of each state (``deexcitation weights``) and its
   de-excitation amplitudes above 0.05 (``deexcitation coefficients``, labelled
   ``i<-a``); ``coefficients`` remain the excitation amplitudes X. The natural
   transition orbitals come from the transition density X + Y, normalized so
@@ -463,6 +463,20 @@ New features
   subgroup with no element besides E, as for C1, C3 and C5, external
   charges, an electric field, ``use_input_coords: true`` or different
   basis sets on equivalent atoms) runs as before, and the log says why.
+* **Energies of the doubles in dressed TDA** (``td: dress_double_energies:
+  excitation``): the energy of the doubly excited configuration j,j -> b,b is
+  twice the calculated energy of the single excitation j -> b instead of
+  2 (eps_b - eps_j), which depends strongly on the amount of exact exchange in
+  the functional. The default, ``orbital``, gives the same results as before.
+* **Dressed TDA and dressed CIS without iterations** (``td: dress_method:
+  linear``): the doubly excited configuration is one more row and column of
+  the matrix, so a single diagonalization gives all the states, each
+  consistent with its own energy, including the additional state that the
+  iterations on one chosen state (``iterative``, still the default) cannot
+  find. For HNO (HF/6-31G, ``dress_double_energies: excitation``) that is a
+  state at 3.32 eV made to 99.95% of the double excitation. The configuration
+  is HOMO,HOMO -> LUMO,LUMO, or that of ``dress_double: [j, b]``. The log gives
+  the weight of the configuration in each state.
 
 Other fixes
 ~~~~~~~~~~~
@@ -487,6 +501,22 @@ Other fixes
   change. The last two or three builds of an SCF are full instead of
   incremental, which makes test-basis-cc-pvqz, an SCF that converged without
   the tail, about 4% slower.
+* **The frame of the steps of a geometry optimization.** Each step moves
+  the molecule to a standard orientation, and its SCF starts from the
+  density matrix of the step before. A symmetric top has several standard
+  orientations, related by the rotations that take its group onto itself:
+  for NH3 (C3v), turns about z by multiples of 60 degrees, half of which
+  mirror the H triangle. Which one a step got was decided by the principal
+  axes of the degenerate pair, which are arbitrary, so by rounding noise.
+  Whenever it changed from one step to the next, the density matrix of the
+  step before no longer fitted the molecule (the first energy of a step of
+  test37 was -68.248 instead of -68.332 hartree), and both that step and
+  the next took two more SCF iterations, so test37 took 103 to 109 SCF
+  iterations from run to run. The steps now take the standard orientation
+  nearest to the coordinates they are given, which are in the orientation
+  of the start, and test37 takes 103 in every run. Energies and geometries
+  do not change. The coordinates logged at each step stay in the frame of
+  the start; before, even the first step could be turned away from it.
 * ``use_input_coords: true`` can be used: the calculation stopped with "Do
   not apply.". The molecule is kept where the input puts it, its
   coordinates are not symmetrized and it is treated as C1, also in geometry
@@ -677,13 +707,13 @@ Other fixes
   is written as *last coordinates*, and there is no single point. An
   optimization that converges at the very last of its ``max_no_steps``
   evaluations no longer counts as not converged.
-* **SCF calculations that do not converge** in their ``max_no_iterations``
-  end with "termination: abnormal", the reason, and exit code 1, too. The log
-  of a single point said "scf converged: 0" and gave no results, but the
-  calculation ended with "termination: normal". So did a geometry
-  optimization when only the SCF of the single point at the optimized
-  geometry, which starts again from the initial guess, did not converge. CCSD
-  calculations that do not converge end in the same way.
+* **Single points whose SCF does not converge** end with "termination:
+  abnormal", the reason, and exit code 1, too. They used to stop after "scf
+  converged: 0", without an energy or any of the properties, excited states
+  and correlation energies asked for, but with "termination: normal" and exit
+  code 0. The same holds for the single point at the end of a geometry
+  optimization, whose SCF starts again from the initial guess, and for CCSD
+  calculations that do not converge.
 * **Geometry optimization with density fitting.** Every geometry optimization
   with ``aux_basis_set`` ended in a segmentation fault at the first gradient,
   and RI-MP2 (``posthf_aux_basis_set``) after an optimization in one, too: the

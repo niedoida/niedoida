@@ -73,9 +73,12 @@
     read_field(inp, "td", "integral_threshold", id.td_params.integral_threshold);
     read_field(inp, "td", "dress_diagonalization_threshold", id.td_params.dress_diagonalization_threshold);
     read_field(inp, "td", "dress_delta_energy", id.td_params.dress_double_config_energy_range);
+    read_field(inp, "td", "dress_double_energies", id.td_params.dress_double_energies);
     read_field(inp, "td", "max_no_dressing_iterations", id.td_params.dress_no_iterations);
     read_field(inp, "td", "max_no_davidson_dressing_iterations", id.td_params.dress_no_davidson_iterations);
     read_field(inp, "td", "dress_state", id.td_params.dress_state);
+    read_field(inp, "td", "dress_method", id.td_params.dress_method);
+    read_field(inp, "td", "dress_double", id.td_params.dress_double);
 
     read_field(inp, "properties", "population_analyses", "mulliken", id.properties.population_analyses.mulliken);
     read_field(inp, "properties", "population_analyses", "lowdin", id.properties.population_analyses.lowdin);

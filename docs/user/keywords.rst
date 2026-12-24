@@ -346,11 +346,9 @@ SCF
    
    .. yml:item:: max_no_iterations:value
 
-      Specifies maximum number of SCF iterations. Default *value* is *50*. An
-      SCF that has not converged after them has no results: niedoida ends with
-      *termination: abnormal* and exit code 1. That holds for each step of a
-      geometry optimization and for the single point at the optimized
-      geometry, too, which starts again from the initial guess.
+      Specifies maximum number of SCF iterations. Default *value* is *50*.
+      If the SCF has not converged after them, niedoida does not go on to the
+      results and ends with *termination: abnormal* and exit code 1.
 
    .. yml:item:: energy_threshold:value
 
@@ -716,8 +714,8 @@ Excited states
       * *tda* - Tamm-Dancoff approximation (in HF calculations results in CIS method)
       * *rpa* - random phase approximation, i.e. full linear response
         (Casida's equations): TDDFT, or time-dependent Hartree-Fock (TDHF)
-        in HF calculations. Dressing
-        (:yml:item:`max_no_dressing_iterations`) needs *tda*. If the
+        in HF calculations. Dressing (:yml:item:`dress_method`,
+        :yml:item:`max_no_dressing_iterations`) needs *tda*. If the
         reference is unstable (A + B or A - B not positive definite) the RPA
         has no real excitation energies and the calculation stops with an
         error.
@@ -777,6 +775,40 @@ Excited states
 
       Maximum value of integration error. Default *value* is *1e-10*.
 
+   .. yml:item:: dress_method:name
+
+      How the singlet states of CIS or TDA (*type* *tda*) are coupled with a doubly excited configuration :math:`D`,
+      :math:`j^2 \to b^2`, whose energy :math:`E_D` is given by :yml:item:`dress_double_energies`:
+
+      * *iterative* (default) - one chosen state is made self-consistent with the frequency-dependent term of the
+        configuration, see :yml:item:`max_no_dressing_iterations`. Without iterations, the default, there is no dressing.
+      * *linear* - the configuration is one more row and column of the matrix of CIS or TDA,
+
+        .. math:: \begin{pmatrix} A & H \\ H^T & E_D \end{pmatrix},
+
+        where the elements of :math:`H` are the couplings of the configuration with all the single excitations. One
+        diagonalization gives all the states, each consistent with its own energy, and one state more than there are
+        single excitations. The state on which the iterations converge is one of them. The configuration is that of
+        the highest occupied and the lowest unoccupied orbital, or :yml:item:`dress_double`.
+
+      With *linear* the keywords :yml:item:`max_no_dressing_iterations`, :yml:item:`max_no_davidson_dressing_iterations`,
+      :yml:item:`dress_diagonalization_threshold`, :yml:item:`dress_delta_energy` and :yml:item:`dress_state` have no
+      effect; :yml:item:`no_iterations` and :yml:item:`diagonalization_threshold` control the diagonalization.
+      The :yml:item:`no_states` lowest states are printed, so a state made mostly of the configuration can replace one made of
+      single excitations, or lie above them. The log gives *double excitation weights*, the weight of the configuration in each
+      state, and its amplitudes above 0.05 (*double excitation coefficients*). The squares of the coefficients of the single
+      excitations add up to the rest. The method is due to Taylor and Maitra,
+      `arXiv:2611.33377 <https://arxiv.org/abs/2611.33377>`_.
+
+      If :math:`j` or :math:`b` is one of several degenerate orbitals, the configuration does not have the symmetry of the
+      molecule, and the results depend on the choice of the orbitals; the log has a warning then.
+
+   .. yml:item:: dress_double:[j, b]
+
+      Only with :yml:item:`dress_method` *linear*: the numbers, from 1, of the occupied orbital :math:`j` and the virtual orbital
+      :math:`b` of the doubly excited configuration :math:`j^2 \to b^2`. By default they are the highest occupied and the lowest
+      unoccupied orbital.
+
    .. yml:item:: dress_diagonalization_threshold:value
 
       Davidson diagonalization threshold during dressing iterations. Default *value* is *1e-3* (Hartree).
@@ -784,12 +816,29 @@ Excited states
    .. yml:item:: dress_delta_energy:value
 
       Energy window to scan for doubly excited configurations suitable for dressing. Default *value* is *0.2* (Hartree). 
-      Only the configurations :math:`j^2 \to b^2` are considered; their energies are taken as
-      :math:`2(\varepsilon_b - \varepsilon_j)`.
+      Only the configurations :math:`j^2 \to b^2` are considered; :yml:item:`dress_double_energies` chooses their
+      energies.
+
+   .. yml:item:: dress_double_energies:name
+
+      Energy of the doubly excited configuration :math:`j^2 \to b^2` used in dressing:
+
+      * *orbital* (default) - from the orbital energies, :math:`2(\varepsilon_b - \varepsilon_j)`. It depends strongly
+        on the amount of exact exchange in the functional.
+      * *excitation* - :math:`2\Omega_{jb}`, where :math:`\Omega_{jb}` is the energy, before dressing, of the calculated
+        singlet state in which the single excitation :math:`j \to b` has its largest weight. A configuration whose
+        single excitation is not among the calculated states (they hold less than half of it) is left out, so
+        :yml:item:`no_states` must be large enough to include the states made of the relevant single excitations. With
+        hybrid functionals these energies can be higher than the orbital ones; if the log lists no
+        *found double excitation* or tells *no state to dress*, increase :yml:item:`dress_delta_energy`. With
+        :yml:item:`dress_method` *linear* the calculation stops if the single excitation of the configuration is not among
+        the calculated states, and the log has a warning if its largest weight in one state is below 0.8, as the energy is
+        then uncertain.
 
    .. yml:item:: max_no_dressing_iterations:value
 
-      Maximum number of dressing iterations. *0* means that dressing is disabled. Default *value* is *0*.
+      Maximum number of dressing iterations of :yml:item:`dress_method` *iterative*. *0* means that dressing is disabled.
+      Default *value* is *0*.
 
       Dressing (singlets, *type* *tda*) couples one excited state, see :yml:item:`dress_state`, with one doubly excited
       configuration :math:`D`: the term :math:`H_{qD} H_{Dq'} / (\omega - E_D)` is added to the matrix of CIS or TDA,

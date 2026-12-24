@@ -70,15 +70,17 @@ namespace {
 namespace niedoida {
     void update_symmetry_info(core::System& system,
                               double eps,
-                              const symmetry::SymmetryGroup* requested)
+                              const symmetry::SymmetryGroup* requested,
+                              symmetry::SymmetryInfo::FrameChoice frame)
     {
         update_symmetry_info(
-            system, symmetry::SymmetryTolerances::uniform(eps), requested);
+            system, symmetry::SymmetryTolerances::uniform(eps), requested, frame);
     }
 
     void update_symmetry_info(core::System& system,
                               const symmetry::SymmetryTolerances& tol,
-                              const symmetry::SymmetryGroup* requested)
+                              const symmetry::SymmetryGroup* requested,
+                              symmetry::SymmetryInfo::FrameChoice frame)
     {
         io::Log::Section s("symmetry");
 
@@ -93,12 +95,8 @@ namespace niedoida {
             q[i] = system.atoms[i]->isotope->element->atomic_number;
         }
 
-        if (requested)
-            system.symmetry_info.reset(
-                new symmetry::SymmetryInfo(coords, q, tol, *requested));
-        else
-            system.symmetry_info.reset(
-                new symmetry::SymmetryInfo(coords, q, tol));
+        system.symmetry_info.reset(
+            new symmetry::SymmetryInfo(coords, q, tol, requested, frame));
 
         write_symmetry_info(system);
 

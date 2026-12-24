@@ -21,8 +21,10 @@ namespace niedoida {
             // deep_copy() remembers it
             const auto* info = dynamic_cast<const symmetry::SymmetryInfo*>(
                 system.symmetry_info.get());
-            update_symmetry_info(
-                system, 1e-3, info ? info->requested_group() : nullptr);
+            update_symmetry_info(system,
+                                 1e-3,
+                                 info ? info->requested_group() : nullptr,
+                                 symmetry::SymmetryInfo::NEAREST_FRAME);
         }
     }
 }

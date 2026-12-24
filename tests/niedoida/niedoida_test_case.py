@@ -19,9 +19,10 @@ class NiedoidaTestCase(unittest.TestCase):
     def run_calculations(cls, fname, converges=True, reason=None):
         """Runs FNAME.inp and returns the parsed results. With CONVERGES
         False it is a geometry optimization that max_no_steps ends before it
-        converges, e.g. after the one step whose gradient a test checks:
-        niedoida has to say so and fail. With REASON it is a calculation
-        that has to fail for that reason."""
+        converges, e.g. after the one step whose gradient a test checks, or a
+        single point whose SCF max_no_iterations ends: niedoida has to say so
+        and fail. With REASON it is a calculation that has to fail for that
+        reason."""
 
         inp_fname = fname + '.inp'
         log_fname = fname + '.log'
@@ -32,10 +33,10 @@ class NiedoidaTestCase(unittest.TestCase):
         if 'NUMBER_OF_PROCESSORS' in os.environ:
             command.append('--no-cores=' + os.environ['NUMBER_OF_PROCESSORS'])
         code = subprocess.call(command + [inp_fname])
-        if not converges:
-            cls.check_not_converged(log_fname, code)
-        elif reason is not None:
+        if reason is not None:
             cls.check_failed(log_fname, code, reason)
+        elif not converges:
+            cls.check_not_converged(log_fname, code)
         elif code != 0:
             raise subprocess.CalledProcessError(code, command + [inp_fname])
 
@@ -45,14 +46,21 @@ class NiedoidaTestCase(unittest.TestCase):
 
     @classmethod
     def check_not_converged(cls, log_fname, code):
-        """Raises an error unless the geometry optimization with the log
-        LOG_FNAME and the exit code CODE ended as one that did not converge
-        has to."""
-        cls.check_failed(
-            log_fname, code,
-            "geometry optimization did not converge in "
-            + cls.log_value(log_fname, "max_no_steps") + " steps",
-            status="not converged: maximum number of steps reached")
+        """Raises an error unless the geometry optimization or the single
+        point with the log LOG_FNAME and the exit code CODE ended as one that
+        did not converge has to."""
+        if cls.log_value(log_fname, "run type") == "single point":
+            cls.check_failed(
+                log_fname, code,
+                "SCF did not converge in %d iterations"
+                % len(cls.log_values(log_fname, "i")),
+                **{"scf converged": "0"})
+        else:
+            cls.check_failed(
+                log_fname, code,
+                "geometry optimization did not converge in "
+                + cls.log_value(log_fname, "max_no_steps") + " steps",
+                status="not converged: maximum number of steps reached")
 
     @classmethod
     def check_failed(cls, log_fname, code, reason, **expected):

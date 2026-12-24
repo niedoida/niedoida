@@ -108,13 +108,22 @@ namespace {
     {
         static const ErrorInfo rpa_dress = {
             true,
-            "dressing (max_no_dressing_iterations) needs td type tda"};
+            "dressing (max_no_dressing_iterations or dress_method linear) "
+            "needs td type tda"};
         static const ErrorInfo rohf = {
             true,
             "excited states need an rhf or uhf reference, not rohf"};
         static const ErrorInfo uhf_dress = {
             true,
-            "dressing (max_no_dressing_iterations) needs an rhf reference"};
+            "dressing (max_no_dressing_iterations or dress_method linear) "
+            "needs an rhf reference"};
+        static const ErrorInfo dress_double_method = {
+            true,
+            "dress_double needs dress_method linear"};
+        static const ErrorInfo dress_double_size = {
+            true,
+            "dress_double needs the numbers of two orbitals, "
+            "[occupied, virtual]"};
         // excited-state gradients (td_kit/excited_state_gradient) exist
         // for closed-shell states with all orbitals active: CIS and TDHF,
         // and TDA and TDDFT for singlets (the XC terms of triplets need
@@ -162,8 +171,18 @@ namespace {
         if (td.type == niedoida::InputData::TDParams::TD_NONE)
             return 0;
 
-        if (td.type == niedoida::InputData::TDParams::RPA &&
-            td.dress_no_iterations > 0)
+        const bool linear_dressing =
+            td.dress_method == niedoida::InputData::TDParams::LINEAR_DRESSING;
+        const bool dressing = linear_dressing || td.dress_no_iterations > 0;
+
+        if (!td.dress_double.empty()) {
+            if (!linear_dressing)
+                return &dress_double_method;
+            if (td.dress_double.size() != 2)
+                return &dress_double_size;
+        }
+
+        if (td.type == niedoida::InputData::TDParams::RPA && dressing)
             return &rpa_dress;
 
         // rhf with an open shell is rejected by check_rhf
@@ -173,7 +192,7 @@ namespace {
 
         if (id.scf_params.method ==
                 niedoida::InputData::SCFParams::METHOD_UHF &&
-            td.dress_no_iterations > 0)
+            dressing)
             return &uhf_dress;
 
         if (id.run_type ==
@@ -192,7 +211,7 @@ namespace {
                 return &td_optimization_density_fitting;
             if (td.no_frozen != 0 || td.no_deleted != 0)
                 return &td_optimization_window;
-            if (td.dress_no_iterations > 0)
+            if (dressing)
                 return &td_optimization_dress;
         }
 

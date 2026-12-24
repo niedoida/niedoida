@@ -160,6 +160,29 @@ namespace niedoida {
                 SPHERIC_TOP
             };
 
+            /**
+             * Which standard orientation to take. A molecule has several,
+             * related by the rotations that take its group, in the
+             * standard frame, onto itself: for NH3 (C3v), turns about z by
+             * multiples of 60 degrees, half of which mirror the H triangle,
+             * and half turns that flip z; for a symmetric top whose group
+             * allows it (C3, C3h, S6, ...), any turn about its axis.
+             */
+            enum FrameChoice {
+                // the one found from the symmetry elements; for a symmetric
+                // top it depends on its principal axes in the degenerate
+                // plane, which are arbitrary, so on rounding
+                CONVENTIONAL_FRAME,
+                // the one nearest to the frame of the coordinates, the
+                // rotation by the smallest angle: coordinates already in a
+                // standard orientation keep it, as in the steps of a
+                // geometry optimization (except that an asymmetric top
+                // whose group allows any turn about z keeps x and y along
+                // its principal axes, as found, and only their signs are
+                // chosen)
+                NEAREST_FRAME
+            };
+
             SymmetryInfo(
                 const Eigen::MatrixXd& coords,
                 const std::vector<unsigned>& q,
@@ -186,10 +209,22 @@ namespace niedoida {
                 unsigned max_axis_rep = 4);
             SymmetryInfo(
                 const Eigen::MatrixXd& coords,
-                const std::vector<unsigned>& q, 
+                const std::vector<unsigned>& q,
                 double tol_dist,
                 unsigned max_axis_rep = 4,
                 double tol_eigenvectors=1e-1);
+            /**
+             * The general form: requested is the group to use, as above, or
+             * nullptr for that of the molecule; frame chooses among the
+             * standard orientations.
+             */
+            SymmetryInfo(
+                const Eigen::MatrixXd& coords,
+                const std::vector<unsigned>& q,
+                const SymmetryTolerances& tol,
+                const SymmetryGroup* requested,
+                FrameChoice frame,
+                unsigned max_axis_rep = 4);
             SymmetryType symmetry_type() const;
             TopType top_type() const;
             const SymmetryGroup& symmetry_group() const override;
@@ -208,13 +243,6 @@ namespace niedoida {
             const SymmetryGroup* requested_group() const;
 
         private:
-            SymmetryInfo(
-                const Eigen::MatrixXd& coords,
-                const std::vector<unsigned>& q,
-                const SymmetryTolerances& tol,
-                const SymmetryGroup* requested,
-                unsigned max_axis_rep);
-
             SymmetryType _symmetry_type;  //vide supra
             TopType _top_type;
             const SymmetryGroup* _symmetry_group;
@@ -252,6 +280,11 @@ namespace niedoida {
             // representation, the symmetrized coordinates and the unique
             // atoms, and refines the rotation to the standard frame
             void symmetrize_coords(Eigen::MatrixXd coords, double tol_dist);
+
+            // replaces the standard orientation found by the one nearest
+            // to the frame of coords_start (NEAREST_FRAME)
+            void choose_nearest_frame(const Eigen::MatrixXd& coords_start,
+                                      double tol_dist);
         };
     }
 }

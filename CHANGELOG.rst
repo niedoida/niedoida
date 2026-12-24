@@ -492,6 +492,22 @@ Other fixes
   change. The last two or three builds of an SCF are full instead of
   incremental, which makes test-basis-cc-pvqz, an SCF that converged without
   the tail, about 4% slower.
+* **The frame of the steps of a geometry optimization.** Each step moves
+  the molecule to a standard orientation, and its SCF starts from the
+  density matrix of the step before. A symmetric top has several standard
+  orientations, related by the rotations that take its group onto itself:
+  for NH3 (C3v), turns about z by multiples of 60 degrees, half of which
+  mirror the H triangle. Which one a step got was decided by the principal
+  axes of the degenerate pair, which are arbitrary, so by rounding noise.
+  Whenever it changed from one step to the next, the density matrix of the
+  step before no longer fitted the molecule (the first energy of a step of
+  test37 was -68.248 instead of -68.332 hartree), and both that step and
+  the next took two more SCF iterations, so test37 took 103 to 109 SCF
+  iterations from run to run. The steps now take the standard orientation
+  nearest to the coordinates they are given, which are in the orientation
+  of the start, and test37 takes 103 in every run. Energies and geometries
+  do not change. The coordinates logged at each step stay in the frame of
+  the start; before, even the first step could be turned away from it.
 * ``use_input_coords: true`` can be used: the calculation stopped with "Do
   not apply.". The molecule is kept where the input puts it, its
   coordinates are not symmetrized and it is treated as C1, also in geometry

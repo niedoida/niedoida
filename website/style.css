@@ -7,23 +7,27 @@
 @font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin-ext.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+2C60-2C7F}
 @font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212}
 
-/* Yellow and near-black: the logo's line drawing in the colours of the
-   European pond turtle.  At night the drawing is inverted. */
+/* Ink and vermilion (sumi and shu): the logo's line drawing in ink on
+   off-white paper, with red for the shell, the main button and the
+   highlights.  At night the drawing is inverted. */
 :root{
   color-scheme:light dark;
-  --paper:light-dark(#fff,#101c17);
-  --ink:light-dark(#14160f,#eef1e6);
-  --soft:light-dark(#4b4f42,#b4bfb2);
-  --field:light-dark(#ffd31f,#1b2f26);
-  --on-field:light-dark(#14160f,#ffd94a);
-  --on-field-text:light-dark(#14160f,#eef1e6);
-  --shell:#ffd31f;
-  --bands:light-dark(#14160f,#1b2f26);
-  --skin:light-dark(#fff,#294638);
-  --pond:light-dark(#173228,#0a130f);
-  --pond-line:#4d6b5d;
-  --button:light-dark(#14160f,#ffd31f);
-  --on-button:light-dark(#fff,#14160f);
+  --paper:light-dark(#fff,#171615);
+  --ink:light-dark(#1c1a19,#f1eee7);
+  --soft:light-dark(#55514d,#bab5ac);
+  --field:light-dark(#f3efe4,#24221f);
+  --on-field:light-dark(#1c1a19,#f1eee7);
+  --on-field-text:light-dark(#1c1a19,#f1eee7);
+  --shell:light-dark(#e2492b,#ef6a4a);
+  --bands:light-dark(#1c1a19,#24221f);
+  --skin:light-dark(#fff,#45413c);
+  --pond:light-dark(#262422,#0d0c0b);
+  --pond-line:#6a6560;
+  --on-pond:#f5f2ea;
+  --on-pond-soft:#c9c4ba;
+  --accent:#f4785a;
+  --button:light-dark(#cc3517,#ef6a4a);
+  --on-button:light-dark(#fff,#1c1a19);
   --head:Jost,Futura,"Century Gothic",sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
 }
@@ -72,24 +76,24 @@ nav .out{margin-left:auto}
 .line{fill:var(--on-field)}.skin{fill:var(--skin)}.shell{fill:var(--shell)}.bands{fill:var(--bands)}
 
 /* examples */
-.runs{background:var(--pond);color:#eef1e6}
-.runs .lead{color:#c3cfc2}
+.runs{background:var(--pond);color:var(--on-pond)}
+.runs .lead{color:var(--on-pond-soft)}
 .tabs{display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:32px;border-bottom:3px solid var(--pond-line)}
-.tabs button{min-height:48px;margin-bottom:-3px;padding:8px 0;font:500 18px/1.2 var(--head);color:#c3cfc2;background:none;border:0;border-bottom:3px solid transparent;cursor:pointer}
-.tabs button:hover{color:#fff}
-.tabs [aria-selected=true]{color:#fff;border-color:var(--shell)}
+.tabs button{min-height:48px;margin-bottom:-3px;padding:8px 0;font:500 18px/1.2 var(--head);color:var(--on-pond-soft);background:none;border:0;border-bottom:3px solid transparent;cursor:pointer}
+.tabs button:hover{color:var(--on-pond)}
+.tabs [aria-selected=true]{color:var(--on-pond);border-color:var(--accent)}
 .run{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px clamp(28px,5vw,80px);padding-top:28px}
 .run[hidden]{display:none}
 .run+.run{margin-top:36px}
 .js .run+.run{margin-top:0}
 .run h3{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}
 .run pre{margin-top:12px;overflow-x:auto;font-size:15px;line-height:1.6;tab-size:2}
-.run pre b{font-weight:400;color:var(--shell)}
-.big{font:500 clamp(32px,4.4vw,56px)/1.05 var(--head);color:var(--shell);margin-top:12px;font-variant-numeric:tabular-nums}
-.unit{color:#c3cfc2}
+.run pre b{font-weight:400;color:var(--accent)}
+.big{font:500 clamp(32px,4.4vw,56px)/1.05 var(--head);color:var(--accent);margin-top:12px;font-variant-numeric:tabular-nums}
+.unit{color:var(--on-pond-soft)}
 .run dl{margin-top:22px;border-top:3px solid var(--pond-line)}
 .run dl div{display:flex;justify-content:space-between;gap:20px;padding:10px 0;border-bottom:1px solid var(--pond-line)}
-.run dt{color:#c3cfc2}
+.run dt{color:var(--on-pond-soft)}
 .run dd{text-align:right;font-variant-numeric:tabular-nums}
 
 /* methods */
@@ -138,7 +142,7 @@ tbody tr+tr>*{border-top:1px solid currentColor}
 .bib pre{padding:18px 20px;overflow-x:auto;line-height:1.6}
 .bib .copy{display:block;width:100%;border:0;border-top:4px solid var(--ink)}
 
-footer{background:var(--pond);color:#eef1e6;padding-block:clamp(40px,5vw,72px)}
+footer{background:var(--pond);color:var(--on-pond);padding-block:clamp(40px,5vw,72px)}
 footer h2{font-size:clamp(28px,3vw,36px)}
 .people{columns:4 150px;column-gap:20px;margin-top:20px}
 .people li{padding:3px 0}

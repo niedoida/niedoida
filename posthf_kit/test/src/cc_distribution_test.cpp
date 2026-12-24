@@ -97,12 +97,23 @@ BOOST_AUTO_TEST_CASE(gather_and_transpose)
         const std::size_t begin = shares.begin(comm.rank());
         const std::size_t end = shares.end(comm.rank());
 
+        // The elements are computed once, and only compared below: with
+        // -ffast-math two loops that call element() may get values with
+        // different last digits, as GCC 15 calls the vector sin of libmvec
+        // in the one and the scalar sin in the other.
+        Tensor all({nv, no, nv, no});
+        for (std::size_t a = 0; a < nv; ++a)
+            for (std::size_t i = 0; i < no; ++i)
+                for (std::size_t b = 0; b < nv; ++b)
+                    for (std::size_t j = 0; j < no; ++j)
+                        all(a, i, b, j) = element(a, i, b, j);
+
         Tensor x({nv, no, nv, no});
         for (std::size_t a = begin; a < end; ++a)
             for (std::size_t i = 0; i < no; ++i)
                 for (std::size_t b = 0; b < nv; ++b)
                     for (std::size_t j = 0; j < no; ++j)
-                        x(a, i, b, j) = element(a, i, b, j);
+                        x(a, i, b, j) = all(a, i, b, j);
         Tensor y = x;
         add_transposed(comm, shares, rows(x, begin, end), rows(y, begin, end));
         gather_rows(comm, shares, x);
@@ -113,12 +124,12 @@ BOOST_AUTO_TEST_CASE(gather_and_transpose)
             for (std::size_t i = 0; i < no; ++i)
                 for (std::size_t b = 0; b < nv; ++b)
                     for (std::size_t j = 0; j < no; ++j) {
-                        const double e = element(a, i, b, j);
+                        const double e = all(a, i, b, j);
                         error_x =
                             std::max(error_x, std::abs(x(a, i, b, j) - e));
                         error_y = std::max(
                             error_y,
-                            std::abs(y(a, i, b, j) - e - element(b, j, a, i)));
+                            std::abs(y(a, i, b, j) - e - all(b, j, a, i)));
                     }
         BOOST_TEST_INFO(nv << " orbitals");
         BOOST_TEST(error_x == 0);

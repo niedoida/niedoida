@@ -711,7 +711,9 @@ Other fixes
   abnormal", the reason, and exit code 1, too. They used to stop after "scf
   converged: 0", without an energy or any of the properties, excited states
   and correlation energies asked for, but with "termination: normal" and exit
-  code 0.
+  code 0. The same holds for the single point at the end of a geometry
+  optimization, whose SCF starts again from the initial guess, and for CCSD
+  calculations that do not converge.
 * **Geometry optimization with density fitting.** Every geometry optimization
   with ``aux_basis_set`` ended in a segmentation fault at the first gradient,
   and RI-MP2 (``posthf_aux_basis_set``) after an optimization in one, too: the

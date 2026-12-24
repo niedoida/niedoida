@@ -680,7 +680,8 @@ Coupled cluster
    .. yml:item:: max_no_iterations:value
 
       Maximal number of CCSD iterations. Default *value* is *100*. If the
-      equations do not converge, no CCSD or CCSD(T) energy is reported.
+      equations do not converge, no CCSD or CCSD(T) energy is reported, and
+      niedoida ends with *termination: abnormal* and exit code 1.
 
    .. yml:item:: energy_threshold:value
 

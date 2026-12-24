@@ -16,6 +16,12 @@ class NiedoidaSmokeCaseMethodsCcsd(NiedoidaTestCase):
         cls.data = cls.run_calculations("smoke-methods-ccsd")
         cls.cc = cls.read_section_values("smoke-methods-ccsd.log",
                                          "coupled cluster")
+        # it used to end with "termination: normal"
+        cls.run_variant(
+            "smoke-methods-ccsd", "short", "no_deleted: 3",
+            "no_deleted: 3\n  max_no_iterations: 3",
+            reason="CCSD did not converge in 3 iterations "
+                   "(max_no_iterations: 3)")
 
     def test_energy(self):
         # in eV, from E_RHF
@@ -28,6 +34,14 @@ class NiedoidaSmokeCaseMethodsCcsd(NiedoidaTestCase):
 
     def test_converged(self):
         self.assertEqual(self.cc['ccsd converged'], '1')
+
+    def test_not_converged(self):
+        cc = self.read_section_values("smoke-methods-ccsd-short.log",
+                                      "coupled cluster")
+        self.assertEqual(cc['ccsd converged'], '0')
+        self.assertEqual(int(cc['no_ccsd_iterations']), 3)
+        self.assertNotIn('ccsd_energy_correction', cc)
+        self.assertNotIn('total_ccsd_energy', cc)
 
     def test_mp2_energy(self):
         self.assertAlmostEqual(float(self.cc['mp2_energy_correction']), E_MP2, 8)

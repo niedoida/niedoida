@@ -23,11 +23,12 @@ namespace niedoida {
          * so that DoublesBorder borders both A + B and A - B. (Taylor and
          * Maitra, arXiv:2611.33377, border A + B only.) B = 0 gives
          * TDKS_LinearDressedTDA. The configurations add nothing to the sum
-         * of the oscillator strengths.
+         * of the oscillator strengths, unless there is subtraction, which
+         * changes A - B.
          *
          * The energies are real if both bordered matrices are positive
          * definite. For a stable reference that needs
-         * h^T (A +- B)^-1 h < E, for one configuration.
+         * h^T (A +- B)^-1 h < E, for one configuration, or subtraction.
          *
          * The amplitudes are normalized to X^T X - Y^T Y = 1, with those of
          * the configurations included in the products.

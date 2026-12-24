@@ -479,6 +479,8 @@ New features
   strengths does not change. The configuration is HOMO,HOMO -> LUMO,LUMO, or
   that of ``dress_double: [j, b]``. The log gives the weight of the
   configuration in each state.
+  ``dress_subtraction: true`` removes the effect of the configuration at zero
+  frequency, which keeps the energies of TDHF and TDDFT real.
 
 Other fixes
 ~~~~~~~~~~~

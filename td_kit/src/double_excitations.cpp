@@ -21,8 +21,8 @@ namespace niedoida {
         }
 
         DoublesBorder::DoublesBorder(
-            const std::vector<DoubleExcitation>& doubles) :
-            m_doubles(doubles)
+            const std::vector<DoubleExcitation>& doubles, bool subtraction) :
+            m_doubles(doubles), m_subtraction(subtraction)
         {
             assert(!doubles.empty());
 
@@ -35,6 +35,8 @@ namespace niedoida {
                 m_couplings.col(k) = doubles[std::size_t(k)].couplings;
                 m_energies(k) = doubles[std::size_t(k)].energy;
             }
+
+            assert(!subtraction || m_energies.minCoeff() > 0);
         }
 
         Eigen::MatrixXd
@@ -52,12 +54,17 @@ namespace niedoida {
         Eigen::MatrixXd DoublesBorder::product(const Eigen::MatrixXd& sb,
                                                const Eigen::MatrixXd& b) const
         {
-            const Eigen::MatrixXd s = singles_part(b);
-            const Eigen::MatrixXd d = doubles_part(b);
+            Eigen::MatrixXd d = doubles_part(b);
+            const Eigen::MatrixXd ed =
+                m_couplings.transpose() * singles_part(b) +
+                m_energies.asDiagonal() * d;
+
+            // H d + H E^-1 H^T s = H E^-1 (H^T s + E d)
+            if (m_subtraction)
+                d = m_energies.cwiseInverse().asDiagonal() * ed;
 
             Eigen::MatrixXd r(b.rows(), b.cols());
-            r << sb + m_couplings * d,
-                m_couplings.transpose() * s + m_energies.asDiagonal() * d;
+            r << sb + m_couplings * d, ed;
 
             return r;
         }
@@ -67,6 +74,10 @@ namespace niedoida {
         {
             Eigen::VectorXd r(s_diagonal.size() + m_energies.size());
             r << s_diagonal, m_energies;
+
+            if (m_subtraction)
+                r.head(s_diagonal.size()) +=
+                    m_couplings.cwiseAbs2() * m_energies.cwiseInverse();
 
             return r;
         }

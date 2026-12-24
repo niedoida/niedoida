@@ -1,0 +1,16 @@
+title: linear dressed TDDFT of stretched LiH with subtraction
+basis_set: 6-31g
+theory: pbe
+td:
+  type: rpa
+  multiplicity: 1
+  no_states: 4
+  diagonalization_threshold: 1e-5
+  dress_method: linear
+  dress_subtraction: true
+units:
+  length: angstrom
+  energy: hartree
+atoms:
+ - li 0.000000 0.000000 0.000000
+ - h 0.000000 0.000000 2.500000

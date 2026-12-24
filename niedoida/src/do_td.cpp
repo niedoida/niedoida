@@ -904,6 +904,19 @@ namespace niedoida {
             io::Log::instance().write(
                 io::Logger::NORMAL, "energy of the double excitation", energy);
 
+            if (tp.dress_subtraction) {
+                if (energy <= 0)
+                    throw std::runtime_error(
+                        "dress_subtraction needs a positive energy of the "
+                        "double excitation");
+
+                io::Log::instance().write(
+                    io::Logger::NORMAL,
+                    "subtracted",
+                    std::string("the effect of the double excitation at zero "
+                                "frequency"));
+            }
+
             if (is_degenerate(j, degeneracy) ||
                 is_degenerate(b + no_occ, degeneracy))
                 io::Log::instance().write(
@@ -921,7 +934,8 @@ namespace niedoida {
                                                 tp.integral_threshold,
                                                 {d});
 
-            const td::DoublesBorder border({{d, energy, couplings(d)}});
+            const td::DoublesBorder border({{d, energy, couplings(d)}},
+                                           tp.dress_subtraction);
 
             if (rpa)
                 return std::make_unique<td::TDKS_LinearDressedRPA>(

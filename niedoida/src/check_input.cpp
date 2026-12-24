@@ -124,6 +124,8 @@ namespace {
             true,
             "dress_double needs the numbers of two orbitals, "
             "[occupied, virtual]"};
+        static const ErrorInfo dress_subtraction_method = {
+            true, "dress_subtraction needs dress_method linear"};
         // excited-state gradients (td_kit/excited_state_gradient) exist
         // for closed-shell states with all orbitals active: CIS and TDHF,
         // and TDA and TDDFT for singlets (the XC terms of triplets need
@@ -183,6 +185,9 @@ namespace {
             if (td.dress_double.size() != 2)
                 return &dress_double_size;
         }
+
+        if (td.dress_subtraction && !linear_dressing)
+            return &dress_subtraction_method;
 
         if (td.type == niedoida::InputData::TDParams::RPA && iterative_dressing)
             return &rpa_dress;

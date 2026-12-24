@@ -148,13 +148,13 @@ namespace niedoida {
                     multiplicity == SINGLET ? "singlet" : "triplet";
                 throw std::runtime_error(
                     "td rpa, " + states + " states: " + e.what() +
-                    (border ? ", the closed-shell reference is unstable or "
-                              "the energy of the double excitation is too low "
-                              "for its couplings, and the RPA excitation "
-                              "energies are not real; those of td type tda "
-                              "always are"
-                            : ", the closed-shell reference is unstable and "
-                              "the RPA excitation energies are not real"));
+                    (border && !border->subtraction()
+                         ? ", the closed-shell reference is unstable or the "
+                           "energy of the double excitation is too low for its "
+                           "couplings, and the RPA excitation energies are not "
+                           "real; dress_subtraction removes the latter cause"
+                         : ", the closed-shell reference is unstable and the "
+                           "RPA excitation energies are not real"));
             }
 
             if (border) {

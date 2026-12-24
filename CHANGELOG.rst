@@ -492,6 +492,16 @@ Other fixes
   X3460; 27% and 29% on a Xeon Silver 4310), building the grid 10% less,
   and the largest memory use of these runs drops from 467 MB to 197 MB and
   from 669 MB to 215 MB. The energies and gradients do not change.
+* **Ground state in the TDDFT kernel.** Every iteration of the excited-state
+  solvers, and of the Z-vector equations of the gradients, computed the
+  ground-state density and the second derivatives of the functional on the
+  grid again. They are now computed in the first iteration and kept in a
+  reduced form: 11 numbers per grid point for a closed shell with a GGA
+  functional, 24 for an open one. The whole B3LYP/def2-SVP calculation of 3
+  singlets and 3 triplets with TDA, SCF included, takes 25% less time for
+  water and 7% less for benzene, and that of the gradient of an excited state
+  of formamide 15% less (4 cores of a Xeon X3460). It takes 12 MB more
+  memory for benzene. The results change only by rounding.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each

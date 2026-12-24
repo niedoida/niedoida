@@ -1213,7 +1213,8 @@ Grid
       atom, so that what they leave out does not grow with the grid: in
       B3LYP/def2-SVP with the *simple* grid and 400 radial points, the energy
       of HCl is within 5e-9 hartree of that without cut-offs from 974 to 5810
-      angular points.
+      angular points, and its TDDFT excitation energies are within 1e-9
+      hartree.
 
    .. yml:item:: vv10_max_no_radial_points:value
 

@@ -346,7 +346,11 @@ SCF
    
    .. yml:item:: max_no_iterations:value
 
-      Specifies maximum number of SCF iterations. Default *value* is *50*.
+      Specifies maximum number of SCF iterations. Default *value* is *50*. An
+      SCF that has not converged after them has no results: niedoida ends with
+      *termination: abnormal* and exit code 1. That holds for each step of a
+      geometry optimization and for the single point at the optimized
+      geometry, too, which starts again from the initial guess.
 
    .. yml:item:: energy_threshold:value
 
@@ -678,7 +682,8 @@ Coupled cluster
    .. yml:item:: max_no_iterations:value
 
       Maximal number of CCSD iterations. Default *value* is *100*. If the
-      equations do not converge, no CCSD or CCSD(T) energy is reported.
+      equations do not converge, no CCSD or CCSD(T) energy is reported, and
+      niedoida ends with *termination: abnormal* and exit code 1.
 
    .. yml:item:: energy_threshold:value
 

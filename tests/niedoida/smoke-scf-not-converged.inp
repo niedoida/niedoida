@@ -1,0 +1,24 @@
+# An SCF that runs out of iterations: without DIIS that of CO converges
+# slowly, in 39 iterations at this short bond length.  The test also runs it
+# as a geometry optimization, with enough iterations for the steps but not for
+# the single point at the end.
+title: co hf, too few scf iterations
+
+run_type: single_point
+scf:
+  max_no_iterations: 10
+  convergence_accelerator: none
+
+basis_set: sto-3g
+theory: hf
+
+geometry_optimization:
+  coords: cartesian
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C  0.0  0.0  0.000
+ - O  0.0  0.0  1.008

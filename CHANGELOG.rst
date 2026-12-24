@@ -677,6 +677,13 @@ Other fixes
   is written as *last coordinates*, and there is no single point. An
   optimization that converges at the very last of its ``max_no_steps``
   evaluations no longer counts as not converged.
+* **SCF calculations that do not converge** in their ``max_no_iterations``
+  end with "termination: abnormal", the reason, and exit code 1, too. The log
+  of a single point said "scf converged: 0" and gave no results, but the
+  calculation ended with "termination: normal". So did a geometry
+  optimization when only the SCF of the single point at the optimized
+  geometry, which starts again from the initial guess, did not converge. CCSD
+  calculations that do not converge end in the same way.
 * **Geometry optimization with density fitting.** Every geometry optimization
   with ``aux_basis_set`` ended in a segmentation fault at the first gradient,
   and RI-MP2 (``posthf_aux_basis_set``) after an optimization in one, too: the

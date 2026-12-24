@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <stdexcept>
 #include <string>
 
 #include "io_kit/log.hpp"
@@ -56,8 +57,14 @@ namespace niedoida {
         log.write(io::Logger::TERSE, "ccsd converged", converged);
         log.write(
             io::Logger::NORMAL, "no_ccsd_iterations", cc.no_ccsd_iterations());
+        // The job fails, as when its SCF does not converge.  The iterations
+        // also stop, before the limit, when the energy is no longer finite
         if (!converged)
-            return;
+            throw std::runtime_error(
+                "CCSD did not converge in " +
+                std::to_string(cc.no_ccsd_iterations()) +
+                " iterations (max_no_iterations: " +
+                std::to_string(p.max_no_iterations) + ")");
 
         const double E_scf = scf.energy();
         const double E_ccsd = cc.ccsd_energy_correction();

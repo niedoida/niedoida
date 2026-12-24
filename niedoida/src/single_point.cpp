@@ -11,6 +11,8 @@
 #include "misc_kit/phys_consts.hpp"
 #include <fstream>
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
@@ -71,8 +73,13 @@ namespace niedoida {
             io::Log::instance().write(
                 io::Logger::TERSE, "scf converged", scf->is_converged());
 
+            // The job fails: there are no results, and nothing that follows
+            // the SCF can do without them
             if (!scf->is_converged())
-                return;
+                throw std::runtime_error(
+                    "SCF did not converge in " +
+                    std::to_string(input_data.scf_params.max_no_iterations) +
+                    " iterations (max_no_iterations)");
 
             {
                 io::Log::Section section("results");

@@ -133,6 +133,29 @@ BOOST_AUTO_TEST_CASE(agree_with_finite_differences)
             check_order(f, n);
 }
 
+// In the tail tau / rho^(5/3) is large, about 5000 here, and the derivatives of
+// w of the B97M functionals, taken by the quotient rule, were differences of
+// terms that nearly cancel: d2e_dtatb had relative errors of 1e-10 and more,
+// which the finite differences notice only when the rounding is unfavourable.
+// The reference values were computed in quadruple precision.
+BOOST_AUTO_TEST_CASE(tau_derivatives_of_b97m_in_the_tail)
+{
+    const double rho = 5e-9, gamma = 3e-18, tau = 7.5e-11;
+    const double percent = 1e-10; // 1e-12 relative
+
+    const XCFunctionalData b97m_v =
+        b97m_v_xc_functional(rho, rho, gamma, gamma, gamma, tau, tau, 2);
+    BOOST_CHECK_CLOSE(b97m_v.de_dta, 0.00074038722535634881400, percent);
+    BOOST_CHECK_CLOSE(b97m_v.d2e_dtata, -19506817.601161558793, percent);
+    BOOST_CHECK_CLOSE(b97m_v.d2e_dtatb, -42127.265301001587109, percent);
+
+    const XCFunctionalData wb97m_v =
+        wb97m_v_xc_functional(rho, rho, gamma, gamma, gamma, tau, tau, 2);
+    BOOST_CHECK_CLOSE(wb97m_v.de_dta, -0.0033597970973291842070, percent);
+    BOOST_CHECK_CLOSE(wb97m_v.d2e_dtata, 89285734.916861244269, percent);
+    BOOST_CHECK_CLOSE(wb97m_v.d2e_dtatb, -193217.91868620354512, percent);
+}
+
 BOOST_AUTO_TEST_CASE(finite_where_spin_gradients_cancel)
 {
     for (const NamedXCFunctional& f : xc_functionals())

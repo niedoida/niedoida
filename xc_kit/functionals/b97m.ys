@@ -13,9 +13,33 @@ XC'B97M'g(cs, w, u) := Sum(k, 1, Length(cs), cs[k][1] * w^(cs[k][2]) * u^(cs[k][
 
 // w = (t0 - t) / (t0 + t) of the electrons of one spin, for t = tau_s /
 // rho_s^(5/3) and its value t0 for the uniform electron gas; and that for the
-// mean of t0 / t of the two spins, instead of t0 / t
-XC'B97M'w(t) := (XC't0 - t) * (XC't0 + t)^(-1);
-XC'B97M'wab(ta, tb) := (XC't0 * (ta + tb) - 2 * ta * tb) * (XC't0 * (ta + tb) + 2 * ta * tb)^(-1);
+// mean of t0 / t of the two spins, instead of t0 / t.
+//
+// Far from the nuclei t grows without bound, as x^2 / 8, and both approach -1.
+// The quotient rule makes w' = -2 t0 / (t0 + t)^2 a difference of terms like
+// 1 / t, and d2 wab / dta dtb, which falls off like 1 / t^4, a sum of terms like
+// 1 / t^2: at a density of 1e-8, with t = 5000, the derivative of the energy
+// with respect to both taus had lost six digits.  So w is written with t in
+// the denominator only, and XC'B97M'wab(ta, tb) is a function left unevaluated,
+// with the derivatives below, which do not cancel.  With
+//
+//   d = t0 (ta + tb) + 2 ta tb   and   q(ta, tb) = tb / d,
+//
+// they are -4 t0 q(ta, tb)^2 and -4 t0 q(tb, ta)^2; q, XC'B97M'q, is left
+// unevaluated too.  Both are written in C++ in the forms XC'B97M'wab'Explicit
+// and XC'B97M'q'Explicit.
+XC'B97M'w(t) := 2 * XC't0 * (XC't0 + t)^(-1) - 1;
+
+XC'B97M'd(ta, tb) := XC't0 * (ta + tb) + 2 * ta * tb;
+XC'B97M'wab'Explicit(ta, tb) := (XC't0 * (ta + tb) - 2 * ta * tb) * XC'B97M'd(ta, tb)^(-1);
+XC'B97M'q'Explicit(ta, tb) := tb * XC'B97M'd(ta, tb)^(-1);
+
+UnProtect(Deriv);
+2 # (Deriv(_var)XC'B97M'wab(_ta, _tb)) <--
+    -4 * XC't0 * (XC'B97M'q(ta, tb)^2 * (Deriv(var)ta) + XC'B97M'q(tb, ta)^2 * (Deriv(var)tb));
+2 # (Deriv(_var)XC'B97M'q(_ta, _tb)) <--
+    (ta * (Deriv(var)tb) * XC't0 - tb * (Deriv(var)ta) * (XC't0 + 2 * tb)) * XC'B97M'd(ta, tb)^(-2);
+Protect(Deriv);
 
 XC'B97M'X'F(cx, x2, t) := XC'B97M'g(cx, XC'B97M'w(t), XC'u(0.004, x2));
 

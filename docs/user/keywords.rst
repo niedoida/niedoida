@@ -758,6 +758,12 @@ Excited states
    .. yml:item:: no_iterations:value
 
       Maximum number of Davidson diagonalization iterations. Default *value* is *50*.
+      If fewer than :yml:item:`no_states` states have converged after them,
+      the output has only those which have, and niedoida ends with
+      *termination: abnormal*, the number of the states that converged, and
+      exit code 1. If both singlets and triplets are requested, it computes
+      both before that. If some of the undressed singlets are missing, there
+      is no dressing.
 
    .. yml:item:: diagonalization_threshold:value
 
@@ -851,6 +857,7 @@ Excited states
    .. yml:item:: max_no_davidson_dressing_iterations:value
 
       Maximum number of Davidson diagonalization iterations during dressing iteration. Default *value* is the same as actual *value* of :yml:item:`no_iterations`.
+      If fewer than :yml:item:`no_states` states have converged in the last dressing iteration, niedoida ends as described there.
 
    .. yml:item:: dress_state:value
 

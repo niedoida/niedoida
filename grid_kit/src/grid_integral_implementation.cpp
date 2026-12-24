@@ -21,6 +21,16 @@ namespace niedoida {
         {
         }
 
+        std::size_t GridIntegralImplementation::BlockAOData::no_bytes() const
+        {
+            // the values, and the first and the second derivatives, if any
+            const std::size_t no_arrays = derivs_xx ? 10 : derivs_x ? 4 : 1;
+
+            return no_contractions * no_arrays * sizeof(double) +
+                   no_contractions / no_points * sizeof(std::size_t) +
+                   no_points * sizeof(PointAOData);
+        }
+
         std::shared_ptr<GridIntegralImplementation::BlockAOData>
         GridIntegralImplementation::block_ao_data(
             const core::Grid::Block& block,

@@ -1268,8 +1268,9 @@ Grid
       (``ao_cache_hit_ratio``). Default *value* is *64*, which holds a small
       part of them for a molecule of a few dozen atoms. All the values of
       C10H22 with B3LYP/def2-SVP take about 1.7 GB, and with them the grid
-      integration of the SCF takes 38% less time. The grid of VV10 has a
-      cache of its own, of the same size.
+      integration of the SCF takes 26% less time and the whole calculation
+      14% less; for benzene it is 0.5 GB, 23% and 16%. The grid of VV10 has
+      a cache of its own, of the same size.
 
    .. yml:item:: weights_gradient:logical_value
 

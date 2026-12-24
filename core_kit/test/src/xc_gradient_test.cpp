@@ -274,6 +274,152 @@ namespace {
         check_xc_gradient("b97m-v", false, true, 1e-6);
     }
 
+    // the memory of the arrays of a block, added up one by one
+    std::size_t
+    no_bytes(const grid::GridIntegralImplementation::BlockAOData& data)
+    {
+        std::size_t n = 0;
+        for (const auto* const array :
+             {&data.values, &data.derivs_x, &data.derivs_y, &data.derivs_z,
+              &data.derivs_xx, &data.derivs_xy, &data.derivs_xz,
+              &data.derivs_yy, &data.derivs_yz, &data.derivs_zz})
+            if (*array)
+                n += data.no_contractions * sizeof(double);
+        // the indices of the functions are the same at all the points
+        n += data.point_ao_data[0].no_contractions * sizeof(std::size_t);
+        n += data.no_points *
+             sizeof(grid::GridIntegralImplementation::PointAOData);
+        return n;
+    }
+
+    // an engine that shows its cache of the values of the basis functions
+    class CacheEngine: public gto::XCIntegralEngine {
+    public:
+        using gto::XCIntegralEngine::XCIntegralEngine;
+
+        std::size_t no_blocks() const { return m_grid->no_blocks(); }
+        std::size_t no_blocks_held() const { return m_cache.data.size(); }
+
+        // the memory of the blocks held, as counted by the engine
+        std::size_t size_counted() const { return m_cache.size; }
+
+        // the memory of the blocks held, and of the largest one
+        std::pair<std::size_t, std::size_t> size() const
+        {
+            std::size_t sum = 0, largest = 0;
+            for (const auto& [b, data] : m_cache.data) {
+                const std::size_t n = no_bytes(*data);
+                BOOST_CHECK_EQUAL(data->no_bytes(), n);
+                sum += n;
+                largest = std::max(largest, n);
+            }
+            return {sum, largest};
+        }
+    };
+
+    // The cache of the values of the basis functions counts the memory the
+    // blocks take, holds as many as fit into its limit, and does not change
+    // the results.
+    void test_ao_cache()
+    {
+        std::shared_ptr<core::System> system = create_system_H2O2_3_21G();
+        const std::shared_ptr<const core::AOValueEngineFactory> aove_factory(
+            new gto::GTOValueEngineFactory);
+
+        const Eigen::MatrixXd S =
+            gto::OS1OneElectronIntegralEngineFactory(1e-12)
+                .make(system)
+                ->overlap_matrix();
+        const Eigen::MatrixXd P = 9.0 / S.rows() * S.inverse();
+
+        std::vector<unsigned> atoms(system->atoms.size());
+        std::iota(atoms.begin(), atoms.end(), 0);
+
+        // the values only, and the values with their first derivatives
+        for (const char* const method : {"svwn", "blyp"}) {
+            const xc::XCFunctional& functional =
+                xc::find_xc_method(method)->functional;
+            const grid::GridFactory grid_factory(
+                aove_factory,
+                &gto::gto_shell_range,
+                functional,
+                grid::GridFactory::PRUNED_GRID,
+                grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
+                1e-6,
+                50,
+                302);
+            auto make_engine = [&](std::size_t max_cache_size) {
+                return std::make_unique<CacheEngine>(system,
+                                                     grid_factory.make(system),
+                                                     aove_factory,
+                                                     functional,
+                                                     max_cache_size);
+            };
+
+            const auto all = make_engine(std::size_t(1) << 30);
+            all->set_density_matrix(P, P);
+            const auto [size, largest] = all->size();
+            BOOST_TEST_MESSAGE(method << ": " << all->no_blocks()
+                                      << " blocks, " << size << " bytes");
+            BOOST_CHECK_EQUAL(all->no_blocks_held(), all->no_blocks());
+            BOOST_CHECK_EQUAL(all->size_counted(), size);
+
+            // the gradient needs derivatives of one order more, which are
+            // not held in place of those of the energy
+            const Eigen::MatrixXd g = all->energy_gradient(atoms);
+            BOOST_CHECK_EQUAL(all->size_counted(), size);
+            BOOST_CHECK_EQUAL(all->size().first, size);
+
+            for (const std::size_t limit : {size, size / 2, std::size_t(0)}) {
+                const auto engine = make_engine(limit);
+                engine->set_density_matrix(P, P);
+
+                BOOST_CHECK_EQUAL(engine->size_counted(),
+                                  engine->size().first);
+                BOOST_CHECK_LE(engine->size_counted(), limit);
+                BOOST_CHECK_GE(engine->size_counted() + largest, limit);
+                if (limit == size)
+                    BOOST_CHECK_EQUAL(engine->no_blocks_held(),
+                                      engine->no_blocks());
+
+                // once more, with the blocks held
+                engine->set_density_matrix(P, P);
+                BOOST_CHECK_SMALL(engine->energy() - all->energy(), 1e-11);
+                BOOST_CHECK_SMALL((engine->integrals(core::SPIN_ALPHA) -
+                                   all->integrals(core::SPIN_ALPHA))
+                                      .cwiseAbs()
+                                      .maxCoeff(),
+                                  1e-11);
+                BOOST_CHECK_SMALL(
+                    (engine->energy_gradient(atoms) - g).cwiseAbs().maxCoeff(),
+                    1e-11);
+                BOOST_CHECK_LE(engine->size().first, limit);
+            }
+        }
+
+        // the second derivatives
+        const auto grid = grid::GridFactory(
+                              aove_factory,
+                              &gto::gto_shell_range,
+                              xc::find_xc_method("blyp")->functional,
+                              grid::GridFactory::PRUNED_GRID,
+                              grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
+                              1e-6,
+                              50,
+                              302)
+                              .make(system);
+        const grid::GridIntegralImplementation gi(system,
+                                                  aove_factory->make(system));
+        const auto block = grid->get_block(0);
+        for (const unsigned order : {0u, 1u, 2u}) {
+            const auto data = gi.block_ao_data(*block, 1e-14, order);
+            BOOST_CHECK_EQUAL(data->no_bytes(), no_bytes(*data));
+            BOOST_CHECK_GT(data->no_bytes(),
+                           (order == 0 ? 1 : order == 1 ? 4 : 10) *
+                               data->no_contractions * sizeof(double));
+        }
+    }
+
     // without the grid response the gradient is only approximately the
     // derivative of the energy computed on the grid
     void test_xc_gradient_fixed_grid()
@@ -292,6 +438,7 @@ test_suite* test_xc_gradient_suite()
     ts->add(BOOST_TEST_CASE(&test_xc_gradient_gga));
     ts->add(BOOST_TEST_CASE(&test_xc_gradient_mgga));
     ts->add(BOOST_TEST_CASE(&test_xc_gradient_fixed_grid));
+    ts->add(BOOST_TEST_CASE(&test_ao_cache));
     ts->add(BOOST_TEST_CASE(&test_vv10_matrix));
     ts->add(BOOST_TEST_CASE(&test_vv10_gradient));
 

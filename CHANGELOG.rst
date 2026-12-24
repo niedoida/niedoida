@@ -498,6 +498,13 @@ Other fixes
   first SCF cycle and approached 1 however few blocks the cache held; it is
   now the fraction of the blocks found there. The documentation of ``grid:
   cache_size`` gives its unit and what a larger cache saves.
+* **Memory of the basis functions on the grid.** The cache of ``grid:
+  cache_size`` counted the values of the basis functions at about twice the
+  memory they take, in all earlier releases, so that the default of 64 MB
+  held 33 MB. It now holds what fits in ``cache_size``, and half the old
+  ``cache_size`` is enough for the same values. With the default, benzene and
+  C10H22 with B3LYP/def2-SVP take 30 MB more memory and the grid integration
+  of the SCF 2% less time. The energies do not change.
 * **Two-electron integral cache.** ``cache_size`` and ``aux_cache_size`` of
   ``integration_params`` were taken in bytes, not in the storage units of the
   ``units`` section, so that the default of 64 held 8 integrals instead of

@@ -91,6 +91,7 @@ set (SRCS
     src/standard_j_matrix_generator_core_grad.cpp
     src/standard_k_matrix_generator.cpp
     src/standard_k_matrix_generator_core_grad.cpp
+    src/ao_group_action.cpp
     src/symmetric_shell_pairs.cpp
     src/symmetry_data.cpp
     src/system.cpp

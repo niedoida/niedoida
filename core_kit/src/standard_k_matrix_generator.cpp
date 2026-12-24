@@ -39,7 +39,7 @@ namespace niedoida {
                     m_prescreening.schwartz,
                     m_prescreening.threshold * 0.01,
                     system->scf_symmetry.get()),
-            m_batch(m_pairs)
+            m_batch(m_pairs.pairs())
         {
             std::shared_ptr<IntegralCache>& cache =
                 op == TwoElectronOperator()
@@ -99,11 +99,11 @@ namespace niedoida {
             niedoida::io::Log::instance().write(
                 niedoida::io::Logger::NORMAL, "incremental", int(incremental));
 
-            // the distinct quartets of the symmetry of the SCF, if the
-            // densities have it; they are then made exactly symmetric
+            // the distinct quartets of G or H, the larger group the
+            // densities are invariant under (all the quartets if neither);
+            // they are then made exactly symmetric
             const SymmetryData* symmetry = m_system->scf_symmetry.get();
-            m_distinct = use_distinct_quartets(
-                symmetry,
+            m_pairs.choose(
                 {&m_P[SPIN_ALPHA],
                  &m_P[SPIN_BETA],
                  incremental ? &m_delta_P[SPIN_ALPHA] : nullptr,
@@ -113,20 +113,17 @@ namespace niedoida {
                 niedoida::io::Log::instance().write(
                     niedoida::io::Logger::NORMAL,
                     "symmetry",
-                    m_distinct ? symmetry->group_name() : std::string("C1"));
-            if (m_distinct)
-                for (int s : {SPIN_ALPHA, SPIN_BETA}) {
-                    m_P[s] = symmetry->symmetrize(m_P[s]);
-                    m_delta_P[s] = symmetry->symmetrize(m_P[s] - m_prev_P[s]);
-                }
+                    m_pairs.group_name());
+            if (m_pairs.distinct())
+                m_pairs.symmetrize_densities(m_P, m_delta_P, m_prev_P);
 
             bool polarized = la::norm_inf(P_alpha - P_beta) != 0;
 
             set_max_P_shells(m_bs_info.m_shell_sizes.size(),
                              incremental ? m_delta_P : m_P,
                              polarized);
-            if (m_distinct)
-                m_pairs.orbit_max(m_max_P_shells);
+            if (m_pairs.distinct())
+                m_pairs.pairs().orbit_max(m_max_P_shells);
 
             for (std::size_t i = 0;
                  i < niedoida::misc::GlobalThreadPool::no_threads();
@@ -147,12 +144,13 @@ namespace niedoida {
             update(incremental, polarized);
 
             // the sums over the orbits of the distinct quartets
-            if (m_distinct) {
-                m_K[SPIN_ALPHA] = symmetry->symmetrize(m_K[SPIN_ALPHA]);
+            if (m_pairs.distinct()) {
+                m_K[SPIN_ALPHA] = m_pairs.symmetrize(m_K[SPIN_ALPHA]);
                 m_K[SPIN_BETA] = polarized
-                                     ? symmetry->symmetrize(m_K[SPIN_BETA])
+                                     ? m_pairs.symmetrize(m_K[SPIN_BETA])
                                      : m_K[SPIN_ALPHA];
             }
+            m_pairs.log_times();
         }
 
         void StandardKMatrixGenerator::set_max_P_shells(
@@ -187,9 +185,9 @@ namespace niedoida {
             {
                 std::unique_ptr<niedoida::misc::Dispatcher> d(
                     niedoida::misc::dispatcher(m_comm,
-                                               m_pairs.no_quartets(m_distinct)));
-                const DistinctShellQuartetIndexGenerator sq_begin(m_pairs,
-                                                                 m_distinct);
+                                               m_pairs.pairs().no_quartets(m_pairs.distinct())));
+                const DistinctShellQuartetIndexGenerator sq_begin(m_pairs.pairs(),
+                                                                 m_pairs.distinct());
                 ShellQuartetIndexGeneratorCache<
                     DistinctShellQuartetIndexGenerator>
                     sqic(sq_begin);

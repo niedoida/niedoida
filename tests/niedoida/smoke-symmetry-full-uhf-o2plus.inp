@@ -1,0 +1,25 @@
+# Open-shell UHF with symmetry: full when the densities break the point
+# group: O2+, UHF/cc-pVDZ. One of the two pi* orbitals is occupied, so the
+# alpha density is invariant under D2h but not under D4h, and J and K
+# fall back to D2h. The energy must equal that without symmetry.
+title: o2+ uhf with the full point group
+
+run_type: single_point
+basis_set: cc-pvdz
+theory: hf
+charge: 1
+multiplicity: 2
+
+scf:
+  method: uhf
+  symmetry: full
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O   0.0000000000  0.0000000000  0.5600000000
+ - O   0.0000000000  0.0000000000 -0.5600000000

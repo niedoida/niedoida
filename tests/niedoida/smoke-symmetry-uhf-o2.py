@@ -13,6 +13,8 @@ class NiedoidaSmokeCaseSymmetryUhfO2(NiedoidaTestCase):
         cls.data = cls.run_calculations("smoke-symmetry-uhf-o2")
         cls.data_c1 = cls.run_variant(
             "smoke-symmetry-uhf-o2", "c1", "symmetry: abelian", "symmetry: none")
+        cls.data_full = cls.run_variant(
+            "smoke-symmetry-uhf-o2", "full", "symmetry: abelian", "symmetry: full")
 
     def test_subgroup(self):
         self.assertEqual(
@@ -32,6 +34,20 @@ class NiedoidaSmokeCaseSymmetryUhfO2(NiedoidaTestCase):
     def test_energy(self):
         energy = utils.convertor(self.data.scfenergies[-1], 'eV', 'hartree')
         self.assertAlmostEqual(energy, -149.6276689907, 6)
+
+    # With symmetry: full, both spin densities are invariant under D4h (the
+    # two pi* orbitals are equally occupied), and every iteration uses it.
+    def test_full_group(self):
+        log = "smoke-symmetry-uhf-o2-full.log"
+        self.assertEqual(self.log_value(log, "reduction group"), "D4h")
+        self.assertEqual(set(self.log_values(log, "symmetry")), {"D4h"})
+        energies = [utils.convertor(e, 'eV', 'hartree')
+                    for e in self.data_full.scfenergies]
+        energies_c1 = [utils.convertor(e, 'eV', 'hartree')
+                       for e in self.data_c1.scfenergies]
+        self.assertEqual(len(energies), len(energies_c1))
+        for e, e_c1 in zip(energies, energies_c1):
+            self.assertAlmostEqual(e, e_c1, 8)
 
 
 if __name__ == '__main__':

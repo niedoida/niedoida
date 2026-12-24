@@ -1,0 +1,27 @@
+# A geometry optimization with symmetry: full: ammonia, HF/6-31G*, a few
+# steps in C3v. Every step prepares the groups for its own geometry, and
+# the energies must follow those of the same optimization without
+# symmetry.
+title: ammonia optimization with the full point group
+
+run_type: geometry_optimization
+basis_set: 6-31g*
+theory: hf
+
+geometry_optimization:
+  max_no_steps: 4
+
+scf:
+  symmetry: full
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - N   0.0000000000  0.0000000000  0.1300000000
+ - H   0.9600000000  0.0000000000 -0.2800000000
+ - H  -0.4800000000  0.8313843876 -0.2800000000
+ - H  -0.4800000000 -0.8313843876 -0.2800000000

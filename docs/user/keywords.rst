@@ -392,8 +392,20 @@ SCF
         the subgroup, up to as many times fewer as it has operations (half
         as many for a planar molecule): 3.5 times faster for benzene.
         *simple* is accepted for the same.
+      * *full* - the same symmetry blocks, but the Coulomb and exchange
+        matrices, the exchange-correlation potential and the initial guess
+        use the whole point group (D6h for benzene, C3v for ammonia, Ih for
+        C60) whenever the densities are invariant under it, and the
+        subgroup otherwise; each build says which group it used
+        (``symmetry:`` in the output). A closed-shell molecule, or an open
+        shell without a partly filled degenerate level, keeps the whole
+        group in every iteration. In O2+, whose pi* level holds one
+        electron, the densities have only the symmetry of the subgroup. For
+        a molecule whose point group is abelian, *full* is the same as
+        *abelian*.
 
-      With *abelian* the orbitals keep that symmetry, so a solution of lower
+      With *abelian* or *full* the orbitals keep the symmetry of the
+      subgroup, so a solution of lower
       symmetry, such as a symmetry-broken UHF state, cannot be reached; use
       *none* for it. When an orbital level of the point group is partly
       filled, the orbitals occupied are the components of the level that

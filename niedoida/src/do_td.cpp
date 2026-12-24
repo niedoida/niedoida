@@ -14,6 +14,7 @@
 
 #include "misc_kit/phys_consts.hpp"
 #include "td_kit/tdks_dressed_tda.hpp"
+#include "td_kit/tdks_linear_dressed_rpa.hpp"
 #include "td_kit/tdks_linear_dressed_tda.hpp"
 #include "td_kit/tdks_rpa.hpp"
 #include "td_kit/tdks_tda.hpp"
@@ -73,10 +74,9 @@ namespace {
 
     // the doubly excited configurations of linear dressing; null for the
     // other methods
-    const td::TDKS_LinearDressedTDA*
-    linear_dressing(const td::RestrictedTD& rtd)
+    const td::LinearDressing* linear_dressing(const td::RestrictedTD& rtd)
     {
-        return dynamic_cast<const td::TDKS_LinearDressedTDA*>(&rtd);
+        return dynamic_cast<const td::LinearDressing*>(&rtd);
     }
 
     // "j->b,j->b" with the MOs counted from 1
@@ -179,8 +179,8 @@ namespace {
             rpa ? rpa->y_coefficients() : Eigen::MatrixXd();
 
         // the doubly excited configurations of linear dressing, normalized
-        // with X, as X^T X + d^T d = 1
-        const td::TDKS_LinearDressedTDA* dressed = linear_dressing(rtd);
+        // together with X and Y
+        const td::LinearDressing* dressed = linear_dressing(rtd);
         const Eigen::MatrixXd d =
             dressed ? dressed->double_amplitudes() : Eigen::MatrixXd();
 
@@ -200,7 +200,8 @@ namespace {
             io::Log::instance().write(
                 io::Logger::NORMAL,
                 "double excitation weights",
-                Eigen::VectorXd(d.colwise().squaredNorm().transpose()));
+                Eigen::VectorXd(
+                    dressed->double_weights().colwise().sum().transpose()));
 
         const Eigen::MatrixXd rct = fsg.real_character_table();
         const std::vector<std::string>& rcl = fsg.real_character_labels();
@@ -850,10 +851,19 @@ namespace niedoida {
 
                 print_info(*undressed);
 
-                const auto single =
-                    td::main_state(undressed->coefficients()
-                                       .row((j - no_frozen) * eff_no_virt + b)
-                                       .transpose());
+                const Eigen::Index jb =
+                    Eigen::Index((j - no_frozen) * eff_no_virt + b);
+                const td::TDKS_RPA* response = full_response(*undressed);
+
+                Eigen::VectorXd weights =
+                    undressed->coefficients().row(jb).cwiseAbs2().transpose();
+                if (response)
+                    weights -= response->y_coefficients()
+                                   .row(jb)
+                                   .cwiseAbs2()
+                                   .transpose();
+
+                const auto single = td::main_state(weights);
 
                 if (!single)
                     throw std::runtime_error(
@@ -864,7 +874,14 @@ namespace niedoida {
                         "no_states");
 
                 energy = 2 * undressed->energies()(single->first);
-                v_0 = undressed->coefficients(true);
+
+                const Eigen::MatrixXd x = undressed->coefficients(true);
+                if (response) {
+                    const Eigen::MatrixXd y = response->y_coefficients(true);
+                    v_0.resize(x.rows(), 2 * x.cols());
+                    v_0 << x + y, x - y;
+                } else
+                    v_0 = x;
 
                 io::Log::instance().write(io::Logger::NORMAL,
                                           "state of the single excitation",
@@ -904,6 +921,25 @@ namespace niedoida {
                                                 tp.integral_threshold,
                                                 {d});
 
+            const td::DoublesBorder border({{d, energy, couplings(d)}});
+
+            if (rpa)
+                return std::make_unique<td::TDKS_LinearDressedRPA>(
+                    system,
+                    C,
+                    eps,
+                    two_e_ie_factory,
+                    no_frozen,
+                    no_deleted,
+                    no_states,
+                    no_roots,
+                    tp.no_iterations,
+                    tp.diagonalization_threshold,
+                    tp.integral_threshold,
+                    xc_kernel_gen,
+                    border,
+                    v_0,
+                    hf_exchange);
             return std::make_unique<td::TDKS_LinearDressedTDA>(
                 system,
                 C,
@@ -917,7 +953,7 @@ namespace niedoida {
                 tp.diagonalization_threshold,
                 tp.integral_threshold,
                 xc_kernel_gen,
-                td::DoublesBorder({{d, energy, couplings(d)}}),
+                border,
                 v_0,
                 hf_exchange);
         };

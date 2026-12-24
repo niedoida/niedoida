@@ -9,10 +9,8 @@
 namespace niedoida {
     namespace td {
         std::optional<std::pair<Eigen::Index, double>>
-        main_state(const Eigen::VectorXd& amplitudes)
+        main_state(const Eigen::VectorXd& weights)
         {
-            const Eigen::VectorXd weights = amplitudes.cwiseAbs2();
-
             if (weights.sum() < 0.5)
                 return std::nullopt;
 

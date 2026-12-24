@@ -37,7 +37,8 @@ namespace niedoida {
                         const auto single = main_state(
                             tddft_coeffs
                                 .row(la::idx((j - 1 - no_frozen) * no_virt + b))
-                                .transpose());
+                                .transpose()
+                                .cwiseAbs2());
 
                         if (!single) {
                             // tell only about those which the orbital energies

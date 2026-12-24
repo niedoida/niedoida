@@ -468,15 +468,17 @@ New features
   twice the calculated energy of the single excitation j -> b instead of
   2 (eps_b - eps_j), which depends strongly on the amount of exact exchange in
   the functional. The default, ``orbital``, gives the same results as before.
-* **Dressed TDA and dressed CIS without iterations** (``td: dress_method:
+* **Dressed CIS, TDA, TDHF and TDDFT without iterations** (``td: dress_method:
   linear``): the doubly excited configuration is one more row and column of
-  the matrix, so a single diagonalization gives all the states, each
+  the matrix A, so a single diagonalization gives all the states, each
   consistent with its own energy, including the additional state that the
-  iterations on one chosen state (``iterative``, still the default) cannot
-  find. For HNO (HF/6-31G, ``dress_double_energies: excitation``) that is a
-  state at 3.32 eV made to 99.95% of the double excitation. The configuration
-  is HOMO,HOMO -> LUMO,LUMO, or that of ``dress_double: [j, b]``. The log gives
-  the weight of the configuration in each state.
+  iterations on one chosen state (``iterative``, still the default, only for
+  CIS and TDA) cannot find. For HNO (CIS/6-31G, ``dress_double_energies:
+  excitation``) that is a state at 3.32 eV made to 99.95% of the double
+  excitation. In TDHF and TDDFT (``type: rpa``) the sum of the oscillator
+  strengths does not change. The configuration is HOMO,HOMO -> LUMO,LUMO, or
+  that of ``dress_double: [j, b]``. The log gives the weight of the
+  configuration in each state.
 
 Other fixes
 ~~~~~~~~~~~

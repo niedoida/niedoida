@@ -32,7 +32,7 @@ namespace niedoida {
             const Eigen::MatrixXd& v_0,
             const core::TwoElectronOperator& hf_exchange) :
             RestrictedTD(system, eps, no_frozen, no_deleted, no_roots),
-            m_doubles(border.doubles())
+            LinearDressing(border.doubles())
         {
             assert(no_iterations >= 1);
             assert(system->no_electrons(core::SPIN_ALPHA) ==
@@ -84,7 +84,10 @@ namespace niedoida {
                 diagonalization_threshold);
 
             m_coefficients = border.singles_part(vectors);
-            m_double_amplitudes = border.doubles_part(vectors);
+
+            const Eigen::MatrixXd d =
+                border.doubles_part(vectors).leftCols(m_no_states_converged);
+            set_double_amplitudes(d, Eigen::MatrixXd::Zero(d.rows(), d.cols()));
 
             m_transition_dipoles =
                 transition_dipoles(*system,

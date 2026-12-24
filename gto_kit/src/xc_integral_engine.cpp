@@ -1054,20 +1054,16 @@ namespace niedoida {
                 data = block_ao_data(*block, threshold, deriv_order);
 
             {
-                std::size_t n = 0;
-                for (unsigned i = 0; i <= deriv_order; ++i)
-                    n += (i + 1) * (i + 2);
-                n /= 2;
-                n *= data->no_contractions *
-                     (sizeof(double) + sizeof(std::size_t));
+                const std::size_t n = data->no_bytes();
 
                 std::lock_guard<std::mutex> lock(_cache.mutex);
                 _cache.no_misses += 1;
 
-                if (_cache.size + n < _cache.max_size) {
-                    _cache.data.insert(std::make_pair(block_idx, data));
+                // a block held without the derivatives needed here stays as
+                // it is
+                if (_cache.size + n <= _cache.max_size &&
+                    _cache.data.insert(std::make_pair(block_idx, data)).second)
                     _cache.size += n;
-                }
             }
 
             return data;

@@ -109,6 +109,9 @@ namespace niedoida {
                 std::unique_ptr<double[]> derivs_yz;
                 std::unique_ptr<double[]> derivs_zz;
                 std::unique_ptr<PointAOData[]> point_ao_data;
+
+                // the memory the arrays take, in bytes
+                std::size_t no_bytes() const;
             };
 
             std::shared_ptr<BlockAOData> block_ao_data(

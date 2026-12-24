@@ -137,8 +137,7 @@ namespace niedoida {
                     const double norm = v.norm();
                     // a longer vector is screened as it is: scaling it down
                     // would loosen the screening
-                    const double scale =
-                        norm > 0 && norm < 1 ? 1 / norm : 1;
+                    const double scale = norm > 0 && norm < 1 ? 1 / norm : 1;
                     Eigen::MatrixXd apb, amb;
                     builder.apb_amb(scale * v, apb, amb);
                     return Eigen::VectorXd(apb.col(0) / scale);

@@ -855,6 +855,11 @@ Known issues
   electric field: every step, and the final single point, computes the
   molecule alone.
 * The ``fragments`` input key does not work.
+* Laplace-transformed MP2 is not available. The types ``laplace_mo``,
+  ``laplace_ao`` and ``laplace_ao_ls`` of ``moller_plesset`` are ignored with
+  density fitting and crash without it.
+* MP2 energies from an ROHF reference are wrong: the unpaired electrons are
+  counted as pairs.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.
 * Excited states cannot be computed from an ROHF reference, and geometry

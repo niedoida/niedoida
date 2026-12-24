@@ -152,6 +152,7 @@ More examples
 
 3. Water molecule geometry optimization at the HF/cc-pVDZ level::
 
+    run_type: geometry_optimization
     basis_set: cc-pvdz
     theory: hf
 

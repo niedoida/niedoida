@@ -2,9 +2,11 @@ Use("cpp_form.ys");
 Use("deriv.ys");
 Use("xc_dag.ys");
 
-// the functions functionals/common.ys leaves unevaluated, written out
+// the functions the formulas leave unevaluated, written out
 50 # CppForm(XC'Zeta(_a, _b), _p) <-- CppForm(XC'Zeta'Explicit(a, b), p);
 50 # CppForm(XC'1pcz(_a, _b, _c), _p) <-- CppForm(XC'1pcz'Explicit(a, b, c), p);
+50 # CppForm(XC'B97M'wab(_ta, _tb), _p) <-- CppForm(XC'B97M'wab'Explicit(ta, tb), p);
+50 # CppForm(XC'B97M'q(_ta, _tb), _p) <-- CppForm(XC'B97M'q'Explicit(ta, tb), p);
 50 # CppForm(XC'Log1p(_x), _p) <-- ConcatStrings("std::log1p(", CppForm(x, CppFormMaxPrec()), ")");
 50 # CppForm(XC'Expm1(_x), _p) <-- ConcatStrings("std::expm1(", CppForm(x, CppFormMaxPrec()), ")");
 50 # CppForm(XC'Attenuation(_n, _a), _p) <-- ConcatStrings("attenuation(", CppFormArgs({n, a}), ")");

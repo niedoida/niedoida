@@ -125,6 +125,11 @@ the test (below).
   polarization and at low densities.
 * Write a quotient whose denominator is unbounded as `a * b^(-1)`: the third
   derivatives of `a/b` overflow.
+* Write a quotient that approaches a constant where a variable grows with that
+  variable in the denominator only: (t0 - t)/(t0 + t) as
+  `2 * t0 * (t0 + t)^(-1) - 1`. Its derivatives are otherwise differences of
+  terms that nearly cancel. Where no such form exists, leave the function
+  unevaluated and give yacas its derivatives, as `XC'B97M'wab` does.
 * Write functions defined piecewise with `XC'Select(a, b, x, y)`, which is x
   where a >= b and y elsewhere.
 * A function that yacas cannot write without cancellation can be left to C++:

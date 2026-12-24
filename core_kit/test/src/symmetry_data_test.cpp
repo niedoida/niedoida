@@ -451,6 +451,7 @@ namespace {
         Eigen::MatrixXd X[2] = {A, A};
         core::symmetrize_xc(sh.get(), P, P, X);
         BOOST_TEST((X[0] - sh->symmetrize(A)).cwiseAbs().maxCoeff() < 1e-15);
+        BOOST_TEST((X[1] - X[0]).cwiseAbs().maxCoeff() == 0.0);
 
         // a density that is not invariant, or no symmetry: unchanged
         Eigen::MatrixXd W[2] = {A, A};

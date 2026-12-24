@@ -267,6 +267,25 @@ namespace niedoida {
             return B;
         }
 
+        void ReducedShellPairs::symmetrize_densities(Eigen::MatrixXd P[2],
+                                                     Eigen::MatrixXd dP[2],
+                                                     const Eigen::MatrixXd P_prev[2]) const
+        {
+            const auto same = [](const Eigen::MatrixXd& A, const Eigen::MatrixXd& B) {
+                return A.rows() == B.rows() && A.cols() == B.cols() && A == B;
+            };
+            const bool closed_shell = same(P[1], P[0]) && same(P_prev[1], P_prev[0]);
+            P[0] = symmetrize(P[0]);
+            dP[0] = symmetrize(P[0] - P_prev[0]);
+            if (closed_shell) {
+                P[1] = P[0];
+                dP[1] = dP[0];
+            } else {
+                P[1] = symmetrize(P[1]);
+                dP[1] = symmetrize(P[1] - P_prev[1]);
+            }
+        }
+
         void ReducedShellPairs::log_times() const
         {
             if (!m_symmetry)

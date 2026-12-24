@@ -16,6 +16,7 @@
 #include <cassert>
 #include <cmath>
 #include <stdexcept>
+#include <vector>
 
 namespace niedoida {
     namespace core {
@@ -323,9 +324,18 @@ namespace niedoida {
                         std::initializer_list<const Eigen::MatrixXd*> densities)
             {
                 std::array<double, 2> max{0, 0};
+                std::vector<const Eigen::MatrixXd*> seen;
                 for (const Eigen::MatrixXd* P : densities) {
                     if (!P || P->size() == 0)
                         continue;
+                    // the beta matrices of a closed shell are the alpha ones
+                    if (std::any_of(seen.begin(), seen.end(),
+                                    [P](const Eigen::MatrixXd* Q) {
+                                        return Q->rows() == P->rows() &&
+                                               Q->cols() == P->cols() && *Q == *P;
+                                    }))
+                        continue;
+                    seen.push_back(P);
                     const double scale = std::max(1.0, P->cwiseAbs().maxCoeff());
                     max[0] = std::max({max[0],
                                        symmetry.subgroup().asymmetry(*P) / scale,
@@ -390,8 +400,9 @@ namespace niedoida {
                 reduction(*symmetry, asymmetries(*symmetry, {&P_alpha, &P_beta}), 1e-10));
             if (!group)
                 return;
+            const bool closed_shell = V[1] == V[0];
             V[0] = group->symmetrize(V[0]);
-            V[1] = group->symmetrize(V[1]);
+            V[1] = closed_shell ? V[0] : group->symmetrize(V[1]);
         }
     }
 }

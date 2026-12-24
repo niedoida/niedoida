@@ -383,6 +383,13 @@ namespace niedoida {
             /// reduction; A itself for none
             Eigen::MatrixXd symmetrize(const Eigen::MatrixXd& A) const;
 
+            /// P[s] <- the average of P[s], and dP[s] <- that of P[s] -
+            /// P_prev[s], for both spins; the beta matrices are copies of
+            /// the alpha ones when the densities of the spins are equal
+            void symmetrize_densities(Eigen::MatrixXd P[2],
+                                      Eigen::MatrixXd dP[2],
+                                      const Eigen::MatrixXd P_prev[2]) const;
+
             /// logs (verbose) the wall times of the choice of the build and
             /// of its averages so far
             void log_times() const;

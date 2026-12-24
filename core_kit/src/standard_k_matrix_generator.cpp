@@ -115,10 +115,7 @@ namespace niedoida {
                     "symmetry",
                     m_pairs.group_name());
             if (m_pairs.distinct())
-                for (int s : {SPIN_ALPHA, SPIN_BETA}) {
-                    m_P[s] = m_pairs.symmetrize(m_P[s]);
-                    m_delta_P[s] = m_pairs.symmetrize(m_P[s] - m_prev_P[s]);
-                }
+                m_pairs.symmetrize_densities(m_P, m_delta_P, m_prev_P);
 
             bool polarized = la::norm_inf(P_alpha - P_beta) != 0;
 

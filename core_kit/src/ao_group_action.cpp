@@ -266,8 +266,8 @@ namespace niedoida {
             if (g == 0)
                 return A;
             const std::size_t n = m_no_aos;
-            Eigen::MatrixXd B(n, n);
             if (signed_permutation()) {
+                Eigen::MatrixXd B(n, n);
                 const std::size_t* img = &m_ao_image[g * n];
                 const int* s = &m_ao_sign[g * n];
                 for (std::size_t nu = 0; nu < n; ++nu)
@@ -275,17 +275,18 @@ namespace niedoida {
                         B(img[mu], img[nu]) = s[mu] * s[nu] * A(mu, nu);
                 return B;
             }
-            // A R^T, a shell of columns at a time, then R (A R^T), a shell
-            // of rows at a time
-            Eigen::MatrixXd C(n, n);
-            for (std::size_t t = 0; t < m_no_shells; ++t)
-                C.middleCols(m_first_ao[shell_image(g, t)], m_shell_size[t]).noalias() =
-                    A.middleCols(m_first_ao[t], m_shell_size[t]) *
-                    shell_block(g, t).transpose();
-            for (std::size_t s = 0; s < m_no_shells; ++s)
-                B.middleRows(m_first_ao[shell_image(g, s)], m_shell_size[s]).noalias() =
-                    shell_block(g, s) * C.middleRows(m_first_ao[s], m_shell_size[s]);
-            return B;
+            // C = A R^T, a shell of columns at a time, and R C as
+            // (C^T R^T)^T, so that both passes go down whole columns; the
+            // blocks are small, so the products are coefficient-based
+            const auto right = [this, g, n](const Eigen::MatrixXd& X) {
+                Eigen::MatrixXd Y(n, n);
+                for (std::size_t t = 0; t < m_no_shells; ++t)
+                    Y.middleCols(m_first_ao[shell_image(g, t)], m_shell_size[t]).noalias() =
+                        X.middleCols(m_first_ao[t], m_shell_size[t])
+                            .lazyProduct(shell_block(g, t).transpose());
+                return Y;
+            };
+            return right(right(A).transpose()).transpose();
         }
 
         double AOGroupAction::max_difference(std::size_t g, const Eigen::MatrixXd& A) const

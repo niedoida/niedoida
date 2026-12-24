@@ -347,6 +347,8 @@ SCF
    .. yml:item:: max_no_iterations:value
 
       Specifies maximum number of SCF iterations. Default *value* is *50*.
+      If the SCF has not converged after them, niedoida does not go on to the
+      results and ends with *termination: abnormal* and exit code 1.
 
    .. yml:item:: energy_threshold:value
 

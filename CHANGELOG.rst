@@ -682,6 +682,11 @@ Other fixes
   is written as *last coordinates*, and there is no single point. An
   optimization that converges at the very last of its ``max_no_steps``
   evaluations no longer counts as not converged.
+* **Single points whose SCF does not converge** end with "termination:
+  abnormal", the reason, and exit code 1, too. They used to stop after "scf
+  converged: 0", without an energy or any of the properties, excited states
+  and correlation energies asked for, but with "termination: normal" and exit
+  code 0.
 * **Geometry optimization with density fitting.** Every geometry optimization
   with ``aux_basis_set`` ended in a segmentation fault at the first gradient,
   and RI-MP2 (``posthf_aux_basis_set``) after an optimization in one, too: the

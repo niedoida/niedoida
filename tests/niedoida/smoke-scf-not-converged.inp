@@ -1,0 +1,23 @@
+# A single point that converges; the test also runs it with too few SCF
+# iterations.
+title: water hf
+
+run_type: single_point
+basis_set: cc-pvdz
+theory: hf
+
+scf:
+  max_no_iterations: 30
+
+td:
+  type: tda
+  no_states: 1
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O  0.0000  0.0000  0.1141
+ - H  0.0000  0.7803 -0.4563
+ - H  0.0000 -0.7803 -0.4563

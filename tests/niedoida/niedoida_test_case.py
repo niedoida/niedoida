@@ -19,8 +19,9 @@ class NiedoidaTestCase(unittest.TestCase):
     def run_calculations(cls, fname, converges=True):
         """Runs FNAME.inp and returns the parsed results. With CONVERGES
         False it is a geometry optimization that max_no_steps ends before it
-        converges, e.g. after the one step whose gradient a test checks:
-        niedoida has to say so and fail."""
+        converges, e.g. after the one step whose gradient a test checks, or a
+        single point whose SCF max_no_iterations ends: niedoida has to say so
+        and fail."""
 
         inp_fname = fname + '.inp'
         log_fname = fname + '.log'
@@ -43,14 +44,22 @@ class NiedoidaTestCase(unittest.TestCase):
 
     @classmethod
     def check_not_converged(cls, log_fname, code):
-        """Raises an error unless the geometry optimization with the log
-        LOG_FNAME and the exit code CODE ended as one that did not converge
-        has to."""
-        expected = {
-            "status": "not converged: maximum number of steps reached",
-            "termination": "abnormal",
-            "reason": "geometry optimization did not converge in "
-                      + cls.log_value(log_fname, "max_no_steps") + " steps"}
+        """Raises an error unless the geometry optimization or the single
+        point with the log LOG_FNAME and the exit code CODE ended as one that
+        did not converge has to."""
+        if cls.log_value(log_fname, "run type") == "single point":
+            expected = {
+                "scf converged": "0",
+                "termination": "abnormal",
+                "reason": "SCF did not converge in %d iterations"
+                          % len(cls.log_values(log_fname, "i"))}
+        else:
+            expected = {
+                "status": "not converged: maximum number of steps reached",
+                "termination": "abnormal",
+                "reason": "geometry optimization did not converge in "
+                          + cls.log_value(log_fname, "max_no_steps")
+                          + " steps"}
         got = {key: cls.log_value(log_fname, key) for key in expected}
         if code == 0 or got != expected:
             raise AssertionError("%s: exit code %d, %s" % (log_fname, code, got))

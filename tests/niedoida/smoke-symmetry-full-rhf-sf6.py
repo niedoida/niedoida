@@ -21,6 +21,11 @@ class NiedoidaSmokeCaseSymmetryFullRhfSf6(NiedoidaTestCase):
         self.assertIsNone(
             self.log_value("smoke-symmetry-full-rhf-sf6-c1.log", "reduction group"))
 
+    def test_converged(self):
+        for log in ("smoke-symmetry-full-rhf-sf6.log",
+                    "smoke-symmetry-full-rhf-sf6-c1.log"):
+            self.assertEqual(self.log_value(log, "scf converged"), "1", log)
+
     def test_same_as_without_symmetry(self):
         energies = [utils.convertor(e, 'eV', 'hartree')
                     for e in self.data.scfenergies]

@@ -366,6 +366,25 @@ New features
   exchange-correlation potential, whose integration grid is not symmetric,
   is averaged over the subgroup. The default is ``none``; ``simple`` is the
   same as ``abelian``.
+* **The whole point group in the SCF** (``scf: symmetry: full``): the
+  orbitals keep the blocks of the abelian subgroup, but the Coulomb and
+  exchange matrices are built from one shell quartet of each orbit of the
+  whole point group (D6h for benzene, Td for adamantane, Ih for C60),
+  whenever the densities are invariant under it, and of the subgroup
+  otherwise. The exchange-correlation potential and the initial guess are
+  averaged over the same group. Against ``abelian``, the matrices take
+  4.4 times less time for benzene (HF/cc-pVTZ), 3.4 times less for
+  coronene (HF/cc-pVDZ), 8.7 times less for adamantane (B3LYP/cc-pVDZ),
+  5.9 times less for SF6 (HF/cc-pVTZ) and 10.8 times less for C60
+  (HF/6-31G*), with the same energies and iterations; against ``none``,
+  14 to 86 times less. Ferrocene (D5d, HF/cc-pVDZ) also converges in 14
+  iterations instead of 32: its initial guess averaged over C2h alone is
+  not invariant under D5d. A closed shell keeps the whole group in every iteration;
+  in O2+, whose pi* level holds one electron, the builds from the second
+  on use D2h. The log gives the group as ``reduction group`` in the
+  ``SCF symmetry`` section and in each build (``symmetry: D6h``). For a
+  molecule with an abelian point group, ``full`` is the same as
+  ``abelian``.
 
 Other fixes
 ~~~~~~~~~~~

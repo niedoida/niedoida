@@ -16,6 +16,11 @@ The symmetry is used in two places:
   shell quartet of each orbit of H, a skeleton, and then projected onto the
   invariant matrices.
 
+`scf: symmetry: full` keeps the orbitals in the blocks of H, but J, K,
+the exchange-correlation potential and the initial guess use the whole
+point group G whenever the densities are invariant under it (see [The full
+point group](#the-full-point-group)).
+
 The default, `none`, leaves `System::scf_symmetry` empty, and the program
 then does what it did before, with the same quartets in the same order.
 
@@ -23,11 +28,12 @@ then does what it did before, with the same quartets in the same order.
 
 | Piece | Where |
 |---|---|
-| the subgroup, its action on the AOs, its irreducible representations, `symmetrize()` | `core_kit/symmetry_data.hpp` |
+| the subgroup, its action on the AOs, its irreducible representations, `symmetrize()`; G with `full` | `core_kit/symmetry_data.hpp` |
+| a group of point operations acting on the AOs (H by signed permutations, G by Wigner blocks per shell) | `core_kit/ao_group_action.hpp` |
 | the orthonormal basis in symmetry blocks | `core_kit/orthonormal_basis.hpp`, `niedoida::prepare_scf_basis` |
 | the blocked diagonalization | `scf_kit/diagonalize_fock_matrix.hpp` (`LinIndDiagonalizeFockMatrix`) |
 | the exchange-correlation potential averaged over H | `core::symmetrize_xc`, called by the Kohn-Sham Fock builders |
-| the shell pairs in orbits and the distinct quartets | `core_kit/symmetric_shell_pairs.hpp` |
+| the shell pairs in orbits and the distinct quartets, for H and G; the choice of the group per build | `core_kit/symmetric_shell_pairs.hpp` (`ReducedShellPairs`), `core::choose_reduction` |
 | the skeleton J and K | `StandardJMatrixGenerator`, `StandardKMatrixGenerator`, `CombinedJKMatrixGenerator` |
 | the initial guess averaged over H | `niedoida::initial_density_matrices` |
 
@@ -55,10 +61,14 @@ to itself, swapped or not.
 ### Pairs and orbits
 
 `SymmetricShellPairs` starts from the significant pairs of
-`SignificantShellPairsGenerator`, adds their images under H (an image of a
-significant pair may be just below the threshold), and sorts the list into
-orbits. For each pair it keeps its image under every element, its
-stabilizer as a bit mask and its orbit. The Schwarz factor of a pair is
+`SignificantShellPairsGenerator`, adds their images under the group (an
+image of a significant pair may be just below the threshold), and sorts the
+list into orbits. For each pair it keeps its stabilizer as a bit mask (up
+to 128 elements), its orbit and a transporter, an element that takes the
+first pair of the orbit to it. The image of a pair under an element is
+computed when needed, from the images of its shells and a table of the
+pairs by their shells, so the memory does not grow with the order of the
+group. The Schwarz factor of a pair is
 the largest of its orbit, so all the quartets of an orbit pass or fail the
 screening together. Without symmetry the pairs are exactly those of
 `SignificantShellPairsGenerator`, in its order, with their own factors.
@@ -83,9 +93,10 @@ cache all rely on it.
 
 ### When the skeleton is used
 
-Each call of `set_density_matrix` decides it anew (`use_distinct_quartets`):
+Each call of `set_density_matrix` decides it anew (`choose_reduction`):
 the densities of both spins, and in an incremental build their changes,
-must be symmetric and invariant under H to 1e-10 of their largest element.
+must be symmetric and invariant under H to 1e-10 of their largest element;
+with `full`, also under G, or the build reduces with H only.
 The largest deviation is reduced over the MPI processes, so all of them
 take the same quartets. If the test passes, the densities are replaced by
 their projections, the shell-block maxima of the density used for the
@@ -95,9 +106,10 @@ integral itself, and J and K are projected at the end, after the reduction
 over threads and processes. Otherwise all the quartets are contracted with
 weight 1, as without symmetry.
 
-The log has `symmetry: D2h` (the name of H) or `symmetry: C1` in each
-`forming JK` (`forming J`, `forming K`) section when the SCF uses
-symmetry. C1 is expected for
+The log has `symmetry: D2h` (the name of the group used, G or H) or
+`symmetry: C1` in each `forming JK` (`forming J`, `forming K`) section
+when the SCF uses symmetry; with `output_verbosity: verbose` also the wall
+times of the choice and of the projections. C1 is expected for
 transition and response densities (TD, CPHF), which are not totally
 symmetric, and for an incremental build after a density that was not
 invariant.
@@ -116,6 +128,63 @@ projects the guess, so the first J and K can use the skeleton too. For
 Hartree-Fock this changes nothing else: J and K are linear in P, and the
 blocked diagonalization already discarded the part of the first Fock
 matrix that is not invariant.
+
+## The full point group
+
+With `full`, `SymmetryData` also holds G, the finite point group of the
+molecule (D4h for a linear molecule, Ih for an atom, as the symmetry
+detection gives them), as an `AOGroupAction` whose subgroup is H. An
+element g takes the shells of atom a to the same shells of atom g a
+(`perm_rep`), and the AOs of a shell to combinations of the AOs of its
+image, by the block of `atomic_ao_rotation` for the shell. The products
+come from the 3x3 matrices of the elements, and the unit test checks that
+R(g) R(h) = R(gh) and that S and T are invariant.
+
+### The projection and the test
+
+Averaging over all of G would cost |G| dense transforms (120 for Ih). With
+one element t of each left coset tH,
+
+    Π_G A = (1/[G:H]) Σ_t R(t) (Π_H A) R(t)ᵀ,
+
+where Π_H takes signed permutations only, and the [G:H] transforms (15 for
+Ih, 3 for D6h) run on the threads. A matrix invariant under H is invariant
+under G when it is invariant under a few elements that generate G
+together with H (`AOGroupAction::generators`: one for D6h and Ih, two for
+Td), so the test costs one or two transforms per matrix. A transform
+R(t) A R(t)ᵀ goes down whole columns, a shell block at a time, in both of
+its passes: C = A R(t)ᵀ, then R(t) C as (Cᵀ R(t)ᵀ)ᵀ. A closed shell checks
+and projects its alpha matrices only and copies them to beta.
+
+### The distinct quartets
+
+The bra p is again the first pair of an orbit, and the ket k runs from p
+on; (p|k) is kept when k is the smallest of the kets the elements fixing
+p leave the quartet with. For an abelian group of involutions these are
+the h k, h ∈ Stab(p). In general, when k = t p lies in the orbit of p, the
+quartet also comes back with p as the bra and t⁻¹ p as the ket, so the
+kets h t⁻¹ p count too (`SymmetricShellPairs::is_distinct`). For C3 or C5,
+(p|a p) and (p|a⁻¹ p) are one orbit of quartets but two orbits of
+Stab(p). The weight is |G| / |Stab(p) ∩ Stab(k)| plus the elements that
+swap p and k, which lie in the coset t Stab(p). The unit test counts the
+orbits by Burnside and checks that the distinct quartets cover each
+quartet once, for C3v, D3h, Td, D3d, D5h, D6h, D4h, Oh and Ih.
+
+### Which group a build uses
+
+`ReducedShellPairs` holds the pairs of H and of G. Each build takes G if
+its densities (and their changes) are invariant under G, H if they are
+invariant under H only, and all the quartets otherwise. The exchange-
+correlation potential is averaged the same way (`symmetrize_xc`), and the
+initial guess over G: a potential averaged only over H would break G by
+the grid error, about 1e-6, and every build from the second on would
+fall back to H.
+
+A closed-shell molecule keeps G throughout. An open shell keeps it unless
+a degenerate level is partly filled: in O2+ one pi* orbital (of the
+blocks of H) is occupied, the alpha density is invariant under D2h only,
+and the builds from the second on use D2h. The SCF is the same as with
+`abelian` then, except for the first build.
 
 ## What it gains
 
@@ -137,13 +206,40 @@ printed and the same number of iterations:
 The exchange-correlation part is unchanged: its grid is not symmetric, so
 the potential is computed on the whole grid and averaged over H.
 
+With `full` the quartets fall by up to |G| (by up to |G|/2 for planar
+molecules), and fewer quartets also find more of their integrals in the
+integral cache. Times on 8 cores (Xeon E5620), the same single points and
+SF6 and ferrocene besides, with the same energies to 1e-8 hartree:
+
+| Molecule | H, G | J and K, s (none / abelian / full) | full vs abelian | SCF, s (none / abelian / full) |
+|---|---|---|---|---|
+| benzene HF/cc-pVTZ | D2h, D6h | 57.2 / 12.4 / 2.8 | 4.4× | 58.9 / 13.7 / 4.4 |
+| coronene HF/cc-pVDZ | D2h, D6h | 341.2 / 80.6 / 24.0 | 3.4× | 346.9 / 85.3 / 29.0 |
+| adamantane B3LYP/cc-pVDZ | D2, Td | 45.5 / 7.7 / 0.9 | 8.7× | 66.4 / 28.5 / 21.7 |
+| C60 HF/6-31G*, 5 iterations | D2h, Ih | 987.9 / 123.1 / 11.4 | 10.8× | 1000.2 / 132.1 / 20.9 |
+| SF6 HF/cc-pVTZ | D2h, Oh | 31.0 / 5.1 / 0.9 | 5.9× | 32.2 / 6.0 / 1.8 |
+| ferrocene (D5d) HF/cc-pVDZ | C2h, D5d | 261.5 / 41.1 / 2.0 | 20.9× | 264.5 / 43.4 / 3.3 |
+| naphthalene HF/cc-pVTZ | D2h, D2h | 376.3 / 91.6 / 91.6 | 1.0× | 382.3 / 96.4 / 96.4 |
+
+Every build of these used G. The ferrocene SCF took 35, 32 and 14
+iterations: the initial guess averaged over C2h alone is not invariant
+under D5d (the first energies differ by 0.03 hartree), while with `full`
+the guess and every density are; per iteration J and K are 9.1 times
+faster than with `abelian`. The none and abelian runs, and the full runs,
+were separate jobs on the same node. The
+checks of invariance cost 0.03-0.3 s and the projections 0.15-2.9 s
+(C60) over a whole SCF. Naphthalene has no symmetry beyond D2h, so `full`
+is `abelian` there.
+
 ## Not done
 
 * The gradient (`*CoreGradientGenerator`), the density-fitted J, CPHF and
   TD use all the quartets.
-* Only the abelian subgroup is used: for benzene, D2h of D6h. The full
-  group would need the double cosets of H in G and blocks of the
-  degenerate irreducible representations.
+* The orbitals keep the blocks of H, and their labels: blocks of the
+  irreducible representations of G (degenerate ones included) are not
+  done.
+* With `full`, a pure rotation group of odd order (C3, C5) has no
+  abelian subgroup besides E and is still refused.
 * The elements that map a shell onto itself, such as the plane of a
   planar molecule, save nothing: that needs integrals over symmetry
   orbitals within the shells.

@@ -1,0 +1,176 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+@font-face{font-family:Jost;src:url(fonts/jost-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+2C60-2C7F}
+@font-face{font-family:Jost;src:url(fonts/jost-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin-ext.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+2C60-2C7F}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212}
+
+/* Ink and vermilion (sumi and shu): the logo's line drawing in ink on
+   off-white paper, with red for the shell, the main button and the
+   highlights.  At night the drawing is inverted. */
+:root{
+  color-scheme:light dark;
+  --paper:light-dark(#fff,#171615);
+  --ink:light-dark(#1c1a19,#f1eee7);
+  --soft:light-dark(#55514d,#bab5ac);
+  --field:light-dark(#f3efe4,#24221f);
+  --on-field:light-dark(#1c1a19,#f1eee7);
+  --on-field-text:light-dark(#1c1a19,#f1eee7);
+  --shell:light-dark(#e2492b,#ef6a4a);
+  --bands:light-dark(#1c1a19,#24221f);
+  --skin:light-dark(#fff,#45413c);
+  --pond:light-dark(#262422,#0d0c0b);
+  --pond-line:#6a6560;
+  --on-pond:#f5f2ea;
+  --on-pond-soft:#c9c4ba;
+  --accent:#f4785a;
+  --button:light-dark(#cc3517,#ef6a4a);
+  --on-button:light-dark(#fff,#1c1a19);
+  --head:Jost,Futura,"Century Gothic",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1.5px}
+a:hover{text-decoration-thickness:3px}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+h1,h2,h3,p,dl,dd,ul,figure,pre{margin:0;padding:0}
+ul{list-style:none}
+h2{font:600 clamp(32px,4.4vw,50px)/1.05 var(--head);text-wrap:balance}
+h3{font:600 23px/1.2 var(--head)}
+code,pre{font-family:var(--mono);font-size:.875em}
+code{overflow-wrap:anywhere}
+.band,nav,.hero,footer{padding-inline:max(5vw,16px,calc((100% - 1240px)/2))}
+.band{padding-block:clamp(48px,6vw,88px)}
+sub,sup{line-height:0}
+.lead{max-width:62ch;margin-top:16px;color:var(--soft)}
+.button{display:inline-flex;align-items:center;min-height:48px;padding:10px 24px;font:600 18px/1.2 var(--head);text-decoration:none;color:var(--on-button);background:var(--button);border:3px solid var(--button)}
+.button.plain{color:var(--on-field);background:none;border-color:var(--on-field)}
+.button:hover{text-decoration:underline;text-decoration-thickness:2px}
+.copy{flex:none;min-height:44px;padding:8px 16px;font:600 16px/1 var(--head);color:inherit;background:none;border:2px solid currentColor;cursor:pointer}
+
+/* navigation */
+nav{background:var(--field);color:var(--on-field-text)}
+nav .in{display:flex;gap:26px;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;display:flex;align-items:center;min-height:56px;font:500 17px/1 var(--head);text-decoration:none}
+nav a:hover{text-decoration:underline;text-decoration-thickness:3px}
+nav .out{margin-left:auto}
+
+/* the turtle on the logo's line */
+.hero{overflow-x:clip;background:var(--field);color:var(--on-field-text);display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);grid-template-areas:"turtle text" "ground ground" "note note"}
+.hero figure{grid-area:turtle;align-self:end;padding-top:clamp(8px,2vw,32px)}
+.hero svg{display:block;width:100%;height:auto}
+.hero .text{grid-area:text;align-self:center;padding:24px 0 32px clamp(24px,4vw,64px)}
+.hero h1 svg{max-width:430px;fill:var(--on-field)}
+.hero .text p{font:500 clamp(22px,2.1vw,28px)/1.25 var(--head);margin-top:26px;text-wrap:balance}
+.hero .text p.free{font:400 17px/1.5 "Instrument Sans",system-ui,sans-serif;margin-top:14px;text-wrap:pretty}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.ground{grid-area:ground;margin-inline:-50vw;height:clamp(7px,1.15vw,17px);background:var(--on-field)}
+.note{grid-area:note;padding:18px 0 26px;font-size:15px}
+.note p{text-wrap:pretty}
+.line{fill:var(--on-field)}.skin{fill:var(--skin)}.shell{fill:var(--shell)}.bands{fill:var(--bands)}
+
+/* examples */
+.runs{background:var(--pond);color:var(--on-pond)}
+.runs .lead{color:var(--on-pond-soft)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:32px;border-bottom:3px solid var(--pond-line)}
+.tabs button{min-height:48px;margin-bottom:-3px;padding:8px 0;font:500 18px/1.2 var(--head);color:var(--on-pond-soft);background:none;border:0;border-bottom:3px solid transparent;cursor:pointer}
+.tabs button:hover{color:var(--on-pond)}
+.tabs [aria-selected=true]{color:var(--on-pond);border-color:var(--accent)}
+.run{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px clamp(28px,5vw,80px);padding-top:28px}
+.run[hidden]{display:none}
+.run+.run{margin-top:36px}
+.js .run+.run{margin-top:0}
+.run h3{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}
+.run pre{margin-top:12px;overflow-x:auto;font-size:15px;line-height:1.6;tab-size:2}
+.run pre b{font-weight:400;color:var(--accent)}
+.big{font:500 clamp(32px,4.4vw,56px)/1.05 var(--head);color:var(--accent);margin-top:12px;font-variant-numeric:tabular-nums}
+.unit{color:var(--on-pond-soft)}
+.run dl{margin-top:22px;border-top:3px solid var(--pond-line)}
+.run dl div{display:flex;justify-content:space-between;gap:20px;padding:10px 0;border-bottom:1px solid var(--pond-line)}
+.run dt{color:var(--on-pond-soft)}
+.run dd{text-align:right;font-variant-numeric:tabular-nums}
+
+/* methods */
+.kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,80px);margin-top:36px}
+.kinds section{border-top:4px solid var(--ink);padding:16px 0 34px}
+.kinds p{margin-top:8px;color:var(--soft);text-wrap:pretty}
+.kinds span{white-space:nowrap}
+.kinds .wide{grid-column:1/-1}
+.xc{display:grid;grid-template-columns:repeat(5,minmax(0,auto));gap:20px clamp(20px,3vw,48px);margin-top:16px}
+.xc dt{font:600 18px/1.3 var(--head)}
+.xc dd{margin-top:4px;color:var(--soft)}
+.xc dd code{display:block;line-height:1.75}
+
+/* downloads */
+.get{background:var(--field);color:var(--on-field-text)}
+.get .lead{color:inherit}
+table{width:100%;border-collapse:collapse;margin-top:32px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;vertical-align:top;padding:14px 24px 14px 0}
+th:last-child,td:last-child{padding-right:0}
+thead th{font:600 18px/1.3 var(--head);border-bottom:4px solid currentColor;vertical-align:bottom}
+tbody th{font:600 19px/1.35 var(--head)}
+tbody tr+tr>*{border-top:1px solid currentColor}
+.get td a{white-space:nowrap}
+.size{white-space:nowrap}
+.after{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(28px,5vw,80px);margin-top:36px}
+.after p{margin-top:8px;text-wrap:pretty}
+.cmd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-top:14px;padding:8px 8px 8px 16px;border:2px solid currentColor}
+.cmd code{overflow-wrap:anywhere}
+
+.sums{margin-top:28px}
+
+/* changes */
+.changes td{color:var(--soft)}
+.changes tbody th{width:38%}
+.known{margin-top:28px}
+#known{margin-top:44px;font-size:clamp(26px,3vw,34px)}
+#known+.lead{margin-top:10px}
+.issues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,80px);margin-top:24px}
+.issues li{border-top:1px solid var(--ink);padding:12px 0 18px;text-wrap:pretty}
+
+/* citation */
+.cite{border-top:4px solid var(--ink);padding-top:clamp(40px,5vw,72px)}
+.cite .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px clamp(28px,5vw,80px);align-items:start}
+.cite p{margin-top:14px;max-width:62ch}
+.bib{border:4px solid var(--ink)}
+.bib pre{padding:18px 20px;overflow-x:auto;line-height:1.6}
+.bib .copy{display:block;width:100%;border:0;border-top:4px solid var(--ink)}
+
+footer{background:var(--pond);color:var(--on-pond);padding-block:clamp(40px,5vw,72px)}
+footer h2{font-size:clamp(28px,3vw,36px)}
+.people{columns:4 150px;column-gap:20px;margin-top:20px}
+.people li{padding:3px 0}
+.end{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;margin-top:36px;padding-top:20px;border-top:3px solid var(--pond-line)}
+.end a{display:inline-flex;align-items:center;min-height:44px}
+.end span{margin-right:auto}
+
+@media(max-width:860px){
+  nav .out{margin-left:0}
+  .hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"turtle" "ground" "text" "note"}
+  .hero figure{padding-top:8px}
+  .hero .text{padding:28px 0 12px}
+  .hero h1 svg{max-width:min(380px,82vw)}
+  .run,.cite .in,.after{grid-template-columns:minmax(0,1fr)}
+  .xc{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:640px){
+  body{font-size:16px}
+  .kinds,.issues{grid-template-columns:minmax(0,1fr)}
+  .xc{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .run pre{font-size:13.5px}
+  thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  table,tbody,tr,th,td{display:block}
+  table{border-top:4px solid currentColor}
+  tr{padding:14px 0}
+  tbody tr+tr{border-top:1px solid currentColor}
+  tbody tr+tr>*{border-top:0}
+  th,td{padding:2px 0}
+  .changes tbody th{width:auto}
+  td[data-l]::before{content:attr(data-l) ": ";font-weight:600}
+}

@@ -776,8 +776,21 @@ Excited states
    .. yml:item:: dress_delta_energy:value
 
       Energy window to scan for doubly excited configurations suitable for dressing. Default *value* is *0.2* (Hartree). 
-      Only the configurations :math:`j^2 \to b^2` are considered; their energies are taken as
-      :math:`2(\varepsilon_b - \varepsilon_j)`.
+      Only the configurations :math:`j^2 \to b^2` are considered; :yml:item:`dress_double_energies` chooses their
+      energies.
+
+   .. yml:item:: dress_double_energies:name
+
+      Energy of the doubly excited configuration :math:`j^2 \to b^2` used in dressing:
+
+      * *orbital* (default) - from the orbital energies, :math:`2(\varepsilon_b - \varepsilon_j)`. It depends strongly
+        on the amount of exact exchange in the functional.
+      * *excitation* - :math:`2\Omega_{jb}`, where :math:`\Omega_{jb}` is the energy, before dressing, of the calculated
+        singlet state in which the single excitation :math:`j \to b` has its largest weight. A configuration whose
+        single excitation is not among the calculated states (they hold less than half of it) is left out, so
+        :yml:item:`no_states` must be large enough to include the states made of the relevant single excitations. With
+        hybrid functionals these energies can be higher than the orbital ones; if the log lists no
+        *found double excitation* or tells *no state to dress*, increase :yml:item:`dress_delta_energy`.
 
    .. yml:item:: max_no_dressing_iterations:value
 

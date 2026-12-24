@@ -167,6 +167,10 @@
             - TD_NONE
             - TDA
             - RPA
+        - cpp-name: DressDoubleEnergies
+          cpp-values:
+            - ORBITAL_ENERGIES
+            - EXCITATION_ENERGIES
       fields:
         - { cpp-type: Type, cpp-name: type, cpp-init: '=TDParams::TD_NONE', fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: multiplicity, cpp-init: =1<<0|1<<1, fill-strategy: optional-scalar}
@@ -181,6 +185,7 @@
         - { cpp-type: unsigned, cpp-name: dress_no_davidson_iterations, cpp-init: =0, fill-strategy: optional-scalar, input-key: max_no_davidson_dressing_iterations}
         - { cpp-type: double, cpp-name: dress_diagonalization_threshold, cpp-init: =1e-3, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: dress_double_config_energy_range, cpp-init: =0.2, fill-strategy: optional-scalar, input-key: dress_delta_energy}
+        - { cpp-type: DressDoubleEnergies, cpp-name: dress_double_energies, cpp-init: '=TDParams::ORBITAL_ENERGIES', fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: dress_state, cpp-init: =1, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: state_of_interest, cpp-init: =0, fill-strategy: optional-scalar}
     - name: Properties

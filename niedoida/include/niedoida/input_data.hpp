@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Thu Dec 24 08:10:10 2026
+ * File generation date: Thu Dec 24 10:36:32 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -203,6 +203,10 @@ namespace niedoida {
                 TDA,
                 RPA
             };
+            enum DressDoubleEnergies {
+                ORBITAL_ENERGIES,
+                EXCITATION_ENERGIES
+            };
             Type type=TDParams::TD_NONE; // fill-strategy: optional-scalar, yaml-key: "type"
             unsigned multiplicity=1<<0|1<<1; // fill-strategy: optional-scalar, yaml-key: "multiplicity"
             unsigned no_frozen=0; // fill-strategy: optional-scalar, yaml-key: "no_frozen"
@@ -216,6 +220,7 @@ namespace niedoida {
             unsigned dress_no_davidson_iterations=0; // fill-strategy: optional-scalar, yaml-key: "max_no_davidson_dressing_iterations"
             double dress_diagonalization_threshold=1e-3; // fill-strategy: optional-scalar, yaml-key: "dress_diagonalization_threshold"
             double dress_double_config_energy_range=0.2; // fill-strategy: optional-scalar, yaml-key: "dress_delta_energy"
+            DressDoubleEnergies dress_double_energies=TDParams::ORBITAL_ENERGIES; // fill-strategy: optional-scalar, yaml-key: "dress_double_energies"
             unsigned dress_state=1; // fill-strategy: optional-scalar, yaml-key: "dress_state"
             unsigned state_of_interest=0; // fill-strategy: optional-scalar, yaml-key: "state_of_interest"
         };

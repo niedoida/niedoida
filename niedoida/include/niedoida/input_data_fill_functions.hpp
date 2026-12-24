@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Thu Dec 24 08:10:10 2026
+ * File generation date: Thu Dec 24 10:36:32 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -163,10 +163,11 @@ namespace niedoida {
         filler.target(instance.dress_no_davidson_iterations).fill_optional_scalar(std::forward<Ts>(keys)..., "max_no_davidson_dressing_iterations");
         filler.target(instance.dress_diagonalization_threshold).fill_optional_scalar(std::forward<Ts>(keys)..., "dress_diagonalization_threshold");
         filler.target(instance.dress_double_config_energy_range).fill_optional_scalar(std::forward<Ts>(keys)..., "dress_delta_energy");
+        filler.target(instance.dress_double_energies).fill_optional_scalar(std::forward<Ts>(keys)..., "dress_double_energies");
         filler.target(instance.dress_state).fill_optional_scalar(std::forward<Ts>(keys)..., "dress_state");
         filler.target(instance.state_of_interest).fill_optional_scalar(std::forward<Ts>(keys)..., "state_of_interest");
         {  // check-stray-fields block
-            std::set<std::string> correct_fields = {"type", "multiplicity", "no_frozen", "no_deleted", "no_states", "no_roots", "no_iterations", "diagonalization_threshold", "integral_threshold", "max_no_dressing_iterations", "max_no_davidson_dressing_iterations", "dress_diagonalization_threshold", "dress_delta_energy", "dress_state", "state_of_interest"};
+            std::set<std::string> correct_fields = {"type", "multiplicity", "no_frozen", "no_deleted", "no_states", "no_roots", "no_iterations", "diagonalization_threshold", "integral_threshold", "max_no_dressing_iterations", "max_no_davidson_dressing_iterations", "dress_diagonalization_threshold", "dress_delta_energy", "dress_double_energies", "dress_state", "state_of_interest"};
             filler.check_stray_fields(correct_fields, std::forward<Ts>(keys)...);
         } // end of check-stray-fields block
     } // end of fill function

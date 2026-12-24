@@ -210,11 +210,19 @@ namespace niedoida {
                     m_gradient_engine2.atom_gradient(
                         atoms[a], I, J, K, L, g2.data(), g2x.data(), g2y.data(), g2z.data());
 
+                    // for contract, in which Visual C++ 2026 stops with an
+                    // internal error (C1001) at the names of thread_local
+                    // variables of the enclosing function, as in any generic
+                    // lambda
+                    const double* const dx = g2x.data();
+                    const double* const dy = g2y.data();
+                    const double* const dz = g2z.data();
+
                     // the few contributions of a small quartet are added to the
                     // derivative directly, holding the atom's mutex meanwhile;
                     // those of a larger one are gathered in blocks first, not
                     // to hold the mutex for long
-                    const auto contract = [&](auto& d) {
+                    const auto contract = [&, dx, dy, dz](auto& d) {
                         switch (type) {
                         case SHELL_QUARTET_TYPE_ABCD: {
                             for (std::size_t i = bI; i < bI + nI; ++i)
@@ -222,19 +230,19 @@ namespace niedoida {
                                     for (std::size_t k = bK; k < bK + nK; ++k)
                                         for (std::size_t l = bL; l < bL + nL; ++l) {
                                             double gx =
-                                                g2x[((((i - bI) * nJ + (j - bJ)) *
+                                                dx[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +
                                                     (l - bL)];
                                             double gy =
-                                                g2y[((((i - bI) * nJ + (j - bJ)) *
+                                                dy[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +
                                                     (l - bL)];
                                             double gz =
-                                                g2z[((((i - bI) * nJ + (j - bJ)) *
+                                                dz[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +
@@ -261,19 +269,19 @@ namespace niedoida {
                                     for (std::size_t k = bK; k < bK + nK; ++k)
                                         for (std::size_t l = bL; l < bL + nL; ++l) {
                                             double gx =
-                                                g2x[((((i - bI) * nJ + (j - bJ)) *
+                                                dx[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +
                                                     (l - bL)];
                                             double gy =
-                                                g2y[((((i - bI) * nJ + (j - bJ)) *
+                                                dy[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +
                                                     (l - bL)];
                                             double gz =
-                                                g2z[((((i - bI) * nJ + (j - bJ)) *
+                                                dz[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +
@@ -307,19 +315,19 @@ namespace niedoida {
                                              l < bL + nL;
                                              ++l) {
                                             double gx =
-                                                g2x[((((i - bI) * nJ + (j - bJ)) *
+                                                dx[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +
                                                     (l - bL)];
                                             double gy =
-                                                g2y[((((i - bI) * nJ + (j - bJ)) *
+                                                dy[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +
                                                     (l - bL)];
                                             double gz =
-                                                g2z[((((i - bI) * nJ + (j - bJ)) *
+                                                dz[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +
@@ -357,19 +365,19 @@ namespace niedoida {
                                                    : std::max(k, bL);
                                         for (std::size_t l = l0; l < bL + nL; ++l) {
                                             double gx =
-                                                g2x[((((i - bI) * nJ + (j - bJ)) *
+                                                dx[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +
                                                     (l - bL)];
                                             double gy =
-                                                g2y[((((i - bI) * nJ + (j - bJ)) *
+                                                dy[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +
                                                     (l - bL)];
                                             double gz =
-                                                g2z[((((i - bI) * nJ + (j - bJ)) *
+                                                dz[((((i - bI) * nJ + (j - bJ)) *
                                                           nK +
                                                       (k - bK)) *
                                                      nL) +

@@ -159,10 +159,11 @@ namespace niedoida {
                     m_fock_generator->set_density_matrix(P);
 
                     if (m_kernel)
-                        m_kernel->set_density_matrix(m_ground_state_density[0],
-                                                     m_ground_state_density[1],
-                                                     symmetrized_P,
-                                                     true);
+                        m_kernel->set_density_matrix(
+                            m_ground_state_density[0],
+                            m_ground_state_density[1],
+                            symmetrized_P,
+                            XCMultiKernelGenerator::Perturbation::SPIN_RESOLVED);
 
                     std::vector<Terms> t(static_cast<std::size_t>(no_vectors));
 

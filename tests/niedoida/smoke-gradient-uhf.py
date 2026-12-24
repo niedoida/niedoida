@@ -17,7 +17,7 @@ class NiedoidaSmokeCaseGradientUhf(NiedoidaTestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.data = cls.run_calculations("smoke-gradient-uhf")
+        cls.data = cls.run_calculations("smoke-gradient-uhf", converges=False)
 
     def test_energy(self):
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')

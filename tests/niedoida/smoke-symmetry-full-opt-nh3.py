@@ -10,9 +10,11 @@ class NiedoidaSmokeCaseSymmetryFullOptNh3(NiedoidaTestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.data = cls.run_calculations("smoke-symmetry-full-opt-nh3")
+        cls.data = cls.run_calculations(
+            "smoke-symmetry-full-opt-nh3", converges=False)
         cls.data_c1 = cls.run_variant(
-            "smoke-symmetry-full-opt-nh3", "c1", "symmetry: full", "symmetry: none")
+            "smoke-symmetry-full-opt-nh3", "c1", "symmetry: full", "symmetry: none",
+            converges=False)
 
     def test_groups(self):
         log = "smoke-symmetry-full-opt-nh3.log"

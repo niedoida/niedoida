@@ -185,7 +185,7 @@ namespace niedoida {
         from_process_0(coords);
 
         io::Log::instance().write(
-            niedoida::io::Logger::NORMAL,
+            niedoida::io::Logger::TERSE,
             "status",
             std::string(result.converged
                             ? "converged"
@@ -222,9 +222,19 @@ namespace niedoida {
             for (std::size_t i = 0; i < new_system->atoms.size(); ++i)
                 fi.row_labels->push_back(new_system->atoms[i]->label);
 
-            io::Log::instance().write(
-                io::Logger::TERSE, "optimized coordinates", coords, fi);
+            io::Log::instance().write(io::Logger::TERSE,
+                                      result.converged ? "optimized coordinates"
+                                                       : "last coordinates",
+                                      coords,
+                                      fi);
         }
+
+        // The job fails, as when the SCF of a step does not converge: no
+        // single point at a geometry that is not the minimum
+        if (!result.converged)
+            throw std::runtime_error(
+                "geometry optimization did not converge in " +
+                std::to_string(result.evaluations) + " steps");
 
         // update
         std::shared_ptr<core::TotalEFieldPotentialFactory> ef_potential_factory(

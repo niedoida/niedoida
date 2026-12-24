@@ -137,3 +137,5 @@ if (WIN32)
     set (CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION bin)
     include (InstallRequiredSystemLibraries)
 endif ()
+
+add_subdirectory (test)

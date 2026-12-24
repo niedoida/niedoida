@@ -12,7 +12,7 @@ class NiedoidaSmokeCaseGradientCis(NiedoidaTestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.data = cls.run_calculations("smoke-gradient-cis")
+        cls.data = cls.run_calculations("smoke-gradient-cis", converges=False)
 
     def test_energy(self):
         # the energy of the excited state at step 0: cclib's

@@ -10,9 +10,11 @@ class NiedoidaSmokeCaseSymmetryOptWater(NiedoidaTestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.data = cls.run_calculations("smoke-symmetry-opt-water")
+        cls.data = cls.run_calculations(
+            "smoke-symmetry-opt-water", converges=False)
         cls.data_c1 = cls.run_variant(
-            "smoke-symmetry-opt-water", "c1", "symmetry: abelian", "symmetry: none")
+            "smoke-symmetry-opt-water", "c1", "symmetry: abelian", "symmetry: none",
+            converges=False)
 
     def test_subgroup(self):
         self.assertEqual(

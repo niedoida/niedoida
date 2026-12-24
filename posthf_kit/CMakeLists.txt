@@ -17,6 +17,8 @@ set (HDRS
     include/posthf_kit/posthf_kit.hpp)
 
 set (SRCS
+    src/cc_distribution.cpp
+    src/cc_distribution.hpp
     src/cc_integrals.cpp
     src/cc_integrals.hpp
     src/cc_tensor.cpp

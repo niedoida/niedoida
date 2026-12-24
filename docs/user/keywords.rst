@@ -612,12 +612,20 @@ Coupled cluster
    determinant (*theory* *hf*, *scf* *method* *rhf*, *multiplicity* *1*,
    without *aux_basis_set*), and only single-point runs are supported.
 
-   This is a first, in-core implementation: the two-electron integrals over
-   the correlated orbitals, the block with four virtual indices included,
-   are kept in memory. The memory grows as the fourth power of the number
-   of correlated virtual orbitals (about 0.6 GB for 100 of them), so it is
-   meant for small molecules. The work is spread over the threads of a
-   process (*-n*); MPI processes all repeat the same calculation.
+   The two-electron integrals over the correlated orbitals are kept in
+   memory. Those with four virtual indices take the most, about 0.4 GB for
+   100 correlated virtual orbitals and growing as the fourth power of their
+   number, together with the half-transformed integrals they are made from.
+   The work is spread over the threads of a process (*-n*) and over the MPI
+   processes, which also share out these integrals and, except in the
+   triples correction, those with three virtual indices. Each process has a
+   copy of everything smaller, so one process on each node, with all the
+   cores of the node, takes the least memory. ``integral_memory_mb`` in the
+   log is what each process needs at the peak of the transformation of the
+   integrals. The triples correction then needs, in each process, 8 *v*\
+   :sup:`3` (*o* + *t*) bytes for *o* correlated occupied and *v* virtual
+   orbitals and *t* threads, in place of the integrals with four virtual
+   indices.
 
    The log's ``coupled cluster`` section gives the MP2 correlation energy
    of the first-order amplitudes (``mp2_energy_correction``, with the same

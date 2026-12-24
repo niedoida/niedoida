@@ -5,6 +5,7 @@
 #include "cc_tensor.hpp"
 
 #include <array>
+#include <functional>
 #include <numeric>
 #include <stdexcept>
 #include <string>
@@ -29,6 +30,23 @@ namespace niedoida {
                 constexpr std::size_t PARALLEL_SIZE = std::size_t(1) << 16;
                 // below this many multiply-adds, gemm runs in one thread
                 constexpr double PARALLEL_GEMM_WORK = 4e6;
+                // gemm makes several tiles per thread, to even out the
+                // threads' speeds, as long as they are at least this wide:
+                // dgemm copies its operands for each tile, which pays off
+                // only if the copy is used many times
+                constexpr std::size_t GEMM_TILES_PER_THREAD = 3;
+                constexpr double GEMM_TILE_SIDE = 128;
+                // the side of the blocks in which matrices are transposed:
+                // a block of the source and of the result fit in the cache
+                constexpr std::size_t TRANSPOSE_BLOCK = 16;
+
+                std::size_t product(const std::vector<std::size_t>& dims)
+                {
+                    return std::accumulate(dims.begin(),
+                                           dims.end(),
+                                           std::size_t(1),
+                                           std::multiplies<std::size_t>());
+                }
 
                 [[noreturn]] void fail(const std::string& what)
                 {
@@ -58,7 +76,7 @@ namespace niedoida {
                     return p;
                 }
 
-                std::vector<std::size_t> dims_of(const Tensor& t,
+                std::vector<std::size_t> dims_of(const ConstView& t,
                                                  std::string_view labels,
                                                  std::string_view of)
                 {
@@ -119,19 +137,27 @@ namespace niedoida {
                 }
             }
 
-            Tensor::Tensor(std::vector<std::size_t> dims) :
-                m_dims(std::move(dims)),
-                m_data(std::accumulate(m_dims.begin(),
-                                       m_dims.end(),
-                                       std::size_t(1),
-                                       std::multiplies<std::size_t>()),
-                       0.0)
+            Tensor::Tensor(std::vector<std::size_t> dims, Uninitialized) :
+                m_dims(std::move(dims)), m_data(product(m_dims))
             {
+            }
+
+            Tensor::Tensor(std::vector<std::size_t> dims) :
+                Tensor(std::move(dims), UNINITIALIZED)
+            {
+                set_zero();
             }
 
             void Tensor::set_zero()
             {
-                std::fill(m_data.begin(), m_data.end(), 0.0);
+                double* x = m_data.data();
+                auto body = [=](std::size_t begin, std::size_t end) {
+                    std::fill(x + begin, x + end, 0.0);
+                };
+                if (size() < PARALLEL_SIZE)
+                    body(0, size());
+                else
+                    parallel_for(size(), body);
             }
 
             void Tensor::axpy(double alpha, const Tensor& x)
@@ -152,47 +178,129 @@ namespace niedoida {
 
             Tensor& Tensor::operator*=(double alpha)
             {
-                for (double& x : m_data)
-                    x *= alpha;
+                double* x = m_data.data();
+                auto body = [=](std::size_t begin, std::size_t end) {
+                    for (std::size_t i = begin; i < end; ++i)
+                        x[i] *= alpha;
+                };
+                if (size() < PARALLEL_SIZE)
+                    body(0, size());
+                else
+                    parallel_for(size(), body);
                 return *this;
             }
 
             double Tensor::dot(const Tensor& x) const
             {
-                if (x.m_dims != m_dims)
-                    fail("dot of tensors of different shapes");
-                double s = 0;
-                for (std::size_t i = 0; i < m_data.size(); ++i)
-                    s += m_data[i] * x.m_data[i];
-                return s;
+                return cc::dot(*this, x);
             }
 
-            Tensor permute(const Tensor& in,
+            std::size_t ConstView::size() const
+            {
+                return product(m_dims);
+            }
+
+            namespace {
+                std::size_t row_size(const Tensor& t)
+                {
+                    return product(t.dims()) /
+                           std::max<std::size_t>(1, t.dim(0));
+                }
+
+                std::vector<std::size_t> dims_of_rows(const Tensor& t,
+                                                      std::size_t begin,
+                                                      std::size_t end)
+                {
+                    if (begin > end || end > t.dim(0))
+                        fail("rows out of range");
+                    std::vector<std::size_t> d = t.dims();
+                    d[0] = end - begin;
+                    return d;
+                }
+            }
+
+            ConstView rows(const Tensor& t, std::size_t begin, std::size_t end)
+            {
+                return ConstView(dims_of_rows(t, begin, end),
+                                 t.data() + begin * row_size(t));
+            }
+
+            View rows(Tensor& t, std::size_t begin, std::size_t end)
+            {
+                return View(dims_of_rows(t, begin, end),
+                            t.data() + begin * row_size(t));
+            }
+
+            double dot(const ConstView& x, const ConstView& y)
+            {
+                if (x.dims() != y.dims())
+                    fail("dot of tensors of different shapes");
+                const std::size_t n = x.size();
+                const double* px = x.data();
+                const double* py = y.data();
+                auto body = [=](std::size_t begin, std::size_t end) {
+                    double s = 0;
+                    for (std::size_t i = begin; i < end; ++i)
+                        s += px[i] * py[i];
+                    return s;
+                };
+                if (n < PARALLEL_SIZE)
+                    return body(0, n);
+                // summed in the order of the chunks, not of the threads, so
+                // that the result is reproducible
+                const std::size_t no_chunks = no_threads();
+                std::vector<double> sums(no_chunks, 0.0);
+                parallel_workers(no_chunks, [&](std::size_t t) {
+                    sums[t] = body(n * t / no_chunks, n * (t + 1) / no_chunks);
+                });
+                return std::accumulate(sums.begin(), sums.end(), 0.0);
+            }
+
+            Tensor permute(const ConstView& in,
                            std::string_view from,
                            std::string_view to)
             {
                 check_labels(from, in.rank());
-                Tensor out(dims_of(in, from, to));
+                Tensor out(dims_of(in, from, to), UNINITIALIZED);
                 permute_add(1, in, from, out, to, 0);
                 return out;
             }
 
+            namespace {
+                // calls f with the function that does q = beta * q + alpha * p,
+                // one without the superfluous operations for beta = 0 and 1
+                template <typename F>
+                void with_update(double alpha, double beta, F f)
+                {
+                    if (beta == 0)
+                        f([=](double& q, double p) { q = alpha * p; });
+                    else if (beta == 1)
+                        f([=](double& q, double p) { q += alpha * p; });
+                    else
+                        f([=](double& q, double p) {
+                            q = beta * q + alpha * p;
+                        });
+                }
+            }
+
             void permute_add(double alpha,
-                             const Tensor& in,
+                             const ConstView& in,
                              std::string_view from,
-                             Tensor& out,
+                             const View& out,
                              std::string_view to,
-                             double beta)
+                             double beta,
+                             bool parallel)
             {
                 check_labels(from, in.rank());
                 check_labels(to, out.rank());
                 if (in.rank() > 4)
                     fail("permutations of rank > 4");
 
-                // the output's dimensions and the input's strides along
-                // them, padded in front to rank 4
+                // the output's dimensions, padded in front to rank 4, and
+                // the strides of the input and of the output along them
                 std::array<std::size_t, 4> d = {1, 1, 1, 1};
                 std::array<std::size_t, 4> s = {0, 0, 0, 0};
+                std::array<std::size_t, 4> o = {0, 0, 0, 0};
                 std::vector<std::size_t> in_strides(in.rank(), 1);
                 for (std::size_t k = in.rank(); k-- > 1;)
                     in_strides[k - 1] = in_strides[k] * in.dim(k);
@@ -208,27 +316,103 @@ namespace niedoida {
                     d[pad + t] = out.dim(t);
                     s[pad + t] = in_strides[p];
                 }
+                o[3] = 1;
+                for (std::size_t k = 3; k-- > 0;)
+                    o[k] = o[k + 1] * d[k + 1];
+                if (out.size() == 0)
+                    return;
 
                 const double* src = in.data();
                 double* dst = out.data();
-                auto body = [=](std::size_t begin, std::size_t end) {
-                    for (std::size_t x01 = begin; x01 < end; ++x01) {
-                        const std::size_t x0 = x01 / d[1];
-                        const std::size_t x1 = x01 % d[1];
-                        const double* p = src + x0 * s[0] + x1 * s[1];
-                        double* q = dst + x01 * d[2] * d[3];
-                        for (std::size_t x2 = 0; x2 < d[2]; ++x2)
-                            for (std::size_t x3 = 0; x3 < d[3]; ++x3, ++q) {
-                                const double v = p[x2 * s[2] + x3 * s[3]];
-                                *q = beta == 0 ? alpha * v
-                                               : beta * *q + alpha * v;
-                            }
-                    }
+                const auto run = [&](std::size_t n, auto body) {
+                    if (!parallel || out.size() < PARALLEL_SIZE)
+                        body(0, n);
+                    else
+                        parallel_for(n, body);
                 };
-                if (out.size() < PARALLEL_SIZE)
-                    body(0, d[0] * d[1]);
-                else
-                    parallel_for(d[0] * d[1], body);
+
+                // the output's index that runs fastest in the input
+                std::size_t f = 3;
+                for (std::size_t k = 0; k < 4; ++k)
+                    if (d[k] > 1 && s[k] == 1)
+                        f = k;
+
+                if (f == 3) {
+                    // both run along the same index
+                    run(d[0] * d[1] * d[2],
+                        [=](std::size_t begin, std::size_t end) {
+                            with_update(alpha, beta, [=](auto update) {
+                                for (std::size_t x = begin; x < end; ++x) {
+                                    const std::size_t x2 = x % d[2];
+                                    const std::size_t x1 = x / d[2] % d[1];
+                                    const std::size_t x0 = x / d[2] / d[1];
+                                    const double* p =
+                                        src + x0 * s[0] + x1 * s[1] + x2 * s[2];
+                                    double* q = dst + x * d[3];
+                                    const std::size_t stride = s[3];
+                                    if (stride == 1)
+                                        for (std::size_t i = 0; i < d[3]; ++i)
+                                            update(q[i], p[i]);
+                                    else
+                                        for (std::size_t i = 0; i < d[3]; ++i)
+                                            update(q[i], p[i * stride]);
+                                }
+                            });
+                        });
+                    return;
+                }
+
+                // transposition of the matrices with indices f and 3, in
+                // blocks, for all values of the other two indices, g and h
+                const std::size_t g = f == 0 ? 1 : 0;
+                const std::size_t h = f == 2 ? 1 : 2;
+                const std::size_t B = TRANSPOSE_BLOCK;
+                const std::size_t no_blocks = (d[f] + B - 1) / B;
+                run(d[g] * d[h] * no_blocks,
+                    [=](std::size_t begin, std::size_t end) {
+                        with_update(alpha, beta, [=](auto update) {
+                            for (std::size_t x = begin; x < end; ++x) {
+                                const std::size_t block = x % no_blocks;
+                                const std::size_t xh = x / no_blocks % d[h];
+                                const std::size_t xg = x / no_blocks / d[h];
+                                const double* p = src + xg * s[g] + xh * s[h];
+                                double* q = dst + xg * o[g] + xh * o[h];
+                                const std::size_t f0 = block * B;
+                                const std::size_t f1 = std::min(d[f], f0 + B);
+                                for (std::size_t l0 = 0; l0 < d[3]; l0 += B) {
+                                    const std::size_t l1 =
+                                        std::min(d[3], l0 + B);
+                                    for (std::size_t i = f0; i < f1; ++i)
+                                        for (std::size_t l = l0; l < l1; ++l)
+                                            update(q[i * o[f] + l],
+                                                   p[i + l * s[3]]);
+                                }
+                            }
+                        });
+                    });
+            }
+
+            std::pair<std::size_t, std::size_t>
+            gemm_tiles(std::size_t m, std::size_t n, std::size_t no_threads)
+            {
+                if (m > n) {
+                    const auto [pn, pm] = gemm_tiles(n, m, no_threads);
+                    return {pm, pn};
+                }
+                if (m == 0)
+                    return {1, 1};
+                // square tiles, but a whole number of them per thread
+                const double area = double(m) * double(n) / double(no_threads);
+                double side = std::sqrt(area / GEMM_TILES_PER_THREAD);
+                if (side < GEMM_TILE_SIDE)
+                    side = std::sqrt(area);
+                const std::size_t pm = std::clamp<std::size_t>(
+                    std::size_t(double(m) / side + 0.5), 1, m);
+                const std::size_t step = no_threads / std::gcd(pm, no_threads);
+                std::size_t pn = std::max<std::size_t>(
+                    1, std::size_t(double(n) / side + 0.5));
+                pn = (pn + step - 1) / step * step;
+                return {pm, std::min(pn, n)};
             }
 
             void gemm(bool trans_a,
@@ -246,8 +430,9 @@ namespace niedoida {
                       std::size_t ldc,
                       bool parallel)
             {
-                const std::size_t no_threads =
-                    misc::GlobalThreadPool::no_threads();
+                if (m == 0 || n == 0)
+                    return;
+                const std::size_t no_threads = cc::no_threads();
                 if (!parallel || no_threads < 2 ||
                     double(m) * double(n) * double(k) < PARALLEL_GEMM_WORK) {
                     gemm_serial(trans_a,
@@ -266,41 +451,26 @@ namespace niedoida {
                     return;
                 }
 
-                if (m >= n || m >= 4 * no_threads) {
-                    // split the rows of C (and of op(A))
-                    parallel_for(m, [=](std::size_t begin, std::size_t end) {
-                        gemm_serial(trans_a,
-                                    trans_b,
-                                    end - begin,
-                                    n,
-                                    k,
-                                    alpha,
-                                    trans_a ? a + begin : a + begin * lda,
-                                    lda,
-                                    b,
-                                    ldb,
-                                    beta,
-                                    c + begin * ldc,
-                                    ldc);
-                    });
-                } else {
-                    // split the columns of C (and of op(B))
-                    parallel_for(n, [=](std::size_t begin, std::size_t end) {
-                        gemm_serial(trans_a,
-                                    trans_b,
-                                    m,
-                                    end - begin,
-                                    k,
-                                    alpha,
-                                    a,
-                                    lda,
-                                    trans_b ? b + begin * ldb : b + begin,
-                                    ldb,
-                                    beta,
-                                    c + begin,
-                                    ldc);
-                    });
-                }
+                const auto [no_rows, no_cols] = gemm_tiles(m, n, no_threads);
+                const std::size_t pm = no_rows, pn = no_cols;
+                parallel_tasks(pm * pn, [=](std::size_t tile) {
+                    const std::size_t i = tile / pn, j = tile % pn;
+                    const std::size_t m0 = m * i / pm, m1 = m * (i + 1) / pm;
+                    const std::size_t n0 = n * j / pn, n1 = n * (j + 1) / pn;
+                    gemm_serial(trans_a,
+                                trans_b,
+                                m1 - m0,
+                                n1 - n0,
+                                k,
+                                alpha,
+                                trans_a ? a + m0 : a + m0 * lda,
+                                lda,
+                                trans_b ? b + n0 * ldb : b + n0,
+                                ldb,
+                                beta,
+                                c + m0 * ldc + n0,
+                                ldc);
+                });
             }
 
             namespace {
@@ -308,22 +478,17 @@ namespace niedoida {
                     std::string_view a, b, c;
                 };
 
-                Spec parse(std::string_view spec, bool with_output)
+                Spec parse(std::string_view spec)
                 {
                     const std::size_t comma = spec.find(',');
                     const std::size_t arrow = spec.find("->");
                     if (comma == std::string_view::npos ||
-                        (with_output && arrow == std::string_view::npos) ||
-                        (!with_output && arrow != std::string_view::npos) ||
-                        (with_output && arrow < comma))
+                        arrow == std::string_view::npos || arrow < comma)
                         fail("bad contraction '" + std::string(spec) + "'");
                     Spec s;
                     s.a = spec.substr(0, comma);
-                    s.b = with_output
-                              ? spec.substr(comma + 1, arrow - comma - 1)
-                              : spec.substr(comma + 1);
-                    s.c = with_output ? spec.substr(arrow + 2)
-                                      : std::string_view();
+                    s.b = spec.substr(comma + 1, arrow - comma - 1);
+                    s.c = spec.substr(arrow + 2);
                     return s;
                 }
 
@@ -335,17 +500,17 @@ namespace niedoida {
 
             void einsum(std::string_view spec,
                         double alpha,
-                        const Tensor& a,
-                        const Tensor& b,
+                        const ConstView& a,
+                        const ConstView& b,
                         double beta,
-                        Tensor& c)
+                        const View& c)
             {
-                const Spec s = parse(spec, true);
+                const Spec s = parse(spec);
                 check_labels(s.a, a.rank());
                 check_labels(s.b, b.rank());
                 check_labels(s.c, c.rank());
                 if (s.c.empty())
-                    fail("use contract_all for '" + std::string(spec) + "'");
+                    fail("no result labels in '" + std::string(spec) + "'");
 
                 std::string free_a, free_b, contr_a, contr_b;
                 for (char l : s.a) {
@@ -465,7 +630,7 @@ namespace niedoida {
                     std::vector<std::size_t> d = dims_of(a, s.a, free_a);
                     for (std::size_t x : dims_of(b, s.b, free_b))
                         d.push_back(x);
-                    Tensor r(d);
+                    Tensor r(d, UNINITIALIZED);
                     gemm(trans_a,
                          trans_b,
                          M,
@@ -484,11 +649,11 @@ namespace niedoida {
             }
 
             Tensor einsum(std::string_view spec,
-                          const Tensor& a,
-                          const Tensor& b,
+                          const ConstView& a,
+                          const ConstView& b,
                           double alpha)
             {
-                const Spec s = parse(spec, true);
+                const Spec s = parse(spec);
                 check_labels(s.a, a.rank());
                 check_labels(s.b, b.rank());
                 std::vector<std::size_t> d;
@@ -502,21 +667,9 @@ namespace niedoida {
                              "' in neither operand in '" + std::string(spec) +
                              "'");
                 }
-                Tensor c(d);
+                Tensor c(d, UNINITIALIZED);
                 einsum(spec, alpha, a, b, 0, c);
                 return c;
-            }
-
-            double contract_all(std::string_view spec,
-                                const Tensor& a,
-                                const Tensor& b)
-            {
-                const Spec s = parse(spec, false);
-                check_labels(s.a, a.rank());
-                check_labels(s.b, b.rank());
-                if (s.a == s.b)
-                    return a.dot(b);
-                return a.dot(permute(b, s.b, s.a));
             }
         }
     }

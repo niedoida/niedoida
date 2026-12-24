@@ -1,0 +1,89 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+#include "td_kit/double_excitations.hpp"
+
+#include <cassert>
+
+namespace niedoida {
+    namespace td {
+        std::optional<std::pair<Eigen::Index, double>>
+        main_state(const Eigen::VectorXd& amplitudes)
+        {
+            const Eigen::VectorXd weights = amplitudes.cwiseAbs2();
+
+            if (weights.sum() < 0.5)
+                return std::nullopt;
+
+            Eigen::Index n = 0;
+            const double weight = weights.maxCoeff(&n);
+
+            return std::make_pair(n, weight);
+        }
+
+        DoublesBorder::DoublesBorder(
+            const std::vector<DoubleExcitation>& doubles) :
+            m_doubles(doubles)
+        {
+            assert(!doubles.empty());
+
+            const Eigen::Index no_doubles = Eigen::Index(doubles.size());
+
+            m_couplings.resize(doubles.front().couplings.size(), no_doubles);
+            m_energies.resize(no_doubles);
+
+            for (Eigen::Index k = 0; k < no_doubles; ++k) {
+                m_couplings.col(k) = doubles[std::size_t(k)].couplings;
+                m_energies(k) = doubles[std::size_t(k)].energy;
+            }
+        }
+
+        Eigen::MatrixXd
+        DoublesBorder::singles_part(const Eigen::MatrixXd& b) const
+        {
+            return b.topRows(m_couplings.rows());
+        }
+
+        Eigen::MatrixXd
+        DoublesBorder::doubles_part(const Eigen::MatrixXd& b) const
+        {
+            return b.bottomRows(m_couplings.cols());
+        }
+
+        Eigen::MatrixXd DoublesBorder::product(const Eigen::MatrixXd& sb,
+                                               const Eigen::MatrixXd& b) const
+        {
+            const Eigen::MatrixXd s = singles_part(b);
+            const Eigen::MatrixXd d = doubles_part(b);
+
+            Eigen::MatrixXd r(b.rows(), b.cols());
+            r << sb + m_couplings * d,
+                m_couplings.transpose() * s + m_energies.asDiagonal() * d;
+
+            return r;
+        }
+
+        Eigen::VectorXd
+        DoublesBorder::diagonal(const Eigen::VectorXd& s_diagonal) const
+        {
+            Eigen::VectorXd r(s_diagonal.size() + m_energies.size());
+            r << s_diagonal, m_energies;
+
+            return r;
+        }
+
+        Eigen::MatrixXd
+        DoublesBorder::starting_vectors(const Eigen::MatrixXd& v) const
+        {
+            const Eigen::Index no_doubles = m_energies.size();
+
+            Eigen::MatrixXd r = Eigen::MatrixXd::Zero(v.rows() + no_doubles,
+                                                      v.cols() + no_doubles);
+            r.topLeftCorner(v.rows(), v.cols()) = v;
+            r.bottomRightCorner(no_doubles, no_doubles).setIdentity();
+
+            return r;
+        }
+    }
+}

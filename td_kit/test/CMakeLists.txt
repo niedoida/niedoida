@@ -11,6 +11,7 @@ set (CORE_KIT_TEST_SRC ${CMAKE_SOURCE_DIR}/core_kit/test/src)
 
 add_executable (td_kit_test
     src/td_kit_test.cpp
+    src/double_excitations_test.cpp
     src/xc_kernel_test.cpp
     ${CORE_KIT_TEST_SRC}/core_test_utils.cpp
     ${CORE_KIT_TEST_SRC}/test_systems.cpp)

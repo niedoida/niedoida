@@ -4,6 +4,7 @@
 
 set (HDRS
     include/td_kit/cis.hpp
+    include/td_kit/double_excitations.hpp
     include/td_kit/dressed_cis.hpp
     include/td_kit/dress.hpp
     include/td_kit/excited_state_gradient.hpp
@@ -15,6 +16,7 @@ set (HDRS
     include/td_kit/restricted_td.hpp
     include/td_kit/td_kit.hpp
     include/td_kit/tdks_dressed_tda.hpp
+    include/td_kit/tdks_linear_dressed_tda.hpp
     include/td_kit/tdks_rpa.hpp
     include/td_kit/tdks_tda.hpp
     include/td_kit/unrestricted_td.hpp
@@ -22,11 +24,12 @@ set (HDRS
 
 set (SRCS
     src/cis.cpp
+    src/double_couplings.cpp
+    src/double_excitations.cpp
     src/dress.cpp
     src/excited_state_gradient.cpp
     src/dress_matrix.cpp
     src/dressed_cis.cpp
-    src/dressFakeP.cpp
     src/mo_integral.cpp
     src/nto.cpp
     src/response_builder.cpp
@@ -34,6 +37,7 @@ set (SRCS
     src/tdks_tda.cpp
     src/unrestricted_td.cpp
     src/tdks_dressed_tda.cpp
+    src/tdks_linear_dressed_tda.cpp
     src/tdks_rpa.cpp
     src/xc_excitation_terms.cpp
     src/xc_multi_kernel_generator.cpp

@@ -423,6 +423,11 @@ SCF
       incrementally, from the change of the density matrix since the previous
       iteration, whenever that change is small. A full build is done
       periodically, and convergence is always confirmed with a full build.
+      An incremental build leaves out the terms below the integral
+      threshold, and near convergence these add up to errors of the energy
+      of about 1e-9 to 1e-8 hartree, so once the largest change of the
+      density matrix is below ten times ``density_threshold`` all the
+      remaining builds are full.
       Default *logical_value* is *true*.
 
 .. .. yml:section:: cdft:

@@ -19,7 +19,7 @@ namespace niedoida {
             std::optional<double> shift_1,
             double energy_threshold,
             double density_threshold) :
-            m_no_incremental(0),
+            m_incremental_builds(incremental, density_threshold),
             m_S(*(s->basis_set.overlap_matrix)),
             m_B(*(s->basis_set.the_basis)),
             m_h(*(s->basis_set.kinetic_matrix) +
@@ -37,7 +37,6 @@ namespace niedoida {
             m_fock_matrix_generator(std::move(fock_matrix_generator)),
             m_diagonalize_fock_matrix(std::move(diagonalize_fock_matrix)),
             m_convergence_accelerator(std::move(convergence_accelerator)),
-            m_incremental(incremental),
             m_shift_1(shift_1),
             m_first_iteration(true)
         {
@@ -67,15 +66,13 @@ namespace niedoida {
 
         bool RHF::next_iteration()
         {
-            const bool allow_incremental =
-                !m_first_iteration && (m_no_incremental > 10 ? false : true) &&
-                m_incremental;
-
-            const bool converged = do_next_iteration(allow_incremental);
+            const bool converged = do_next_iteration(!m_first_iteration);
 
             m_first_iteration = false;
 
-            if (converged && allow_incremental)
+            // the energy of an incremental build is not accurate enough to
+            // stop at
+            if (converged && m_last_build_incremental)
                 return do_next_iteration(false);
             else
                 return converged;
@@ -98,13 +95,10 @@ namespace niedoida {
             m_n = m_occ->occupation_numbers(m_epsilons, m_C, core::SPIN_ALPHA);
             m_P = scf::density_matrix(m_C, m_n);
 
-            const bool incremental =
-                allow_incremental && (m_P - m_prev_P).norm() < 0.1;
-
-            if (incremental)
-                m_no_incremental += 1;
-            else
-                m_no_incremental = 0;
+            const Eigen::MatrixXd dP = m_P - m_prev_P;
+            const bool incremental = m_incremental_builds.next(
+                allow_incremental, dP.cwiseAbs().maxCoeff(), dP.norm());
+            m_last_build_incremental = incremental;
 
             m_fock_matrix_generator->set_density_matrix(m_P, m_P, incremental);
             m_J = m_fock_matrix_generator->coulomb_matrix();

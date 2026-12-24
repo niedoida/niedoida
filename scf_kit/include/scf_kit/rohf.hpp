@@ -11,6 +11,7 @@
 #include "scf_kit/scf.hpp"
 #include "scf_kit/diagonalize_fock_matrix.hpp"
 #include "scf_kit/convergence_accelerators.hpp"
+#include "scf_kit/incremental_builds.hpp"
 #include "core_kit/system.hpp"
 #include "core_kit/occupations.hpp"
 #include "core_kit/fock_matrix_generator.hpp"
@@ -56,7 +57,9 @@ namespace niedoida {
         private:
             bool do_next_iteration(bool allow_incremental);
 
-            unsigned m_no_incremental;
+            IncrementalBuilds m_incremental_builds;
+            // whether the last build of the Fock matrix was incremental
+            bool m_last_build_incremental = false;
 
             const Eigen::MatrixXd m_S;
             const Eigen::MatrixXd m_B;
@@ -90,7 +93,6 @@ namespace niedoida {
             std::unique_ptr<core::FockMatrixGenerator> m_fock_matrix_generator;
             std::unique_ptr<const DiagonalizeFockMatrix> m_diagonalize_fock_matrix;
             std::unique_ptr<ConvergenceAccelerator> m_convergence_accelerator;
-            bool m_incremental;
             std::optional<double> m_shift_1;
             std::optional<double> m_shift_2;
             bool m_first_iteration;

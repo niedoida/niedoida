@@ -168,6 +168,15 @@ namespace niedoida {
                     return std::make_unique<KoesterMapping>();
                 };
                 break;
+            case TREUTLER_RADIAL_MAPPING:
+                io::Log::instance().write(
+                    io::Logger::NORMAL, "radial grid generator", "gc-treutler");
+                radial_grid.reset(new TreutlerRadialGrid(
+                    misc::gauss_chebyshev_0_quadrature, _max_no_radial_points));
+                radial_mapping = [](unsigned atomic_number) {
+                    return std::make_unique<TreutlerMapping>(atomic_number);
+                };
+                break;
             }
             io::Log::instance().write(io::Logger::NORMAL,
                                       "max_no_radial_points",

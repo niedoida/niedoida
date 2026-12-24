@@ -16,7 +16,7 @@ class NiedoidaSmokeCaseMethodsRpacamb3lyp(NiedoidaTestCase):
     def test_energy(self):
         # PySCF: -114.36419343
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -114.36419507, 6)
+        self.assertAlmostEqual(energy, -114.36419307, 6)
 
     def test_excitation_energies(self):
         expected = [25775.5,

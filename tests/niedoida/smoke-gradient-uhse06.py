@@ -8,8 +8,8 @@ from niedoida_test_case import NiedoidaTestCase
 # input frame, hartree/bohr).  The exchange of HSE06 jumps where the reduced
 # gradient of the density is 1, as in all programs, so its energy depends on the
 # grid more than those of other functionals: PySCF 2.15 gives -113.72831768 with
-# 100 radial shells and -113.72831849 with 300, and a gradient within 5e-5 of
-# this one.
+# 100 radial shells and -113.72831849 with 300.  The gradient is within 1.7e-5
+# of that with 200 radial shells of 974 points.
 class NiedoidaSmokeCaseGradientUhse06(NiedoidaTestCase):
 
     @classmethod
@@ -19,12 +19,12 @@ class NiedoidaSmokeCaseGradientUhse06(NiedoidaTestCase):
 
     def test_energy(self):
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -113.72832415, 5)
+        self.assertAlmostEqual(energy, -113.72831582, 5)
 
     def test_gradient(self):
-        expected = [[-0.01519838, 0.01774149, 0.00004724],
-                    [-0.00031287, 0.00237949, 0.00006651],
-                    [0.01551126, -0.02012097, -0.00011375]]
+        expected = [[-0.01524757, 0.01773057, 0.00004613],
+                    [-0.00025439, 0.00237724, 0.00006795],
+                    [0.01550195, -0.02010782, -0.00011408]]
         got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):

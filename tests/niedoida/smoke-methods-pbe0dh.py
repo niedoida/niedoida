@@ -21,11 +21,11 @@ class NiedoidaSmokeCaseMethodsPbe0dh(NiedoidaTestCase):
 
     def test_scf_energy(self):
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -76.28675742 + self.dispersion, 6)
+        self.assertAlmostEqual(energy, -76.28675822 + self.dispersion, 6)
 
     def test_mp2_energy(self):
         energy = utils.convertor(self.data.mpenergies[0][0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -76.31483584 + self.dispersion, 6)
+        self.assertAlmostEqual(energy, -76.31483664 + self.dispersion, 6)
 
 
 if __name__ == '__main__':

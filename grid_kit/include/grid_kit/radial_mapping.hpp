@@ -53,6 +53,23 @@ namespace niedoida {
             double radius(double x) const override;
             double derivative(double x) const override;
         };
+
+        // The mapping M4 of O. Treutler and R. Ahlrichs, J. Chem. Phys. 102,
+        // 346 (1995):
+        //
+        //   r = xi / ln 2 (1 + u)^0.6 ln(2 / (1 - u)),  u = 2 x - 1,
+        //
+        // where xi, in bohr, depends on the element.
+        class TreutlerMapping : public RadialMapping {
+        public:
+            explicit TreutlerMapping(unsigned atomic_number);
+
+            double radius(double x) const override;
+            double derivative(double x) const override;
+
+        private:
+            double _scale; // xi / ln 2
+        };
     }
 }
 

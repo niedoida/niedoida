@@ -41,6 +41,18 @@ namespace niedoida {
         misc::Quadrature koester_radial_grid(
             std::function<misc::Quadrature(double, double, std::size_t)> q,
             std::size_t n);
+        // n shells with TreutlerMapping
+        misc::Quadrature treutler_radial_grid(
+            std::function<misc::Quadrature(double, double, std::size_t)> q,
+            std::size_t n, unsigned atomic_number);
+
+        // The number of radial shells of an element with the Koester and
+        // Treutler mappings: max_no_radial_points for H-Ne, and more for
+        // each heavier row of the periodic table.
+        // logm_radial_grid has factors of its own.
+        std::size_t no_radial_shells(unsigned atomic_number,
+                                     std::size_t max_no_radial_points);
+
         misc::Quadrature emcl_radial_grid(const core::AtomicBasisSet& abs, std::size_t no_points, int m = 2);
 
         class LogmRadialGrid: public RadialGrid {
@@ -62,6 +74,20 @@ namespace niedoida {
             KoesterRadialGrid(
                 std::function<misc::Quadrature(double, double, std::size_t)> q,
                 std::size_t no_points): 
+                _q(q), _no_points(no_points) {}
+
+            misc::Quadrature operator ()(const core::AtomicBasisSet&) const;
+
+        private:
+            std::function<misc::Quadrature(double, double, std::size_t)> _q;
+            std::size_t _no_points;
+        };
+
+        class TreutlerRadialGrid: public RadialGrid {
+        public:
+            TreutlerRadialGrid(
+                std::function<misc::Quadrature(double, double, std::size_t)> q,
+                std::size_t no_points):
                 _q(q), _no_points(no_points) {}
 
             misc::Quadrature operator ()(const core::AtomicBasisSet&) const;

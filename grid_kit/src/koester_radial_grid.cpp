@@ -23,9 +23,10 @@ namespace niedoida {
         }
 
         misc::Quadrature
-        KoesterRadialGrid::operator()(const core::AtomicBasisSet&) const
+        KoesterRadialGrid::operator()(const core::AtomicBasisSet& abs) const
         {
-            return koester_radial_grid(_q, _no_points);
+            const unsigned z = abs.atom().isotope->element->atomic_number;
+            return koester_radial_grid(_q, no_radial_shells(z, _no_points));
         }
     }
 }

@@ -4,6 +4,29 @@
 
 #include "niedoida/niedoida.hpp"
 
+namespace {
+    using namespace niedoida;
+
+    // max_no_radial_points by default.  With these the default grids of the
+    // three mappings have about the same number of points (within 13%) and are
+    // equally accurate: 1.3 to 1.8 microhartree on average, over 16 molecules
+    // with elements from H to I (B3LYP).  logm needs the most shells, as many
+    // of them are close to the nucleus, where they have few points, or out of
+    // the range of the basis functions.
+    unsigned default_no_radial_points(InputData::RadialMapping mapping)
+    {
+        switch (mapping) {
+        case InputData::KOESTER_RADIAL_MAPPING:
+            return 85;
+        case InputData::TREUTLER_RADIAL_MAPPING:
+            return 70;
+        case InputData::LOGM_RADIAL_MAPPING:
+            break;
+        }
+        return 110;
+    }
+}
+
 namespace niedoida {
     std::shared_ptr<const grid::GridFactory>
     create_grid_factory(const InputData& input_data,
@@ -55,6 +78,9 @@ namespace niedoida {
         case InputData::KOESTER_RADIAL_MAPPING:
             radial_mapping = grid::GridFactory::KOESTER_RADIAL_MAPPING;
             break;
+        case InputData::TREUTLER_RADIAL_MAPPING:
+            radial_mapping = grid::GridFactory::TREUTLER_RADIAL_MAPPING;
+            break;
         }
 
         return std::make_shared<grid::GridFactory>(
@@ -64,7 +90,9 @@ namespace niedoida {
             grid_type,
             angular_grid_type,
             input_data.grid_params.accuracy,
-            input_data.grid_params.max_no_radial_points,
+            input_data.grid_params.max_no_radial_points.value_or(
+                default_no_radial_points(
+                    input_data.grid_params.radial_mapping)),
             input_data.grid_params.max_no_angular_points,
             radial_mapping);
     }

@@ -517,9 +517,10 @@ namespace YAML {
 
             if( s == "logm" ) v = niedoida::InputData::LOGM_RADIAL_MAPPING;
             else if( s == "koester" ) v = niedoida::InputData::KOESTER_RADIAL_MAPPING;
+            else if( s == "treutler" ) v = niedoida::InputData::TREUTLER_RADIAL_MAPPING;
             else throw std::runtime_error(
                 "grid: unknown radial_mapping \"" + s +
-                "\", the values are logm and koester");
+                "\", the values are logm, koester and treutler");
 
             return true;
         }

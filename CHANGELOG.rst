@@ -202,13 +202,32 @@ noted.
   grid used it: ``koester`` gave the grid of ``logm``, the default, in all
   earlier releases. Every type of grid now takes its radial shells from the
   mapping named, and ``koester`` is the radial grid of Krack and Köster
-  (J. Chem. Phys. 108, 3226 (1998)). Energies with ``koester`` change, with
-  the default 75 radial shells by 1.6e-6 hartree for water and 7e-6 for HCl
-  (B3LYP/6-31G*, ``simple`` grid), and converge to those of ``logm``: with
-  300 shells they agree to 1e-8. Energies with ``logm``, or without the
-  keyword, do not change. An unknown value stops the calculation with a
-  message that gives the valid ones, and the log gives the mapping used
-  (``radial grid generator``).
+  (J. Chem. Phys. 108, 3226 (1998)), with 85 radial shells by default for
+  the elements up to Ne and more for each heavier row of the periodic table.
+  Energies with ``koester`` change, and converge to those of ``logm``: with
+  300 shells they agree to 1e-8 hartree. An unknown value stops the
+  calculation with a message that gives the valid ones, and the log gives the
+  mapping used (``radial grid generator``).
+* **More radial shells by default.** The default of ``grid:
+  max_no_radial_points`` is 110 instead of 75, as the number of radial
+  shells was by far the largest error of the default grid. **Every DFT energy
+  computed without the keyword changes**, with B3LYP by 1e-6 to 5e-5 hartree.
+  For 17 molecules with elements from H to I (B3LYP, def2-SVP and 3-21G),
+  compared with 200 shells of 974 points:
+
+  - the error of the energy drops from 1.6e-5 to 1.9e-6 hartree on average
+    and from 4.4e-5 (NiCl2) to 6.4e-6 (GeH4) at most;
+  - the largest error of a gradient component drops from 1.4e-4 to 2.4e-5
+    hartree/bohr on average and from 4.7e-4 to 8.6e-5 (both HBr) at most;
+  - the grids have 1.4-1.5 times as many points. The SCF calculation and
+    the gradient of C10H22 with def2-SVP take 15% longer, those of small
+    molecules 25-45%.
+
+  Meta-GGA functionals gain more: the error of water with SCAN/6-31G* drops
+  from 1.1e-3 to 1.6e-4 hartree. With functionals of the B97 family the
+  error of the angular grids, up to 1.1e-5 hartree, is now the largest;
+  ``grid: accuracy: 1e-8`` removes most of it. ``max_no_radial_points: 75`` gives the
+  energies of before to the last digit. The mapping, ``logm``, is the same.
 * **max_no_angular_points above 974.** The Lebedev grids stopped at 974
   points, which any larger value gave without a message. Now a value from 975
   to 5810 gives the grid asked for, rounded up to the next size (see New
@@ -270,8 +289,7 @@ noted.
   grids do not change with the geometry, within 7e-8 (CH2, PBE) and,
   extrapolated, 3e-10 (formyl, B3LYP); with SVWN, PBE, PBE0 and B3LYP they
   agree with PySCF (grid level 9) within 1e-5 for CH2 and 7e-5 for the
-  formyl radical with the default grid, and within 3e-6 with 150 radial
-  shells. Closed-shell gradients do not change. A geometry optimization
+  formyl radical with 75 radial shells, and within 3e-6 with 150. Closed-shell gradients do not change. A geometry optimization
   with ``scf: method: rohf`` now stops before the SCF: niedoida's ROHF, the
   Longuet-Higgins and Pople approximation, diagonalizes the average of the
   alpha and beta Fock matrices, and its energy is not stationary in all
@@ -301,8 +319,8 @@ New features
   available with meta-GGA functionals are excited-state geometry optimization
   and the coupled-perturbed properties. The energy densities of the
   functionals agree with libxc 7.2.1 to 1e-9 relative or better.
-  Some meta-GGA functionals, SCAN above all, need more radial shells than the
-  default 75 (``grid: max_no_radial_points: 150``).
+  SCAN needs more radial shells than the default (``grid:
+  max_no_radial_points: 150``).
   Case and punctuation do not matter in the name of a functional.
   The functionals are now one list, from which the build, the libxc back end
   and the tests are made; ``docs/dev/xc-functionals.md`` tells how to add one.
@@ -320,8 +338,8 @@ New features
   The energy densities agree with libxc 7.2.1 to 1e-9 relative; the energies,
   gradients and excitation energies of water and NH2 agree with PySCF to 2e-7
   hartree, 1e-5 hartree/bohr and 2e-5 eV with the same number of grid points.
-  The energies with HSE06 depend on the grid more, by 1e-5 hartree for water
-  with the default 75 radial shells, and agree with PySCF to 1e-7 with 800: the
+  The energies with HSE06 depend on the grid more, by 6e-6 hartree for water
+  with the default 110 radial shells, and agree with PySCF to 1e-7 with 800: the
   functional jumps where the reduced gradient of the density is 1.
 * **Non-local correlation VV10** (``theory``): B97M-V, ωB97X-V and ωB97M-V,
   which describe the dispersion interaction from the density. VV10 is a double
@@ -382,6 +400,17 @@ New features
 * ``weights_gradient`` in the ``grid`` section switches the derivatives of
   the grid weights in the DFT and excited-state gradients on (the default)
   and off.
+* **The radial grid of Treutler and Ahlrichs** (``grid: radial_mapping:
+  treutler``), their mapping M4 (J. Chem. Phys. 102, 346 (1995)) with a
+  parameter of every element, for every type of grid. With equal numbers of
+  radial shells it is the most accurate of the three mappings: for hydrides of
+  the elements of the second, third and fourth row 75 shells on that element
+  leave median errors of 0.02, 0.09 and 1.9 microhartree, with ``logm`` 0.7,
+  1.0 and 11.5. On the default grid ``logm`` puts many of its shells where
+  they cost few points or none, so with equal numbers of points both are about
+  as accurate, and ``logm`` remains the default. ``treutler`` has 70 shells by
+  default and, like ``koester``, more for the heavier rows of the periodic
+  table. The radii and weights agree with PySCF's formula to 1e-12 relative.
 * **Lebedev grids of 1202 to 5810 points**, exact for the spherical
   harmonics up to degrees 59 to 131, for all the grid types:
   ``grid: max_no_angular_points`` takes values up to 5810. In B3LYP/def2-SVP

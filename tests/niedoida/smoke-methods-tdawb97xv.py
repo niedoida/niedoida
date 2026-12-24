@@ -15,7 +15,7 @@ class NiedoidaSmokeCaseMethodsTdawb97xv(NiedoidaTestCase):
 
     def test_energy(self):
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -76.37668892, 6)
+        self.assertAlmostEqual(energy, -76.37668990, 6)
 
     def test_excitation_energies(self):
         expected = [7.61115505, 8.35328698, 9.70369978, 9.91697728,

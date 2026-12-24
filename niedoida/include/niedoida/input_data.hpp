@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Thu Dec 24 11:54:19 2026
+ * File generation date: Thu Dec 24 13:16:29 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -45,7 +45,8 @@ namespace niedoida {
         };
         enum RadialMapping {
             LOGM_RADIAL_MAPPING,
-            KOESTER_RADIAL_MAPPING
+            KOESTER_RADIAL_MAPPING,
+            TREUTLER_RADIAL_MAPPING
         };
         struct Limits {
             unsigned cpu_time=7*24*60*60; // fill-strategy: optional-scalar, yaml-key: "cpu_time"
@@ -315,7 +316,7 @@ namespace niedoida {
             AngularGridType angular_grid_type=LEBEDEV_LAIKOV_ANGULAR_GRID; // fill-strategy: optional-scalar, yaml-key: "angular"
             RadialMapping radial_mapping=LOGM_RADIAL_MAPPING; // fill-strategy: optional-scalar, yaml-key: "radial_mapping"
             double accuracy=1e-7; // fill-strategy: optional-scalar, yaml-key: "accuracy"
-            unsigned max_no_radial_points=75; // fill-strategy: optional-scalar, yaml-key: "max_no_radial_points"
+            std::optional<unsigned> max_no_radial_points; // fill-strategy: optional-scalar, yaml-key: "max_no_radial_points"
             std::optional<unsigned> max_no_angular_points; // fill-strategy: optional-scalar, yaml-key: "max_no_angular_points"
             unsigned vv10_max_no_radial_points=50; // fill-strategy: optional-scalar, yaml-key: "vv10_max_no_radial_points"
             unsigned vv10_max_no_angular_points=194; // fill-strategy: optional-scalar, yaml-key: "vv10_max_no_angular_points"

@@ -282,7 +282,7 @@
         - { cpp-type: AngularGridType, cpp-name: angular_grid_type, cpp-init: =LEBEDEV_LAIKOV_ANGULAR_GRID, fill-strategy: optional-scalar, input-key: angular}
         - { cpp-type: RadialMapping, cpp-name: radial_mapping, cpp-init: =LOGM_RADIAL_MAPPING, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: accuracy, cpp-init: =1e-7, fill-strategy: optional-scalar}
-        - { cpp-type: unsigned, cpp-name: max_no_radial_points, cpp-init: =75, fill-strategy: optional-scalar}
+        - { cpp-type: 'std::optional<unsigned>', cpp-name: max_no_radial_points, fill-strategy: optional-scalar}
         - { cpp-type: 'std::optional<unsigned>', cpp-name: max_no_angular_points, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: vv10_max_no_radial_points, cpp-init: =50, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: vv10_max_no_angular_points, cpp-init: =194, fill-strategy: optional-scalar}
@@ -313,6 +313,7 @@
       cpp-values:
         - LOGM_RADIAL_MAPPING
         - KOESTER_RADIAL_MAPPING
+        - TREUTLER_RADIAL_MAPPING
   fields:
     - { cpp-type: 'std::string', cpp-name: title, cpp-init: '="untitled"', fill-strategy: optional-scalar}
     - { cpp-type: Limits, cpp-name: limits, fill-strategy: delegated}

@@ -1,0 +1,32 @@
+# Incremental Fock builds near convergence: SF6, RHF/6-31G*, without
+# symmetry, to tight thresholds. The incremental builds leave out the
+# terms below the integral threshold; summed over the builds of an SCF
+# they made the energy wander by about 1e-8 hartree, so the SCF took 21 to
+# 45 iterations, or did not converge in 50, depending on rounding noise
+# from the order of the threads' sums. The builds are full near
+# convergence now, and the SCF takes 12 iterations, as with full builds
+# only.
+title: sf6 rhf, incremental builds, tight thresholds
+
+run_type: single_point
+basis_set: 6-31g*
+theory: hf
+
+scf:
+  symmetry: none
+  incremental: true
+  energy_threshold: 1e-9
+  density_threshold: 1e-8
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - S   0.0000000000  0.0000000000  0.0000000000
+ - F   1.5640000000  0.0000000000  0.0000000000
+ - F  -1.5640000000  0.0000000000  0.0000000000
+ - F   0.0000000000  1.5640000000  0.0000000000
+ - F   0.0000000000 -1.5640000000  0.0000000000
+ - F   0.0000000000  0.0000000000  1.5640000000
+ - F   0.0000000000  0.0000000000 -1.5640000000

@@ -174,6 +174,35 @@ namespace niedoida {
             la::Tensor3 m_P;
             std::vector<la::Tensor3> m_fake_P;
 
+            // What the potentials need of the ground state at the points of
+            // a block (a row per point): 2, 11 or 17 numbers per point for a
+            // closed shell with an LDA, GGA or meta-GGA functional, and 3,
+            // 24 or 37 spin resolved.
+            struct BlockGroundState {
+                // the integral of the total density over the block
+                double density_integral;
+
+                // the gradient of the density of each spin, or of one spin
+                // of a closed shell; none for LDA
+                std::vector<Eigen::Matrix<double, Eigen::Dynamic, 3>> grad;
+
+                // The derivatives of the functional times the weights of the
+                // points.  Spin resolved, the first ones with respect to
+                // g_aa, g_ab and g_bb and the matrix H of the second ones;
+                // for a closed shell, c_a and c_b, and J_a^T H J_a and
+                // J_a^T H J_b (see xc_multi_kernel_generator.cpp).  Of the
+                // symmetric matrices, the lower triangles row by row.
+                Eigen::MatrixXd first;
+                std::vector<Eigen::MatrixXd> second;
+            };
+
+            // The ground state in each block of the grid, or null where this
+            // process has not needed it yet.  The iterations of the solvers
+            // differ in the perturbations only, so it is kept until m_P or
+            // m_polarized change.
+            std::vector<std::unique_ptr<const BlockGroundState>>
+                m_ground_states;
+
             struct BlockData {
                 BlockData(std::size_t no_contractions):
                     b2g_map(new std::size_t [no_contractions]) {}
@@ -201,6 +230,8 @@ namespace niedoida {
                     std::unique_ptr<core::AOValueEngine> ao_value_engine,
                     const la::Tensor3& P,
                     const std::vector<la::Tensor3>& fake_P,
+                    std::vector<std::unique_ptr<const BlockGroundState>>&
+                        ground_states,
                     Cache& cache,
                     Queue& queue,
                     Result& result):
@@ -213,6 +244,7 @@ namespace niedoida {
                     _result(result),
                     _P(P),
                     _fake_P(fake_P),
+                    _ground_states(ground_states),
                     _cycle(0) {}
 
                 void reset(bool polarized);
@@ -221,9 +253,14 @@ namespace niedoida {
             private:
                 void update_block(std::size_t b);
 
+                // from the density matrix in _block_data
+                std::unique_ptr<const BlockGroundState> make_ground_state(
+                    const core::Grid::Block& block,
+                    const BlockAOData& data) const;
+
                 void integrate_block(
-                    const core::Grid::Block&, 
-                    const BlockAOData& data);
+                    const BlockAOData& data,
+                    const BlockGroundState& ground_state);
 
                 std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData> get_block_data(
                     std::size_t block_idx,
@@ -238,7 +275,8 @@ namespace niedoida {
 
                 const la::Tensor3& _P;
                 const std::vector<la::Tensor3>& _fake_P;
-                double _density_integral;
+                std::vector<std::unique_ptr<const BlockGroundState>>&
+                    _ground_states;
                 bool _polarized;
                 unsigned _cycle;
                 std::size_t _no_matrices;

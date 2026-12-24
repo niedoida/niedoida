@@ -419,6 +419,74 @@ namespace {
         }
     }
 
+    // The solvers of the excited states call one generator many times.  It
+    // keeps what it computed for the ground state until the ground state, or
+    // whether the potentials are spin resolved, changes: every call must
+    // give the same as a new generator.
+    void test_repeated_calls()
+    {
+        for (const auto& f : functionals()) {
+            const Setup s(f.xc_functional);
+            const Eigen::MatrixXd P5 = s.density(no_occ);
+            const Eigen::MatrixXd P4 = s.density(no_occ - 1);
+
+            const auto matrices = [](td::XCMultiKernelGenerator& kernel,
+                                     const Eigen::MatrixXd& Pa,
+                                     const Eigen::MatrixXd& Pb,
+                                     bool spin_resolved,
+                                     const std::vector<la::Tensor3>& d) {
+                kernel.set_density_matrix(Pa, Pb, d, spin_resolved);
+
+                std::vector<Eigen::MatrixXd> r;
+                for (Eigen::Index k = 0; k < d[0].dimension(2); ++k)
+                    for (const core::Spin spin :
+                         {core::SPIN_ALPHA, core::SPIN_BETA})
+                        if (spin_resolved)
+                            r.push_back(kernel.response_potential(
+                                std::size_t(k), spin));
+                        else
+                            r.push_back(kernel.integrals(
+                                std::size_t(k), core::SPIN_ALPHA, spin));
+                return r;
+            };
+
+            struct Call {
+                const Eigen::MatrixXd& Pa;
+                const Eigen::MatrixXd& Pb;
+                bool spin_resolved;
+            };
+            const std::vector<Call> calls = {
+                {P5, P5, false}, {P5, P5, false}, {P4, P4, false},
+                {P4, P4, true},  {P5, P4, true},  {P5, P4, true},
+                {P4, P5, true},  {P5, P5, true},  {P5, P5, false}};
+
+            const auto kept = s.kernel_generator();
+
+            for (std::size_t c = 0; c < calls.size(); ++c) {
+                // 1 or 2 perturbations, different in every call
+                std::vector<Eigen::MatrixXd> da, db;
+                for (std::size_t k = 0; k <= c % 2; ++k) {
+                    da.push_back(s.difference_density(0.3 + double(2 * c + k)));
+                    db.push_back(s.difference_density(0.8 + double(2 * c + k)));
+                }
+                const auto d = perturbations(da, db);
+
+                const Call& x = calls[c];
+                const auto fresh = s.kernel_generator();
+                const auto r =
+                    matrices(*kept, x.Pa, x.Pb, x.spin_resolved, d);
+                const auto reference =
+                    matrices(*fresh, x.Pa, x.Pb, x.spin_resolved, d);
+
+                // the order in which the threads add the blocks varies
+                for (std::size_t i = 0; i < r.size(); ++i)
+                    check(f.name + ", call " + std::to_string(c) +
+                              ", matrix " + std::to_string(i),
+                          r[i], reference[i], 1e-12);
+            }
+        }
+    }
+
     // the singlet kernel K_M[X] = f_aa + f_ab of the spin densities M/2,
     // M/2 and the perturbation X
     Eigen::MatrixXd singlet_kernel(const Setup& s, const Eigen::MatrixXd& M,
@@ -540,6 +608,7 @@ test_suite* test_xc_kernel_suite()
     ts->add(BOOST_TEST_CASE(&test_potential));
     ts->add(BOOST_TEST_CASE(&test_closed_shell_kernel));
     ts->add(BOOST_TEST_CASE(&test_spin_resolved_kernel));
+    ts->add(BOOST_TEST_CASE(&test_repeated_calls));
     ts->add(BOOST_TEST_CASE(&test_excitation_potential));
     ts->add(BOOST_TEST_CASE(&test_excitation_gradient));
     ts->add(BOOST_TEST_CASE(&test_excitation_terms_of_mgga));

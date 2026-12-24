@@ -155,6 +155,16 @@ noted.
   larger for p to f shells, and slightly too small for s and p shells).
   Energies of molecules of light elements with the default grid change by
   less than 1e-8 hartree; a calculation on C10H22 takes 3% longer.
+* **Screening of the basis functions in TDDFT.** The exchange-correlation
+  kernel of the excited states, and the terms of their gradients, had a fixed
+  threshold of the same kind, 1e-10, and their errors grew with the grid in
+  the same way: with 5810 angular points on 400 radial shells the TDA and RPA
+  excitation energies of HCl, HBr and HI (B3LYP) were up to 1.9e-7 hartree
+  off and the gradients up to 1.0e-6 hartree/bohr. The threshold is now 1e-6
+  divided by the number of points of the atom, and the energies are within
+  1e-9 hartree, the gradients within 3e-9 hartree/bohr, of those without the
+  cut-off. On the default grid the threshold is about what it was, and the
+  excitation energies change by less than 1e-10 hartree.
 * **Radial mapping of the grid.** ``grid: radial_mapping`` was read, but no
   grid used it: ``koester`` gave the grid of ``logm``, the default, in all
   earlier releases. Every type of grid now takes its radial shells from the

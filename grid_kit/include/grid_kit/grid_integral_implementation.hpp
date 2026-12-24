@@ -29,13 +29,16 @@ namespace niedoida {
         // w_p |phi(p)| max_k |phi_k(p)| dropped for a contraction then sum
         // to at most xc_ao_error per atom, and as w_p times the number of
         // points does not depend on that number, about the same regions of
-        // space are left out on any grid.
+        // space are left out on any grid.  The excited states have an
+        // allowance of their own, td::xc_kernel_ao_error.
         inline constexpr double xc_ao_error = 1e-8;
 
-        // the threshold for the grid of an atom with no_points points
-        inline double xc_ao_threshold(std::size_t no_points)
+        // the threshold for the grid of an atom with no_points points, for
+        // the allowance error per atom
+        inline double xc_ao_threshold(std::size_t no_points,
+                                      double error = xc_ao_error)
         {
-            return xc_ao_error / double(no_points);
+            return error / double(no_points);
         }
 
         void calc_overlap(

@@ -20,8 +20,6 @@ namespace la = niedoida::la;
 namespace {
     using namespace niedoida;
 
-    const double threshold = 1e-10;
-
     inline std::size_t _index(core::Spin s1, core::Spin s2) { return s1 + s2; }
 
     typedef Eigen::
@@ -740,6 +738,9 @@ namespace niedoida {
             std::size_t block_idx,
             std::shared_ptr<const core::Grid::Block> block)
         {
+            const double threshold = grid::xc_ao_threshold(
+                block->no_atom_points, xc_kernel_ao_error);
+
             // fast path for all cycles except the first one
             if (_cycle > 1) {
                 // retrieve or create block AO data, do not try to put it to the

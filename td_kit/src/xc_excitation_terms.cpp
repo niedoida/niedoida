@@ -54,8 +54,6 @@
 namespace niedoida {
     namespace td {
         namespace {
-            const double ao_threshold = 1e-10;
-
             // ground-state densities below this are skipped
             const double density_threshold = 1e-10;
 
@@ -145,7 +143,10 @@ namespace niedoida {
                 const std::shared_ptr<
                     const grid::GridIntegralImplementation::BlockAOData>
                     data = m_gi.block_ao_data(
-                        block, ao_threshold, m_gga && m_gradient ? 2 : 1);
+                        block,
+                        grid::xc_ao_threshold(block.no_atom_points,
+                                              xc_kernel_ao_error),
+                        m_gga && m_gradient ? 2 : 1);
 
                 const Eigen::Index np = Eigen::Index(block.size);
                 const Eigen::Index nb = Eigen::Index(data->no_contractions / block.size);

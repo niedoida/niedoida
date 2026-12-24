@@ -340,9 +340,10 @@ namespace niedoida {
                 for (std::size_t s = 0; s < _no_spins; ++s) {
                     for (std::size_t i = 0; i < no_block_contractions; ++i)
                         for (std::size_t j = 0; j <= i; ++j)
-                            _block_data.P(i, j, s) = _P(_block_data.b2g_map[i],
-                                                        _block_data.b2g_map[j],
-                                                        s);
+                            _block_data.P(i, j, la::idx(s)) =
+                                _P(_block_data.b2g_map[i],
+                                   _block_data.b2g_map[j],
+                                   la::idx(s));
 
                     la::slice(_block_data.P, s) =
                         la::symmatl(la::slice(_block_data.P, s));

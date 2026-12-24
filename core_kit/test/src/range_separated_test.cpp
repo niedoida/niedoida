@@ -258,7 +258,7 @@ namespace {
                 std::vector<la::Tensor3> P(2);
                 std::vector<Eigen::MatrixXd> p[2];
                 for (int s = 0; s < 2; ++s) {
-                    P[s].resize(n, n, 2);
+                    P[s].resize(la::idx(n), la::idx(n), 2);
                     for (unsigned m = 0; m < 2; ++m) {
                         p[s].push_back(random_matrix(
                             n, 10 * cycle + 2 * m + (closed_shell ? 0 : s), false));

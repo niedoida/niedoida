@@ -29,9 +29,12 @@ one core. The processes have to see the input file, ``niedoida.cfg`` and the
 basis sets under the same paths. Only the first one writes the log.
 Use nodes with processors of the same kind for excited states: the solver can
 hang or fail when the processes round differently.
+In a coupled-cluster calculation each process gets an equal share of the work,
+so a slower node makes the others wait.
 
 The processes share out the Coulomb, exchange and exchange-correlation
 integrals of the self-consistent field, of the excited states and of the
-analytic gradients. The remaining work, such as the diagonalization of
-matrices and the whole of the coupled-cluster calculation, is repeated by all
-of them.
+analytic gradients, and the whole of the coupled-cluster calculation, including
+its largest arrays of integrals (see :yml:section:`coupled_cluster`). The
+remaining work, such as the diagonalization of matrices, is repeated by all of
+them.

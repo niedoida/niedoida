@@ -355,6 +355,9 @@ New features
   amplitudes. The correlation energies agree with PySCF to 3e-10 hartree
   (water/STO-3G, cc-pVDZ and cc-pVTZ, NH3/6-31G**, N2/aug-cc-pVDZ and
   formaldehyde/def2-SVP, with frozen cores and deleted virtuals).
+  With MPI the processes share the work and the integrals with three and four
+  virtual orbitals, so that a calculation too large for the memory of one node
+  can run on several.
 * **Lower symmetry on request** (``symmetry_group``): the calculation uses
   the requested point group, a subgroup of the symmetry group of the
   molecule, instead of the latter, e.g. Cs for water; a group that is not a

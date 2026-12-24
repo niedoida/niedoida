@@ -15,8 +15,9 @@
 #     ctest --preset conan-release -L smoke
 #     ctest --preset conan-release -L full -R methods
 #
-# The smoke-gradient-* tests run a second time, as regression.mpi.* with the
-# label mpi, in two MPI processes of two threads each.
+# The smoke-gradient-* and smoke-methods-ccsd* tests run a second time, as
+# regression.mpi.* with the label mpi, in two MPI processes of two threads
+# each.
 #
 # Requirements:  Python 3 and a cclib that can parse niedoida output (the
 # `niedoida` branch of https://github.com/grzegorzmazur/cclib).
@@ -118,11 +119,11 @@ foreach (_test IN LISTS _tests)
         RUN_SERIAL TRUE)
 endforeach ()
 
-# The gradients, and the optimization, in two processes.  Each has to have
-# more than one thread: the threads' sums differ from one process to the
-# other by rounding, which the processes must not let grow.
+# The gradients, the optimization, and coupled cluster in two processes.
+# Each has to have more than one thread: the threads' sums differ from one
+# process to the other by rounding, which the processes must not let grow.
 set (_mpi_tests ${_tests})
-list (FILTER _mpi_tests INCLUDE REGEX "/smoke-gradient-[^/]*$")
+list (FILTER _mpi_tests INCLUDE REGEX "/smoke-(gradient-|methods-ccsd)[^/]*$")
 if (NOT MPIEXEC_EXECUTABLE)
     message (WARNING "mpiexec not found: the MPI regression tests are not registered")
     set (_mpi_tests)

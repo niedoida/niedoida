@@ -4,3 +4,11 @@
 
 #define BOOST_TEST_MODULE posthf_kit_test
 #include <boost/test/unit_test.hpp>
+
+#include <boost/mpi/environment.hpp>
+
+// the coupled-cluster code uses Boost.MPI
+struct MPIEnvironment {
+    boost::mpi::environment environment;
+};
+BOOST_TEST_GLOBAL_FIXTURE(MPIEnvironment);

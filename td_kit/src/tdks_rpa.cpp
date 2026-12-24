@@ -32,13 +32,53 @@ namespace niedoida {
             double integral_threshold,
             std::shared_ptr<XCMultiKernelGenerator> generator,
             const core::TwoElectronOperator& hf_exchange) :
+            TDKS_RPA(multiplicity,
+                     system,
+                     mo_coeffs,
+                     eps,
+                     ie_factory,
+                     no_frozen,
+                     no_deleted,
+                     no_states,
+                     no_roots,
+                     no_iterations,
+                     diagonalization_threshold,
+                     integral_threshold,
+                     generator,
+                     hf_exchange,
+                     nullptr,
+                     Eigen::MatrixXd())
+        {
+        }
+
+        TDKS_RPA::TDKS_RPA(
+            Multiplicity multiplicity,
+            std::shared_ptr<const core::System> system,
+            const Eigen::MatrixXd& mo_coeffs,
+            const Eigen::VectorXd& eps,
+            std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
+                ie_factory,
+            unsigned no_frozen,
+            unsigned no_deleted,
+            unsigned no_states,
+            unsigned no_roots,
+            unsigned no_iterations,
+            double diagonalization_threshold,
+            double integral_threshold,
+            std::shared_ptr<XCMultiKernelGenerator> generator,
+            const core::TwoElectronOperator& hf_exchange,
+            const DoublesBorder* border,
+            const Eigen::MatrixXd& v_0) :
             RestrictedTD(system, eps, no_frozen, no_deleted, no_roots)
         {
             assert(no_iterations >= 1);
             assert(system->no_electrons(core::SPIN_ALPHA) ==
                    system->no_electrons(core::SPIN_BETA));
-            io::Log::Section section(generator ? "restricted tdks rpa"
-                                               : "restricted tdhf");
+            io::Log::Section section(
+                border
+                    ? (generator ? "restricted tdks dressed rpa"
+                                 : "restricted dressed tdhf")
+                    : (generator ? "restricted tdks rpa" : "restricted tdhf"));
 
             if (no_roots > m_n)
                 no_roots = m_n;
@@ -62,25 +102,40 @@ namespace niedoida {
             // the unit vectors of the lowest orbital energy differences; the
             // first subspace diagonalization makes them the best
             // combinations, so a TDA guess in their span gains nothing
-            const Eigen::MatrixXd v_0 =
-                embed_initial_guess(m_ig_v_0, no_frozen, no_deleted);
+            Eigen::MatrixXd start =
+                v_0.size()
+                    ? v_0
+                    : embed_initial_guess(m_ig_v_0, no_frozen, no_deleted);
+            Eigen::VectorXd diagonal = builder.delta_eps();
+
+            if (border) {
+                start = border->starting_vectors(start);
+                diagonal = border->diagonal(diagonal);
+                no_roots += unsigned(border->doubles().size());
+            }
 
             io::Log::Section main_section("full hamiltonian diagonalization");
 
-            const std::function<void(const Eigen::MatrixXd&,
-                                     Eigen::MatrixXd&,
-                                     Eigen::MatrixXd&)>
-                products = [&builder](const Eigen::MatrixXd& b,
-                                      Eigen::MatrixXd& apb,
-                                      Eigen::MatrixXd& amb) {
-                    builder.apb_amb(b, apb, amb);
+            const std::function<void(
+                const Eigen::MatrixXd&, Eigen::MatrixXd&, Eigen::MatrixXd&)>
+                products = [&builder, border](const Eigen::MatrixXd& b,
+                                              Eigen::MatrixXd& apb,
+                                              Eigen::MatrixXd& amb) {
+                    if (!border) {
+                        builder.apb_amb(b, apb, amb);
+                        return;
+                    }
+
+                    builder.apb_amb(border->singles_part(b), apb, amb);
+                    apb = border->product(apb, b);
+                    amb = border->product(amb, b);
                 };
 
             try {
                 m_no_states_converged =
                     misc::davidson_rpa(products,
-                                       builder.delta_eps(),
-                                       v_0,
+                                       diagonal,
+                                       start,
                                        no_states,
                                        no_roots,
                                        m_energies,
@@ -93,8 +148,21 @@ namespace niedoida {
                     multiplicity == SINGLET ? "singlet" : "triplet";
                 throw std::runtime_error(
                     "td rpa, " + states + " states: " + e.what() +
-                    ", the closed-shell reference is unstable and the RPA "
-                    "excitation energies are not real");
+                    (border ? ", the closed-shell reference is unstable or "
+                              "the energy of the double excitation is too low "
+                              "for its couplings, and the RPA excitation "
+                              "energies are not real; those of td type tda "
+                              "always are"
+                            : ", the closed-shell reference is unstable and "
+                              "the RPA excitation energies are not real"));
+            }
+
+            if (border) {
+                m_double_x_coefficients = border->doubles_part(m_coefficients);
+                m_double_y_coefficients =
+                    border->doubles_part(m_y_coefficients);
+                m_coefficients = border->singles_part(m_coefficients);
+                m_y_coefficients = border->singles_part(m_y_coefficients);
             }
 
             m_transition_dipoles = Eigen::MatrixXd::Zero(no_states, 3);

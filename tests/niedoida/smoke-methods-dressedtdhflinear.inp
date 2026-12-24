@@ -1,0 +1,17 @@
+title: linear dressed TDHF of HNO, a state made of a double excitation
+basis_set: 6-31g
+theory: hf
+td:
+  type: rpa
+  multiplicity: 1
+  no_states: 5
+  diagonalization_threshold: 1e-5
+  dress_method: linear
+  dress_double_energies: excitation
+units:
+  length: angstrom
+  energy: hartree
+atoms:
+ - n 0.000000 0.000000 0.000000
+ - o 1.209000 0.000000 0.000000
+ - h -0.337000 1.007000 0.000000

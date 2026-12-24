@@ -25,10 +25,10 @@ namespace niedoida {
          * weight, and that weight; nothing if the states hold less than half
          * of the excitation.
          *
-         * @param amplitudes those of the excitation in all the states
+         * @param weights those of the excitation in all the states, X^2 - Y^2
          */
         std::optional<std::pair<Eigen::Index, double>>
-        main_state(const Eigen::VectorXd& amplitudes);
+        main_state(const Eigen::VectorXd& weights);
 
         /**
          * The couplings <S(i -> a)|H|D> of doubly excited configurations
@@ -94,6 +94,9 @@ namespace niedoida {
          * S + H (omega - E)^-1 H^T, see Dress_matrix: the self-consistent
          * states of the frequency-dependent matrix are the eigenvectors of
          * the bordered one.
+         *
+         * In full linear response S is A + B or A - B, see
+         * TDKS_LinearDressedRPA.
          */
         class DoublesBorder {
         public:
@@ -125,6 +128,48 @@ namespace niedoida {
             std::vector<DoubleExcitation> m_doubles;
             Eigen::MatrixXd m_couplings;
             Eigen::VectorXd m_energies;
+        };
+
+        // The doubly excited configurations in the states of the linear
+        // dressing methods, TDKS_LinearDressedTDA and TDKS_LinearDressedRPA
+        class LinearDressing {
+        public:
+            virtual ~LinearDressing() = default;
+
+            const std::vector<DoubleExcitation>& doubles() const
+            {
+                return m_doubles;
+            }
+
+            // the X amplitudes of the configurations (rows) in the converged
+            // states (columns)
+            const Eigen::MatrixXd& double_amplitudes() const
+            {
+                return m_amplitudes;
+            }
+
+            // their weights, X^2 - Y^2; those of the configurations and of
+            // the single excitations add up to 1 in each state
+            const Eigen::MatrixXd& double_weights() const { return m_weights; }
+
+        protected:
+            explicit LinearDressing(
+                const std::vector<DoubleExcitation>& doubles) :
+                m_doubles(doubles)
+            {
+            }
+
+            void set_double_amplitudes(const Eigen::MatrixXd& x,
+                                       const Eigen::MatrixXd& y)
+            {
+                m_amplitudes = x;
+                m_weights = x.cwiseAbs2() - y.cwiseAbs2();
+            }
+
+        private:
+            std::vector<DoubleExcitation> m_doubles;
+            Eigen::MatrixXd m_amplitudes;
+            Eigen::MatrixXd m_weights;
         };
     }
 }

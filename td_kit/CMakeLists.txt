@@ -16,6 +16,7 @@ set (HDRS
     include/td_kit/restricted_td.hpp
     include/td_kit/td_kit.hpp
     include/td_kit/tdks_dressed_tda.hpp
+    include/td_kit/tdks_linear_dressed_rpa.hpp
     include/td_kit/tdks_linear_dressed_tda.hpp
     include/td_kit/tdks_rpa.hpp
     include/td_kit/tdks_tda.hpp
@@ -37,6 +38,7 @@ set (SRCS
     src/tdks_tda.cpp
     src/unrestricted_td.cpp
     src/tdks_dressed_tda.cpp
+    src/tdks_linear_dressed_rpa.cpp
     src/tdks_linear_dressed_tda.cpp
     src/tdks_rpa.cpp
     src/xc_excitation_terms.cpp

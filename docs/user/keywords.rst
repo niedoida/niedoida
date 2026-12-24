@@ -713,8 +713,9 @@ Excited states
       * *tda* - Tamm-Dancoff approximation (in HF calculations results in CIS method)
       * *rpa* - random phase approximation, i.e. full linear response
         (Casida's equations): TDDFT, or time-dependent Hartree-Fock (TDHF)
-        in HF calculations. Dressing (:yml:item:`dress_method`,
-        :yml:item:`max_no_dressing_iterations`) needs *tda*. If the
+        in HF calculations. Dressing with iterations
+        (:yml:item:`max_no_dressing_iterations`) needs *tda*, that of
+        :yml:item:`dress_method` *linear* works with both. If the
         reference is unstable (A + B or A - B not positive definite) the RPA
         has no real excitation energies and the calculation stops with an
         error.
@@ -776,12 +777,12 @@ Excited states
 
    .. yml:item:: dress_method:name
 
-      How the singlet states of CIS or TDA (*type* *tda*) are coupled with a doubly excited configuration :math:`D`,
+      How the singlet states are coupled with a doubly excited configuration :math:`D`,
       :math:`j^2 \to b^2`, whose energy :math:`E_D` is given by :yml:item:`dress_double_energies`:
 
-      * *iterative* (default) - one chosen state is made self-consistent with the frequency-dependent term of the
+      * *iterative* (default) - only for CIS and TDA (*type* *tda*); one chosen state is made self-consistent with the frequency-dependent term of the
         configuration, see :yml:item:`max_no_dressing_iterations`. Without iterations, the default, there is no dressing.
-      * *linear* - the configuration is one more row and column of the matrix of CIS or TDA,
+      * *linear* - the configuration is one more row and column of the matrix :math:`A`, that of CIS or TDA,
 
         .. math:: \begin{pmatrix} A & H \\ H^T & E_D \end{pmatrix},
 
@@ -790,14 +791,19 @@ Excited states
         single excitations. The state on which the iterations converge is one of them. The configuration is that of
         the highest occupied and the lowest unoccupied orbital, or :yml:item:`dress_double`.
 
+        In full linear response, TDDFT or TDHF (*type* *rpa*), :math:`A` is extended in the same way and :math:`B` is not, as in
+        second RPA. This keeps the sum of the oscillator strengths. The energies can become imaginary if :math:`E_D` is low and
+        the couplings are large; the calculation stops then. Those of *type* *tda* are always real.
+
       With *linear* the keywords :yml:item:`max_no_dressing_iterations`, :yml:item:`max_no_davidson_dressing_iterations`,
       :yml:item:`dress_diagonalization_threshold`, :yml:item:`dress_delta_energy` and :yml:item:`dress_state` have no
       effect; :yml:item:`no_iterations` and :yml:item:`diagonalization_threshold` control the diagonalization.
       The :yml:item:`no_states` lowest states are printed, so a state made mostly of the configuration can replace one made of
       single excitations, or lie above them. The log gives *double excitation weights*, the weight of the configuration in each
       state, and its amplitudes above 0.05 (*double excitation coefficients*). The squares of the coefficients of the single
-      excitations add up to the rest. The method is due to Taylor and Maitra,
-      `arXiv:2611.33377 <https://arxiv.org/abs/2611.33377>`_.
+      excitations (for *rpa*, less those of the deexcitation coefficients) add up to the rest. The method for *tda* is due to
+      Taylor and Maitra, `arXiv:2611.33377 <https://arxiv.org/abs/2611.33377>`_. For full linear response they propose another
+      form, with the configuration in :math:`A + B` only.
 
       If :math:`j` or :math:`b` is one of several degenerate orbitals, the configuration does not have the symmetry of the
       molecule, and the results depend on the choice of the orbitals; the log has a warning then.

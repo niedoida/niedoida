@@ -108,8 +108,8 @@ namespace {
     {
         static const ErrorInfo rpa_dress = {
             true,
-            "dressing (max_no_dressing_iterations or dress_method linear) "
-            "needs td type tda"};
+            "dressing with iterations (max_no_dressing_iterations) needs td "
+            "type tda, use dress_method linear"};
         static const ErrorInfo rohf = {
             true,
             "excited states need an rhf or uhf reference, not rohf"};
@@ -173,7 +173,9 @@ namespace {
 
         const bool linear_dressing =
             td.dress_method == niedoida::InputData::TDParams::LINEAR_DRESSING;
-        const bool dressing = linear_dressing || td.dress_no_iterations > 0;
+        const bool iterative_dressing =
+            !linear_dressing && td.dress_no_iterations > 0;
+        const bool dressing = linear_dressing || iterative_dressing;
 
         if (!td.dress_double.empty()) {
             if (!linear_dressing)
@@ -182,7 +184,7 @@ namespace {
                 return &dress_double_size;
         }
 
-        if (td.type == niedoida::InputData::TDParams::RPA && dressing)
+        if (td.type == niedoida::InputData::TDParams::RPA && iterative_dressing)
             return &rpa_dress;
 
         // rhf with an open shell is rejected by check_rhf

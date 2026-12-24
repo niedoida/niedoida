@@ -30,7 +30,8 @@ namespace niedoida {
          * the state. The doubly excited configurations have no transition
          * dipoles with the ground state.
          */
-        class TDKS_LinearDressedTDA : public RestrictedTD {
+        class TDKS_LinearDressedTDA : public RestrictedTD,
+                                      public LinearDressing {
         public:
             /**
              * @param generator null for CIS
@@ -55,22 +56,6 @@ namespace niedoida {
                 const DoublesBorder& border,
                 const Eigen::MatrixXd& v_0,
                 const core::TwoElectronOperator& hf_exchange);
-
-            const std::vector<DoubleExcitation>& doubles() const
-            {
-                return m_doubles;
-            }
-
-            // the amplitudes of the doubly excited configurations (rows) in
-            // the converged states (columns)
-            Eigen::MatrixXd double_amplitudes() const
-            {
-                return m_double_amplitudes.leftCols(m_no_states_converged);
-            }
-
-        private:
-            std::vector<DoubleExcitation> m_doubles;
-            Eigen::MatrixXd m_double_amplitudes;
         };
     }
 }

@@ -7,6 +7,7 @@
 
 #include "core_kit/fock_matrix_generator_factory.hpp"
 #include "core_kit/system.hpp"
+#include "td_kit/double_excitations.hpp"
 #include "td_kit/restricted_td.hpp"
 #include "td_kit/xc_kernel_generator.hpp"
 
@@ -44,6 +45,36 @@ namespace niedoida {
                 const core::TwoElectronOperator& hf_exchange);
 
             Eigen::MatrixXd y_coefficients(bool all = false) const;
+
+        protected:
+            /**
+             * @param border doubly excited configurations which border
+             *        A + B and A - B, see TDKS_LinearDressedRPA; null for
+             *        none
+             * @param v_0 starting vectors of single excitations; if it is
+             *        empty, the no_roots lowest single excitations
+             */
+            TDKS_RPA(
+                Multiplicity multiplicity,
+                std::shared_ptr<const core::System> system,
+                const Eigen::MatrixXd& C,
+                const Eigen::VectorXd& eps,
+                std::shared_ptr<const core::TwoElectronIntegralEngineFactory>,
+                unsigned no_frozen,
+                unsigned no_deleted,
+                unsigned no_states,
+                unsigned no_roots,
+                unsigned no_iterations,
+                double diagonalization_threshold,
+                double integral_threshold,
+                std::shared_ptr<XCMultiKernelGenerator> generator,
+                const core::TwoElectronOperator& hf_exchange,
+                const DoublesBorder* border,
+                const Eigen::MatrixXd& v_0);
+
+            // the amplitudes of the configurations of the border, X and Y
+            Eigen::MatrixXd m_double_x_coefficients;
+            Eigen::MatrixXd m_double_y_coefficients;
 
         private:
             Eigen::MatrixXd m_y_coefficients;

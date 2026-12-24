@@ -70,7 +70,7 @@ noted.
   derivatives with respect to gamma_aa, gamma_ab and gamma_bb to zero wherever
   that gamma was below machine epsilon, i.e. where the density gradient is
   below 1.5e-8, far from the nuclei. The derivatives do not vanish there, and
-  those of B88 exchange grow like 1/|grad rho|, so the exchange-correlation
+  those of B88 exchange grow like 1/\|grad rho\|, so the exchange-correlation
   potential of B88, BLYP, B3LYP, B3LYP5, mB3LYP, B2PLYP and B3PW91 lacked part
   of its slowly decaying tail, and was about 2e-7 relative short of the
   derivative of the XC energy. Diffuse virtual orbitals and the excited states
@@ -373,7 +373,7 @@ New features
   false`` leaves it out, as in the comparison with PySCF above. The old CIS
   gradient, which crashed, is gone.
 * **Excited-state output.** With ``td: type: rpa`` the log gives the
-  de-excitation weight |Y|² of each state (``deexcitation weights``) and its
+  de-excitation weight \|Y\|² of each state (``deexcitation weights``) and its
   de-excitation amplitudes above 0.05 (``deexcitation coefficients``, labelled
   ``i<-a``); ``coefficients`` remain the excitation amplitudes X. The natural
   transition orbitals come from the transition density X + Y, normalized so

@@ -418,6 +418,26 @@ New features
 Other fixes
 ~~~~~~~~~~~
 
+* **SCF convergence with incremental Fock builds.** An incremental build
+  leaves out the terms dP_kl (ij|kl) below the integral threshold, and near
+  convergence, where the change of the density matrix dP is small, that is
+  most of them. Their sum, different in every build, added up over as many
+  as 11 incremental builds in a row, so the energy wandered by 1e-9 to 1e-8
+  hartree after the density matrix had converged, and the SCF stopped only
+  when a full build happened to land within the energy threshold of the
+  incremental energy before it. When that happened depended on rounding
+  noise from the order in which the threads add up J and K, so the same
+  input took a different number of iterations from run to run: SF6/6-31G*
+  with thresholds 1e-9 and 1e-8 took 21 to 45 iterations or did not
+  converge in 50, against 12 with ``incremental: false``, and
+  test-basis-6-311-plus-plus-g-2p2d of the test suite, with the default
+  thresholds, took 15 iterations in six runs of nine, 25 and 35 in two, and
+  did not converge in 50 in one. Once the largest element of dP is below ten
+  times ``density_threshold``, the remaining builds are now all full; these
+  SCFs take 12 and 15 iterations in every run, and the energies do not
+  change. The last two or three builds of an SCF are full instead of
+  incremental, which makes test-basis-cc-pvqz, an SCF that converged without
+  the tail, about 4% slower.
 * ``use_input_coords: true`` can be used: the calculation stopped with "Do
   not apply.". The molecule is kept where the input puts it, its
   coordinates are not symmetrized and it is treated as C1, also in geometry

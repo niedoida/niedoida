@@ -6,6 +6,7 @@ set (HDRS
     include/scf_kit/convergence_accelerator_factory.hpp
     include/scf_kit/convergence_accelerators.hpp
     include/scf_kit/diagonalize_fock_matrix.hpp
+    include/scf_kit/incremental_builds.hpp
     include/scf_kit/rhf.hpp
     include/scf_kit/rohf.hpp
     include/scf_kit/scf_factory.hpp

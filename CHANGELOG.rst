@@ -700,6 +700,15 @@ Other fixes
   keep to the geometry of the first one: a rounding difference between them,
   which the threads of the gradient bring about, made the excited-state
   solver fail. The user's guide describes how to run on several nodes.
+* **Excited states that do not converge** in the ``no_iterations`` of the
+  ``td`` section, or, with dressing, in its
+  ``max_no_davidson_dressing_iterations``, were left out of the results
+  without a message, and the calculation ended with "termination: normal",
+  even when no state converged at all. It now prints the states that
+  converged, the triplets, too, if singlets are missing, and ends with
+  "termination: abnormal", their number, and exit code 1. This holds for CIS,
+  TDA, TDHF and TDDFT, with closed-shell and unrestricted references. When
+  some of the undressed states are missing, there is no dressing.
 * **Geometry optimizations that do not converge** end with "termination:
   abnormal", the reason, and exit code 1. They used to write "status: not
   converged", go on to the single point at the last geometry, called the

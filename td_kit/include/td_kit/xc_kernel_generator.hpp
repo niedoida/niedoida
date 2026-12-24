@@ -29,6 +29,15 @@
 
 namespace niedoida {
     namespace td {
+        // What the kernel and the terms of the excited-state gradients may
+        // drop of a basis function per atom, see grid::xc_ao_error.  It can
+        // be larger than for the ground state, as the kernel is small near
+        // the nuclei, where the density is large: with 2e5 to 4e6 points
+        // the excitation energies of HCl, HBr and HI are within 1e-9
+        // hartree of those with nothing dropped.  On the default grid the
+        // threshold is about 7e-11.
+        inline constexpr double xc_kernel_ao_error = 1e-6;
+
         class XCMultiKernelGenerator: 
             private grid::GridIntegralImplementation {
         public:

@@ -532,6 +532,103 @@ namespace {
     {
         check_excitation_gradient(true);
     }
+
+    // What the kernel and excitation_potential leave out does not grow with
+    // the number of points.  On a sphere around the only atom the densities
+    // of s functions are constant, so every angular grid integrates the
+    // terms exactly, and their values on the same radial grid differ by the
+    // cut-offs alone.  With a fixed threshold of 1e-10 the terms with 5810
+    // points were up to 3e-8 hartree off, and those with 974 up to 2e-9;
+    // now they are within 4e-10.
+    void test_cutoffs_and_number_of_points()
+    {
+        // the s functions of the 6-31G basis set of Cl
+        std::stringstream basis;
+        basis << "BASIS=\"test\" \n"
+              << "Cl     0 \n"
+              << "S   6   1.00 \n"
+              << "  25180.1000000              0.0018330 \n"
+              << "   3780.3500000              0.0140340 \n"
+              << "    860.4740000              0.0690970 \n"
+              << "    242.1450000              0.2374520 \n"
+              << "     77.3349000              0.4830340 \n"
+              << "     26.2470000              0.3398560 \n"
+              << "S   6   1.00 \n"
+              << "    491.7650000             -0.0022974 \n"
+              << "    116.9840000             -0.0307140 \n"
+              << "     37.4153000             -0.1125280 \n"
+              << "     13.7834000              0.0450160 \n"
+              << "      5.4521500              0.5893530 \n"
+              << "      2.2258800              0.4652060 \n"
+              << "S   3   1.00 \n"
+              << "      3.1864900             -0.2518300 \n"
+              << "      1.1442700              0.0615890 \n"
+              << "      0.4203770              1.0601800 \n"
+              << "S   1   1.00 \n"
+              << "      0.1426570              1.0000000 \n"
+              << "****\n";
+        const std::shared_ptr<const core::System> atom = create_simple_system(
+            {"Cl"}, {Eigen::VectorXd{{0.0, 0.0, 0.0}}}, {"Cl1"}, basis);
+
+        const auto one_e_ie =
+            gto::OS1OneElectronIntegralEngineFactory(1e-12).make(atom);
+        const Eigen::MatrixXd H =
+            one_e_ie->kinetic_matrix() +
+            gto::OS1NucPotentialFactory().make(atom)->potential_matrix();
+        const Eigen::GeneralizedSelfAdjointEigenSolver<Eigen::MatrixXd> es(
+            H, one_e_ie->overlap_matrix());
+        const Eigen::MatrixXd C = es.eigenvectors();
+
+        // three occupied orbitals and one virtual, occupied by 0.02 as in
+        // Setup::density
+        const Eigen::MatrixXd P =
+            C * Eigen::Vector4d(1, 1, 1, 0.02).asDiagonal() * C.transpose();
+        const Eigen::MatrixXd Y =
+            C.leftCols(3) * Eigen::Vector3d::Constant(1 / std::sqrt(6.0)) *
+            C.col(3).transpose();
+        const Eigen::MatrixXd X = 0.5 * (Y + Y.transpose());
+
+        const xc::XCFunctional functional =
+            xc::find_xc_method("blyp")->functional;
+        const auto aove_factory = std::make_shared<gto::GTOValueEngineFactory>();
+
+        // the kernel terms of a singlet and of a triplet, and the third
+        // derivative term along the ground-state density
+        auto terms = [&](unsigned no_radial_points,
+                         unsigned no_angular_points) -> Eigen::Vector3d {
+            const grid::GridFactory factory(
+                aove_factory, &gto::gto_shell_range, functional,
+                grid::GridFactory::SIMPLE_GRID,
+                grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID, 1e-6,
+                no_radial_points, no_angular_points);
+            td::XCMultiKernelGenerator kernel(atom, factory.make(atom),
+                                              aove_factory, functional, 0);
+            kernel.set_density_matrix(P, P, perturbations({X}, {X}));
+            const Eigen::MatrixXd faa =
+                kernel.integrals(0, core::SPIN_ALPHA, core::SPIN_ALPHA);
+            const Eigen::MatrixXd fab =
+                kernel.integrals(0, core::SPIN_ALPHA, core::SPIN_BETA);
+            return {X.cwiseProduct(faa + fab).sum(),
+                    X.cwiseProduct(faa - fab).sum(),
+                    P.cwiseProduct(kernel.excitation_potential(2 * P, X))
+                        .sum()};
+        };
+
+        for (const unsigned no_radial_points : {50, 200}) {
+            const Eigen::Vector3d reference = terms(no_radial_points, 110);
+            for (const unsigned no_angular_points : {974, 5810}) {
+                const Eigen::Vector3d d =
+                    terms(no_radial_points, no_angular_points) - reference;
+                BOOST_TEST_MESSAGE(no_radial_points
+                                   << " radial shells: "
+                                   << reference.transpose()
+                                   << " with 110 points, change with "
+                                   << no_angular_points << ": "
+                                   << d.transpose());
+                BOOST_CHECK_SMALL(d.cwiseAbs().maxCoeff(), 2e-9);
+            }
+        }
+    }
 }
 
 test_suite* test_xc_kernel_suite()
@@ -544,5 +641,6 @@ test_suite* test_xc_kernel_suite()
     ts->add(BOOST_TEST_CASE(&test_excitation_gradient));
     ts->add(BOOST_TEST_CASE(&test_excitation_terms_of_mgga));
     ts->add(BOOST_TEST_CASE(&test_excitation_gradient_grid_response));
+    ts->add(BOOST_TEST_CASE(&test_cutoffs_and_number_of_points));
     return ts;
 }

@@ -1,0 +1,39 @@
+# excited-state gradient of a molecule large enough for the noise of the
+# screened integrals to matter: step 0 of a geometry optimization of benzene
+title: benzene hf rpa state 0 multiplicity 1 gradient
+
+run_type: geometry_optimization
+basis_set: 6-31g
+theory: hf
+
+geometry_optimization:
+  max_no_steps: 1
+
+scf:
+  energy_threshold: 1e-8
+  density_threshold: 1e-7
+
+td:
+  type: rpa
+  multiplicity: 1
+  no_states: 3
+  state_of_interest: 0
+  diagonalization_threshold: 1e-6
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C  1.397000  0.000000  0.000000
+ - C  0.698500  1.209837  0.000000
+ - C -0.698500  1.209837  0.000000
+ - C -1.397000  0.000000  0.000000
+ - C -0.698500 -1.209837  0.000000
+ - C  0.698500 -1.209837  0.000000
+ - H  2.481000  0.000000  0.000000
+ - H  1.240500  2.148609  0.000000
+ - H -1.240500  2.148609  0.000000
+ - H -2.481000  0.000000  0.000000
+ - H -1.240500 -2.148609  0.000000
+ - H  1.240500 -2.148609  0.000000

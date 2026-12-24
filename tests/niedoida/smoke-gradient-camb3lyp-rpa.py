@@ -12,7 +12,8 @@ class NiedoidaSmokeCaseGradientCamb3lypRpa(NiedoidaTestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.data = cls.run_calculations("smoke-gradient-camb3lyp-rpa")
+        cls.data = cls.run_calculations(
+            "smoke-gradient-camb3lyp-rpa", converges=False)
 
     def test_energy(self):
         # the energy of the excited state at step 0

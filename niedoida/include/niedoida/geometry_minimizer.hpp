@@ -43,6 +43,7 @@ namespace niedoida {
             std::function<double(const Eigen::VectorXd& x, Eigen::VectorXd& g)>;
 
         struct Result {
+            // false: max_evaluations were not enough
             bool converged;
             std::size_t evaluations;
         };

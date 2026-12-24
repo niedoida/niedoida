@@ -19,6 +19,8 @@
 
 #include "niedoida/geometry_minimizer.hpp"
 
+#include <algorithm>
+#include <climits>
 #include <csetjmp>
 #include <exception>
 #include <stdexcept>
@@ -43,8 +45,12 @@ namespace niedoida {
                 bool internal;
 
                 std::size_t evaluations = 0;
-                // the last geometry evaluated
+                // the last geometry evaluated, its energy and gradient
                 Eigen::VectorXd x;
+                double energy = 0;
+                Eigen::VectorXd g;
+                // DL-FIND asked for one evaluation more than allowed
+                bool out_of_evaluations = false;
                 // what energy_and_gradient threw, if it did
                 std::exception_ptr error;
                 // where dlf_error_callback returns to
@@ -76,15 +82,22 @@ namespace niedoida {
                                                       int /* kiter */,
                                                       int* status)
             {
-                ++run->evaluations;
                 try {
-                    run->x = Eigen::Map<const Eigen::VectorXd>(coords, nvar);
-                    Eigen::VectorXd g(nvar);
-                    *energy = run->energy_and_gradient(run->x, g);
-                    if (g.size() != nvar)
-                        throw std::logic_error(
-                            "geometry_minimizer: gradient of the wrong size");
-                    Eigen::Map<Eigen::VectorXd>(gradient, nvar) = g;
+                    if (run->evaluations == run->options.max_evaluations)
+                        // the cycle past the limit (see max_cycles): any
+                        // numbers will do, DL-FIND stops after it
+                        run->out_of_evaluations = true;
+                    else {
+                        ++run->evaluations;
+                        run->x = Eigen::Map<const Eigen::VectorXd>(coords, nvar);
+                        run->g.resize(nvar);
+                        run->energy = run->energy_and_gradient(run->x, run->g);
+                        if (run->g.size() != nvar)
+                            throw std::logic_error("geometry_minimizer: "
+                                                   "gradient of the wrong size");
+                    }
+                    *energy = run->energy;
+                    Eigen::Map<Eigen::VectorXd>(gradient, nvar) = run->g;
                     *status = 0;
                 } catch (...) {
                     // an exception must not unwind through Fortran
@@ -114,6 +127,17 @@ namespace niedoida {
                 *status = 1;
             }
 
+            // DL-FIND's limit of cycles, each of which evaluates the energy
+            // once.  DL-FIND does not say whether it stopped because it
+            // converged or because it reached the limit, so it gets one cycle
+            // more than allowed: a run that enters it has not converged.
+            int max_cycles(const Options& options)
+            {
+                return int(std::min<std::size_t>(options.max_evaluations,
+                                                 INT_MAX - 1)) +
+                    1;
+            }
+
             // DL-FIND has set most parameters to "use the default" before
             // calling this, and only those that matter here are changed;
             // but it leaves some counts uninitialised, so every count of
@@ -129,7 +153,7 @@ namespace niedoida {
                                     double* tolerance,
                                     int* printl,
                                     int* maxcycle,
-                                    int* /* maxene */,
+                                    int* maxene,
                                     int* tatoms,
                                     int* icoord,
                                     int* iopt,
@@ -228,7 +252,8 @@ namespace niedoida {
                 *icoord = run->internal ? 3 : 0; // DLC or Cartesian
                 *iopt = 3;                       // L-BFGS
                 *tolerance = run->options.gradient_tolerance;
-                *maxcycle = int(run->options.max_evaluations);
+                *maxcycle = max_cycles(run->options);
+                *maxene = max_cycles(run->options); // the default is 100000
                 *ntasks = 1; // one task farm
                 *printl = 0; // no output
                 *printf = 0; // no files
@@ -308,6 +333,9 @@ namespace niedoida {
                   internal,
                   0,
                   {},
+                  0,
+                  {},
+                  false,
                   {},
                   {}};
             run = &r;
@@ -318,16 +346,15 @@ namespace niedoida {
                 unusable = true;
                 if (r.error)
                     std::rethrow_exception(r.error);
-                throw std::runtime_error(
-                    "DL-FIND failed: see its message on the standard output");
+                // a failure in the cycle past the limit does not matter
+                if (!r.out_of_evaluations)
+                    throw std::runtime_error("DL-FIND failed: see its message "
+                                             "on the standard output");
             }
 
             x = r.x;
 
-            // DL-FIND stops when it converges or after maxcycle evaluations,
-            // without saying which; a run that used them all counts as not
-            // converged, even in the rare case it converged on the last one
-            return {r.evaluations < options.max_evaluations, r.evaluations};
+            return {!r.out_of_evaluations, r.evaluations};
         }
     }
 }

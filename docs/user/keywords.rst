@@ -494,7 +494,10 @@ Geometry optimization
    .. yml:item:: max_no_steps:value
 
       Maximal number of energy and gradient evaluations during the
-      optimization. Default *value* is *100*.
+      optimization. Default *value* is *100*. An optimization that has not
+      converged after them fails: niedoida writes the last geometry (*last
+      coordinates*, in bohr), does no single point there, and ends with
+      *termination: abnormal* and exit code 1.
 
 
 Integration params

@@ -15,7 +15,8 @@ class NiedoidaSmokeCaseGradientDfpbe(NiedoidaTestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.data = cls.run_calculations("smoke-gradient-dfpbe")
+        cls.data = cls.run_calculations(
+            "smoke-gradient-dfpbe", converges=False)
 
     def test_energy(self):
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')

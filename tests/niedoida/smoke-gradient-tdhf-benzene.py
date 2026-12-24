@@ -17,7 +17,8 @@ class NiedoidaSmokeCaseGradientTdhfBenzene(NiedoidaTestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.data = cls.run_calculations("smoke-gradient-tdhf-benzene")
+        cls.data = cls.run_calculations(
+            "smoke-gradient-tdhf-benzene", converges=False)
 
     def test_energy(self):
         # the energy of the excited state at step 0: cclib's

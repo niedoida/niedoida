@@ -670,6 +670,13 @@ Other fixes
   keep to the geometry of the first one: a rounding difference between them,
   which the threads of the gradient bring about, made the excited-state
   solver fail. The user's guide describes how to run on several nodes.
+* **Geometry optimizations that do not converge** end with "termination:
+  abnormal", the reason, and exit code 1. They used to write "status: not
+  converged", go on to the single point at the last geometry, called the
+  optimized one, and end with "termination: normal". Now the last geometry
+  is written as *last coordinates*, and there is no single point. An
+  optimization that converges at the very last of its ``max_no_steps``
+  evaluations no longer counts as not converged.
 * **Geometry optimization with density fitting.** Every geometry optimization
   with ``aux_basis_set`` ended in a segmentation fault at the first gradient,
   and RI-MP2 (``posthf_aux_basis_set``) after an optimization in one, too: the

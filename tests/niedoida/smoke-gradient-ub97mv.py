@@ -12,7 +12,8 @@ class NiedoidaSmokeCaseGradientUb97mv(NiedoidaTestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.data = cls.run_calculations("smoke-gradient-ub97mv")
+        cls.data = cls.run_calculations(
+            "smoke-gradient-ub97mv", converges=False)
 
     def test_energy(self):
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')

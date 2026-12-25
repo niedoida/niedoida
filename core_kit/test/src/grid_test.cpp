@@ -890,9 +890,9 @@ namespace {
     }
 
     // The bounds on the angular grid of a radial shell: 26 points in the
-    // core of every element, a minimum around the core of the d and f
-    // elements, whose promolecular density does not show their open shells,
-    // and none elsewhere.
+    // core of every element, 50 with meta-GGA functionals, a minimum around the
+    // core of the d and f elements, whose promolecular density does not show
+    // their open shells, and none elsewhere.
     void test_angular_bounds()
     {
         const std::size_t unlimited = std::numeric_limits<std::size_t>::max();
@@ -901,10 +901,13 @@ namespace {
             for (const double r : {1e-9, 0.01, 0.199}) {
                 BOOST_CHECK(grid::angular_bounds(z, r).fixed());
                 BOOST_CHECK_EQUAL(grid::angular_bounds(z, r).max, 26u);
+                BOOST_CHECK(grid::angular_bounds(z, r, true).fixed());
+                BOOST_CHECK_EQUAL(grid::angular_bounds(z, r, true).max, 50u);
             }
             for (const double r : {0.2, 1.0, 5.0, 100.0}) {
                 BOOST_CHECK_EQUAL(grid::angular_bounds(z, r).min, 0u);
                 BOOST_CHECK_EQUAL(grid::angular_bounds(z, r).max, unlimited);
+                BOOST_CHECK_EQUAL(grid::angular_bounds(z, r, true).min, 0u);
             }
         }
 
@@ -912,6 +915,7 @@ namespace {
         for (const unsigned z : {21, 29, 30, 39, 48, 72, 80, 57, 71, 92}) {
             const bool f = z == 57 || z == 71 || z == 92;
             BOOST_CHECK_EQUAL(grid::angular_bounds(z, 0.099).max, 26u);
+            BOOST_CHECK_EQUAL(grid::angular_bounds(z, 0.099, true).max, 50u);
             for (const double r : {0.1, 0.5, 2.9}) {
                 BOOST_CHECK_EQUAL(grid::angular_bounds(z, r).min,
                                   f ? 302u : 194u);
@@ -989,6 +993,54 @@ namespace {
             sizes[0].begin(), sizes[0].end(), [](const auto& shell) {
                 return shell.first > 0.1 && shell.second == 194;
             }));
+    }
+
+    // With a GGA or meta-GGA functional the default grid also looks at the XC
+    // energy of the promolecule: no shell gets a smaller angular grid than
+    // the density needs, and how many get a larger one depends on the
+    // functional.
+    void test_angular_sizes_by_functional()
+    {
+        const std::shared_ptr<core::System> h2o2 = create_system_H2O2_3_21G();
+        make_promolecule(h2o2);
+
+        const auto sizes = [&](const std::string& functional) {
+            return pruned_shell_sizes<grid::Rho0AdaptiveGrid>(
+                h2o2,
+                nullptr,
+                1e-7,
+                std::size_t(75),
+                std::size_t(974),
+                functional.empty()
+                    ? xc::XCFunctional()
+                    : xc::find_xc_method(functional)->functional);
+        };
+        const auto no_points = [](const std::vector<ShellSizes>& atoms) {
+            std::size_t n = 0;
+            for (const ShellSizes& shells : atoms)
+                for (const auto& [r, size] : shells)
+                    n += size;
+            return double(n);
+        };
+
+        const std::vector<ShellSizes> density = sizes("");
+        BOOST_CHECK(sizes("svwn") == density);
+
+        for (const char* const name : {"b3lyp", "wb97x-d3", "b97m-v", "m06"}) {
+            const std::vector<ShellSizes> s = sizes(name);
+            BOOST_REQUIRE_EQUAL(s.size(), density.size());
+            for (std::size_t a = 0; a < s.size(); ++a) {
+                BOOST_REQUIRE_EQUAL(s[a].size(), density[a].size());
+                for (std::size_t k = 0; k < s[a].size(); ++k)
+                    BOOST_CHECK_GE(s[a][k].second, density[a][k].second);
+            }
+            BOOST_TEST_MESSAGE(name << ": " << no_points(s) << " points, "
+                                    << no_points(density)
+                                    << " for the density alone");
+        }
+
+        BOOST_CHECK_LT(no_points(sizes("b3lyp")), 1.03 * no_points(density));
+        BOOST_CHECK_GT(no_points(sizes("m06")), 1.03 * no_points(density));
     }
 
     // The radial shells beyond the range of all basis functions, and those
@@ -1256,6 +1308,7 @@ test_suite* test_grid_suite()
     ts->add(BOOST_TEST_CASE(&test_frozen_angular_grids));
     ts->add(BOOST_TEST_CASE(&test_angular_bounds));
     ts->add(BOOST_TEST_CASE(&test_angular_sizes));
+    ts->add(BOOST_TEST_CASE(&test_angular_sizes_by_functional));
     ts->add(BOOST_TEST_CASE(&test_shells_out_of_range));
     ts->add(BOOST_TEST_CASE(&test_atomic_fragment_grid));
 

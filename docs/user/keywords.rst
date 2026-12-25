@@ -1413,16 +1413,16 @@ Grid
       Type of the grid. Valid *name* values are:
 
       * *simple* - simple grid (radial shells with equal number of angular points)
-      * *pruned* - simple grid with fewer angular points near the nuclei: 26 in the core, and a quarter and a half of *max_no_angular_points* farther out
+      * *pruned* - simple grid with fewer angular points near the nuclei: 26 (50 with meta-GGA functionals) in the core, and a quarter and a half of *max_no_angular_points* farther out
       * *angular_s_adaptive* - adaptive angular grid designed to reproduce the overlap matrix
-      * *angular_rho0_adaptive* (default) - adaptive angular grid designed to reproduce the density of the promolecule
+      * *angular_rho0_adaptive* (default) - adaptive angular grid designed to reproduce the density of the promolecule, and with GGA and meta-GGA functionals also its exchange-correlation energy
       * *angular_vxc0_adaptive* - adaptive angular grid designed to reproduce the exchange-correlation potential of the promolecule
       * *full_rho0_adaptive* - fully (angularly and radially) adaptive grid designed to reproduce the density of the promolecule
 
       The *pruned*, *angular_rho0_adaptive* and *angular_vxc0_adaptive* grids
-      use at most 26 angular points in the core, within 0.2 bohr of a nucleus
-      (0.1 bohr for the d and f elements), where the density is nearly
-      spherical. Around the core of the d and f elements, up to 3 bohr, they
+      use at most 26 angular points, or 50 with meta-GGA functionals, in the
+      core, within 0.2 bohr of a nucleus (0.1 bohr for the d and f elements),
+      where the density is nearly spherical. Around the core of the d and f elements, up to 3 bohr, they
       use at least 194 and 302 points, unless *max_no_angular_points* is
       lower: the promolecule is made of spherical atoms and does not show the
       partly filled d and f shells. A single atom gets the *pruned* grid
@@ -1482,22 +1482,29 @@ Grid
 
    .. yml:item:: accuracy:value
 
-      Minimal accuracy requested during grid adaptation. Default *value* is *1e-7*.
-      The adaptive grids give each radial shell the smallest angular grid
-      on which the integral of the partitioned promolecular density (or
-      overlap, or exchange-correlation energy) over the shell agrees within
-      *value* with those on the next smaller and the next larger angular
-      grid. The angular grids chosen at the first geometry of a run are
-      kept at its later geometries (geometry optimizations, gradients), so
-      that the energy changes smoothly with the geometry and the analytic
-      gradient is its derivative.
+      Minimal accuracy requested during grid adaptation. Default *value* is
+      *1e-7*. The adaptive grids give each radial shell the smallest angular
+      grid on which the integral of the partitioned promolecular density (or
+      overlap, or exchange-correlation energy; the default *type* with a GGA
+      or meta-GGA functional looks at the density and the energy) over the
+      shell agrees within *value* with those on the next smaller and the next
+      larger angular grid. The angular grids chosen at the first geometry of a
+      run are kept at its later geometries (geometry optimizations,
+      gradients), so that the energy changes smoothly with the geometry and
+      the analytic gradient is its derivative.
 
-      With *1e-7* the angular grids cost less than 3e-7 hartree with B3LYP,
-      but 1e-6 with TPSSh (the formyl radical) and more with functionals of
-      the B97 family: 1e-5 with ωB97X-D3 (water) and 4e-6 with B97M-V (the
-      formyl radical), of which *1e-8* leaves 2e-6 or less. A few excitation
-      energies need *1e-8* too: the lowest one of triplet methylene is up to
-      5e-4 eV off with *1e-7*.
+      With *1e-7* the angular grids cost less than 1e-6 hartree with most
+      functionals (B3LYP, PBE, TPSSh, r2SCAN, ωB97X-V), 3e-6 with B97M-V, and
+      up to 2e-5 with ωB97X-D3, SCAN and those of the M05 and M06 families,
+      for 14 small molecules with elements from H to Br and def2-SVP. For
+      hexane they cost 4e-6 to 7e-6 hartree with M06, M06-2X and B97M-V, and
+      2e-5 with ωB97X-D3. *1e-8* leaves 3e-6 or less, with 1.3 times as many
+      points. There are two exceptions: M08-HX, with errors of 4e-5 and 1e-5
+      hartree, and the open 3d shell of NiCl2, which the promolecule does not
+      show and which costs up to 1e-5 hartree (M06-2X) whatever the *value*. A
+      few excitation energies need *1e-8* too: those of the two lowest states
+      of triplet methylene are up to 5e-4 eV off with *1e-7* and B3LYP, PBE or
+      BLYP, and 5e-3 eV with TPSSh and M06-2X, of which *1e-8* leaves 6e-4 eV.
 
    .. yml:item:: max_no_radial_points:value
 
@@ -1534,8 +1541,8 @@ Grid
       The *simple* grid has this many points on every shell, the adaptive
       grids at most this many, and the *pruned* grid takes 1/16, 1/4 and 1/2
       of *value*, rounded up in the same way, closer to the nuclei, but at
-      most 26 points in the core and enough around d and f elements (see
-      :yml:item:`type`). By default the largest angular grid has 974 points with
+      most 26 points, or 50 with meta-GGA functionals, in the core and enough
+      around d and f elements (see :yml:item:`type`). By default the largest angular grid has 974 points with
       *lebedev_laikov* and 1568 with *gauss_legendre*, and the *pruned* grid
       takes the smaller ones as fractions of 1500 points.
 
@@ -1563,7 +1570,8 @@ Grid
 
       Maximal number of angular points on a shell of the grid of VV10, as
       :yml:item:`max_no_angular_points`. Default *value* is *194*. The rest of
-      the parameters of this grid is that of the main one.
+      the parameters of this grid is that of the main one, but with the default
+      *type* it is adapted to the density alone, whatever the functional.
 
    .. yml:item:: cache_size:value
 

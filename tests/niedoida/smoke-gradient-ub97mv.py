@@ -7,9 +7,9 @@ from niedoida_test_case import NiedoidaTestCase
 # correlation VV10, at step 0 of a geometry optimization (the input frame,
 # hartree/bohr).  With 300 radial shells the gradient is within 1e-6 of that of
 # PySCF 2.15 (150 shells, with the grid response).  On the default grid, as
-# here, the energy is 4.3e-6 and the gradient 2.8e-5 off those with 200 shells
-# of 974 points; most of the error of the energy is that of the angular grids,
-# and with accuracy 1e-8 it is 1e-7.
+# here, the energy is 2e-7 and the gradient 1.3e-5 off those with 200 shells
+# of 974 points.  With angular grids adapted to the density alone, not to the
+# functional, they were 4.3e-6 and 2.8e-5 off.
 class NiedoidaSmokeCaseGradientUb97mv(NiedoidaTestCase):
 
     @classmethod
@@ -19,12 +19,12 @@ class NiedoidaSmokeCaseGradientUb97mv(NiedoidaTestCase):
 
     def test_energy(self):
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -113.82135140, 6)
+        self.assertAlmostEqual(energy, -113.82135604, 6)
 
     def test_gradient(self):
-        expected = [[-0.01390111, 0.02018402, 0.00017198],
-                    [-0.00066596, 0.00108897, 0.00001270],
-                    [0.01456706, -0.02127299, -0.00018467]]
+        expected = [[-0.01388101, 0.02016283, 0.00016916],
+                    [-0.00066477, 0.00108883, 0.00001310],
+                    [0.01454578, -0.02125166, -0.00018227]]
         got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):

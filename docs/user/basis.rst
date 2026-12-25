@@ -1,58 +1,123 @@
+.. highlight:: yaml
+
 .. _basis-sets:
 
 Basis sets
 ==========
 
-Available basis sets are:
+The keyword :yml:item:`basis_set` takes the names of the orbital basis sets
+below, :yml:item:`aux_basis_set` and :yml:item:`posthf_aux_basis_set` those of
+the auxiliary ones. A calculation needs a basis set that covers all the elements
+of the molecule. There are no effective core potentials: all the electrons are
+treated explicitly.
 
-* eht
-* cndo
-* sto-2g
-* sto-3g
-* sto-6g
-* 3-21g
-* 4-31g
-* 6-31g
-* 6-311g
-* 6-31g*
-* 6-31g**
-* 6-311g*
-* 6-311g**
-* 6-31+g*
-* 6-311+g*
-* 6-31++g**
-* 6-311++g**
-* 6-311++g(2d,2p)
-* 6-311++g(3df,3pd)
-* cc-pvdz
-* cc-pvtz
-* cc-pvqz
-* g94-cc-pvdz
-* g94-cc-pvdz-nopt
-* aug-cc-pvdz
-* aug-cc-pvtz
-* aug-cc-pvqz
-* dzvp-dft-orbital
-* fpga
-* df-ahlrichs
-* df-demon
-* df-dgauss-a1
-* df-dgauss-a2
-* df-weigend
-* cc-pvdz-ri
-* def2-svp
-* def2-svpd
-* def2-tzvp
-* def2-tzvpd
-* def2-tzvpp
-* def2-tzvppd
-* def2-qzvp
-* def2-qzvpd
-* def2-qzvpp
-* def2-qzvppd
-* poisson-mp2-standard-dz
-* poisson-mp2-dz
-* g94-poisson-mp2-dz.base
+Orbital basis sets
+------------------
 
+.. list-table::
+   :header-rows: 1
+   :widths: 45 55
+   :width: 100%
 
+   * - Name
+     - Elements
+   * - *eht*
+     - H, Li--F; only for *theory* *eh*
+   * - *sto-2g*
+     - H--Ca, Sr
+   * - *sto-3g* (default)
+     - H--I
+   * - *sto-6g*
+     - H--Kr
+   * - *3-21g*
+     - H--Cs
+   * - *4-31g*
+     - H--Ne, P--Cl
+   * - *6-31g*, *6-31g\**, *6-31g\*\**
+     - H--Zn
+   * - *6-31+g\**
+     - H--Ca
+   * - *6-31++g\*\**
+     - H, Li--Ca
+   * - *6-311g*, *6-311g\**, *6-311g\*\**
+     - H--Ca, Ga--Kr, I
+   * - *6-311+g\**
+     - H--Ca
+   * - *6-311++g\*\**, *6-311++g(2d,2p)*
+     - H, Li--Ca
+   * - *6-311++g(3df,3pd)*
+     - H, Li--Ar
+   * - *cc-pvdz*, *cc-pvtz*, *cc-pvqz*
+     - H--Ar, Ca--Kr
+   * - *aug-cc-pvdz*, *aug-cc-pvtz*, *aug-cc-pvqz*
+     - H--Ar, Sc--Kr
+   * - *g94-cc-pvdz*
+     - H--Ar, Ca, Ga--Kr; *cc-pvdz* in the format of Gaussian
+   * - *g94-cc-pvdz-nopt*
+     - H--Ar; the same, with the redundant primitive functions left in;
+       the energies are equal
+   * - *def2-svp*, *def2-svpd*, *def2-tzvp*, *def2-tzvpd*, *def2-tzvpp*,
+       *def2-tzvppd*, *def2-qzvp*, *def2-qzvpd*, *def2-qzvpp*, *def2-qzvppd*
+     - H--Kr
+   * - *dzvp-dft-orbital*
+     - H--Xe; optimized for DFT
+   * - *fpga*
+     - H--Ne
 
+Auxiliary basis sets
+--------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 45 55
+   :width: 100%
+
+   * - Name
+     - Elements
+   * - *df-weigend*
+     - H--La, Hf--Rn
+   * - *df-ahlrichs*, *df-demon*, *df-dgauss-a1*
+     - H--Xe
+   * - *df-dgauss-a2*
+     - H--Ar, Sc--Zn
+   * - *cc-pvdz-ri*
+     - H--Ar, Ga--Kr
+
+The first four rows of the table are meant for the Coulomb matrix of the SCF
+(:yml:item:`aux_basis_set`), and *cc-pvdz-ri* for MP2 with *cc-pvdz*
+(:yml:item:`posthf_aux_basis_set`).
+
+*poisson-mp2-dz* and *poisson-mp2-standard-dz* (H, C and O) were made for a
+method which is not available, see :yml:item:`poisson_basis_set`.
+
+.. _own-basis-sets:
+
+Adding basis sets
+-----------------
+
+The names of the basis sets and the files with them are listed in
+``niedoida.cfg``. Niedoida reads three files of this name, if they exist, in this
+order:
+
+1. ``share/niedoida/niedoida.cfg`` in the installation directory, which defines the
+   basis sets listed above,
+2. ``.niedoida/niedoida.cfg`` in the home directory of the user (on Windows in
+   the ``AppData\Local`` directory),
+3. ``niedoida.cfg`` in the directory of the input file.
+
+A basis set defined in a later file is added to those of the earlier ones, or
+replaces the one of the same name. To use a basis set of your own, put its file
+next to the input, together with a ``niedoida.cfg`` like this one::
+
+   basis_sets:
+     - name: my-basis
+       type: g94
+       file: my-basis.gbs
+
+and write ``basis_set: my-basis`` in the input. *type* is the format of the file:
+*g94* for that of Gaussian, in which the
+`Basis Set Exchange <https://www.basissetexchange.org>`_ offers basis sets, or
+*molcas* for that of MOLCAS. *file* is a path relative to the directory of
+``niedoida.cfg``; ``${DATA_DIR}`` in it stands for ``share/niedoida`` in the
+installation directory. The functions can have angular momenta up to g, and
+effective core potentials are not supported.

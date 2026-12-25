@@ -145,7 +145,10 @@ namespace {
         BOOST_TEST(energy(p, parameters) == 0);
     }
 
-    // the derivatives with respect to what the points are given by
+    // The derivatives with respect to what the points are given by.  The
+    // finite differences are of sixth order, which allows for a wide step:
+    // gamma of the outermost point changes the energy so little that with a
+    // narrow one the change is lost in the rounding of the energy.
     void test_vv10_derivatives()
     {
         const xc::VV10Parameters parameters{6.0, 0.01};
@@ -158,12 +161,18 @@ namespace {
                          double analytic,
                          double h) {
             const double x_0 = x;
-            x = x_0 + h;
-            const double e_plus = energy(p, parameters);
-            x = x_0 - h;
-            const double e_minus = energy(p, parameters);
-            x = x_0;
-            const double numerical = (e_plus - e_minus) / (2 * h);
+            auto difference = [&](double d) {
+                x = x_0 + d;
+                const double e_plus = energy(p, parameters);
+                x = x_0 - d;
+                const double e_minus = energy(p, parameters);
+                x = x_0;
+                return e_plus - e_minus;
+            };
+            const double numerical =
+                (45 * difference(h) - 9 * difference(2 * h) +
+                 difference(3 * h)) /
+                (60 * h);
             BOOST_TEST_INFO(what << ", point " << i << ": " << analytic
                                  << ", numerical " << numerical);
             BOOST_CHECK_SMALL(analytic - numerical,
@@ -179,24 +188,24 @@ namespace {
                   i,
                   p.rho(i),
                   w * v(grid::VV10::D_RHO, i),
-                  1e-3 * p.rho(i));
+                  2e-2 * p.rho(i));
             if (p.gamma(i) > 0)
                 check("gamma",
                       i,
                       p.gamma(i),
                       w * v(grid::VV10::D_GAMMA, i),
-                      1e-3 * p.gamma(i));
+                      2e-2 * p.gamma(i));
             check("weight",
                   i,
                   p.weights(i),
                   v(grid::VV10::D_WEIGHT, i),
-                  1e-3 * w);
+                  2e-2 * w);
             for (Eigen::Index k = 0; k < 3; ++k)
                 check("coordinate",
                       i,
                       p.coords(k, i),
                       w * v(grid::VV10::D_X + k, i),
-                      1e-4);
+                      2e-3);
         }
     }
 }

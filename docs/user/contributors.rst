@@ -1,5 +1,5 @@
 Contributors
-------------
+============
 
 * Grzegorz Mazur
 * Marcin Makowski

@@ -741,7 +741,10 @@ Other fixes
   converged, the triplets, too, if singlets are missing, and ends with
   "termination: abnormal", their number, and exit code 1. This holds for CIS,
   TDA, TDHF and TDDFT, with closed-shell and unrestricted references. When
-  some of the undressed states are missing, there is no dressing.
+  some of the undressed states are missing, there is no dressing. A dressing
+  that does not converge in ``max_no_dressing_iterations`` ends the
+  calculation in the same way, after the states of its last iteration; only
+  "dressing converged: 0" in the log used to tell.
 * **Geometry optimizations that do not converge** end with "termination:
   abnormal", the reason, and exit code 1. They used to write "status: not
   converged", go on to the single point at the last geometry, called the

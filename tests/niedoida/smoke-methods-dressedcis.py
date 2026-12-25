@@ -21,6 +21,23 @@ class NiedoidaSmokeCaseMethodsDressedcis(NiedoidaTestCase):
             "  max_no_davidson_dressing_iterations: 4",
             reason="excited states did not converge: 2 of 5 singlet states "
                    "converged (max_no_davidson_dressing_iterations: 4)")
+        # too few dressing iterations, which used to end with "termination:
+        # normal", too: the energies are not self-consistent
+        cls.one = cls.run_variant(
+            "smoke-methods-dressedcis", "one",
+            "max_no_dressing_iterations: 60",
+            "max_no_dressing_iterations: 1",
+            reason="excited states did not converge: dressing of the singlet "
+                   "states (max_no_dressing_iterations: 1)")
+        # too few of both
+        cls.run_variant(
+            "smoke-methods-dressedcis", "one-short",
+            "max_no_dressing_iterations: 60",
+            "max_no_dressing_iterations: 1\n"
+            "  max_no_davidson_dressing_iterations: 3",
+            reason="excited states did not converge: dressing of the singlet "
+                   "states (max_no_dressing_iterations: 1); 0 of 5 singlet "
+                   "states converged (max_no_davidson_dressing_iterations: 3)")
         # the undressed states do not converge: no dressing
         cls.run_variant(
             "smoke-methods-dressedcis", "undressed",
@@ -50,6 +67,14 @@ class NiedoidaSmokeCaseMethodsDressedcis(NiedoidaTestCase):
         self.assertEqual(len(got), 2)
         for x, y in zip(got, self.excitation_energies_ev(self.data)):
             self.assertAlmostEqual(x, y, delta=3e-4)
+
+    def test_dressing_not_converged(self):
+        for variant in ("one", "one-short"):
+            self.assertEqual(
+                self.log_value("smoke-methods-dressedcis-%s.log" % variant,
+                               "dressing converged"), "0")
+        # the states of the last iteration are printed all the same
+        self.assertEqual(len(self.one.etenergies), 5)
 
     def test_undressed_not_converged(self):
         log = "smoke-methods-dressedcis-undressed.log"

@@ -66,16 +66,26 @@ namespace niedoida {
 
         bool RHF::next_iteration()
         {
-            const bool converged = do_next_iteration(!m_first_iteration);
+            bool converged = do_next_iteration(!m_first_iteration);
 
             m_first_iteration = false;
 
             // the energy of an incremental build is not accurate enough to
             // stop at
             if (converged && m_last_build_incremental)
-                return do_next_iteration(false);
-            else
-                return converged;
+                converged = do_next_iteration(false);
+
+            // the energies of the virtual orbitals contain the level shift;
+            // m_F, the Fock matrix of the converged density, does not
+            if (converged && m_shift_1)
+                unshift_orbitals(*m_diagonalize_fock_matrix,
+                                 m_F,
+                                 m_S,
+                                 {m_n},
+                                 m_C,
+                                 m_epsilons);
+
+            return converged;
         }
 
         bool RHF::do_next_iteration(bool allow_incremental)

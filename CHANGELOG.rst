@@ -302,6 +302,19 @@ noted.
   functional for which no parameters are known the correction was silently
   skipped; the calculation now stops with an error. Parameters are known for
   more functionals, and for Hartree-Fock.
+* **Level shifts.** The energies of the orbitals that ``scf: shift_1`` and
+  ``shift_2`` raise, the virtual ones and in ROHF the singly occupied ones,
+  still contained the shift after the SCF, so everything calculated from them
+  was wrong: MP2 and coupled cluster energies, excitation energies and the
+  gradients of excited states, polarizabilities and the orbital energies in
+  the output. For water with HF/6-31G, ``shift_1: 0.5`` raised the MP2 energy
+  by 0.028 hartree and the lowest TDA singlet from 9.50 to 23.10 eV. The
+  orbitals and their energies are now those of the converged Fock matrix
+  without the shift, and the results agree with those without a shift within
+  the thresholds of the SCF. The occupied orbitals stay the first ones even
+  when one of them ends up above a virtual one, as in singlet O2 with PBE,
+  whose orbital energies agree with PySCF within 1e-6 hartree. The SCF energy
+  does not change.
 
 New features
 ~~~~~~~~~~~~

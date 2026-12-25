@@ -1,0 +1,34 @@
+title: water, MP2, CCSD(T) and TDA with a level shift
+
+run_type: single_point
+basis_set: 6-31g
+theory: hf
+
+units:
+  length: angstrom
+  energy: hartree
+
+scf:
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+  shift_1: 0.5
+
+moller_plesset:
+  order: 2
+
+coupled_cluster:
+  method: ccsd(t)
+
+td:
+  type: tda
+  no_states: 3
+  diagonalization_threshold: 1e-7
+
+properties:
+  electric:
+    polarizability: true
+
+atoms:
+ - O  0.0000000   0.0000000   0.1068000
+ - H  0.0000000   0.7852000  -0.4273000
+ - H  0.0000000  -0.7852000  -0.4273000

@@ -14,20 +14,17 @@ namespace niedoida {
                                double shift,
                                unsigned no_electrons)
         {
-            const std::size_t n = F.rows();
+            assert(F.cols() == F.rows());
+            assert(S.rows() == F.rows());
+            assert(S.cols() == F.rows());
+            // there are fewer orbitals than basis functions when these are
+            // linearly dependent
+            assert(C.rows() == F.rows());
+            assert(C.cols() >= Eigen::Index(no_electrons));
 
-            assert(F.cols() == n);
-            assert(S.rows() == n);
-            assert(S.cols() == n);
+            const Eigen::MatrixXd A = S * C.rightCols(C.cols() - no_electrons);
 
-            const Eigen::MatrixXd A = S * C;
-
-            Eigen::MatrixXd B = shift * Eigen::MatrixXd::Identity(n, n);
-
-            for (std::size_t i = 0; i < no_electrons; ++i)
-                B(i, i) = 0;
-
-            F += A * B * A.transpose();
+            F += shift * A * A.transpose();
         }
     }
 }

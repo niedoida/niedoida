@@ -24,7 +24,8 @@ set (SRCS
     src/rhf.cpp
     src/rohf.cpp
     src/shift_fock_matrix.cpp
-    src/uhf.cpp)
+    src/uhf.cpp
+    src/unshift_orbitals.cpp)
 
 add_library (scf_kit ${SRCS} ${HDRS})
 

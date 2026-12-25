@@ -27,6 +27,7 @@ test_suite * test_atomic_fragment_suite();
 test_suite * test_integral_cache_suite();
 test_suite * test_density_fitting_suite();
 test_suite * test_symmetry_data_suite();
+test_suite * test_level_shift_suite();
 test_suite *
 
 init_unit_test_suite( int argc, char * argv[] ) {
@@ -61,5 +62,6 @@ init_unit_test_suite( int argc, char * argv[] ) {
     framework::master_test_suite().add( test_integral_cache_suite() );
     framework::master_test_suite().add( test_density_fitting_suite() );
     framework::master_test_suite().add( test_symmetry_data_suite() );
+    framework::master_test_suite().add( test_level_shift_suite() );
     return 0;
 }

@@ -35,7 +35,8 @@ using namespace niedoida;
 namespace {
     const unsigned max_no_radial_points = 50;
 
-    InputData parse_grid_section(const std::string& grid_section)
+    InputData parse_grid_section(const std::string& grid_section,
+                                 bool default_no_radial_points = false)
     {
         std::istringstream input("theory: svwn\n"
                                  "atoms:\n"
@@ -43,9 +44,13 @@ namespace {
                                  "  - H 0 0 0.7\n"
                                  "grid:\n"
                                  "  accuracy: 1e-5\n"
-                                 "  max_no_angular_points: 302\n"
-                                 "  max_no_radial_points: " +
-                                 std::to_string(max_no_radial_points) + "\n" +
+                                 "  max_no_angular_points: 302\n" +
+                                 (default_no_radial_points
+                                      ? ""
+                                      : "  max_no_radial_points: " +
+                                            std::to_string(
+                                                max_no_radial_points) +
+                                            "\n") +
                                  grid_section);
         return parse_input(input);
     }
@@ -101,6 +106,19 @@ namespace {
                              2 / std::numbers::pi * (1 + 2.0 / 3.0 * s * s) *
                                  std::cos(t) * s;
             radii.push_back(std::log(2 / (1 - x)) / std::log(2.0));
+        }
+        return radii;
+    }
+
+    // and treutler, for H, r = 0.8 (1 + x)^0.6 ln(2 / (1 - x)) / ln 2 on the n
+    // Gauss-Chebyshev points x on (-1, 1)
+    std::vector<double> treutler_radii(std::size_t n)
+    {
+        std::vector<double> radii;
+        for (std::size_t i = 1; i <= n; ++i) {
+            const double x = std::cos(i * std::numbers::pi / (n + 1));
+            radii.push_back(0.8 * std::pow(1 + x, 0.6) *
+                            std::log(2 / (1 - x)) / std::log(2.0));
         }
         return radii;
     }
@@ -167,19 +185,21 @@ namespace {
             // The sizes the radial quadrature can have.  The product grids
             // give H 0.8 of the points with logm, and drop the first of one
             // more; full_rho0_adaptive tries sizes from 7 up.
-            std::vector<std::vector<double>> logm, koester;
+            std::vector<std::vector<double>> logm, koester, treutler;
             if (type == "full_rho0_adaptive") {
                 for (std::size_t n : {7, 9, 11, 15, 19, 23, 31, 39, 47}) {
                     logm.push_back(logm_radii(n));
                     koester.push_back(koester_radii(n));
+                    treutler.push_back(treutler_radii(n));
                 }
             } else {
                 logm.push_back(logm_radii(max_no_radial_points * 4 / 5 + 1));
                 logm.back().erase(logm.back().begin());
                 koester.push_back(koester_radii(max_no_radial_points));
+                treutler.push_back(treutler_radii(max_no_radial_points));
             }
 
-            for (const std::string mapping : {"", "logm", "koester"}) {
+            for (const std::string mapping : {"", "logm", "koester", "treutler"}) {
                 const InputData input_data = parse_grid_section(
                     "  type: " + type + "\n" +
                     (mapping.empty() ? ""
@@ -202,12 +222,47 @@ namespace {
                 BOOST_TEST_CONTEXT("type: " << type
                                             << ", radial_mapping: " << mapping)
                 {
-                    BOOST_CHECK_EQUAL(matches(logm), mapping != "koester");
+                    BOOST_CHECK_EQUAL(matches(logm),
+                                      mapping.empty() || mapping == "logm");
+                    BOOST_CHECK_EQUAL(matches(treutler), mapping == "treutler");
                     BOOST_CHECK_EQUAL(matches(koester), mapping == "koester");
                     BOOST_CHECK_SMALL(
                         integrate_atomic_densities(*grid, *system) - 2, 1e-3);
                 }
             }
+        }
+    }
+
+    // Without max_no_radial_points the number of shells depends on the
+    // mapping: 110 with logm, of which H gets 0.8, 85 with koester and 70
+    // with treutler
+    void test_default_no_radial_points()
+    {
+        const std::shared_ptr<const core::System> system = create_H2();
+        const auto aove_factory =
+            std::make_shared<gto::GTOValueEngineFactory>();
+
+        std::vector<double> logm = logm_radii(88 + 1);
+        logm.erase(logm.begin());
+
+        for (const auto& [mapping, radii] :
+             std::vector<std::pair<std::string, std::vector<double>>>{
+                 {"", logm},
+                 {"logm", logm},
+                 {"koester", koester_radii(85)},
+                 {"treutler", treutler_radii(70)}}) {
+            const InputData input_data = parse_grid_section(
+                "  type: simple\n" +
+                    (mapping.empty() ? ""
+                                     : "  radial_mapping: " + mapping + "\n"),
+                true);
+            const std::unique_ptr<const core::Grid> grid =
+                create_grid_factory(input_data,
+                                    xc::find_xc_method("svwn")->functional,
+                                    aove_factory)
+                    ->make(system);
+            BOOST_TEST_CONTEXT("radial_mapping: " << mapping)
+            BOOST_CHECK(on_shells(*grid, *system, radii));
         }
     }
 
@@ -224,6 +279,7 @@ namespace {
                     // it could have had
                     for (const std::string& s : {std::string("radial_mapping"),
                                                  value,
+                                                 std::string("treutler"),
                                                  std::string("logm"),
                                                  std::string("koester")})
                         if (what.find(s) == std::string::npos)
@@ -238,6 +294,7 @@ test_suite* test_radial_mapping_keyword_suite()
     test_suite* ts = BOOST_TEST_SUITE("radial_mapping_keyword");
 
     ts->add(BOOST_TEST_CASE(&test_keyword_selects_mapping));
+    ts->add(BOOST_TEST_CASE(&test_default_no_radial_points));
     ts->add(BOOST_TEST_CASE(&test_unknown_mapping));
 
     return ts;

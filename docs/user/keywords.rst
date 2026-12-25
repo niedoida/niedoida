@@ -1265,20 +1265,37 @@ Grid
         :math:`r = \alpha (-\ln x)^m` for He, Li and Be, with :math:`\alpha`
         and :math:`m` optimized for every element up to Ne; the heavier ones
         use those of Ne. H and He get 0.8, and F and the heavier elements 1.1,
-        of the number of shells given by :yml:item:`max_no_radial_points`
-        (not with *full_rho0_adaptive*).
+        of the number of shells given by :yml:item:`max_no_radial_points`.
       * *koester* - the radial grid of Krack and Köster (J. Chem. Phys. 108,
         3226 (1998)): :math:`r = \log_2 \frac{2}{1 - x}` on the points
         :math:`x` of the transformed Gauss-Chebyshev quadrature of the second
-        kind, the same for every element, with
-        :yml:item:`max_no_radial_points` shells. The shells end closer to the
+        kind, the same for every element. The shells end closer to the
         nucleus than those of *logm* (at 25 bohr with 75 shells), so very
         diffuse densities need more of them.
+      * *treutler* - the mapping M4 of Treutler and Ahlrichs (J. Chem. Phys.
+        102, 346 (1995)): :math:`r = \frac{\xi}{\ln 2} (1 + x)^{0.6} \ln
+        \frac{2}{1 - x}` on the points :math:`x` of the Gauss-Chebyshev
+        quadrature of the second kind, with :math:`\xi` optimized for every
+        element: up to Kr by the authors, for the heavier ones the values
+        used by PySCF and Psi4.
+
+      With *koester* and *treutler* the elements of the third, fourth, fifth
+      and sixth row get 1.1, 1.25, 1.4 and 1.5 of the number of shells given
+      by :yml:item:`max_no_radial_points`, and the lighter ones, H and He
+      included, just that number. The *full_rho0_adaptive* grid has no such
+      factors, for any mapping.
 
       Any other *name* stops the calculation with an error. The energy
-      converges to the same value with both as
-      :yml:item:`max_no_radial_points` grows. The log gives the mapping as
-      ``radial grid generator`` (``gc-logm`` or ``gc-koester``).
+      converges to the same value with all of them as
+      :yml:item:`max_no_radial_points` grows. With equal numbers of shells
+      *treutler* is the most accurate and *logm* the least. But many shells of
+      *logm* are close to the nucleus or out of the range of the basis
+      functions, where the default *type* of grid has few points or none, so
+      with equal numbers of points *logm* and *treutler* are about equally
+      accurate, and the default :yml:item:`max_no_radial_points` of each
+      mapping is chosen to give about as many points. The log gives the
+      mapping as ``radial grid generator`` (``gc-logm``, ``gc-koester`` or
+      ``gc-treutler``).
 
    .. yml:item:: accuracy:value
 
@@ -1292,15 +1309,34 @@ Grid
       that the energy changes smoothly with the geometry and the analytic
       gradient is its derivative.
 
+      With *1e-7* the angular grids cost less than 3e-7 hartree with B3LYP,
+      but 1e-6 with TPSSh (the formyl radical) and more with functionals of
+      the B97 family: 1e-5 with ωB97X-D3 (water) and 4e-6 with B97M-V (the
+      formyl radical), of which *1e-8* leaves 2e-6 or less. A few excitation
+      energies need *1e-8* too: the lowest one of triplet methylene is up to
+      5e-4 eV off with *1e-7*.
+
    .. yml:item:: max_no_radial_points:value
 
-      Maximal number of radial shells on grid. Default *value* is *75*, which
-      is too few for some meta-GGA functionals: for water with 6-31G* the
-      energy is then 1.1e-3 hartree off with SCAN, 6e-5 with r2SCAN, 1e-5 with
-      M06-2X and 2e-6 with TPSSh. With *150* the errors are 2e-5 with SCAN and
-      below 1e-5 with the others. The energy with HSE06, which jumps where the
-      reduced gradient of the density is 1, has an error of about 1e-5 hartree
-      with *75* and of less than 1e-6 with *300*.
+      Maximal number of radial shells on grid, which the elements get times a
+      factor, see :yml:item:`radial_mapping`. Default *value* is *110* with
+      the *logm* mapping, *85* with *koester* and *70* with *treutler*. The
+      log gives the one used.
+
+      For 17 molecules with elements from H to I (B3LYP, def2-SVP and 3-21G)
+      the default grid gives energies within 1.9e-6 hartree of the limit on
+      average and 6.4e-6 at most, and components of the gradient within 2.4e-5
+      hartree/bohr on average and 9e-5 at most (HBr); with *75*, the default
+      up to release 26.12.0, the errors are 5 to 8 times larger. With B3LYP
+      the number of radial shells still is the largest error of the default
+      grid; with other functionals see also :yml:item:`accuracy`.
+
+      Some meta-GGA functionals need more shells. For water with 6-31G* the
+      energy with the default *110* is 1.6e-4 hartree off with SCAN, 5e-6 with
+      r2SCAN, and less than 1e-6 with M06-2X and TPSSh; with *150* or more the
+      error of SCAN is at most 2e-5. The energy with HSE06, which jumps where
+      the reduced gradient of the density is 1, has an error of about 6e-6
+      hartree with *110* and of 1e-6 with *300*.
 
    .. yml:item:: max_no_angular_points:value
 

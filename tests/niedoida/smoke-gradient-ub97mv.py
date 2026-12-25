@@ -6,8 +6,10 @@ from niedoida_test_case import NiedoidaTestCase
 # The analytic gradient of the formyl radical (doublet) with the non-local
 # correlation VV10, at step 0 of a geometry optimization (the input frame,
 # hartree/bohr).  With 300 radial shells the gradient is within 1e-6 of that of
-# PySCF 2.15 (150 shells, with the grid response); with the default 75, as here,
-# within 9e-5.
+# PySCF 2.15 (150 shells, with the grid response).  On the default grid, as
+# here, the energy is 4.3e-6 and the gradient 2.8e-5 off those with 200 shells
+# of 974 points; most of the error of the energy is that of the angular grids,
+# and with accuracy 1e-8 it is 1e-7.
 class NiedoidaSmokeCaseGradientUb97mv(NiedoidaTestCase):
 
     @classmethod
@@ -17,12 +19,12 @@ class NiedoidaSmokeCaseGradientUb97mv(NiedoidaTestCase):
 
     def test_energy(self):
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -113.82135797, 6)
+        self.assertAlmostEqual(energy, -113.82135140, 6)
 
     def test_gradient(self):
-        expected = [[-0.01381904, 0.02017608, 0.00017390],
-                    [-0.00076029, 0.00109298, 0.00001013],
-                    [0.01457933, -0.02126906, -0.00018403]]
+        expected = [[-0.01390111, 0.02018402, 0.00017198],
+                    [-0.00066596, 0.00108897, 0.00001270],
+                    [0.01456706, -0.02127299, -0.00018467]]
         got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):

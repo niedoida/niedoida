@@ -1,0 +1,18 @@
+# the radial mapping M4 of Treutler and Ahlrichs, and the number of radial
+# shells by the row of the periodic table: hydrogen chloride
+title: HCl, treutler radial grid
+
+run_type: single_point
+basis_set: 6-31g
+theory: b3lyp
+
+units:
+  length: angstrom
+  energy: hartree
+
+grid:
+  radial_mapping: treutler
+
+atoms:
+- Cl 0.0000 0.0000 0.0000
+- H 0.0000 0.0000 1.2750

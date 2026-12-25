@@ -7,11 +7,12 @@ from niedoida_test_case import NiedoidaTestCase
 # of a geometry optimization (the standard frame, hartree/bohr). The
 # ground-state and the excitation parts include the grid response, the
 # derivatives of the positions and weights of the grid points, so the forces
-# sum to zero; the gradient agrees with PySCF 2.15 (grid level 9) within
-# 1.2e-5. With grid: weights_gradient: false it changes by up to 1.2e-5 and
-# agrees with PySCF (grid level 6, no grid response) within 2.4e-5, mostly
-# the difference of the grids in the ground state; with a fine grid (100
-# radial points) its excitation part agrees with PySCF within 4e-7.
+# sum to zero. The energy is 2e-7 and the gradient 1e-5 off those with 200
+# radial shells of 974 points. With 75 shells the gradient agrees with PySCF
+# 2.15 (grid level 9) within 1.2e-5; with grid: weights_gradient: false it
+# changes by up to 1.2e-5 and agrees with PySCF (grid level 6, no grid
+# response) within 2.4e-5, mostly the difference of the grids in the ground
+# state; with 100 shells its excitation part agrees with PySCF within 4e-7.
 class NiedoidaSmokeCaseGradientPbeTda(NiedoidaTestCase):
 
     @classmethod
@@ -23,12 +24,12 @@ class NiedoidaSmokeCaseGradientPbeTda(NiedoidaTestCase):
         # the energy of the excited state at step 0: cclib's
         # scfenergies are the energies of the optimization steps
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -76.02493066, 6)
+        self.assertAlmostEqual(energy, -76.02493216, 6)
 
     def test_gradient(self):
-        expected = [[0.0, 0.0, -0.12644635],
-                    [0.0, -0.09499727, 0.06322318],
-                    [0.0, 0.09499727, 0.06322318]]
+        expected = [[0.0, 0.0, -0.12644257],
+                    [0.0, -0.09500818, 0.06322128],
+                    [0.0, 0.09500818, 0.06322128]]
         got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):

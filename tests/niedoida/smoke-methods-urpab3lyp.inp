@@ -9,6 +9,8 @@ td:
   type: rpa
   no_states: 5
   diagonalization_threshold: 1e-6
+grid:
+  accuracy: 1e-8
 units:
   length: angstrom
   energy: hartree

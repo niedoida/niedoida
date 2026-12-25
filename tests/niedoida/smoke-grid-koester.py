@@ -4,10 +4,10 @@ from niedoida_test_case import NiedoidaTestCase
 
 
 # grid: radial_mapping: koester on the default grid.  The energy converges to
-# the same value with both mappings: with 150 radial shells and 974 angular
+# the same value with all mappings: with 150 radial shells and 974 angular
 # points on each, -76.38593788 with koester and -76.38593784 with logm.  The
-# default grids are 0.9e-6 (koester) and 1.9e-6 (logm) off, too close to tell
-# them apart, so the test looks up in the log which mapping was used.
+# default grids are 5e-7 (koester) and 2e-7 (logm) off, too close to tell them
+# apart, so the test looks up in the log which mapping was used.
 class NiedoidaSmokeCaseGridKoester(NiedoidaTestCase):
 
     @classmethod

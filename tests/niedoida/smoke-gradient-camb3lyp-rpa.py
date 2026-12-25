@@ -7,7 +7,8 @@ from niedoida_test_case import NiedoidaTestCase
 # step 0 of a geometry optimization (the standard frame, hartree/bohr).  It
 # has the third derivatives of the short-range exchange functional and the
 # derivatives of the attenuated integrals.  PySCF 2.15 (200 radial shells) gives
-# the energy -75.99720157 and a gradient within 1.3e-5 of this one.
+# the energy -75.99720157.  The gradient is within 8e-6 of that with 200 radial
+# shells of 974 points.
 class NiedoidaSmokeCaseGradientCamb3lypRpa(NiedoidaTestCase):
 
     @classmethod
@@ -18,12 +19,12 @@ class NiedoidaSmokeCaseGradientCamb3lypRpa(NiedoidaTestCase):
     def test_energy(self):
         # the energy of the excited state at step 0
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -75.99719972, 6)
+        self.assertAlmostEqual(energy, -75.99720139, 6)
 
     def test_gradient(self):
-        expected = [[0.0, 0.0, 0.01865645],
-                    [0.0, -0.10160451, -0.00932822],
-                    [0.0, 0.10160451, -0.00932822]]
+        expected = [[0.0, 0.0, 0.01866253],
+                    [0.0, -0.10161100, -0.00933126],
+                    [0.0, 0.10161100, -0.00933126]]
         got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):

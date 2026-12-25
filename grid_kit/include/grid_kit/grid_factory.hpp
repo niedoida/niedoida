@@ -37,7 +37,8 @@ namespace niedoida {
 
             enum RadialMappingType {
                 LOGM_RADIAL_MAPPING,
-                KOESTER_RADIAL_MAPPING
+                KOESTER_RADIAL_MAPPING,
+                TREUTLER_RADIAL_MAPPING
             };
 
             // The largest angular grid is the smallest one with at least

@@ -6,6 +6,10 @@ from niedoida_test_case import NiedoidaTestCase
 # energies, oscillator strengths, <S^2> and de-excitation weights agree
 # with PySCF 2.15 (TDDFT on UKS with b3lypg, grid level 5) within
 # 4e-5 eV, 1e-7, 5e-7 and 2e-7.
+# The first state depends on the angular grid: 4.61734 eV with accuracy 1e-8,
+# as here, whatever the number of radial shells, and with 974 points on every
+# shell, but between 4.6168 and 4.6173 with the default 1e-7 and 75 to 150
+# shells.
 # cclib has no attribute for the ground-state <S^2> and the
 # de-excitation weights, so they are read from the log directly.
 class NiedoidaSmokeCaseMethodsUrpab3lyp(NiedoidaTestCase):

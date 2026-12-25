@@ -46,12 +46,14 @@ set (SRCS
     src/pruned_grid.cpp
     src/r_adaptive_product_grid.cpp
     src/radial_mapping.cpp
+    src/radial_shells.cpp
     src/rho0_adaptive_grid.cpp
     src/s_adaptive_grid.cpp
     src/sds_adaptive_grid.cpp
     src/simple_grid.cpp
     src/simple_spherical_grid.cpp
     src/ss_partition_function.cpp
+    src/treutler_radial_grid.cpp
     src/vv10.cpp
     src/vxc0_adaptive_grid.cpp)
 

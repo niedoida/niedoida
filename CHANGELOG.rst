@@ -918,9 +918,6 @@ Known issues
   fitting and runs in single-point calculations only. All integrals over the
   active orbitals are kept in memory, the four-virtual block among them
   (about 0.4 GB for 100 virtual orbitals), which the MPI processes share.
-* The virtual orbital energies keep the level shift of ``scf: shift_1`` and
-  ``shift_2`` after the SCF, so MP2, coupled-cluster and excitation energies
-  and polarizabilities calculated with a level shift are wrong.
 * ``output: mesh_london`` writes the z component of the dipole operator to the
   ``.px.*.mo`` files and the x component to the ``.pz.*.mo`` files.
 * The basis set ``cndo`` cannot be used: its file is missing.

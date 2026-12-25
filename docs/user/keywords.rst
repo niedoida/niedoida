@@ -502,17 +502,8 @@ SCF
       converge, though more slowly, and does not change the converged energy. In RHF
       calculations it raises the virtual orbitals over the occupied ones, in UHF
       calculations it does so for spin α, and in ROHF calculations it raises the
-      singly occupied orbitals over the doubly occupied ones. By default there is
-      no shift.
-
-      .. warning::
-
-         The energies of the raised orbitals keep the shift after the SCF, in
-         the log and in everything calculated from them. MP2 and
-         coupled-cluster energies, excitation energies and polarizabilities
-         are wrong with a level shift: *0.5* moves the lowest singlets of water
-         up by 13.6 eV. Use it only for the SCF energy and what is calculated
-         from the density, and for optimizations of the ground state.
+      singly occupied orbitals over the doubly occupied ones. The orbital energies
+      after the SCF do not contain the shift. By default there is no shift.
 
    .. yml:item:: shift_2:value
 

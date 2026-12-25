@@ -23,7 +23,8 @@ namespace niedoida {
                 std::unique_ptr<SphericalGrid> sg,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 std::size_t spherical_grid_size,
-                std::size_t max_spherical_grid_size);
+                std::size_t max_spherical_grid_size,
+                bool meta_gga = false);
 
         protected:
             std::size_t spherical_grid_size(std::size_t a, double r, const PartitionFunction&, const SphericalGrid&) const override;
@@ -34,6 +35,7 @@ namespace niedoida {
             std::shared_ptr<const core::System> _system;
             std::size_t _spherical_grid_size;
             std::size_t _max_spherical_grid_size;
+            bool _meta_gga;
         };
     }
 }

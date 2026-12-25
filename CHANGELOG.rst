@@ -243,10 +243,37 @@ noted.
     molecules 25-45%.
 
   Meta-GGA functionals gain more: the error of water with SCAN/6-31G* drops
-  from 1.1e-3 to 1.6e-4 hartree. With functionals of the B97 family the
-  error of the angular grids, up to 1.1e-5 hartree, is now the largest;
-  ``grid: accuracy: 1e-8`` removes most of it. ``max_no_radial_points: 75`` gives the
-  energies of before to the last digit. The mapping, ``logm``, is the same.
+  from 1.1e-3 to 1.6e-4 hartree. The mapping, ``logm``, is the same.
+* **The default grid follows the functional.** The default
+  (``angular_rho0_adaptive``) grid gave each radial shell the angular grid
+  that the density of the promolecule needs, whatever the functional. That is
+  enough for B3LYP and PBE, but the energies with others, mostly meta-GGA
+  functionals and those of the B97 family, were up to 7e-5 hartree off. With
+  a GGA or meta-GGA functional the exchange-correlation energy of the
+  promolecule now has to agree within ``accuracy`` as well, and with meta-GGA
+  functionals the core of the atoms has 50 angular points instead of 26, in
+  the ``pruned`` and ``angular_vxc0_adaptive`` grids too. For water, H2S and
+  the formyl radical with all 83 functionals (def2-SVP), compared with 974
+  angular points on the same radial shells:
+
+  - the error of the energy drops from 3.3e-6 to 7e-7 hartree on average.
+    It was above 1e-5 hartree with 12 functionals, and now is with one,
+    M08-HX (4.4e-5; 1.0e-5 with ``accuracy: 1e-8``). The largest errors with
+    BMK drop from 4.9e-5 to 5e-7, with M06 from 4.8e-5 to 6e-6, with B97M-V
+    from 2.1e-5 to 9e-7 and with ωB97X-D3 from 1.4e-5 to 1.8e-6;
+  - the error of hexane drops from 1.9e-4 to 4e-6 hartree with M06, from
+    7.4e-5 to 5e-6 with M06-2X and from 1.2e-5 to 7e-6 with B97M-V, but with
+    ωB97X-D3 only from 2.3e-5 to 1.9e-5 (7e-7 with ``accuracy: 1e-8``);
+  - the largest error of a component of the gradient drops from 3.6e-5 to
+    5e-6 hartree/bohr on average and from 3.3e-4 to 4.3e-5 at most, for 11
+    molecules without d elements and 11 functionals from B3LYP to BMK; with
+    M08-HX it stays at 2.6e-4 (1.9e-5 with ``accuracy: 1e-8``);
+  - the grids have 4% more points on average, from less than 1% (B3LYP) to
+    10% (SCAN). The SCF calculation and the gradient take 2% (B3LYP) and
+    5% (M06) longer for C10H22, and 7% and 17% for methanol.
+
+  Energies with B3LYP, PBE and similar functionals change by 3e-7 hartree or
+  less, those with SVWN and other LDA functionals not at all.
 * **max_no_angular_points above 974.** The Lebedev grids stopped at 974
   points, which any larger value gave without a message. Now a value from 975
   to 5810 gives the grid asked for, rounded up to the next size (see New

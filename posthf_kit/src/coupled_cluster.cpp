@@ -27,10 +27,8 @@ namespace niedoida {
         using cc::einsum;
         using cc::gather_rows;
         using cc::Layout;
-        using cc::parallel_tasks;
         using cc::permute;
         using cc::permute_add;
-        using cc::Range;
         using cc::sum_over_processes;
         using cc::Tensor;
         using cc::UNINITIALIZED;
@@ -153,7 +151,7 @@ namespace niedoida {
             // T1[a,i] /= e_i - e_a and T2[a,i,b,j] /= e_i + e_j - e_a - e_b
             void divide_by_energies(Tensor& t1,
                                     Tensor& t2,
-                                    const cc::Orbitals& orbitals)
+                                    const Orbitals& orbitals)
             {
                 const std::size_t no_irreps = orbitals.no_irreps();
                 const auto occupied = [&](std::size_t g) {
@@ -216,7 +214,7 @@ namespace niedoida {
         struct RHFCoupledCluster::Impl {
             Options options;
             boost::mpi::communicator comm;
-            cc::Orbitals orbitals;
+            Orbitals orbitals;
 
             cc::MOIntegrals ints;
             // [a,i,b,j]: (ib|ja), 2 (ia|jb) - (ib|ja)
@@ -303,36 +301,26 @@ namespace niedoida {
             const std::size_t no = n_occ - options.no_frozen;
             const std::size_t nv = n_mo - n_occ - options.no_deleted;
 
-            // The processes put the integrals and amplitudes together from
-            // their parts, so their orbitals have to be the same, while the
-            // SCF may leave them with different signs or, if degenerate,
-            // different combinations.
-            Eigen::VectorXd e_active = e.segment(options.no_frozen, no + nv);
-            Eigen::MatrixXd C_active = C.middleCols(options.no_frozen, no + nv);
-            boost::mpi::broadcast(
-                d.comm, e_active.data(), int(e_active.size()), 0);
-            boost::mpi::broadcast(
-                d.comm, C_active.data(), int(C_active.size()), 0);
-            d.orbitals =
-                cc::make_orbitals(d.comm, *system, e_active, C_active, no);
+            // the processes put the integrals and amplitudes together from
+            // their parts, so their orbitals have to be the same
+            d.orbitals = make_orbitals(d.comm,
+                                       *system,
+                                       e,
+                                       C,
+                                       n_occ,
+                                       options.no_frozen,
+                                       options.no_deleted);
             const Range& o = d.orbitals.occupied;
             const Range& v = d.orbitals.virtuals;
 
             io::Logger& log = io::Log::instance();
             log.write(io::Logger::NORMAL, "no_correlated_occupied", no);
             log.write(io::Logger::NORMAL, "no_correlated_virtual", nv);
-            if (const core::SymmetryData* symmetry = d.orbitals.symmetry) {
-                log.write(
-                    io::Logger::NORMAL, "symmetry", symmetry->group_name());
-                io::Log::Section section("correlated orbitals by irrep");
-                for (std::size_t g = 0; g < d.orbitals.no_irreps(); ++g) {
-                    log.write(io::Logger::NORMAL,
-                              "irrep",
-                              symmetry->irrep_label(d.orbitals.irreps[g]));
-                    log.write(io::Logger::NORMAL, "no_occupied", o.size(g));
-                    log.write(io::Logger::NORMAL, "no_virtual", v.size(g));
-                }
-            }
+            if (d.orbitals.symmetry)
+                log.write(io::Logger::NORMAL,
+                          "symmetry",
+                          d.orbitals.symmetry->group_name());
+            log_irreps(d.orbitals, "correlated orbitals by irrep");
             log.write(io::Logger::NORMAL,
                       "integral_memory_mb",
                       cc::integral_transformation_memory(
@@ -625,7 +613,7 @@ namespace niedoida {
             };
             std::vector<Task> tasks;
             const std::size_t max_no_rows =
-                VOVV.range(0).total() / cc::no_threads() + 1;
+                VOVV.range(0).total() / no_threads() + 1;
             for (std::size_t g = 0; g < VOVV.no_irreps(); ++g) {
                 const std::size_t n = VOVV.range(0).size(g);
                 const std::size_t no_parts =

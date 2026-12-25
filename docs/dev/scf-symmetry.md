@@ -300,11 +300,11 @@ and amplitudes whose irreps of H have a totally symmetric product, as the
 direct product decomposition of Stanton, Gauss, Watts and Bartlett, J. Chem.
 Phys. 94, 4334 (1991), does. The code is in posthf_kit/src:
 
-* `cc::make_orbitals` sorts the correlated orbitals by irrep, and numbers the
+* `make_orbitals` sorts the correlated orbitals by irrep, and numbers the
   irreps so that the product of g and h is `g ^ h`. Without symmetry, or if
   an orbital has parts in several irreps, there is one irrep, and the same
   code works on dense tensors.
-* `cc::Range` gives the orbitals of an index by irrep, `cc::Layout` the place
+* `Range` gives the orbitals of an index by irrep, `cc::Layout` the place
   of the elements: a tensor is one matrix for each irrep, with the pairs (or
   whatever the indices before the `split` are) with this product as its rows
   and the others as its columns. `cc::einsum` makes one matrix product for

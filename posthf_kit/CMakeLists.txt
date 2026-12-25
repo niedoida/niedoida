@@ -34,6 +34,10 @@ set (SRCS
     # src/lt_mp2_density_matrix.cpp
     # src/mp2_basis_structure.cpp 
     src/naive_mp2.cpp
+    src/orbitals.cpp
+    src/orbitals.hpp
+    src/parallel.cpp
+    src/parallel.hpp
     # src/rhf_ls_lt_ao_mp2.cpp
     # src/rhf_ls_lt_ao_mp2_efield_gradient.cpp
     # src/rhf_lt_ao_mp2.cpp

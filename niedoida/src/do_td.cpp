@@ -30,39 +30,55 @@
 namespace {
     using namespace niedoida;
 
-    // The requested states that did not converge.  They are not among the
-    // results, so the job has to fail, as when its SCF does not converge,
-    // but only after it has printed the states which did converge.
-    class MissingStates {
+    // What did not converge: requested states, which are not among the
+    // results, or their dressing, without which their energies are not
+    // self-consistent.  The job has to fail, as when its SCF does not
+    // converge, but only after it has printed the states it has.
+    class Unconverged {
     public:
         // states: what they are called; keyword: the input keyword with the
         // limit of iterations, max_no_iterations
-        void check(const std::string& states,
-                   std::size_t no_converged,
-                   std::size_t no_requested,
-                   const std::string& keyword,
-                   unsigned max_no_iterations)
+        void check_states(const std::string& states,
+                          std::size_t no_converged,
+                          std::size_t no_requested,
+                          const std::string& keyword,
+                          unsigned max_no_iterations)
         {
-            if (no_converged >= no_requested)
-                return;
+            if (no_converged < no_requested)
+                add(std::to_string(no_converged) + " of " +
+                        std::to_string(no_requested) + " " + states +
+                        " converged",
+                    keyword,
+                    max_no_iterations);
+        }
 
-            if (!m_missing.empty())
-                m_missing += "; ";
-            m_missing += std::to_string(no_converged) + " of " +
-                         std::to_string(no_requested) + " " + states +
-                         " converged (" + keyword + ": " +
-                         std::to_string(max_no_iterations) + ")";
+        void check_dressing(bool converged, unsigned max_no_iterations)
+        {
+            if (!converged)
+                add("dressing of the singlet states",
+                    "max_no_dressing_iterations",
+                    max_no_iterations);
         }
 
         void throw_if_any() const
         {
-            if (!m_missing.empty())
+            if (!m_what.empty())
                 throw std::runtime_error("excited states did not converge: " +
-                                         m_missing);
+                                         m_what);
         }
 
     private:
-        std::string m_missing;
+        void add(const std::string& what,
+                 const std::string& keyword,
+                 unsigned max_no_iterations)
+        {
+            if (!m_what.empty())
+                m_what += "; ";
+            m_what += what + " (" + keyword + ": " +
+                      std::to_string(max_no_iterations) + ")";
+        }
+
+        std::string m_what;
     };
 
     // the Y amplitudes of full linear response (TDHF, TDDFT); null for CIS
@@ -569,7 +585,7 @@ namespace niedoida {
     {
         const InputData::TDParams& tp = input_data.td_params;
 
-        MissingStates missing;
+        Unconverged unconverged;
 
         if (!scf->is_restricted()) {
             const std::size_t no_converged =
@@ -580,12 +596,12 @@ namespace niedoida {
                                    ao_value_engine_factory,
                                    grid_factory,
                                    cc_sizes);
-            missing.check("states",
-                          no_converged,
-                          tp.no_states,
-                          "no_iterations",
-                          tp.no_iterations);
-            missing.throw_if_any();
+            unconverged.check_states("states",
+                                     no_converged,
+                                     tp.no_states,
+                                     "no_iterations",
+                                     tp.no_iterations);
+            unconverged.throw_if_any();
             return;
         }
 
@@ -804,6 +820,7 @@ namespace niedoida {
 
             io::Log::instance().write(
                 io::Logger::TERSE, "dressing converged", converged);
+            unconverged.check_dressing(converged, tp.dress_no_iterations);
 
             if (dresser.find_state(rtd->coefficients(true)) >= energies.size())
                 io::Log::instance().write(
@@ -1003,15 +1020,15 @@ namespace niedoida {
             if (singlet)
                 print_singlet_properties(*rtd, eff_no_occ, eff_no_virt);
 
-            missing.check(singlet ? "singlet states" : "triplet states",
-                          std::size_t(rtd->energies().size()),
-                          no_states,
-                          dressed ? "max_no_davidson_dressing_iterations"
-                                  : "no_iterations",
-                          dressed ? tp.dress_no_davidson_iterations
-                                  : tp.no_iterations);
+            unconverged.check_states(
+                singlet ? "singlet states" : "triplet states",
+                std::size_t(rtd->energies().size()),
+                no_states,
+                dressed ? "max_no_davidson_dressing_iterations"
+                        : "no_iterations",
+                dressed ? tp.dress_no_davidson_iterations : tp.no_iterations);
         }
 
-        missing.throw_if_any();
+        unconverged.throw_if_any();
     }
 }

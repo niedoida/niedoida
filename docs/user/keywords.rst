@@ -869,8 +869,10 @@ Excited states
       Dressing (singlets, *type* *tda*) couples one excited state, see :yml:item:`dress_state`, with one doubly excited
       configuration :math:`D`: the term :math:`H_{qD} H_{Dq'} / (\omega - E_D)` is added to the matrix of CIS or TDA,
       where :math:`q` and :math:`q'` run over all single excitations and :math:`\omega` is the energy of the state in
-      the previous iteration. The iterations stop when no energy changes by more than 1e-4 Hartree. The log tells whether that happened (*dressing converged*; near a degeneracy of the state
-      and the configuration it can take tens of iterations), which state is dressed (*dressed state*) and the *weight of
+      the previous iteration. The iterations stop when no energy changes by more than 1e-4 Hartree; near a degeneracy of the state
+      and the configuration it can take tens of iterations. If *value* iterations are not enough, the output has the states
+      of the last one, whose energies are not self-consistent, and niedoida ends with *termination: abnormal* and exit
+      code 1. The log tells whether the dressing converged (*dressing converged*), which state is dressed (*dressed state*) and the *weight of
       the double excitation* in it. The coefficients of the state are normalized to 1 without the configuration, its
       transition dipole moment and oscillator strength take the weight into account. The term belongs to the dressed
       state: it also shifts the other states of the same symmetry, but their energies are not self-consistent.

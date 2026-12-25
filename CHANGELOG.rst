@@ -620,6 +620,27 @@ Other fixes
   the mass number was given (``121 Sb``), as the table of default isotopes had
   its entry under the symbol of lead. It was the only such element. The energy
   of SbH₃ (RHF/3-21G) agrees with PySCF to 1e-8 hartree.
+* **Almost linear molecules.** Molecules a little out of line, such as water
+  with the oxygen atom 0.01 to 0.07 bohr from the line of the hydrogen atoms,
+  stopped with *symmetry detection: the symmetry operations do not permute
+  the atoms*, whatever ``tol_dist`` or ``symmetry_group``, and so did
+  geometry optimizations that passed through such a geometry. A molecule
+  counted as linear if its smallest moment of inertia was below a fixed
+  threshold, which allowed atoms further from the axis than the operations
+  of the linear group do, and the axis was taken from the first two atoms.
+  It is now linear if no atom is further than ``tol_dist`` from its principal
+  axis, and is then made exactly linear; otherwise it gets the symmetry it
+  has when bent, C2v for water. Symmetric molecules bent by less than that
+  are D*h (they were C*v where the bend exceeded about half of
+  ``tol_dist``), and with a large ``tol_dist`` slightly bent molecules no
+  longer get D8, D8h or D6d.
+* **The rotation to the standard orientation** was made of the directions of
+  symmetry elements that are perpendicular only within the accuracy of the
+  coordinates, so for many molecules it was not exactly a rotation: off by
+  2e-4 with coordinates rounded to 1e-4 Å. What is rotated with the
+  molecule, such as external charges and the electric field, was distorted by
+  as much. It is now exact. Molecules given with exactly symmetric
+  coordinates are not affected.
 * **SCF convergence with incremental Fock builds.** An incremental build
   leaves out the terms dP_kl (ij|kl) below the integral threshold, and near
   convergence, where the change of the density matrix dP is small, that is

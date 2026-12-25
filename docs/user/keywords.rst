@@ -305,8 +305,9 @@ General
    same.
    *value* is given in the length unit set in the :yml:section:`units` section.
    The molecule is then moved to the standard frame (see
-   :yml:section:`electric`) and its coordinates are symmetrized. Default
-   *value* is *5e-3*.
+   :yml:section:`electric`) and its coordinates are symmetrized. A molecule is
+   linear if none of its atoms is further than *value* from its axis; it is then
+   made exactly linear. Default *value* is *5e-3*.
 
 
 .. yml:section:: units:

@@ -488,8 +488,9 @@ SCF
       With *abelian* or *full* the excited states (:yml:section:`td`) and the
       coupled-perturbed equations of the polarizabilities are solved for each
       irreducible representation of the subgroup separately, with the shell
-      quartets that are distinct under it. The orbitals keep the symmetry of
-      the subgroup, so a solution of lower
+      quartets that are distinct under it, and coupled-cluster calculations
+      leave out the integrals and amplitudes that are zero by symmetry. The
+      orbitals keep the symmetry of the subgroup, so a solution of lower
       symmetry, such as a symmetry-broken UHF state, cannot be reached; use
       *none* for it. When an orbital level of the point group is partly
       filled, the orbitals occupied are the components of the level that
@@ -789,6 +790,15 @@ Coupled cluster
    :sup:`3` (*o* + *t*) bytes for *o* correlated occupied and *v* virtual
    orbitals and *t* threads, in place of the integrals with four virtual
    indices.
+
+   If the SCF uses symmetry (:yml:item:`symmetry` of the :yml:section:`scf`
+   section), so does the coupled-cluster calculation: the integrals and
+   amplitudes that are zero by symmetry are neither stored nor computed. With
+   the *n* irreducible representations of the abelian subgroup, up to 8 for
+   D2h, everything above takes about *n* times less memory, and the time falls
+   by up to *n*\ :sup:`2` times in large molecules. The log has the subgroup
+   (``symmetry``) and the numbers of correlated orbitals of each
+   representation.
 
    The log's ``coupled cluster`` section gives the MP2 correlation energy
    of the first-order amplitudes (``mp2_energy_correction``, with the same

@@ -86,7 +86,8 @@ Prerequisites
   while the dependencies are built
 * a Fortran compiler (gfortran) for building DL-FIND, and its runtime library
   for running niedoida
-* Sphinx (optional, for the user documentation)
+* Sphinx with its bibtex extension (optional, for the user manual):
+  ``pip install -r docs/user/requirements.txt``
 
 Examples:
 
@@ -147,7 +148,7 @@ When CMake finds both, it registers the tests with CTest:
    ctest --preset conan-release --output-on-failure          # everything registered
    ctest --preset conan-release -L smoke                     # only the smoke tests
 
-By default only the ten smoke tests are registered (a few minutes). Configure
+By default only the smoke tests are registered (a few minutes). Configure
 with ``-DNIEDOIDA_REGRESSION_SUITE=all`` to register the full set as well
 (hours): the ``test-*`` cases carry the label ``full`` and the older numbered
 ``testNN`` cases the label ``legacy``; cases named after a group also carry
@@ -202,8 +203,8 @@ XC functionals
 By default niedoida evaluates exchange-correlation functionals with its own
 code, generated with yacas: LDA, GGA and meta-GGA functionals and the hybrids,
 range-separated hybrids and double hybrids made of them, listed under
-``theory`` in the user guide.
-``docs/dev/xc-functionals.md`` tells how to add one. Configured with ``NIEDOIDA_USE_LIBXC=ON`` it uses
+``theory`` in the user manual. ``docs/dev/xc-functionals.md`` tells how to add
+one. Configured with ``NIEDOIDA_USE_LIBXC=ON`` it uses
 `libxc <https://libxc.gitlab.io>`_ (5.1 or newer) instead; the functionals
 offered in the input are the same, each built from the libxc functional that
 matches the built-in one (VWN5 for ``vwn``, VWN5_RPA for the VWN of B3LYP,

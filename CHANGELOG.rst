@@ -867,6 +867,11 @@ Build and dependencies
   kernels, and their templates and scripts, are gone; the library is 7.2 MB
   instead of 9.1 MB. ``gto_d1_kit_test`` passes, so CI no longer counts it
   as a known failure.
+* The user manual is built for every pull request, and an error or a warning
+  in it, such as a reference to a keyword that does not exist, fails the check
+  (``.github/workflows/manual.yml``). The manual was corrected against the
+  program, and has new sections on reading the log, writing the input and
+  adding basis sets.
 * The built-in functionals are generated as a graph of their
   subexpressions, shared by the energy and all its derivatives. Generating
   each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes at most 2
@@ -899,8 +904,13 @@ Known issues
 * Coupled cluster needs a closed-shell RHF reference without density
   fitting and runs in single-point calculations only. All integrals over the
   active orbitals are kept in memory, the four-virtual block among them
-  (8 n_v⁴ bytes, 0.8 GB for 100 virtual orbitals); with MPI every process
-  repeats the whole calculation.
+  (about 0.4 GB for 100 virtual orbitals), which the MPI processes share.
+* The virtual orbital energies keep the level shift of ``scf: shift_1`` and
+  ``shift_2`` after the SCF, so MP2, coupled-cluster and excitation energies
+  and polarizabilities calculated with a level shift are wrong.
+* ``output: mesh_london`` writes the z component of the dipole operator to the
+  ``.px.*.mo`` files and the x component to the ``.pz.*.mo`` files.
+* The basis set ``cndo`` cannot be used: its file is missing.
 * With MPI, excited states need nodes with processors of the same kind.
   Where OpenBLAS uses different kernels, the orbitals of the processes differ
   by rounding, and the excited-state solver, which magnifies the difference,

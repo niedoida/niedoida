@@ -26,9 +26,15 @@
 #include <array>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace {
     using namespace niedoida;
+
+    // amplitudes of the excitations i -> a are vectors in the order
+    // i * no_virt + a
+    using RowMajorMatrix = Eigen::
+        Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
 
     // What did not converge: requested states, which are not among the
     // results, or their dressing, without which their energies are not
@@ -166,6 +172,8 @@ namespace {
     }
 
     void print_excitation_info(const td::RestrictedTD& rtd,
+                               const core::MatrixSymmetry& matrix_symmetry,
+                               const Eigen::MatrixXd& C,
                                unsigned no_occ,
                                unsigned no_virt,
                                unsigned no_frozen,
@@ -229,7 +237,20 @@ namespace {
                                       "energy (eV)",
                                       misc::hartree_to_ev * energies(n));
 
-            // the dominant configuration of this state gives its symmetry
+            // the transition density gives the symmetry of this state, as
+            // the ground state is totally symmetric
+            Eigen::VectorXd t = x.col(n);
+            if (rpa)
+                t += y.col(n);
+            std::size_t ss = -1;
+            if (t.norm() > 1e-3)
+                ss = matrix_symmetry.irrep(
+                    {C.middleCols(no_frozen, eff_no_occ) *
+                     Eigen::Map<const RowMajorMatrix>(
+                         t.data(), eff_no_occ, eff_no_virt) *
+                     C.middleCols(no_occ, eff_no_virt).transpose()});
+
+            // if it does not, the dominant configuration can
             Eigen::Index ia_max = 0;
             const double x_max = x.col(n).cwiseAbs().maxCoeff(&ia_max);
 
@@ -255,10 +276,9 @@ namespace {
                 occ(ia_max % eff_no_virt + no_occ) += 1;
             }
 
-            const std::size_t ss =
-                one_irrep ? core::state_symmetry(
-                                rct, cc_sizes, occ, degeneracy, mo_symmetry)
-                          : std::size_t(-1);
+            if (ss == std::size_t(-1) && one_irrep)
+                ss = core::state_symmetry(
+                    rct, cc_sizes, occ, degeneracy, mo_symmetry);
 
             io::Log::instance().write(
                 io::Logger::NORMAL,
@@ -371,7 +391,7 @@ namespace {
     // a (no_occ x no_virt) amplitude block as a vector, i * no_virt + a
     Eigen::VectorXd flatten(const Eigen::MatrixXd& m)
     {
-        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> r = m;
+        const RowMajorMatrix r = m;
         return Eigen::Map<const Eigen::VectorXd>(r.data(), r.size());
     }
 
@@ -486,6 +506,31 @@ namespace {
 
         const std::array<const char*, 2> spin_name = {"alpha", "beta"};
 
+        const core::MatrixSymmetry matrix_symmetry(*system);
+
+        // the occupations of the MOs of each spin in the reference
+        std::array<Eigen::VectorXd, 2> reference_occ;
+        for (int s = 0; s < 2; ++s) {
+            reference_occ[s] = Eigen::VectorXd::Zero(C[s].cols());
+            reference_occ[s].head(system->no_electrons(core::Spin(s))).setOnes();
+        }
+        const std::size_t reference_symmetry = core::state_symmetry(
+            rct, cc_sizes, reference_occ, degeneracy, mo_symmetry);
+
+        // the irrep of the products of the reference and an excitation, if it
+        // is one
+        const auto product_symmetry = [&](std::size_t excitation) {
+            if (reference_symmetry == std::size_t(-1) ||
+                excitation == std::size_t(-1))
+                return std::size_t(-1);
+            const Eigen::RowVectorXd characters =
+                rct.row(reference_symmetry).cwiseProduct(rct.row(excitation));
+            for (Eigen::Index nu = 0; nu < rct.rows(); ++nu)
+                if ((rct.row(nu) - characters).cwiseAbs().maxCoeff() < 1e-6)
+                    return std::size_t(nu);
+            return std::size_t(-1);
+        };
+
         for (Eigen::Index n = 0; n < energies.size(); ++n) {
             io::Log::instance().write(
                 io::Logger::NORMAL, "state", std::size_t(n + 1));
@@ -493,7 +538,20 @@ namespace {
                                       "energy (eV)",
                                       misc::hartree_to_ev * energies(n));
 
-            // the dominant configuration of this state gives its symmetry
+            // the reference and the transition densities of the two spins
+            // give the symmetry of this state
+            std::vector<Eigen::MatrixXd> T;
+            for (int s = 0; s < 2; ++s) {
+                const core::Spin spin = core::Spin(s);
+                T.push_back(
+                    C[s].middleCols(utd.first_occ(), utd.no_occ(spin)) *
+                    (utd.block(utd.x(), n, spin) + utd.block(utd.y(), n, spin)) *
+                    C[s].middleCols(utd.first_virt(spin), utd.no_virt(spin))
+                        .transpose());
+            }
+            std::size_t ss = product_symmetry(matrix_symmetry.irrep(T));
+
+            // if they do not, the dominant configuration can
             int s_max = 0;
             Eigen::Index i_max = 0, a_max = 0;
             double v_max = -1;
@@ -508,16 +566,13 @@ namespace {
                 }
             }
 
-            std::array<Eigen::VectorXd, 2> occ;
-            for (int s = 0; s < 2; ++s) {
-                occ[s] = Eigen::VectorXd::Zero(C[s].cols());
-                occ[s].head(system->no_electrons(core::Spin(s))).setOnes();
-            }
+            std::array<Eigen::VectorXd, 2> occ = reference_occ;
             occ[s_max](utd.first_occ() + i_max) = 0;
             occ[s_max](utd.first_virt(core::Spin(s_max)) + a_max) = 1;
 
-            const std::size_t ss = core::state_symmetry(
-                rct, cc_sizes, occ, degeneracy, mo_symmetry);
+            if (ss == std::size_t(-1))
+                ss = core::state_symmetry(
+                    rct, cc_sizes, occ, degeneracy, mo_symmetry);
 
             io::Log::instance().write(
                 io::Logger::NORMAL,
@@ -713,8 +768,12 @@ namespace niedoida {
         const symmetry::FiniteSymmetryGroup& fsg =
             system->symmetry_info->finite_symmetry_group();
 
+        const core::MatrixSymmetry matrix_symmetry(*system);
+
         auto print_info = [&](const td::RestrictedTD& rtd) {
             print_excitation_info(rtd,
+                                  matrix_symmetry,
+                                  C,
                                   no_occ,
                                   no_virt,
                                   no_frozen,

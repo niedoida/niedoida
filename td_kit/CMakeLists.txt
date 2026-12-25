@@ -12,6 +12,7 @@ set (HDRS
     include/td_kit/nto.hpp
     include/td_kit/pseudo_fock_matrix_generator.hpp
     include/td_kit/restricted_td_factory.hpp
+    include/td_kit/excitation_irreps.hpp
     include/td_kit/response_builder.hpp
     include/td_kit/restricted_td.hpp
     include/td_kit/td_kit.hpp
@@ -33,6 +34,7 @@ set (SRCS
     src/dressed_cis.cpp
     src/mo_integral.cpp
     src/nto.cpp
+    src/excitation_irreps.cpp
     src/response_builder.cpp
     src/restricted_td.cpp
     src/tdks_tda.cpp

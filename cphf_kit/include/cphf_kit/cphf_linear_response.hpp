@@ -61,6 +61,15 @@ namespace niedoida {
 		const Eigen::MatrixXd & DDE_over_DxDkappa_beta) = 0;
       virtual Eigen::MatrixXd get_solution(core::Spin) const = 0;
       virtual bool is_restricted() const = 0;
+
+      /* The irreps of the elements (i, a) of the matrices above, column by
+       * column, those of the alpha spin first, then (unrestricted) those of
+       * the beta spin: the irreps of the products of the MOs i and a under
+       * the subgroup H of the symmetry of the SCF (System::scf_symmetry).
+       * Empty without that symmetry, or if an MO has parts in several
+       * irreps.
+       */
+      virtual std::vector<std::size_t> irreps() const = 0;
     };
 
 
@@ -96,6 +105,7 @@ namespace niedoida {
                 const Eigen::MatrixXd & DDE_over_DxDkappa_beta) override;
       Eigen::MatrixXd get_solution(core::Spin) const override;
       bool is_restricted() const override;
+      std::vector<std::size_t> irreps() const override;
     };
 
 
@@ -130,6 +140,7 @@ namespace niedoida {
                 const Eigen::MatrixXd & DDE_over_DxDkappa_beta) override;
       Eigen::MatrixXd get_solution(core::Spin) const override;
       bool is_restricted() const override;
+      std::vector<std::size_t> irreps() const override;
     };
 
 

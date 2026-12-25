@@ -336,6 +336,24 @@ noted.
   state followed is the one whose transition density overlaps most with the
   last one; the amplitudes compared before depend on the signs of the MOs and
   on the combinations within degenerate levels, which vary between steps.
+* **Missed excited states.** The excited states were sought from the
+  configurations with the ``no_roots`` lowest orbital energy differences. In
+  a symmetric molecule a state with no share of these could not be found, and
+  the one above it was printed in its place: for pyrazine (CIS/6-31G*) with
+  ``no_states: 1`` the state at 6.18 eV instead of the lowest one at 5.22 eV,
+  and for formaldehyde with ``no_states: 2`` the one at 10.23 eV instead of
+  the one at 9.88 eV. The states of each irreducible representation of the
+  abelian subgroup that the SCF uses are now sought separately, and the
+  lowest of all are printed. This needs the symmetry of the SCF: with
+  ``scf: symmetry: none``, or in a molecule without symmetry elements, states
+  can still be missed, and a larger ``no_roots`` helps. An instability of the
+  reference is now also reported if it is in a representation to which none
+  of those configurations belongs.
+* **Symmetry of excited states.** The irreducible representation of an excited
+  state is now that of its transition density (times that of the reference if
+  it is unrestricted). It was that of the largest configuration, which is not
+  known for one between two degenerate levels, such as the HOMO -> LUMO
+  states of benzene (``?symmetry`` in the log).
 
 * **D3 dispersion correction.** ``total_energy`` left out the correction:
   the log gave ``dispersion_energy`` and the uncorrected total. It is now the

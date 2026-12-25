@@ -132,6 +132,12 @@ namespace niedoida {
 
             Eigen::VectorXd diagonal(const Eigen::VectorXd& s_diagonal) const;
 
+            // the irreps of the rows of the bordered matrix from those of
+            // S, see excitation_irreps: j,j -> b,b is totally symmetric,
+            // irrep 0
+            std::vector<std::size_t>
+            irreps(const std::vector<std::size_t>& s_irreps) const;
+
             // the vectors v of single excitations, and one unit vector for
             // each configuration
             Eigen::MatrixXd starting_vectors(const Eigen::MatrixXd& v) const;

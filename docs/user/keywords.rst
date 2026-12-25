@@ -485,8 +485,11 @@ SCF
         a molecule whose point group is abelian, *full* is the same as
         *abelian*.
 
-      With *abelian* or *full* the orbitals keep the symmetry of the
-      subgroup, so a solution of lower
+      With *abelian* or *full* the excited states (:yml:section:`td`) and the
+      coupled-perturbed equations of the polarizabilities are solved for each
+      irreducible representation of the subgroup separately, with the shell
+      quartets that are distinct under it. The orbitals keep the symmetry of
+      the subgroup, so a solution of lower
       symmetry, such as a symmetry-broken UHF state, cannot be reached; use
       *none* for it. When an orbital level of the point group is partly
       filled, the orbitals occupied are the components of the level that
@@ -910,9 +913,16 @@ Excited states
 
    .. yml:item:: no_roots:value
 
-      Number of vectors with which the Davidson diagonalization starts. Default
-      *value*, used also if a smaller one than :yml:item:`no_states` is given, is
-      twice :yml:item:`no_states`.
+      Number of states the Davidson diagonalization works on, and of the
+      configurations it starts from: those with the lowest orbital energy
+      differences. Default *value*, used also if a smaller one than
+      :yml:item:`no_states` is given, is twice :yml:item:`no_states`.
+
+      If the SCF uses symmetry (:yml:section:`scf`, *symmetry*), the states of
+      each irreducible representation of the abelian subgroup are sought
+      separately, from at least two configurations each, so that none of the
+      lowest states is missed because its configurations are not among the
+      lowest ones. Without symmetry a larger *value* makes that less likely.
 
    .. yml:item:: no_iterations:value
 

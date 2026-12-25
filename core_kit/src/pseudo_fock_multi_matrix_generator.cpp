@@ -28,7 +28,12 @@ namespace niedoida {
             m_system(system),
             m_bs_info(system->basis_set),
             m_prescreening(threshold, *system, *two_e_ie_factory->make(system)),
-            m_batch(m_bs_info.m_shell_sizes.size())
+            m_pairs(m_bs_info,
+                    m_prescreening.schwartz,
+                    threshold,
+                    system->scf_symmetry ? &system->scf_symmetry->subgroup()
+                                         : nullptr),
+            m_batch(m_pairs)
         {
             const std::size_t no_shells = m_bs_info.m_shell_sizes.size();
 
@@ -62,8 +67,6 @@ namespace niedoida {
                                   m_max_P_shells,
                                   m_batch,
                                   m_bs_info);
-
-            m_no_shell_quartets = m_batch.end;
         }
 
         void PseudoFockMultiMatrixGenerator::set_density_matrix(
@@ -103,13 +106,55 @@ namespace niedoida {
             if (m_polarized)
                 m_K[SPIN_BETA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
 
+            m_irreps = density_irreps();
+
             set_max_P_shells();
+            if (!m_irreps.empty())
+                m_pairs.orbit_max(m_max_P_shells);
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
                 m_workhorses[i].reset(m_polarized);
 
             update();
+
+            if (!m_irreps.empty())
+                project();
+        }
+
+        std::vector<std::size_t>
+        PseudoFockMultiMatrixGenerator::density_irreps() const
+        {
+            const SymmetryData* symmetry = m_system->scf_symmetry.get();
+            if (!symmetry)
+                return {};
+
+            std::vector<std::optional<std::size_t>> irreps(m_no_matrices);
+            for (std::size_t n = 0; n < m_no_matrices; ++n) {
+                const Eigen::MatrixXd P_alpha = la::slice(m_P[SPIN_ALPHA], n);
+                const Eigen::MatrixXd P_beta =
+                    m_polarized ? Eigen::MatrixXd(la::slice(m_P[SPIN_BETA], n))
+                                : Eigen::MatrixXd();
+                irreps[n] = symmetry->common_irrep({&P_alpha, &P_beta});
+            }
+
+            return agreed_irreps(irreps, boost::mpi::communicator());
+        }
+
+        void PseudoFockMultiMatrixGenerator::project()
+        {
+            const SymmetryData& symmetry = *m_system->scf_symmetry;
+            const auto project = [&](la::Tensor3& A, std::size_t n) {
+                const Eigen::MatrixXd projection =
+                    symmetry.project(m_irreps[n], la::slice(A, n));
+                la::slice(A, n) = projection;
+            };
+            for (std::size_t n = 0; n < m_no_matrices; ++n) {
+                project(m_J, n);
+                project(m_K[SPIN_ALPHA], n);
+                if (m_polarized)
+                    project(m_K[SPIN_BETA], n);
+            }
         }
 
         void PseudoFockMultiMatrixGenerator::set_max_P_shells()
@@ -143,11 +188,14 @@ namespace niedoida {
         void PseudoFockMultiMatrixGenerator::update()
         {
             {
+                const bool distinct = !m_irreps.empty();
                 std::unique_ptr<misc::Dispatcher> d(
-                    misc::dispatcher(m_no_shell_quartets));
-                const ShellQuartetIndexGenerator sq_begin(
-                    m_bs_info.m_shell_sizes.size());
-                ShellQuartetIndexGeneratorCache<> sqic(sq_begin);
+                    misc::dispatcher(m_pairs.no_quartets(distinct)));
+                const DistinctShellQuartetIndexGenerator sq_begin(m_pairs,
+                                                                  distinct);
+                ShellQuartetIndexGeneratorCache<
+                    DistinctShellQuartetIndexGenerator>
+                    sqic(sq_begin);
 
                 while (misc::Dispatcher::TaskInfo task_info = d->get_task()) {
                     {
@@ -291,6 +339,7 @@ namespace niedoida {
             m_prescreening(prescreening),
             m_P(P),
             m_max_P(new double[m_max_no_requests]),
+            m_weight(new double[m_max_no_requests]),
             m_max_P_shells(max_P_shells),
             m_batch(batch),
             m_no_matrices(P->dimension(2))
@@ -385,10 +434,10 @@ namespace niedoida {
                     while (m_batch.begin < m_batch.end) {
 
                         // Schwartz inequality based prescreening
-                        const double max_integral =
-                            m_prescreening.schwartz.max_integral(*m_batch.sq);
+                        const double max_integral = m_batch.sq.max_integral();
 
                         m_max_P[r] = max_P(*m_batch.sq);
+                        m_weight[r] = m_batch.sq.weight();
 
                         const double max_element =
                             std::abs(m_max_P[r] * max_integral);
@@ -415,19 +464,22 @@ namespace niedoida {
 
                 if (!m_exchange_2ie) {
                     for (unsigned r = 0; r < m_requests.size(); ++r)
-                        partial_update<true, true>(m_requests[r], m_max_P[r]);
+                        partial_update<true, true>(
+                            m_requests[r], m_max_P[r], m_weight[r]);
                     continue;
                 }
 
                 for (unsigned r = 0; r < m_requests.size(); ++r)
-                    partial_update<true, false>(m_requests[r], m_max_P[r]);
+                    partial_update<true, false>(
+                        m_requests[r], m_max_P[r], m_weight[r]);
 
                 for (Request& r : m_requests)
                     r.done = false;
                 calc(*m_exchange_2ie, m_exchange_cache);
 
                 for (unsigned r = 0; r < m_requests.size(); ++r)
-                    partial_update<false, true>(m_requests[r], m_max_P[r]);
+                    partial_update<false, true>(
+                        m_requests[r], m_max_P[r], m_weight[r]);
             }
         }
 
@@ -442,7 +494,7 @@ namespace niedoida {
 
         template <bool coulomb, bool exchange>
         void PseudoFockMultiMatrixGenerator::WorkHorse::partial_update(
-            const Request& request, double max_P)
+            const Request& request, double max_P, double weight)
         {
             const unsigned s1 = request.shells[0];
             const unsigned s2 = request.shells[1];
@@ -482,7 +534,7 @@ namespace niedoida {
                                     continue;
 
                                 contract_integral<coulomb, exchange>(
-                                    i, j, k, l, g);
+                                    i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -504,7 +556,7 @@ namespace niedoida {
                                     g /= 2;
 
                                 contract_integral<coulomb, exchange>(
-                                    i, j, k, l, g);
+                                    i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -527,7 +579,7 @@ namespace niedoida {
                                     g *= 0.5;
 
                                 contract_integral<coulomb, exchange>(
-                                    i, j, k, l, g);
+                                    i, j, k, l, weight * g);
                             }
                 break;
             }
@@ -555,7 +607,7 @@ namespace niedoida {
                                     g *= 0.5;
 
                                 contract_integral<coulomb, exchange>(
-                                    i, j, k, l, g);
+                                    i, j, k, l, weight * g);
                             }
                         }
                     }

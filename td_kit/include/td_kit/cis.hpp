@@ -7,16 +7,13 @@
 
 #include "core_kit/system.hpp"
 #include "core_kit/fock_matrix_generator_factory.hpp"
-#include "core_kit/pseudo_fock_matrix_generator.hpp"
-#include "td_kit/restricted_td.hpp"
+#include "td_kit/tdks_tda.hpp"
 
 namespace niedoida {
     namespace td {
-        
-        class RCIS: public RestrictedTD {
 
-        typedef RestrictedTD Base;
-
+        // CIS: TDKS_TDA without a kernel and with the whole exact exchange
+        class RCIS: public TDKS_TDA {
         public:
             RCIS(
                 Multiplicity multiplicity,
@@ -31,10 +28,6 @@ namespace niedoida {
                 unsigned no_iterations,
                 double diagonalization_threshold,
                 double integral_threshold);
-
-        private:
-            core::PseudoFockMultiMatrixGenerator m_fm_gen;
-            
         };
     }
 }

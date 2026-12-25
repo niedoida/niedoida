@@ -32,7 +32,7 @@ namespace niedoida {
             const Dress& dress,
             Eigen::MatrixXd v_0,
             const core::TwoElectronOperator& hf_exchange) :
-            RestrictedTD(system, eps, no_frozen, no_deleted, v_0.cols())
+            RestrictedTD(system, mo_coeffs, no_frozen, no_deleted)
         {
             assert(no_iterations >= 1);
             assert(system->no_electrons(core::SPIN_ALPHA) ==
@@ -75,7 +75,8 @@ namespace niedoida {
                                                m_energies,
                                                m_coefficients,
                                                no_iterations,
-                                               diagonalization_threshold);
+                                               diagonalization_threshold,
+                                               m_irreps);
 
             m_transition_dipoles =
                 transition_dipoles(*system,

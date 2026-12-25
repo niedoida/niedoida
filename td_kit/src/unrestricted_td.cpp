@@ -10,11 +10,10 @@
 #include "misc_kit/blackbox.hpp"
 #include "misc_kit/linear_algebra.hpp"
 #include "scf_kit/scf_utils.hpp"
+#include "td_kit/excitation_irreps.hpp"
 
-#include <algorithm>
 #include <cassert>
 #include <functional>
-#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -297,20 +296,22 @@ namespace niedoida {
                                   kernel_generator,
                                   hf_exchange.factor());
 
-            // the unit vectors of the lowest orbital energy differences of
-            // both spins
-            std::vector<Eigen::Index> order(static_cast<std::size_t>(n));
-            std::iota(order.begin(), order.end(), Eigen::Index(0));
-            std::stable_sort(order.begin(),
-                             order.end(),
-                             [&builder](Eigen::Index i, Eigen::Index j) {
-                                 return builder.delta_eps()(i) <
-                                        builder.delta_eps()(j);
-                             });
+            // of the excitations of both spins; nothing if those of one spin
+            // are not known
+            std::vector<std::size_t> irreps;
+            for (int s = 0; s < 2; ++s) {
+                const std::vector<std::size_t> spin_irreps = excitation_irreps(
+                    *system,
+                    mo_coeffs[s].middleCols(no_frozen, m_no_occ[s]),
+                    mo_coeffs[s].middleCols(m_no_occ_total[s], m_no_virt[s]));
+                irreps.insert(irreps.end(), spin_irreps.begin(), spin_irreps.end());
+            }
+            if (Eigen::Index(irreps.size()) != n)
+                irreps.clear();
+            log_excitation_irreps(*system, irreps);
 
-            Eigen::MatrixXd v_0 = Eigen::MatrixXd::Zero(n, no_roots);
-            for (unsigned k = 0; k < no_roots; ++k)
-                v_0(order[k], k) = 1;
+            const Eigen::MatrixXd v_0 =
+                starting_vectors(builder.delta_eps(), no_roots, irreps);
 
             Eigen::VectorXd omega;
             Eigen::MatrixXd X, Y;
@@ -341,7 +342,8 @@ namespace niedoida {
                                                X,
                                                Y,
                                                no_iterations,
-                                               diagonalization_threshold);
+                                               diagonalization_threshold,
+                                               irreps);
                     } catch (const misc::RPAInstability& e) {
                         throw std::runtime_error(
                             std::string("td rpa, unrestricted reference: ") +
@@ -364,7 +366,8 @@ namespace niedoida {
                                                        omega,
                                                        X,
                                                        no_iterations,
-                                                       diagonalization_threshold);
+                                                       diagonalization_threshold,
+                                                       irreps);
                 }
             }
 

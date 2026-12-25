@@ -766,6 +766,17 @@ Other fixes
   less time for benzene, 14% less for water and 21% less for the gradient of
   formamide, and 7 MB less memory for benzene. The results change only by
   rounding.
+* **Symmetry in excited states and polarizabilities.** The excited states
+  (CIS, TDA, TDHF, TDDFT, dressed and unrestricted) and the coupled-perturbed
+  equations are solved for the irreducible representations of the abelian
+  subgroup that the SCF uses, and their Coulomb and exchange matrices are
+  built from the shell quartets that are distinct under it. Whole
+  calculations, SCF included, on 4 cores of a Xeon X3460: 8 CIS states of
+  benzene and naphthalene (cc-pVDZ) take 5.2 s instead of 15.3 s and 25 s
+  instead of 107 s, 4 of coronene (6-31G*) 145 s instead of 548 s; the
+  polarizability of naphthalene 6.6 s instead of 81 s. With B3LYP, where most
+  of the time is the exchange-correlation kernel on the grid, which symmetry
+  does not reduce, 8 states of naphthalene take 258 s instead of 420 s.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each

@@ -775,6 +775,9 @@ Other fixes
   *df-dgauss-a2* and *df-weigend*, listed in the user's guide and installed
   with the program, were missing from ``niedoida.cfg``, so the program did
   not know them.
+* **The basis set cndo** is no longer in ``niedoida.cfg``. Its file was never
+  part of the program, so ``basis_set: cndo`` stopped with "can't open basis
+  set file".
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

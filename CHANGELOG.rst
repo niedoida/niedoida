@@ -848,6 +848,19 @@ Other fixes
   falls from 6.1 GB to 1.3 GB. The energies do not change. The log has the
   correlated orbitals of each representation. Without symmetry the (T)
   correction takes 17% less time than before.
+* **Symmetry in MP2.** When the SCF uses symmetry, density-fitted MP2, the
+  default conventional MP2 (``type: sec_imp``) and MP2 with a UHF reference
+  leave out the transformed integrals that are zero by symmetry, and compute
+  the others from the shell pairs, or the auxiliary shells, that are distinct
+  under the abelian subgroup. After the SCF, with cc-pVDZ, a frozen core and 4
+  cores of a Xeon X3460, density-fitted MP2 of naphthalene and coronene (D2h)
+  takes 0.11 s instead of 1.07 s and 1.5 s instead of 31 s, conventional MP2
+  1.5 s instead of 9.1 s and 40 s instead of 182 s. MP2 with a UHF reference
+  now runs on all the cores and computes the integrals once instead of three
+  times: 1.9 s instead of 98 s for naphthalene. The log has the correlated
+  orbitals of each representation in the section ``mp2``.
+* **MP2 without symmetry** is faster, too: naphthalene as above takes 7.9 s
+  with conventional and 0.63 s with density-fitted MP2.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each
@@ -904,6 +917,15 @@ Other fixes
   code 0. The same holds for the single point at the end of a geometry
   optimization, whose SCF starts again from the initial guess, and for CCSD
   calculations that do not converge.
+* **Accuracy of conventional MP2.** With the default ``eps`` of
+  ``moller_plesset`` the default method and MP2 with a UHF reference left out
+  small contributions one by one, which added up to 1e-7 hartree in
+  naphthalene and 5e-7 hartree in coronene. They now leave out only whole
+  shell quartets, and the energies agree with those of a tighter ``eps``
+  within 1e-8 hartree.
+* **MP2 with too little memory.** If ``memory_pool`` is too small for the
+  smallest pass, the default MP2 method ends with "termination: abnormal" and
+  the memory it needs. It used to abort.
 * **Geometry optimization with density fitting.** Every geometry optimization
   with ``aux_basis_set`` ended in a segmentation fault at the first gradient,
   and RI-MP2 (``posthf_aux_basis_set``) after an optimization in one, too: the

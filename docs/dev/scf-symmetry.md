@@ -334,12 +334,59 @@ Silver 4310, cc-pVDZ with a frozen core, before and after:
 | benzene | 1.7 → 0.6 | 5.8 → 1.0 | 11.2 → 0.5 | 1.25 → 0.57 GB |
 | naphthalene | 9.7 → 2.1 | 88.2 → 4.5 | 195 → 6.7 | 6.1 → 1.3 GB |
 
+### MP2
+
+`posthf::RHF_MP2_IMP_2` (the default `sec_imp`), `posthf::UHF_MP2_IMP_2` and
+`posthf::DF_RHF_MP2` take the orbitals by irrep from the same
+`make_orbitals` as coupled cluster (posthf_kit/src/orbitals.hpp); for UHF both
+spins use symmetry or none does. They share two pieces:
+
+* `KetTransformer` (half_transformation.hpp) makes (x|ai) from the (x|qs) of
+  a few functions x, which are AO pairs or auxiliary functions: q in tiles of
+  AOs into i, then the SOs of s into the a of their irrep.
+* `pair_energy` (mp2_pair_energy.hpp) sums the energy of a pair ij over the
+  blocks of K(a,b) = (ai|bj) that symmetry allows.
+
+Between them, conventional MP2 (mp2_imp_2.cpp) computes the integrals of one
+shell pair of each orbit of H and stores the (sj|ai), s being an SO, with a
+totally symmetric product of the irreps. The (pr|ai) of the pairs pr computed,
+times the size of the orbit, are added for each SO s that r is a part of: as
+in the transformation of coupled cluster, the images add the same to the
+elements kept. All the kinds of pairs of UHF orbitals go through one pass over
+the integrals.
+
+Density-fitted MP2 (df_rhf_mp2.cpp) needs the SOs of the auxiliary basis set,
+from `core::SymmetryData::basis_set_symmetry`, which gives nothing if atoms
+related by symmetry have different auxiliary shells. The matrix J of the
+(A|B) and the (ai|A) have a block for each irrep, made from one auxiliary
+shell of each orbit, and the (ai|A) are multiplied by the inverse of the
+Cholesky factor of J block by block.
+
+The number of integrals falls by up to |H|, and so does the memory; the
+products that make the K(a,b) take up to |H|^2 times fewer operations.
+Conventional MP2 spends most of its time on the integrals. Seconds of the MP2
+part on 4 cores of a Xeon X3460, cc-pVDZ with a frozen core, all D2h, before
+and after:
+
+| | MP2 | UHF-MP2 | density-fitted MP2 |
+|---|---|---|---|
+| benzene | 1.8 → 0.45 | 17.9 → 0.50 | 0.22 → 0.03 |
+| naphthalene | 9.1 → 1.5 | 97.5 → 1.9 | 1.07 → 0.11 |
+| coronene | 182 → 40 | - | 31 → 1.5 |
+
+Part of the gain does not come from symmetry: the transformation is made of
+matrix products now, and UHF-MP2 runs on all the cores and computes the
+integrals once instead of three times. With `symmetry: none` naphthalene takes
+7.9, 9.9 and 0.63 s.
+
 ## Not done
 
 * The gradient (`*CoreGradientGenerator`) and the density-fitted J use all
   the quartets.
 * The exchange-correlation kernel of TD and CPHF is integrated on the whole
-  grid. MP2 does not use symmetry.
+  grid.
+* The older implementations of MP2 (`conventional`, `imp` and `minmem`) do
+  not use symmetry.
 * The energy of (T) is summed over all the orbitals of degenerate levels;
   one component of each would do.
 * The orbitals keep the blocks of H, and their labels: blocks of the

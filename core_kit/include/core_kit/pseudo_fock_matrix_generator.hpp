@@ -9,7 +9,11 @@
 #include "core_kit/basis_set_info.hpp"
 #include "core_kit/fock_matrix_generator_factory.hpp"
 #include "core_kit/integral_cache.hpp"
+#include "core_kit/symmetric_shell_pairs.hpp"
+#include "core_kit/symmetry_data.hpp"
 #include <deque>
+#include <optional>
+#include <vector>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
@@ -83,6 +87,18 @@ namespace niedoida {
             Eigen::MatrixXd m_max_P_shells;
         };
 
+        /**
+         * @brief J and K matrices of several densities at a time, which
+         * need not be symmetric.
+         *
+         * If each of the densities belongs to one irrep of the subgroup H
+         * of the symmetry of the SCF (System::scf_symmetry), the same for
+         * both spins, only the distinct shell quartets of H are used. The
+         * contributions of the images of a quartet under H are those of
+         * the quartet times the characters of the irrep, so the sum over
+         * the distinct quartets, with their weights, is projected onto the
+         * irrep. The irreps of the densities may be different.
+         */
         class PseudoFockMultiMatrixGenerator {
         public:
             /// The Coulomb matrix is that of the electron repulsion 1 / r, the
@@ -100,10 +116,16 @@ namespace niedoida {
             Eigen::MatrixXd coulomb_matrix(std::size_t) const;
             Eigen::MatrixXd exchange_matrix(std::size_t, Spin) const;
 
+            /// whether the last build used the distinct quartets of H only
+            bool used_distinct_quartets() const { return !m_irreps.empty(); }
+
         private:
             void update();
             void reduce();
+            void project();
             void set_max_P_shells();
+            // the irreps of H of the densities, if they all have one
+            std::vector<std::size_t> density_irreps() const;
 
             std::shared_ptr<const System> m_system;
             BasisSetInfo m_bs_info;
@@ -118,17 +140,21 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
+            SymmetricShellPairs m_pairs;
+            // of the densities; empty if all the quartets are used
+            std::vector<std::size_t> m_irreps;
+
             // of the integrals of the exchange operator, if it is not 1 / r
             // (those of 1 / r are in the cache of the system)
             std::shared_ptr<IntegralCache> m_exchange_cache;
 
             struct Batch {
-                Batch(unsigned long no_shells):
-                    sq(no_shells), begin(0), end(std::distance(sq, sq.make_end())) {}
+                explicit Batch(const SymmetricShellPairs& pairs):
+                    sq(pairs, false), begin(0), end(sq.count()) {}
 
                 std::mutex mutex;
 
-                ShellQuartetIndexGenerator sq;
+                DistinctShellQuartetIndexGenerator sq;
                 unsigned long begin;
                 unsigned long end;
             };
@@ -168,7 +194,8 @@ namespace niedoida {
                 template <bool coulomb, bool exchange>
                 void partial_update(
                     const Request& request,
-                    double max_P);
+                    double max_P,
+                    double weight);
     
                 template <bool coulomb, bool exchange>
                 void contract_integral(
@@ -194,14 +221,11 @@ namespace niedoida {
                 std::vector<Request> m_requests;
                 Eigen::MatrixXd m_buf;
                 std::unique_ptr<double[]> m_max_P;
+                std::unique_ptr<double[]> m_weight;
                 const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
                 std::size_t m_no_matrices;
             };
-
-            std::unique_ptr<double[]> m_max_P;
-
-            unsigned long m_no_shell_quartets;
 
             std::size_t m_no_matrices;
             la::Tensor3 m_P[2];

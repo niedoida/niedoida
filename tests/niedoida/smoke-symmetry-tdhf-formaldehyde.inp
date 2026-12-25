@@ -1,0 +1,30 @@
+# The lowest singlet and triplet states of formaldehyde, TDHF/6-31G*. The
+# second singlet has no excitation among those with the two lowest orbital
+# energy differences: without the irreps of the excitations a calculation of
+# two states found the third one instead.
+title: formaldehyde tdhf, two states
+
+run_type: single_point
+basis_set: 6-31g*
+theory: hf
+
+scf:
+  symmetry: full
+  energy_threshold: 1e-10
+  density_threshold: 1e-8
+
+td:
+  type: rpa
+  multiplicity: 3
+  no_states: 2
+  diagonalization_threshold: 1e-5
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C   0.0000000000  0.0000000000 -0.6000000000
+ - O   0.0000000000  0.0000000000  0.6078000000
+ - H   0.9341000000  0.0000000000 -1.1811000000
+ - H  -0.9341000000  0.0000000000 -1.1811000000

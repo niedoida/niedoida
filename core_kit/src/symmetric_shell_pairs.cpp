@@ -249,6 +249,22 @@ namespace niedoida {
         {
             const auto start = std::chrono::steady_clock::now();
             m_reduction = choose_reduction(m_symmetry, densities, comm);
+            m_irrep = 0;
+            if (m_symmetry && m_reduction == Reduction::none) {
+                // the builders need symmetric matrices
+                const bool symmetric = std::all_of(
+                    densities.begin(), densities.end(), [](const Eigen::MatrixXd* P) {
+                        return !P || P->size() == 0 ||
+                               (*P - P->transpose()).cwiseAbs().maxCoeff() <=
+                                   1e-10 * P->cwiseAbs().maxCoeff();
+                    });
+                const std::vector<std::size_t> irrep = agreed_irreps(
+                    {symmetric ? m_symmetry->common_irrep(densities) : std::nullopt}, comm);
+                if (!irrep.empty()) {
+                    m_irrep = irrep.front();
+                    m_reduction = Reduction::subgroup;
+                }
+            }
             m_choice_time =
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
             m_symmetrize_time = 0;
@@ -261,7 +277,8 @@ namespace niedoida {
             if (!g)
                 return A;
             const auto start = std::chrono::steady_clock::now();
-            Eigen::MatrixXd B = g->symmetrize(A);
+            Eigen::MatrixXd B =
+                m_irrep == 0 ? g->symmetrize(A) : m_symmetry->project(m_irrep, A);
             m_symmetrize_time +=
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
             return B;

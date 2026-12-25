@@ -259,7 +259,8 @@ is shared. Dressed TDA stays TDA-only.
   collapse, B = 0, both instabilities).
 - `td::TDKS_RPA` and `td::RTDHF` are in tdks_rpa.cpp. The starting vectors
   are the unit vectors of the lowest Δε: a TDA guess in their span gives the
-  same first subspace.
+  same first subspace. (Since then all the solvers start like this, and work
+  by the irreps of the excitations: see scf-symmetry.md, "After the SCF".)
 - `do_td` is one loop over the multiplicities with a {HF, DFT} × {TDA, RPA}
   dispatch. `check_input` rejects dressing with `type: rpa`.
 - The legacy RPA files and `xc_kernel_generator.cpp` are deleted.
@@ -334,8 +335,9 @@ is shared. Dressed TDA stays TDA-only.
 - `do_td` sends a UHF/UKS reference to the unrestricted path. The log
   section `excited states` holds `energies`, `energies (eV)`, `deexcitation
   weights` (RPA), `ground state S^2`, `S^2`, then per state `state`, `energy
-  (eV)`, `symmetry` (from the dominant configuration, through a
-  spin-resolved `core::state_symmetry`), `alpha coefficients` and `beta
+  (eV)`, `symmetry` (from the transition densities, and from the dominant
+  configuration, through a spin-resolved `core::state_symmetry`, if they do
+  not give it), `alpha coefficients` and `beta
   coefficients` (labelled with each spin's MO numbers) and, for RPA, `alpha
   deexcitation coefficients` and `beta deexcitation coefficients`; then the
   transition dipoles and `oscillator_strength`. There are no NTOs.

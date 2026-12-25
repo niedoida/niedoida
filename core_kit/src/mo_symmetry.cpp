@@ -3,11 +3,13 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "core_kit/mo_symmetry.hpp"
+#include "core_kit/ao_group_action.hpp"
 #include "core_kit/ao_symmetry.hpp"
 #include "io_kit/io_kit.hpp"
 
 #include <boost/algorithm/string.hpp>
 #include <map>
+#include <numeric>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
@@ -251,6 +253,70 @@ namespace niedoida {
             for (Eigen::Index k = 0; k < ss.size(); ++k)
                 if (ss(k) != 0)
                     return k;
+            return -1;
+        }
+
+        MatrixSymmetry::MatrixSymmetry(const System& system) :
+            m_overlap(*system.basis_set.overlap_matrix)
+        {
+            const symmetry::FiniteSymmetryGroup& fsg =
+                system.symmetry_info->finite_symmetry_group();
+            m_characters = fsg.real_character_table();
+
+            const std::vector<std::vector<unsigned>>& perm_rep =
+                system.symmetry_info->perm_rep();
+            const std::vector<AtomicBasisSet*>& abs =
+                system.basis_set.atomic_basis_sets();
+            for (const std::vector<unsigned>& images : perm_rep)
+                for (std::size_t a = 0; a < images.size(); ++a)
+                    if (!same_shells(*abs[a], *abs[images[a]]))
+                        return;
+
+            std::vector<std::size_t> elements(fsg.elements().size());
+            std::iota(elements.begin(), elements.end(), std::size_t(0));
+            m_group =
+                std::make_unique<AOGroupAction>(system, elements, fsg.name());
+
+            std::vector<std::size_t> class_of(elements.size());
+            for (std::size_t c = 0; c < fsg.conjugacy_classes().size(); ++c)
+                for (const unsigned e : fsg.conjugacy_classes()[c])
+                    class_of[e] = c;
+            for (std::size_t g = 0; g < m_group->order(); ++g)
+                m_class.push_back(class_of[m_group->element(g)]);
+        }
+
+        MatrixSymmetry::~MatrixSymmetry() = default;
+
+        std::size_t MatrixSymmetry::irrep(const std::vector<Eigen::MatrixXd>& T) const
+        {
+            if (!m_group)
+                return -1;
+
+            // the overlap of T with its images, over that with itself
+            double norm2 = 0;
+            Eigen::VectorXd overlap = Eigen::VectorXd::Zero(m_group->order());
+            for (const Eigen::MatrixXd& t : T) {
+                const Eigen::MatrixXd sts = m_overlap * t * m_overlap;
+                norm2 += sts.cwiseProduct(t).sum();
+                for (std::size_t g = 0; g < m_group->order(); ++g)
+                    overlap(g) += sts.cwiseProduct(m_group->apply(g, t)).sum();
+            }
+            if (!(norm2 > 0))
+                return -1;
+            overlap /= norm2;
+
+            for (Eigen::Index nu = 0; nu < m_characters.rows(); ++nu) {
+                // the weight of the irrep nu in T; a row that is the sum of
+                // two complex conjugate irreps has the norm 2 |G|
+                double weight = 0, chi2 = 0;
+                for (std::size_t g = 0; g < m_group->order(); ++g) {
+                    const double chi = m_characters(nu, m_class[g]);
+                    weight += chi * overlap(g);
+                    chi2 += chi * chi;
+                }
+                if (weight * m_characters(nu, 0) / chi2 > 0.99)
+                    return nu;
+            }
             return -1;
         }
     }

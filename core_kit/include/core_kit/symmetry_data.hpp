@@ -10,6 +10,7 @@
 
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -124,6 +125,32 @@ namespace niedoida {
             {
                 return m_irrep_labels[irrep];
             }
+            /// the irrep of the products of functions of the irreps a and
+            /// b; 0 is the totally symmetric one
+            std::size_t irrep_product(std::size_t a, std::size_t b) const
+            {
+                return m_irrep_products(a, b);
+            }
+
+            /// the part of A that belongs to the irrep: the average of
+            /// character(irrep, h) R(h) A R(h)^T over H, symmetrize(A) for
+            /// the irrep 0
+            Eigen::MatrixXd project(std::size_t irrep, const Eigen::MatrixXd& A) const;
+
+            /// The irrep that all of the matrices belong to, R(h) A R(h)^T =
+            /// character(irrep, h) A, to tol relative to the largest element
+            /// of them all; none if they have parts in several. Null
+            /// pointers and empty matrices are skipped, and zero belongs to
+            /// every irrep (0 if there is nothing else).
+            std::optional<std::size_t>
+            common_irrep(std::initializer_list<const Eigen::MatrixXd*> matrices,
+                         double tol = 1e-10) const;
+
+            /// the irreps of orbitals, the columns of C; nothing if one of
+            /// them has parts in several irreps
+            std::vector<std::size_t> orbital_irreps(const Eigen::MatrixXd& C,
+                                                    double tol = 1e-8) const;
+
             // the SOs of the irrep, as the columns of an AO x SO matrix
             const Eigen::SparseMatrix<double>& so_basis(std::size_t irrep) const
             {
@@ -152,6 +179,7 @@ namespace niedoida {
             std::vector<std::vector<std::size_t>> m_ao_image;
             std::vector<std::vector<int>> m_ao_sign;
             Eigen::MatrixXi m_characters;
+            Eigen::Matrix<std::size_t, Eigen::Dynamic, Eigen::Dynamic> m_irrep_products;
             std::vector<std::string> m_irrep_labels;
             std::vector<Eigen::SparseMatrix<double>> m_so_basis;
             std::shared_ptr<const AOGroupAction> m_subgroup;
@@ -173,6 +201,13 @@ namespace niedoida {
                                    std::initializer_list<const Eigen::MatrixXd*> densities,
                                    const boost::mpi::communicator& comm,
                                    double tol = 1e-10);
+
+        /// The irreps found on this process (SymmetryData::common_irrep), if
+        /// none is missing on any process of comm and they are the same on
+        /// all of them; nothing otherwise
+        std::vector<std::size_t>
+        agreed_irreps(const std::vector<std::optional<std::size_t>>& irreps,
+                      const boost::mpi::communicator& comm);
 
         /// the action of the group of the reduction: nullptr for none
         const AOGroupAction* reduction_group(const SymmetryData* symmetry, Reduction r);

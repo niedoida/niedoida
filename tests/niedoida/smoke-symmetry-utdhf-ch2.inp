@@ -1,0 +1,29 @@
+# Excited states of an open shell by irrep: triplet methylene, unrestricted
+# TDHF/6-31G*. The states, and their symmetries, must be those of the same
+# calculation without symmetry.
+title: triplet methylene, unrestricted tdhf with symmetry
+
+run_type: single_point
+basis_set: 6-31g*
+theory: hf
+multiplicity: 3
+
+scf:
+  method: uhf
+  symmetry: full
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+td:
+  type: rpa
+  no_states: 6
+  diagonalization_threshold: 1e-6
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C   0.0000000000  0.0000000000  0.1035000000
+ - H   0.0000000000  0.9915000000 -0.3105000000
+ - H   0.0000000000 -0.9915000000 -0.3105000000

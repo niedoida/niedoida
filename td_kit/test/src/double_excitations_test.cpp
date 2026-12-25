@@ -117,6 +117,14 @@ namespace {
 
         const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(
             dense(a, doubles));
+        // the configurations are totally symmetric
+        BOOST_CHECK(border.irreps({}).empty());
+        const std::vector<std::size_t> irreps =
+            border.irreps(std::vector<std::size_t>(std::size_t(n), 1));
+        BOOST_REQUIRE_EQUAL(irreps.size(), std::size_t(n + 2));
+        for (std::size_t i = 0; i < irreps.size(); ++i)
+            BOOST_CHECK_EQUAL(irreps[i], i < std::size_t(n) ? 1u : 0u);
+
         for (unsigned k = 0; k < no_states; ++k) {
             BOOST_CHECK_SMALL(omega(k) - es.eigenvalues()(k), 1e-12);
 

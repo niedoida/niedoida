@@ -363,6 +363,24 @@ noted.
   state followed is the one whose transition density overlaps most with the
   last one; the amplitudes compared before depend on the signs of the MOs and
   on the combinations within degenerate levels, which vary between steps.
+* **Missed excited states.** The excited states were sought from the
+  configurations with the ``no_roots`` lowest orbital energy differences. In
+  a symmetric molecule a state with no share of these could not be found, and
+  the one above it was printed in its place: for pyrazine (CIS/6-31G*) with
+  ``no_states: 1`` the state at 6.18 eV instead of the lowest one at 5.22 eV,
+  and for formaldehyde with ``no_states: 2`` the one at 10.23 eV instead of
+  the one at 9.88 eV. The states of each irreducible representation of the
+  abelian subgroup that the SCF uses are now sought separately, and the
+  lowest of all are printed. This needs the symmetry of the SCF: with
+  ``scf: symmetry: none``, or in a molecule without symmetry elements, states
+  can still be missed, and a larger ``no_roots`` helps. An instability of the
+  reference is now also reported if it is in a representation to which none
+  of those configurations belongs.
+* **Symmetry of excited states.** The irreducible representation of an excited
+  state is now that of its transition density (times that of the reference if
+  it is unrestricted). It was that of the largest configuration, which is not
+  known for one between two degenerate levels, such as the HOMO -> LUMO
+  states of benzene (``?symmetry`` in the log).
 
 * **D3 dispersion correction.** ``total_energy`` left out the correction:
   the log gave ``dispersion_energy`` and the uncorrected total. It is now the
@@ -775,6 +793,17 @@ Other fixes
   less time for benzene, 14% less for water and 21% less for the gradient of
   formamide, and 7 MB less memory for benzene. The results change only by
   rounding.
+* **Symmetry in excited states and polarizabilities.** The excited states
+  (CIS, TDA, TDHF, TDDFT, dressed and unrestricted) and the coupled-perturbed
+  equations are solved for the irreducible representations of the abelian
+  subgroup that the SCF uses, and their Coulomb and exchange matrices are
+  built from the shell quartets that are distinct under it. Whole
+  calculations, SCF included, on 4 cores of a Xeon X3460: 8 CIS states of
+  benzene and naphthalene (cc-pVDZ) take 5.2 s instead of 15.3 s and 25 s
+  instead of 107 s, 4 of coronene (6-31G*) 145 s instead of 548 s; the
+  polarizability of naphthalene 6.6 s instead of 81 s. With B3LYP, where most
+  of the time is the exchange-correlation kernel on the grid, which symmetry
+  does not reduce, 8 states of naphthalene take 258 s instead of 420 s.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each

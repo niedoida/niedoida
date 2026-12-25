@@ -872,6 +872,13 @@ Excited states
       lists the alpha and beta amplitudes separately, and dressing is not
       available.
 
+      The second derivatives of GGA and meta-GGA functionals vary sharply
+      where the density is low. With diffuse basis functions the excitation
+      energies of molecules with a very diffuse density therefore depend on
+      the grid more than the total energy does: those of LiH and NaH by up
+      to 0.03 eV with most functionals, 0.07 eV with SCAN and 0.16 eV with
+      M06-L, and those of water (B3LYP) by less than 1e-4 eV.
+
    .. yml:item:: multiplicity:value
 
       The states to calculate, for a closed-shell *rhf* reference. Unlike in

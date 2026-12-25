@@ -122,6 +122,8 @@ namespace niedoida {
         std::unique_ptr<scf::SCF> scf0 = ctx->scf_factory->make(new_system);
         scf0->set_initial_density_matrix(ctx->P[core::SPIN_ALPHA],
                                          ctx->P[core::SPIN_BETA]);
+        if (ctx->occupations_held)
+            scf0->hold_occupations();
 
         {
             io::Log::Section scf_section("scf");
@@ -149,6 +151,7 @@ namespace niedoida {
 
         ctx->P[core::SPIN_ALPHA] = scf0->density_matrix(core::SPIN_ALPHA);
         ctx->P[core::SPIN_BETA] = scf0->density_matrix(core::SPIN_BETA);
+        ctx->occupations_held = scf0->occupations_held();
 
         double energy = scf0->electronic_energy() + Enn;
 

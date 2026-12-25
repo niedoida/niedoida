@@ -1,0 +1,24 @@
+# the radially and angularly adaptive grid: CuCl2 has a hole in the 3d shell,
+# which the promolecule the grid adapts to does not show
+title: CuCl2, B3LYP, full_rho0_adaptive grid
+
+run_type: single_point
+basis_set: 3-21g
+theory: b3lyp
+multiplicity: 2
+
+scf:
+  method: uhf
+  max_no_iterations: 200
+
+grid:
+  type: full_rho0_adaptive
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+- Cu 0 0 0
+- Cl 0 0 2.05
+- Cl 0 0 -2.05

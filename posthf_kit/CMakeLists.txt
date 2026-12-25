@@ -23,6 +23,8 @@ set (SRCS
     src/cc_integrals.hpp
     src/cc_tensor.cpp
     src/cc_tensor.hpp
+    src/cc_triples.cpp
+    src/cc_triples.hpp
     src/coupled_cluster.cpp
     src/df_rhf_mp2.cpp
     src/localization.cpp

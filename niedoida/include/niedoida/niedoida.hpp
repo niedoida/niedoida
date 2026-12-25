@@ -161,6 +161,9 @@ namespace niedoida {
         // P: none for the initial guess, then the standard frame of the last
         // geometry
         Eigen::Matrix3d P_frame = Eigen::Matrix3d::Identity();
+        // whether the SCF of P held the occupied orbitals; the next one then
+        // does it from the start
+        bool occupations_held = false;
     };
 
 

@@ -18,8 +18,10 @@ namespace niedoida {
             bool incremental,
             std::optional<double> shift_1,
             double energy_threshold,
-            double density_threshold) :
+            double density_threshold,
+            bool hold_occupations) :
             m_incremental_builds(incremental, density_threshold),
+            m_occupation_hold(hold_occupations),
             m_S(*(s->basis_set.overlap_matrix)),
             m_B(*(s->basis_set.the_basis)),
             m_h(*(s->basis_set.kinetic_matrix) +
@@ -64,6 +66,16 @@ namespace niedoida {
             m_F = m_h + m_g;
         }
 
+        void RHF::hold_occupations()
+        {
+            m_occupation_hold.hold();
+        }
+
+        bool RHF::occupations_held() const
+        {
+            return m_occupation_hold.held();
+        }
+
         bool RHF::next_iteration()
         {
             const bool converged = do_next_iteration(!m_first_iteration);
@@ -90,8 +102,13 @@ namespace niedoida {
                                   *m_shift_1,
                                   m_system->no_electrons(core::SPIN_ALPHA));
 
+            const std::vector<OccupationHold::Occupied> occupied = {
+                {m_prev_P, m_system->no_electrons(core::SPIN_ALPHA)}};
+            m_occupation_hold.shift(m_F, m_S, occupied);
             (*m_diagonalize_fock_matrix)(m_F, m_C, m_epsilons);
             m_mo_irreps = m_diagonalize_fock_matrix->mo_blocks();
+            if (m_occupation_hold.next(m_S, occupied, m_C, m_epsilons))
+                m_convergence_accelerator->reset();
 
             m_n = m_occ->occupation_numbers(m_epsilons, m_C, core::SPIN_ALPHA);
             m_P = scf::density_matrix(m_C, m_n);

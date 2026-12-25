@@ -26,13 +26,15 @@ namespace niedoida {
                 std::shared_ptr<const ConvergenceAcceleratorFactory> ca_factory,
                 bool incremental,
                 double energy_threshold,
-                double density_threshold):
+                double density_threshold,
+                bool hold_occupations):
                 _occupations_factory(occupations_factory),
                 _fmg_factory(fmg_factory),
                 _ca_factory(ca_factory),
                 _incremental(incremental),
                 _energy_threshold(energy_threshold),
-                _density_threshold(density_threshold) {}
+                _density_threshold(density_threshold),
+                _hold_occupations(hold_occupations) {}
 
         protected:
             std::shared_ptr<const core::OccupationsFactory> _occupations_factory;
@@ -41,6 +43,7 @@ namespace niedoida {
             bool _incremental;
             double _energy_threshold;
             double _density_threshold;
+            bool _hold_occupations;
         };
 
         class RHFFactory: public SCFFactory {
@@ -52,14 +55,16 @@ namespace niedoida {
                 bool incremental,
                 std::optional<double> shift,
                 double energy_threshold,
-                double density_threshold):
+                double density_threshold,
+                bool hold_occupations):
                 SCFFactory(
                     occupations_factory,
                     fmg_factory, 
                     ca_factory,
                     incremental,
                     energy_threshold,
-                    density_threshold),
+                    density_threshold,
+                    hold_occupations),
                 _shift(shift) {}
 
             Product make(std::shared_ptr<const core::System> system) const
@@ -85,7 +90,8 @@ namespace niedoida {
                         _incremental,
                         _shift,
                         _energy_threshold,
-                        _density_threshold));
+                        _density_threshold,
+                        _hold_occupations));
             }
 
         private:
@@ -102,14 +108,16 @@ namespace niedoida {
                 std::optional<double> shift_alpha,
                 std::optional<double> shift_beta,
                 double energy_threshold,
-                double density_threshold):
+                double density_threshold,
+                bool hold_occupations):
                 SCFFactory(
                     occupations_factory,
                     fmg_factory, 
                     ca_factory,
                     incremental,
                     energy_threshold,
-                    density_threshold),
+                    density_threshold,
+                    hold_occupations),
                 _shift_alpha(shift_alpha),
                 _shift_beta(shift_beta)
             {
@@ -139,7 +147,8 @@ namespace niedoida {
                         _shift_alpha,
                         _shift_beta,
                         _energy_threshold,
-                        _density_threshold));
+                        _density_threshold,
+                        _hold_occupations));
             }
 
         private:
@@ -157,14 +166,16 @@ namespace niedoida {
                 std::optional<double> shift_alpha,
                 std::optional<double> shift_beta,
                 double energy_threshold,
-                double density_threshold):
+                double density_threshold,
+                bool hold_occupations):
                 SCFFactory(
                     occupations_factory,
                     fmg_factory, 
                     ca_factory,
                     incremental,
                     energy_threshold,
-                    density_threshold),
+                    density_threshold,
+                    hold_occupations),
                 _shift_alpha(shift_alpha),
                 _shift_beta(shift_beta) {}
 
@@ -192,7 +203,8 @@ namespace niedoida {
                         _shift_alpha,
                         _shift_beta,
                         _energy_threshold,
-                        _density_threshold));
+                        _density_threshold,
+                        _hold_occupations));
             }
 
         private:

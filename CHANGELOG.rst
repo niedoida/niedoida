@@ -274,6 +274,22 @@ noted.
 
   Energies with B3LYP, PBE and similar functionals change by 3e-7 hartree or
   less, those with SVWN and other LDA functionals not at all.
+* **The full_rho0_adaptive grid.** This grid, not the default, had rules of its
+  own for the angular grids, which the changes of the default grid above did
+  not reach: they followed the density of the promolecule alone, with no lower
+  bound around the d elements, and took a size on the agreement of two
+  consecutive ones. The number of radial shells was 95 at most, whatever the
+  element. With B3LYP the energies of NiCl2 and CuCl2 were 0.2 to 4.4
+  millihartree off, nearly all of it from the angular grids and 2e-5 hartree
+  from the radial ones; those of TiCl4 were 3e-5, of single O and Cl atoms
+  1.3e-4 and of water with M06 1.2e-5 hartree off. The grid now is the default
+  one but for the number of radial shells of each atom, which follows the
+  density and the exchange-correlation energy of the promolecule, up to the
+  number the default grid has, and the energies are as close to the limit as
+  with the default grid. The molecules get 1.3 to 2.2 times as many points as
+  before. The numbers of radial shells and the angular grids are kept through
+  a run, like the angular grids of the other adaptive types, and the grid no
+  longer writes the course of the adaptation to the standard output.
 * **max_no_angular_points above 974.** The Lebedev grids stopped at 974
   points, which any larger value gave without a message. Now a value from 975
   to 5810 gives the grid asked for, rounded up to the next size (see New
@@ -624,6 +640,24 @@ Other fixes
   change. The last two or three builds of an SCF are full instead of
   incremental, which makes test-basis-cc-pvqz, an SCF that converged without
   the tail, about 4% slower.
+* **SCFs in which the aufbau rule swaps orbitals for ever.** The SCF of
+  linear CuCl2 (UKS, PBE/def2-SVP) did not converge in 200 iterations on any
+  grid. The molecule has a hole in its pi_g* level, and with a functional
+  that has no exact exchange the empty one of the two orbitals is 1.1
+  millihartree lower than the filled one, whichever it is (with B3LYP it is
+  higher, by 73), so each iteration filled the other one. After 12 iterations
+  with such a swap the occupied orbitals are now held to the end of the SCF by
+  a small level shift, which is taken out of the orbital energies, and the
+  occupied orbitals come first, also in the lists of the log. CuCl2 converges
+  in 30 iterations with the default thresholds. The energy, -2559.828722
+  hartree, agrees with that of the same solution in PySCF (maximum overlap
+  method) to 3e-6, and PySCF's stability analysis shows that it is a minimum.
+  The next steps of a geometry optimization hold them from the start. CuCl2
+  with BLYP, and CuCl2, NiCl2 and AgCl2 with PBE/3-21G, which did not
+  converge in 100 iterations either, converge in 27 to 48. SCFs with fewer
+  than 12 such swaps do not change, among them all the older ones of the test
+  suite and 220 others of small molecules and atoms, 146 of them with a 3d
+  metal. A Cu atom with PBE/3-21G still does not converge.
 * **The frame of the steps of a geometry optimization.** Each step moves
   the molecule to a standard orientation, and its SCF starts from the
   density matrix of the step before. A symmetric top has several standard
@@ -804,6 +838,16 @@ Other fixes
   polarizability of naphthalene 6.6 s instead of 81 s. With B3LYP, where most
   of the time is the exchange-correlation kernel on the grid, which symmetry
   does not reduce, 8 states of naphthalene take 258 s instead of 420 s.
+* **Symmetry in coupled cluster.** When the SCF uses symmetry, the integrals
+  and amplitudes of CCSD and CCSD(T) are stored and multiplied by irreducible
+  representations of its abelian subgroup, without those that are zero by
+  symmetry, and the integrals are transformed from the shell pairs that are
+  distinct under it. After the SCF, CCSD(T) of benzene (cc-pVDZ, frozen core,
+  D2h) takes 2.0 s instead of 18.7 s, and that of naphthalene 13 s instead of
+  294 s (4 cores of a Xeon Silver 4310); the largest memory use of the latter
+  falls from 6.1 GB to 1.3 GB. The energies do not change. The log has the
+  correlated orbitals of each representation. Without symmetry the (T)
+  correction takes 17% less time than before.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each
@@ -879,6 +923,16 @@ Other fixes
   *df-dgauss-a2* and *df-weigend*, listed in the user's guide and installed
   with the program, were missing from ``niedoida.cfg``, so the program did
   not know them.
+* **The basis set cndo** is no longer in ``niedoida.cfg``. Its file was never
+  part of the program, so ``basis_set: cndo`` stopped with "can't open basis
+  set file".
+* **Files of the dipole operator written by** ``output: mesh_london``. The x
+  and z components were swapped: the ``.px.alpha.mo`` and ``.px.beta.mo``
+  files had the z component and the ``.pz.alpha.mo`` and ``.pz.beta.mo`` files
+  the x component. Each file now has the component in its name. All earlier
+  releases are affected, so a program that reads these files and swaps them
+  back has to stop doing so. The files of the atomic charges, dipoles and
+  quadrupoles were right.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the
@@ -1015,15 +1069,12 @@ Known issues
 * The virtual orbital energies keep the level shift of ``scf: shift_1`` and
   ``shift_2`` after the SCF, so MP2, coupled-cluster and excitation energies
   and polarizabilities calculated with a level shift are wrong.
-* ``output: mesh_london`` writes the z component of the dipole operator to the
-  ``.px.*.mo`` files and the x component to the ``.pz.*.mo`` files.
 * The ``.molden`` file of a single-point calculation has no orbitals: its
   ``[MO]`` section is empty.
 * Molecules which are almost, but not exactly linear, e.g. water with the
   oxygen atom 0.01 to 0.05 bohr out of line, stop with the message that the
   symmetry operations do not permute the atoms. ``use_input_coords: true``
   avoids it.
-* The basis set ``cndo`` cannot be used: its file is missing.
 * With MPI, excited states need nodes with processors of the same kind.
   Where OpenBLAS uses different kernels, the orbitals of the processes differ
   by rounding, and the excited-state solver, which magnifies the difference,

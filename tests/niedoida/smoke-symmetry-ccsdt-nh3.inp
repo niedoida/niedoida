@@ -1,0 +1,27 @@
+# Ammonia turned out of its standard frame. The amplitudes are computed by
+# irrep of Cs, the abelian subgroup of C3v; the orbitals of each E level are
+# split between the two irreps.
+title: ammonia ccsd(t) 6-31G* by irrep of Cs
+
+run_type: single_point
+basis_set: 6-31g*
+
+units:
+  length: angstrom
+  energy: hartree
+
+scf:
+  symmetry: full
+  energy_threshold: 1e-10
+  density_threshold: 1e-10
+
+coupled_cluster:
+  method: ccsd(t)
+  energy_threshold: 1e-10
+  amplitude_threshold: 1e-8
+
+atoms:
+ - N  0.2460080808 -0.3009414141  0.4800464646
+ - H  0.1317161616  0.0165171717  1.4387929293
+ - H -0.1009695343  0.4477848437 -0.1132939987
+ - H  1.2471503424 -0.3577989851  0.3141586451

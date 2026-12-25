@@ -467,10 +467,28 @@ SCF
       Possible *name* values are:
 
       * *aufbau* (default) - the orbitals with the lowest energies are filled
+        (but see below)
       * *fermi* - the occupations follow the Fermi-Dirac distribution, see
         :yml:item:`smear`
       * *maximum_overlap* - the orbitals that overlap most with the occupied
         orbitals of the initial guess are filled
+
+      With a functional the energy of an orbital rises when it is filled. If
+      the electrons fill only a part of a degenerate or nearly degenerate
+      level, an empty orbital may then be lower than a filled one whichever
+      are filled, and with *aufbau* the SCF swaps them for ever. An example is
+      linear CuCl\ :sub:`2` with PBE, with a hole in the
+      :math:`\pi_\mathrm{g}^*` level. So after 12 iterations in which orbitals
+      were swapped, the orbitals occupied at that point are held to the end of
+      the SCF, by a level shift that is not included in the orbital energies;
+      the log says ``occupations: held by a level shift``. The occupied
+      orbitals are then listed first, although an empty one may have a lower
+      energy. The result is a stationary point of the energy, but not
+      necessarily the lowest one: compare it with that of another
+      :yml:item:`initial_guess` when in doubt. Fractional occupations
+      (:yml:item:`degeneracy_threshold`, *fermi*) avoid the swaps in another
+      way and give another density, which keeps the symmetry of the molecule,
+      and another energy (0.3 millihartree lower for CuCl\ :sub:`2`).
 
    .. yml:item:: degeneracy_threshold:value
 
@@ -523,9 +541,11 @@ SCF
       With *abelian* or *full* the excited states (:yml:section:`td`) and the
       coupled-perturbed equations of the polarizabilities are solved for each
       irreducible representation of the subgroup separately, with the shell
-      quartets that are distinct under it. The orbitals keep the symmetry of
-      the subgroup, so a solution of lower symmetry, such as a symmetry-broken
-      UHF state, cannot be reached; use *none* for it. When an orbital level of the point group is partly
+      quartets that are distinct under it, and coupled-cluster calculations
+      leave out the integrals and amplitudes that are zero by symmetry. The
+      orbitals keep the symmetry of the subgroup, so a solution of lower
+      symmetry, such as a symmetry-broken UHF state, cannot be reached; use
+      *none* for it. When an orbital level of the point group is partly
       filled, the orbitals occupied are the components of the level that
       come first in the blocks. Symmetry is not used, and a note in the
       log says why, when the molecule is kept in the input frame
@@ -626,19 +646,33 @@ DFT grid
         functionals also its exchange-correlation energy
       * *angular_vxc0_adaptive* - adaptive angular grid designed to reproduce
         the exchange-correlation potential of the promolecule
-      * *full_rho0_adaptive* - fully (angularly and radially) adaptive grid
-        designed to reproduce the density of the promolecule
+      * *full_rho0_adaptive* - *angular_rho0_adaptive* with the number of radial
+        shells of every atom adapted in the same way
 
-      The *pruned*, *angular_rho0_adaptive* and *angular_vxc0_adaptive* grids
-      use at most 26 angular points, or 50 with meta-GGA functionals, in the
-      core, within 0.2 bohr of a nucleus (0.1 bohr for the d and f elements),
-      where the density is nearly spherical. Around the core of the d and f
-      elements, up to 3 bohr, they use at least 194 and 302 points, unless
-      :yml:item:`max_no_angular_points` is lower: the promolecule is made of
-      spherical atoms and does not show the partly filled d and f shells. A
-      single atom gets the *pruned* grid instead of one adapted to its
-      promolecule. All types but *full_rho0_adaptive* leave out the radial
-      shells that no basis function reaches.
+      The *pruned*, *angular_rho0_adaptive*, *angular_vxc0_adaptive* and
+      *full_rho0_adaptive* grids use at most 26 angular points, or 50 with
+      meta-GGA functionals, in the core, within 0.2 bohr of a nucleus (0.1 bohr
+      for the d and f elements), where the density is nearly spherical. Around
+      the core of the d and f elements, up to 3 bohr, they use at least 194 and
+      302 points, unless :yml:item:`max_no_angular_points` is lower: the
+      promolecule is made of spherical atoms and does not show the partly filled
+      d and f shells. A single atom gets the *pruned* grid instead of one
+      adapted to its promolecule. All types leave out the radial shells that no
+      basis function reaches.
+
+      The *full_rho0_adaptive* grid gives every atom the smallest number of
+      radial shells, out of 18 between 7 and 383, with which the integrals of
+      the density and of the exchange-correlation energy of the promolecule
+      over the atom agree within :yml:item:`accuracy` with those with the next
+      smaller and the next larger number, but no more than the other types,
+      see :yml:item:`max_no_radial_points`. With the default *accuracy* and
+      *max_no_radial_points* the atoms need more shells than that, and the grid
+      is that of *angular_rho0_adaptive*, which is made faster. With
+      *max_no_radial_points* of *400* the energies of 16 molecules with
+      elements from H to I (B3LYP, def2-SVP and 3-21G) are within 6e-8 hartree
+      of the limit on average and 2e-7 at most, with twice as many points as
+      by default. *angular_rho0_adaptive* with *max_no_radial_points* of *200*
+      to *250* does as well with as many points.
 
    .. yml:item:: angular:name
 
@@ -675,8 +709,7 @@ DFT grid
       With *koester* and *treutler* the elements of the third, fourth, fifth
       and sixth row get 1.1, 1.25, 1.4 and 1.5 of the number of shells given
       by :yml:item:`max_no_radial_points`, and the lighter ones, H and He
-      included, just that number. The *full_rho0_adaptive* grid has no such
-      factors, for any mapping.
+      included, just that number.
 
       Any other *name* stops the calculation with an error. The energy
       converges to the same value with all of them as
@@ -931,6 +964,15 @@ Coupled cluster
    :sup:`3` (*o* + *t*) bytes for *o* correlated occupied and *v* virtual
    orbitals and *t* threads, in place of the integrals with four virtual
    indices.
+
+   If the SCF uses symmetry (:yml:item:`scf.symmetry`), so does the
+   coupled-cluster calculation: the integrals and amplitudes that are zero by
+   symmetry are neither stored nor computed. With the *n* irreducible
+   representations of the abelian subgroup, up to 8 for D2h, everything above
+   takes about *n* times less memory, and the time falls by up to
+   *n*\ :sup:`2` times in large molecules. The log has the subgroup
+   (``symmetry``) and the numbers of correlated orbitals of each
+   representation.
 
    The log's ``coupled cluster`` section gives the MP2 correlation energy
    of the first-order amplitudes (``mp2_energy_correction``, with the same
@@ -1663,10 +1705,7 @@ Output
       ``<input_file>.<operator>.beta.mo``), and the energies of the occupied and
       of the virtual orbitals (``<input_file>.epsilon_occ.alpha``,
       ``<input_file>.epsilon_virt.alpha`` and the corresponding ``beta`` files).
-      At present two names of the files of the dipole operator are swapped:
-      ``<input_file>.px.*`` has its *z* component, and ``<input_file>.pz.*`` its
-      *x* component. See also :yml:item:`mesh_london_homo_lumo_swap`. Default is
-      *false*.
+      See also :yml:item:`mesh_london_homo_lumo_swap`. Default is *false*.
 
    .. yml:item:: binary:logical_value
 

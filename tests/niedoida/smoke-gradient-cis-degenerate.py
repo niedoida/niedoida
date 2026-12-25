@@ -65,7 +65,9 @@ class NiedoidaSmokeCaseGradientCisDegenerate(NiedoidaTestCase):
         self.assertLess(np.abs(g.sum(axis=0)).max(), 1e-6)
         self.assertAlmostEqual((g[1:] * radial).sum() / 3, self.RADIAL, 6)
         self.assertAlmostEqual((g[1:] @ axis).sum() / 3, self.AXIAL, 6)
-        self.assertGreater(np.abs(g[0] - (g[0] @ axis) * axis).max(), 0.1)
+        # its direction depends on the component, but not its length
+        self.assertAlmostEqual(np.linalg.norm(g[0] - (g[0] @ axis) * axis),
+                               0.11664481, 6)
 
     def test_warning(self):
         for name, text in ((self.NAME, "may distort the molecule"),

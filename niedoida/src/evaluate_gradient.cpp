@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include "core_kit/ao_symmetry.hpp"
 #include "core_kit/gradient_symmetry.hpp"
 #include "core_kit/integral_cache.hpp"
 #include "gto_kit/default_integral_engines.hpp"
@@ -97,6 +98,24 @@ namespace niedoida {
         new_system->basis_set.schwartz_estimator.reset(
             new core::SchwartzEstimator(
                 *new_system, *ctx->two_e_ie_factory->make(new_system)));
+
+        // The density and the excited state of the last geometry, turned to
+        // the frame of this one. The standard frame turns by a large angle
+        // when the axes change their roles, e.g. when a molecule in Td is
+        // distorted along x, which makes that the main axis, z, of D2d; a
+        // state with a degenerate level partly filled would then go on with
+        // the hole along another axis.
+        {
+            const Eigen::Matrix3d frame =
+                new_system->symmetry_info->rotation_to_std_frame();
+            const Eigen::MatrixXd D =
+                core::ao_rotation(*new_system, frame * ctx->P_frame.transpose());
+            for (core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA})
+                ctx->P[s] = D * ctx->P[s] * D.transpose();
+            if (ctx->gData->last_x_ao.size() != 0)
+                ctx->gData->last_x_ao = D * ctx->gData->last_x_ao * D.transpose();
+            ctx->P_frame = frame;
+        }
 
         // eval energy, logging the SCF as a single point does
 
@@ -224,14 +243,22 @@ namespace niedoida {
                         v.data(), no_occ, no_virt));
             };
 
+            const auto C_virt = C.rightCols(no_virt);
+
             // follow the state of interest: at later geometries, the state
-            // with the largest overlap with the last one
+            // with the largest overlap with the last one. Not that of the
+            // amplitudes themselves: the signs of the MOs, and the
+            // combinations of those of a degenerate level, are not the same
+            // at the two geometries.
             unsigned state = gd.state_of_interest;
-            if (gd.last_coeffs.size() != 0) {
+            if (gd.last_x_ao.size() != 0) {
+                const Eigen::MatrixXd& S = *new_system->basis_set.overlap_matrix;
+                const Eigen::MatrixXd last_x =
+                    C.leftCols(no_occ).transpose() * S * gd.last_x_ao * S * C_virt;
                 double max_overlap = -1;
                 for (Eigen::Index k = 0; k < x.cols(); ++k) {
                     const double overlap = std::abs(
-                        amplitudes(x.col(k)).cwiseProduct(gd.last_coeffs).sum());
+                        amplitudes(x.col(k)).cwiseProduct(last_x).sum());
                     if (overlap > max_overlap) {
                         max_overlap = overlap;
                         state = unsigned(k);
@@ -248,11 +275,9 @@ namespace niedoida {
             gd.state_of_interest = state;
             td_x = amplitudes(x.col(state));
             td_y = amplitudes(y.col(state));
-            gd.last_coeffs = td_x;
-
-            const auto C_virt = C.rightCols(no_virt);
             td_x_ao = C.leftCols(no_occ) * td_x * C_virt.transpose();
             td_y_ao = C.leftCols(no_occ) * td_y * C_virt.transpose();
+            gd.last_x_ao = td_x_ao;
 
             io::Log::instance().write(
                 io::Logger::NORMAL, "excited state", std::size_t(state + 1));

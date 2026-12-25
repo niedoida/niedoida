@@ -309,6 +309,14 @@ noted.
   (UHF/6-31G) agree with PySCF and with finite differences of the energy, and
   so does the distorted minimum of the cation. States without degeneracy do
   not change.
+* **Density and excited state between optimization steps.** The SCF of a step
+  starts from the density of the last one, which is now turned when the
+  standard frame of the molecule turns. Without that, the hole of the methane
+  cation stayed along x of the new frame when the distortion had made its
+  axis z: the energy rose and the optimization did not converge. The excited
+  state followed is the one whose transition density overlaps most with the
+  last one; the amplitudes compared before depend on the signs of the MOs and
+  on the combinations within degenerate levels, which vary between steps.
 
 * **D3 dispersion correction.** ``total_energy`` left out the correction:
   the log gave ``dispersion_energy`` and the uncorrected total. It is now the

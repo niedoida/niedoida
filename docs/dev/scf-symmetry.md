@@ -249,6 +249,11 @@ forces distort the molecule; if the input fixes the group with
 `symmetry_group`, the gradient is averaged over it. None of this depends on
 `scf: symmetry`.
 
+Matrices in the AO basis belong to one standard frame, and the frame may turn
+by 90 degrees from one step of an optimization to the next.
+`core::ao_rotation` turns them; `evaluate_gradient` uses it for the density
+and the excited state that it takes from the last step.
+
 ## Not done
 
 * The gradient (`*CoreGradientGenerator`), the density-fitted J, CPHF and

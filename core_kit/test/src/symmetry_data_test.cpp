@@ -25,12 +25,15 @@
 // - the pairs, the distinct quartets and the skeleton J and K work for G
 //   as for H, and the builders and core::symmetrize_xc reduce with G, H
 //   or nothing, as the densities allow.
+// - core::ao_rotation turns the overlap and kinetic-energy matrices with
+//   the molecule.
 // - scf::SCF::mo_irreps gives the irrep of each MO of an SCF.
 // - core::GradientSymmetry finds the operations that leave the density of
 //   a state unchanged, and gives the gradient on all the atoms.
 
 #include <boost/test/unit_test.hpp>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <set>
@@ -41,6 +44,9 @@
 #include <string>
 #include <vector>
 
+#include <Eigen/Geometry>
+
+#include "core_kit/ao_symmetry.hpp"
 #include "core_kit/core_kit.hpp"
 #include "core_kit/gradient_symmetry.hpp"
 #include "core_kit/orthonormal_basis.hpp"
@@ -243,6 +249,37 @@ namespace {
             U = V;
         }
         return U;
+    }
+
+    // The integrals of a molecule turned as a whole, by a rotation with and
+    // without an inversion, are those of the molecule with the AOs turned
+    void test_ao_rotation()
+    {
+        const Eigen::Matrix3d turn =
+            (Eigen::AngleAxisd(0.7, Eigen::Vector3d(1, -2, 0.5).normalized()) *
+             Eigen::AngleAxisd(2.1, Eigen::Vector3d::UnitX())).toRotationMatrix();
+        for (const Molecule& m : molecules()) {
+            for (const Eigen::Matrix3d& op : {turn, Eigen::Matrix3d(-turn)}) {
+                BOOST_TEST_CONTEXT(m.name)
+                {
+                    const std::shared_ptr<core::System> system = create_system(m);
+                    const auto integrals = [&system] {
+                        const auto one_e =
+                            gto::OS1OneElectronIntegralEngineFactory(1e-14).make(system);
+                        return std::array<Eigen::MatrixXd, 2>{one_e->overlap_matrix(),
+                                                              one_e->kinetic_matrix()};
+                    };
+                    const std::array<Eigen::MatrixXd, 2> before = integrals();
+                    const Eigen::MatrixXd D = core::ao_rotation(*system, op);
+                    for (auto& atom : system->atoms)
+                        atom->coords = (op * atom->coords).eval();
+                    const std::array<Eigen::MatrixXd, 2> after = integrals();
+                    for (std::size_t i = 0; i < 2; ++i)
+                        BOOST_TEST((D * before[i] * D.transpose() - after[i])
+                                       .cwiseAbs().maxCoeff() < 1e-10);
+                }
+            }
+        }
     }
 
     void test_representation()
@@ -1136,6 +1173,7 @@ namespace {
 test_suite* test_symmetry_data_suite()
 {
     test_suite* ts = BOOST_TEST_SUITE("symmetry_data");
+    ts->add(BOOST_TEST_CASE(&test_ao_rotation));
     ts->add(BOOST_TEST_CASE(&test_representation));
     ts->add(BOOST_TEST_CASE(&test_symmetry_orbitals));
     ts->add(BOOST_TEST_CASE(&test_blocked_diagonalization));

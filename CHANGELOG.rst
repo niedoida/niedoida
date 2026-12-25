@@ -804,6 +804,16 @@ Other fixes
   polarizability of naphthalene 6.6 s instead of 81 s. With B3LYP, where most
   of the time is the exchange-correlation kernel on the grid, which symmetry
   does not reduce, 8 states of naphthalene take 258 s instead of 420 s.
+* **Symmetry in coupled cluster.** When the SCF uses symmetry, the integrals
+  and amplitudes of CCSD and CCSD(T) are stored and multiplied by irreducible
+  representations of its abelian subgroup, without those that are zero by
+  symmetry, and the integrals are transformed from the shell pairs that are
+  distinct under it. After the SCF, CCSD(T) of benzene (cc-pVDZ, frozen core,
+  D2h) takes 2.0 s instead of 18.7 s, and that of naphthalene 13 s instead of
+  294 s (4 cores of a Xeon Silver 4310); the largest memory use of the latter
+  falls from 6.1 GB to 1.3 GB. The energies do not change. The log has the
+  correlated orbitals of each representation. Without symmetry the (T)
+  correction takes 17% less time than before.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each

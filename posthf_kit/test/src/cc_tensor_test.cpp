@@ -5,130 +5,129 @@
 #include <boost/test/unit_test.hpp>
 
 #include "cc_tensor.hpp"
+#include "cc_test_tensors.hpp"
 #include "misc_kit/threadpool.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <map>
-#include <random>
 #include <stdexcept>
 #include <string>
 
 using namespace niedoida::posthf::cc;
+using namespace cc_test;
 
 namespace {
-    Tensor random_tensor(std::vector<std::size_t> dims, unsigned seed)
-    {
-        Tensor t(std::move(dims));
-        std::mt19937 gen(seed);
-        std::uniform_real_distribution<double> dist(-1, 1);
-        for (std::size_t i = 0; i < t.size(); ++i)
-            t.data()[i] = dist(gen);
-        return t;
-    }
+    // the labels of the operands and of the result
+    struct Labels {
+        std::string a, b, c;
+        explicit Labels(const std::string& spec)
+        {
+            const std::size_t comma = spec.find(',');
+            const std::size_t arrow = spec.find("->");
+            a = spec.substr(0, comma);
+            b = spec.substr(comma + 1, arrow - comma - 1);
+            c = spec.substr(arrow + 2);
+        }
+    };
 
-    // dimension of every label: o labels have size no, the others nv
-    std::size_t label_dim(char l, std::size_t no, std::size_t nv)
+    // the orbitals of every label: "occupied" ones o, the others v
+    std::vector<Range>
+    ranges_of(const std::string& labels, const Range& o, const Range& v)
     {
-        return std::string("ijklmn").find(l) != std::string::npos ? no : nv;
-    }
-
-    std::vector<std::size_t>
-    dims_of(const std::string& labels, std::size_t no, std::size_t nv)
-    {
-        std::vector<std::size_t> d;
+        std::vector<Range> r;
         for (char l : labels)
-            d.push_back(label_dim(l, no, nv));
-        return d;
-    }
-
-    std::size_t offset(const Tensor& t,
-                       const std::string& labels,
-                       const std::map<char, std::size_t>& index)
-    {
-        std::size_t o = 0;
-        for (std::size_t k = 0; k < labels.size(); ++k)
-            o = o * t.dim(k) + index.at(labels[k]);
-        return o;
+            r.push_back(std::string("ijklmn").find(l) != std::string::npos ? o
+                                                                           : v);
+        return r;
     }
 
     // C = alpha * contraction + beta * C by brute force over all labels
-    void naive_einsum(const std::string& spec,
+    void naive_einsum(const Labels& l,
                       double alpha,
-                      const Tensor& a,
-                      const Tensor& b,
+                      const Dense& a,
+                      const Dense& b,
                       double beta,
-                      Tensor& c)
+                      Dense& c)
     {
-        const std::size_t comma = spec.find(',');
-        const std::size_t arrow = spec.find("->");
-        const std::string la = spec.substr(0, comma);
-        const std::string lb = spec.substr(comma + 1, arrow - comma - 1);
-        const std::string lc = spec.substr(arrow + 2);
-        std::string all = lc;
-        for (char l : la + lb)
-            if (all.find(l) == std::string::npos)
-                all += l;
-        std::map<char, std::size_t> dims;
-        for (std::size_t k = 0; k < la.size(); ++k)
-            dims[la[k]] = a.dim(k);
-        for (std::size_t k = 0; k < lb.size(); ++k)
-            dims[lb[k]] = b.dim(k);
+        std::string all = l.c;
+        for (char x : l.a + l.b)
+            if (all.find(x) == std::string::npos)
+                all += x;
+        // the dimension of each label and its stride in the tensors
+        const std::size_t n = all.size();
+        std::vector<std::size_t> dims(n), sa(n, 0), sb(n, 0), sc(n, 0);
+        const auto strides = [&](const std::string& labels,
+                                 const Dense& t,
+                                 std::vector<std::size_t>& s) {
+            std::size_t stride = 1;
+            for (std::size_t k = labels.size(); k-- > 0;) {
+                const std::size_t x = all.find(labels[k]);
+                dims[x] = t.dims[k];
+                s[x] = stride;
+                stride *= t.dims[k];
+            }
+        };
+        strides(l.a, a, sa);
+        strides(l.b, b, sb);
+        strides(l.c, c, sc);
 
-        c *= beta;
-        std::map<char, std::size_t> index;
-        for (char l : all)
-            index[l] = 0;
+        for (double& x : c.x)
+            x *= beta;
+        std::vector<std::size_t> index(n, 0);
         for (;;) {
-            c.data()[offset(c, lc, index)] += alpha *
-                                              a.data()[offset(a, la, index)] *
-                                              b.data()[offset(b, lb, index)];
-            std::size_t k = all.size();
+            std::size_t oa = 0, ob = 0, oc = 0;
+            for (std::size_t k = 0; k < n; ++k) {
+                oa += index[k] * sa[k];
+                ob += index[k] * sb[k];
+                oc += index[k] * sc[k];
+            }
+            c.x[oc] += alpha * a.x[oa] * b.x[ob];
+            std::size_t k = n;
             while (k > 0) {
                 --k;
-                if (++index[all[k]] < dims[all[k]])
+                if (++index[k] < dims[k])
                     break;
-                index[all[k]] = 0;
+                index[k] = 0;
                 if (k == 0)
                     return;
             }
         }
     }
 
-    double max_difference(const Tensor& x, const Tensor& y)
+    // SPLITS: how the operands and the result are stored, see Layout
+    void check_einsum(const std::string& spec,
+                      const Range& o,
+                      const Range& v,
+                      const std::array<std::size_t, 3>& splits)
     {
-        BOOST_REQUIRE(x.dims() == y.dims());
-        double d = 0;
-        for (std::size_t i = 0; i < x.size(); ++i)
-            d = std::max(d, std::abs(x.data()[i] - y.data()[i]));
-        return d;
-    }
-
-    void check_einsum(const std::string& spec, std::size_t no, std::size_t nv)
-    {
-        const std::size_t comma = spec.find(',');
-        const std::size_t arrow = spec.find("->");
-        const Tensor a =
-            random_tensor(dims_of(spec.substr(0, comma), no, nv), 1);
-        const Tensor b = random_tensor(
-            dims_of(spec.substr(comma + 1, arrow - comma - 1), no, nv), 2);
-        const std::vector<std::size_t> dc =
-            dims_of(spec.substr(arrow + 2), no, nv);
+        const Labels l(spec);
+        const std::vector<Range> ra = ranges_of(l.a, o, v);
+        const std::vector<Range> rb = ranges_of(l.b, o, v);
+        const std::vector<Range> rc = ranges_of(l.c, o, v);
+        const auto layout = [](const std::vector<Range>& r, std::size_t split) {
+            return Layout(r, std::min(split, r.size()));
+        };
+        const Tensor a = random_tensor(layout(ra, splits[0]), 1);
+        const Tensor b = random_tensor(layout(rb, splits[1]), 2);
+        const Dense da = to_dense(a, ra), db = to_dense(b, rb);
 
         // new tensor
-        Tensor expected(dc);
-        naive_einsum(spec, 1, a, b, 0, expected);
+        Tensor c = random_tensor(layout(rc, splits[2]), 3);
+        const Dense c0 = to_dense(c, rc);
+        Dense expected = c0;
+        naive_einsum(l, 1, da, db, 0, expected);
         BOOST_TEST_INFO(spec);
-        BOOST_CHECK_SMALL(max_difference(einsum(spec, a, b), expected), 1e-11);
+        BOOST_CHECK_SMALL(
+            max_difference(to_dense(einsum(spec, a, b), rc), expected), 1e-11);
 
         // accumulation with alpha and beta
-        const Tensor c0 = random_tensor(dc, 3);
-        Tensor c = c0;
         expected = c0;
-        naive_einsum(spec, -0.7, a, b, 0.3, expected);
+        naive_einsum(l, -0.7, da, db, 0.3, expected);
         einsum(spec, -0.7, a, b, 0.3, c);
-        BOOST_TEST_INFO(spec << " with alpha and beta");
-        BOOST_CHECK_SMALL(max_difference(c, expected), 1e-11);
+        BOOST_TEST_INFO(spec << " with alpha and beta, " << o.no_irreps()
+                             << " irreps");
+        BOOST_CHECK_SMALL(max_difference(to_dense(c, rc), expected), 1e-11);
     }
 
     // contractions covering every layout case of einsum (operands in place
@@ -162,56 +161,97 @@ namespace {
 
 BOOST_AUTO_TEST_SUITE(cc_tensor)
 
+BOOST_AUTO_TEST_CASE(layouts)
+{
+    for (std::size_t no_irreps : {1, 2, 4, 8})
+        for (std::size_t rank : {1, 2, 3, 4})
+            for (std::size_t split = 0; split <= rank; ++split) {
+                std::vector<Range> all;
+                for (std::size_t k = 0; k < rank; ++k)
+                    all.push_back(random_range(3 + 2 * k, no_irreps, k));
+                Tensor t(all, split);
+                BOOST_TEST_INFO(no_irreps << " irreps, rank " << rank
+                                          << ", split " << split);
+
+                // every stored element is in one block, and the others are
+                // those with a product of the irreps that is not symmetric
+                for_elements(
+                    t, all, [](double& x, const std::vector<std::size_t>&) {
+                        x += 1;
+                    });
+                bool once = true;
+                for (std::size_t i = 0; i < t.size(); ++i)
+                    once = once && t.data()[i] == 1;
+                BOOST_TEST(once);
+                std::vector<std::size_t> n(no_irreps, 0); // by the product
+                n[0] = 1;
+                for (const Range& r : all) {
+                    std::vector<std::size_t> m(no_irreps, 0);
+                    for (std::size_t g = 0; g < no_irreps; ++g)
+                        for (std::size_t h = 0; h < no_irreps; ++h)
+                            m[g ^ h] += n[g] * r.size(h);
+                    n = m;
+                }
+                BOOST_TEST(t.size() == n[0]);
+            }
+    BOOST_CHECK_THROW(Range(std::vector<std::size_t>{1, 2, 3}),
+                      std::logic_error);
+    BOOST_CHECK_THROW(Layout({Range(3), Range({1, 2})}, 1), std::logic_error);
+    BOOST_CHECK_THROW(Layout({Range({1, 2}), Range({1, 2})}, 1).block(0, 1),
+                      std::logic_error);
+}
+
+BOOST_AUTO_TEST_CASE(dense_tensor)
+{
+    // without symmetry, row-major whatever the split
+    Tensor x({Range(2), Range(3), Range(4)}, 2);
+    for (std::size_t i = 0; i < x.size(); ++i)
+        x.data()[i] = i;
+    BOOST_TEST(x.size() == 24u);
+    BOOST_TEST(x(1, 2, 3) == 23);
+    BOOST_TEST(x(1, 0, 2) == 14);
+    BOOST_TEST((x.layout() == Layout({Range(2), Range(3), Range(4)}, 1)));
+}
+
 BOOST_AUTO_TEST_CASE(einsum_small_serial)
 {
     Threads threads(1);
     for (const char* spec : SPECS)
-        check_einsum(spec, 3, 4);
+        check_einsum(spec, 3, 4, {2, 2, 2});
+}
+
+BOOST_AUTO_TEST_CASE(einsum_by_irrep)
+{
+    for (std::size_t no_threads : {1, 4}) {
+        Threads threads(no_threads);
+        for (std::size_t no_irreps : {2, 4, 8}) {
+            const Range o = random_range(5, no_irreps, 1);
+            const Range v = random_range(7, no_irreps, 2);
+            std::size_t split = 0;
+            for (const char* spec : SPECS) {
+                check_einsum(spec, o, v, {2, 2, 2});
+                // other ways to store the tensors
+                split = (split + 1) % 27;
+                check_einsum(spec,
+                             o,
+                             v,
+                             {1 + split % 3, 1 + split / 3 % 3, 1 + split / 9});
+            }
+        }
+    }
 }
 
 BOOST_AUTO_TEST_CASE(einsum_threaded)
 {
     // large enough for the threaded gemm and permutations
     Threads threads(4);
-    check_einsum("abcd,ijcd->ijab", 8, 20);
-    check_einsum("klij,klab->ijab", 8, 20);
-    check_einsum("akic,kjbc->ijab", 6, 16);
-    check_einsum("kdac,ijcd->kaij", 6, 16);
-    for (const char* spec : SPECS)
-        check_einsum(spec, 3, 5);
-}
-
-BOOST_AUTO_TEST_CASE(permutations)
-{
-    for (std::size_t no_threads : {1, 4}) {
-        Threads threads(no_threads);
-        const Tensor x = random_tensor({5, 18, 17, 16}, 4);
-        const Tensor y = permute(x, "iabc", "cbia");
-        BOOST_TEST(y.dims() == std::vector<std::size_t>({16, 17, 5, 18}),
-                   boost::test_tools::per_element());
-        double d = 0;
-        for (std::size_t i = 0; i < 5; ++i)
-            for (std::size_t a = 0; a < 18; ++a)
-                for (std::size_t b = 0; b < 17; ++b)
-                    for (std::size_t c = 0; c < 16; ++c)
-                        d = std::max(d,
-                                     std::abs(y(c, b, i, a) - x(i, a, b, c)));
-        BOOST_TEST(d == 0);
-
-        // permute_add with alpha and beta
-        Tensor z = random_tensor({16, 17, 5, 18}, 5);
-        const Tensor z0 = z;
-        permute_add(2, x, "iabc", z, "cbia", -1);
-        d = 0;
-        for (std::size_t i = 0; i < 5; ++i)
-            for (std::size_t a = 0; a < 18; ++a)
-                for (std::size_t b = 0; b < 17; ++b)
-                    for (std::size_t c = 0; c < 16; ++c)
-                        d = std::max(
-                            d,
-                            std::abs(z(c, b, i, a) -
-                                     (2 * x(i, a, b, c) - z0(c, b, i, a))));
-        BOOST_CHECK_SMALL(d, 1e-14);
+    for (std::size_t no_irreps : {1, 2}) {
+        const Range o = random_range(7, no_irreps, 1);
+        const Range v = random_range(20, no_irreps, 2);
+        check_einsum("abcd,ijcd->ijab", o, v, {2, 2, 2});
+        check_einsum("klij,klab->ijab", o, v, {2, 2, 2});
+        check_einsum("akic,kjbc->ijab", o, v, {2, 2, 2});
+        check_einsum("kdac,ijcd->kaij", o, v, {2, 2, 2});
     }
 }
 
@@ -219,84 +259,117 @@ BOOST_AUTO_TEST_CASE(all_permutations)
 {
     // longer than the blocks of the transpositions, and large enough for
     // the threads
-    const std::vector<std::size_t> dims = {19, 7, 33, 18};
-    const Tensor x = random_tensor(dims, 10);
-    for (std::size_t no_threads : {1, 4}) {
-        Threads threads(no_threads);
-        std::string to = "abcd";
-        do {
-            std::vector<std::size_t> d;
-            for (char l : to)
-                d.push_back(dims[l - 'a']);
-            const Tensor y0 = random_tensor(d, 11);
-            for (double beta : {0.0, 1.0, 0.5}) {
-                Tensor y = y0;
-                permute_add(3, x, "abcd", y, to, beta);
-                double error = 0;
-                std::map<char, std::size_t> i;
-                for (i['a'] = 0; i['a'] < dims[0]; ++i['a'])
-                    for (i['b'] = 0; i['b'] < dims[1]; ++i['b'])
-                        for (i['c'] = 0; i['c'] < dims[2]; ++i['c'])
-                            for (i['d'] = 0; i['d'] < dims[3]; ++i['d']) {
-                                const std::size_t o = offset(y, to, i);
-                                const double expected =
-                                    beta * y0.data()[o] +
-                                    3 * x.data()[offset(x, "abcd", i)];
-                                error = std::max(
-                                    error, std::abs(y.data()[o] - expected));
-                            }
-                BOOST_TEST_INFO("abcd -> " << to << ", beta " << beta);
-                BOOST_CHECK_SMALL(error, 1e-14);
-            }
-        } while (std::next_permutation(to.begin(), to.end()));
+    for (std::size_t no_irreps : {1, 4}) {
+        std::vector<Range> all;
+        for (std::size_t n : {19, 7, 33, 18})
+            all.push_back(random_range(n, no_irreps, n));
+        const Tensor x = random_tensor(all, 10);
+        const Dense dx = to_dense(x, all);
+        for (std::size_t no_threads : {1, 4}) {
+            Threads threads(no_threads);
+            std::string to = "abcd";
+            std::size_t split = 0;
+            do {
+                std::vector<Range> r;
+                for (char l : to)
+                    r.push_back(all[l - 'a']);
+                split = split % 3 + 1;
+                const Tensor y0 = random_tensor(Layout(r, split), 11);
+                for (double beta : {0.0, 1.0, 0.5}) {
+                    Tensor y = y0;
+                    permute_add(3, x, "abcd", y, to, beta);
+                    const Dense before = to_dense(y0, r);
+                    double error = 0;
+                    for_elements(
+                        y, r, [&](double v, const std::vector<std::size_t>& i) {
+                            std::vector<std::size_t> j(4);
+                            for (std::size_t k = 0; k < 4; ++k)
+                                j[to[k] - 'a'] = i[k];
+                            error = std::max(
+                                error,
+                                std::abs(v - beta * before.x[before.offset(i)] -
+                                         3 * dx.x[dx.offset(j)]));
+                        });
+                    BOOST_TEST_INFO("abcd -> " << to << ", beta " << beta
+                                               << ", " << no_irreps
+                                               << " irreps");
+                    BOOST_CHECK_SMALL(error, 1e-14);
+                }
+            } while (std::next_permutation(to.begin(), to.end()));
+        }
     }
+
+    const Tensor x = random_tensor({Range(5), Range(18), Range(17)}, 4);
+    const Tensor y = permute(x, "iab", "bia");
+    BOOST_TEST(y.dim(0) == 17u);
+    BOOST_TEST(y(16, 3, 11) == x(3, 11, 16));
 }
 
-BOOST_AUTO_TEST_CASE(views_of_rows)
+BOOST_AUTO_TEST_CASE(parts_of_tensors)
 {
     Threads threads(4);
-    const Tensor a = random_tensor({9, 4, 5}, 12);
-    const Tensor b = random_tensor({5, 3}, 13);
-    const Tensor all = einsum("aic,cj->aij", a, b);
+    for (std::size_t no_irreps : {1, 4}) {
+        // the parts of 9 orbitals, one of them empty
+        std::vector<Range> parts;
+        Range a, i = random_range(6, no_irreps, 2);
+        if (no_irreps == 1) {
+            a = Range(9);
+            parts = {Range({4}, {0}), Range({0}, {4}), Range({5}, {4})};
+        } else {
+            a = Range({3, 0, 2, 4});
+            parts = {Range({1, 0, 0, 2}, {0, 0, 0, 0}),
+                     Range({0, 0, 0, 0}, {1, 0, 0, 2}),
+                     Range({2, 0, 2, 2}, {1, 0, 0, 2})};
+        }
+        const Tensor x = random_tensor({a, i, a}, 12);
+        const Tensor y = random_tensor({a, i}, 13);
+        const Tensor all = einsum("aic,cj->aij", x, y);
 
-    // the rows of the result from those of the operand
-    Tensor parts({9, 4, 3});
-    for (const auto& [begin, end] :
-         {std::pair<std::size_t, std::size_t>(0, 4), {4, 4}, {4, 9}})
-        einsum("aic,cj->aij",
-               1,
-               rows(a, begin, end),
-               b,
-               0,
-               rows(parts, begin, end));
-    BOOST_CHECK_SMALL(max_difference(parts, all), 1e-13);
+        // the rows of the result from those of the operand, and sums over a
+        // contracted index in parts
+        Tensor from_parts({a, i, i}), sum_of_parts({a, a});
+        for (const Range& r : parts) {
+            const Tensor x_part = part(x, r);
+            BOOST_TEST((x_part.range(0) == r));
+            permute_add(
+                1, einsum("aic,cj->aij", x_part, y), "aij", from_parts, "aij");
+            sum_of_parts += einsum("aic,aid->cd", x_part, x_part);
+        }
+        from_parts -= all;
+        BOOST_CHECK_SMALL(from_parts.max_abs(), 1e-13);
+        sum_of_parts -= einsum("aic,aid->cd", x, x);
+        BOOST_CHECK_SMALL(sum_of_parts.max_abs(), 1e-13);
 
-    // sums over a contracted index in parts, one of them empty
-    const Tensor sum = einsum("aic,aid->cd", a, a);
-    Tensor sum_of_parts({5, 5});
-    for (const auto& [begin, end] :
-         {std::pair<std::size_t, std::size_t>(0, 4), {4, 4}, {4, 9}})
-        sum_of_parts +=
-            einsum("aic,aid->cd", rows(a, begin, end), rows(a, begin, end));
-    BOOST_CHECK_SMALL(max_difference(sum_of_parts, sum), 1e-13);
-
-    BOOST_CHECK_THROW(rows(a, 5, 10), std::logic_error);
+        // copying to a part leaves the elements of the others as they are
+        Tensor z = part(x, parts[2]);
+        const Tensor z0 = z;
+        permute_add(1, part(x, parts[0]), "aic", z, "aic", 0);
+        z -= z0;
+        BOOST_TEST(z.max_abs() == 0);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(dot_products)
 {
-    const Tensor x = random_tensor({300, 301}, 6);
-    const Tensor y = random_tensor({300, 301}, 7);
-    double expected = 0;
-    for (std::size_t i = 0; i < x.size(); ++i)
-        expected += x.data()[i] * y.data()[i];
-    for (std::size_t no_threads : {1, 4}) {
-        Threads threads(no_threads);
-        BOOST_CHECK_SMALL(x.dot(y) - expected, 1e-10);
-        BOOST_CHECK_SMALL(dot(rows(x, 0, 100), rows(y, 0, 100)) +
-                              dot(rows(x, 100, 300), rows(y, 100, 300)) -
-                              expected,
-                          1e-10);
+    for (std::size_t no_irreps : {1, 2}) {
+        const std::vector<Range> r = {random_range(300, no_irreps, 1),
+                                      random_range(301, no_irreps, 2)};
+        const Tensor x = random_tensor(r, 6);
+        const Tensor y = random_tensor(r, 7);
+        double expected = 0, max = 0;
+        for (std::size_t i = 0; i < x.size(); ++i) {
+            expected += x.data()[i] * y.data()[i];
+            max = std::max(max, std::abs(x.data()[i]));
+        }
+        BOOST_TEST(x.max_abs() == max);
+        for (std::size_t no_threads : {1, 4}) {
+            Threads threads(no_threads);
+            BOOST_CHECK_SMALL(x.dot(y) - expected, 1e-10);
+            Tensor z = x;
+            z.axpy(-2, y);
+            BOOST_CHECK_SMALL(z.dot(z) - x.dot(x) - 4 * y.dot(y) + 4 * expected,
+                              1e-9);
+        }
     }
 }
 
@@ -330,16 +403,21 @@ BOOST_AUTO_TEST_CASE(exceptions_in_threads)
 
 BOOST_AUTO_TEST_CASE(bad_specs)
 {
-    const Tensor a = random_tensor({3, 4}, 8);
-    const Tensor b = random_tensor({4, 5}, 9);
+    const Tensor a = random_tensor({Range(3), Range(4)}, 8);
+    const Tensor b = random_tensor({Range(4), Range(5)}, 9);
     // summed label in one operand only
     BOOST_CHECK_THROW(einsum("ia,bc->ic", a, b), std::logic_error);
     // label in both operands and the result
     BOOST_CHECK_THROW(einsum("ia,ac->iac", a, b), std::logic_error);
     // rank mismatch
     BOOST_CHECK_THROW(einsum("iab,bc->ic", a, b), std::logic_error);
-    // dimension mismatch of a summed label
+    // different orbitals of a summed label
     BOOST_CHECK_THROW(einsum("ia,ca->ic", a, b), std::logic_error);
+    const Tensor c = random_tensor({Range({4}, {2}), Range(5)}, 9);
+    BOOST_CHECK_THROW(einsum("ia,ac->ic", a, c), std::logic_error);
+    // different numbers of irreps
+    const Tensor d = random_tensor({Range({2, 2}), Range({4, 1})}, 9);
+    BOOST_CHECK_THROW(einsum("ia,ac->ic", a, d), std::logic_error);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

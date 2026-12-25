@@ -1,0 +1,28 @@
+title: ethylene ccsd(t) cc-pVDZ by irrep of D2h, 2 frozen and 3 deleted orbitals
+
+run_type: single_point
+basis_set: cc-pvdz
+
+units:
+  length: angstrom
+  energy: hartree
+
+scf:
+  symmetry: full
+  energy_threshold: 1e-10
+  density_threshold: 1e-10
+
+coupled_cluster:
+  method: ccsd(t)
+  no_frozen: 2
+  no_deleted: 3
+  energy_threshold: 1e-10
+  amplitude_threshold: 1e-8
+
+atoms:
+-  C   0.0000000   0.0000000   0.6695000
+-  C   0.0000000   0.0000000  -0.6695000
+-  H   0.0000000   0.9289000   1.2321000
+-  H   0.0000000  -0.9289000   1.2321000
+-  H   0.0000000   0.9289000  -1.2321000
+-  H   0.0000000  -0.9289000  -1.2321000

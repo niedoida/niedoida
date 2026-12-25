@@ -27,6 +27,12 @@ namespace niedoida {
          * 462 (1991).  The MO integrals of the active orbitals, the vvvv
          * block included, are kept in memory.
          *
+         * If the SCF used symmetry, the integrals and amplitudes are stored
+         * and multiplied by irreps of its abelian group H: the others are
+         * zero. For D2h, with 8 irreps, this divides the memory by 8 and
+         * the number of operations of the steps that take the most time by
+         * up to 64.
+         *
          * The MPI processes share the work and the largest integral blocks:
          * each keeps the (ac|bd) and (kd|ac) of its share of the virtual
          * orbitals a, and computes the amplitudes t_ij^ab of these.  The

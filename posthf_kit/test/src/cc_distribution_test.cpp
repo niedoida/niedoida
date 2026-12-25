@@ -5,6 +5,7 @@
 #include <boost/test/unit_test.hpp>
 
 #include "cc_distribution.hpp"
+#include "cc_test_tensors.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,13 +16,7 @@
 #include <boost/mpi/communicator.hpp>
 
 using namespace niedoida::posthf::cc;
-
-namespace {
-    double element(std::size_t a, std::size_t i, std::size_t b, std::size_t j)
-    {
-        return std::sin(1.0 + a + 31.0 * i + 57.0 * b + 91.0 * j);
-    }
-}
+using namespace cc_test;
 
 // With mpirun, the tests of the functions with a communicator check the
 // exchange between the processes.
@@ -29,55 +24,82 @@ BOOST_AUTO_TEST_SUITE(cc_distribution)
 
 BOOST_AUTO_TEST_CASE(shares)
 {
-    for (std::size_t n : {0, 1, 2, 7, 93, 146})
-        for (std::size_t p : {1, 2, 3, 8, 24}) {
-            const Shares shares(n, p);
-            BOOST_TEST_INFO(n << " items, " << p << " processes");
-            BOOST_TEST(shares.begin(0) == 0u);
-            BOOST_TEST(shares.end(p - 1) == n);
-            std::size_t min = n, max = 0;
-            for (std::size_t r = 0; r < p; ++r) {
-                if (r > 0)
-                    BOOST_TEST(shares.begin(r) == shares.end(r - 1));
-                min = std::min(min, shares.size(r));
-                max = std::max(max, shares.size(r));
+    for (std::size_t no_irreps : {1, 2, 8})
+        for (std::size_t n : {0, 1, 2, 7, 93, 146})
+            for (std::size_t p : {1, 2, 3, 8, 24}) {
+                const Range all = random_range(n, no_irreps, n);
+                const std::vector<Range> shares = share_orbitals(all, p);
+                BOOST_TEST_INFO(n << " orbitals, " << no_irreps << " irreps, "
+                                  << p << " processes");
+                BOOST_TEST(shares.size() == p);
+                const auto check = [&](const auto& size) {
+                    std::size_t min = n, max = 0;
+                    for (const Range& share : shares) {
+                        min = std::min(min, size(share));
+                        max = std::max(max, size(share));
+                    }
+                    BOOST_TEST(max - min <= 1);
+                };
+                check([](const Range& r) { return r.total(); });
+                for (std::size_t g = 0; g < no_irreps; ++g) {
+                    check([g](const Range& r) { return r.size(g); });
+                    std::size_t end = 0;
+                    for (const Range& share : shares) {
+                        BOOST_TEST(share.first(g) == end);
+                        end = share.end(g);
+                    }
+                    BOOST_TEST(end == all.size(g));
+                }
             }
-            BOOST_TEST(max - min <= 1);
-        }
 }
 
-BOOST_AUTO_TEST_CASE(pair_rows)
+BOOST_AUTO_TEST_CASE(pairs)
 {
-    for (std::size_t n : {1, 2, 3, 8, 9, 20})
-        for (std::size_t p : {1, 2, 3, 24}) {
-            BOOST_TEST_INFO(n << " orbitals, " << p << " processes");
-            const Shares shares(n, p);
-            std::set<std::pair<std::size_t, std::size_t>> seen;
-            for (std::size_t r = 0; r < p; ++r) {
-                const PairRows pairs(n, shares.begin(r), shares.end(r));
-                std::size_t row = 0;
-                for (std::size_t a = shares.begin(r); a < shares.end(r); ++a) {
-                    BOOST_TEST(pairs.first_row(a) == row);
-                    BOOST_TEST(pairs.partner(a, 0) == a);
-                    for (std::size_t t = 0; t < pairs.no_partners(a); ++t) {
-                        const std::size_t b = pairs.partner(a, t);
-                        BOOST_TEST(b < n);
-                        // each pair once
-                        BOOST_TEST(seen.emplace(std::min(a, b), std::max(a, b))
-                                       .second);
-                        ++row;
-                    }
+    for (std::size_t no_irreps : {1, 2, 8})
+        for (std::size_t n : {1, 2, 3, 8, 9, 20})
+            for (std::size_t p : {1, 2, 3, 24}) {
+                BOOST_TEST_INFO(n << " orbitals, " << no_irreps << " irreps, "
+                                  << p << " processes");
+                const Range all = random_range(n, no_irreps, n);
+                std::set<std::pair<std::size_t, std::size_t>> seen;
+                for (const Range& share : share_orbitals(all, p)) {
+                    const Pairs pairs(all, share);
+                    std::vector<std::size_t> no_rows(no_irreps, 0);
+                    std::size_t k = 0; // of the orbitals of the share
+                    for (std::size_t g = 0; g < no_irreps; ++g)
+                        for (std::size_t a = share.first(g); a < share.end(g);
+                             ++a, ++k) {
+                            const std::size_t no_partners =
+                                pairs.end(k) - pairs.begin(k);
+                            BOOST_TEST((no_partners == n / 2 ||
+                                        no_partners == n / 2 + 1));
+                            for (const Pairs::Pair* ab = pairs.begin(k);
+                                 ab != pairs.end(k);
+                                 ++ab) {
+                                BOOST_TEST(ab->irrep_a == g);
+                                BOOST_TEST(ab->a == a);
+                                BOOST_TEST(ab->b < all.size(ab->irrep_b));
+                                BOOST_TEST(ab->row == no_rows[ab->irrep()]++);
+                                // each pair once
+                                const std::size_t x = all.offset(g) + a;
+                                const std::size_t y =
+                                    all.offset(ab->irrep_b) + ab->b;
+                                BOOST_TEST(ab->same() == (x == y));
+                                BOOST_TEST(
+                                    seen.emplace(std::min(x, y), std::max(x, y))
+                                        .second);
+                            }
+                        }
+                    BOOST_TEST((pairs.range() == Range(no_rows)));
                 }
-                BOOST_TEST(pairs.no_rows() == row);
+                BOOST_TEST(seen.size() == n * (n + 1) / 2);
             }
-            BOOST_TEST(seen.size() == n * (n + 1) / 2);
-        }
 }
 
 BOOST_AUTO_TEST_CASE(sums)
 {
     const boost::mpi::communicator comm;
-    Tensor x({3, 2});
+    Tensor x({Range(3), Range(2)});
     for (std::size_t i = 0; i < x.size(); ++i)
         x.data()[i] = double(i) + comm.rank();
     sum_over_processes(comm, x);
@@ -90,52 +112,38 @@ BOOST_AUTO_TEST_CASE(sums)
 BOOST_AUTO_TEST_CASE(gather_and_transpose)
 {
     const boost::mpi::communicator comm;
-    const std::size_t no = 3;
     // more and, with several processes, fewer orbitals than processes
-    for (std::size_t nv : {1, 2, 40}) {
-        const Shares shares(nv, comm.size());
-        const std::size_t begin = shares.begin(comm.rank());
-        const std::size_t end = shares.end(comm.rank());
+    for (std::size_t no_irreps : {1, 2, 8})
+        for (std::size_t nv : {1, 2, 40}) {
+            const Range o = random_range(3, no_irreps, 1);
+            const Range v = random_range(nv, no_irreps, 2);
+            const std::vector<Range> shares = share_orbitals(v, comm.size());
+            const Range& mine = shares[comm.rank()];
+            BOOST_TEST_INFO(nv << " orbitals, " << no_irreps << " irreps");
 
-        // The elements are computed once, and only compared below: with
-        // -ffast-math two loops that call element() may get values with
-        // different last digits, as GCC 15 calls the vector sin of libmvec
-        // in the one and the scalar sin in the other.
-        Tensor all({nv, no, nv, no});
-        for (std::size_t a = 0; a < nv; ++a)
-            for (std::size_t i = 0; i < no; ++i)
-                for (std::size_t b = 0; b < nv; ++b)
-                    for (std::size_t j = 0; j < no; ++j)
-                        all(a, i, b, j) = element(a, i, b, j);
+            // the same elements in all processes, of which each keeps its
+            // rows
+            const Tensor all = random_tensor({v, o, v, o}, 3);
+            const Tensor x = part(all, mine);
+            Tensor y = x;
+            add_transposed(comm, shares, x, y);
 
-        Tensor x({nv, no, nv, no});
-        for (std::size_t a = begin; a < end; ++a)
-            for (std::size_t i = 0; i < no; ++i)
-                for (std::size_t b = 0; b < nv; ++b)
-                    for (std::size_t j = 0; j < no; ++j)
-                        x(a, i, b, j) = all(a, i, b, j);
-        Tensor y = x;
-        add_transposed(comm, shares, rows(x, begin, end), rows(y, begin, end));
-        gather_rows(comm, shares, x);
-        gather_rows(comm, shares, y);
+            Tensor all_x({v, o, v, o}), all_y({v, o, v, o});
+            gather_rows(comm, shares, x, all_x);
+            gather_rows(comm, shares, y, all_y);
+            all_x -= all;
+            BOOST_TEST(all_x.max_abs() == 0);
+            all_y -= all;
+            all_y -= permute(all, "aibj", "bjai");
+            BOOST_CHECK_SMALL(all_y.max_abs(), 1e-15);
 
-        double error_x = 0, error_y = 0;
-        for (std::size_t a = 0; a < nv; ++a)
-            for (std::size_t i = 0; i < no; ++i)
-                for (std::size_t b = 0; b < nv; ++b)
-                    for (std::size_t j = 0; j < no; ++j) {
-                        const double e = all(a, i, b, j);
-                        error_x =
-                            std::max(error_x, std::abs(x(a, i, b, j) - e));
-                        error_y = std::max(
-                            error_y,
-                            std::abs(y(a, i, b, j) - e - all(b, j, a, i)));
-                    }
-        BOOST_TEST_INFO(nv << " orbitals");
-        BOOST_TEST(error_x == 0);
-        BOOST_TEST_INFO(nv << " orbitals");
-        BOOST_CHECK_SMALL(error_y, 1e-15);
-    }
+            // a tensor of another shape
+            const Tensor t = random_tensor({v, o}, 4);
+            Tensor all_t({v, o});
+            gather_rows(comm, shares, part(t, mine), all_t);
+            all_t -= t;
+            BOOST_TEST(all_t.max_abs() == 0);
+        }
 }
 
 BOOST_AUTO_TEST_CASE(failures)

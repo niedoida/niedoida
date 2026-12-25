@@ -275,6 +275,7 @@ excitations i -> a of different irreps Gamma_i x Gamma_a of H:
   the irreps and solves for an orthonormal basis of those of each irrep. The
   dipole in any frame takes three solutions, those of x, y and z of the
   standard frame, or combinations within an irrep.
+* Coupled cluster: see below.
 * The label of an excited state is the irrep of G of its transition density
   (`core::MatrixSymmetry`), also for a component of a degenerate state.
 
@@ -292,12 +293,55 @@ by 90 degrees from one step of an optimization to the next.
 `core::ao_rotation` turns them; `evaluate_gradient` uses it for the density
 and the excited state that it takes from the last step.
 
+### Coupled cluster
+
+`posthf::RHFCoupledCluster` stores and computes only the integrals (pq|rs)
+and amplitudes whose irreps of H have a totally symmetric product, as the
+direct product decomposition of Stanton, Gauss, Watts and Bartlett, J. Chem.
+Phys. 94, 4334 (1991), does. The code is in posthf_kit/src:
+
+* `cc::make_orbitals` sorts the correlated orbitals by irrep, and numbers the
+  irreps so that the product of g and h is `g ^ h`. Without symmetry, or if
+  an orbital has parts in several irreps, there is one irrep, and the same
+  code works on dense tensors.
+* `cc::Range` gives the orbitals of an index by irrep, `cc::Layout` the place
+  of the elements: a tensor is one matrix for each irrep, with the pairs (or
+  whatever the indices before the `split` are) with this product as its rows
+  and the others as its columns. `cc::einsum` makes one matrix product for
+  each irrep of the summed indices, so the equations look the same as without
+  symmetry. Operands that are not stored as the product needs them are copied
+  first, irrep by irrep; the equations avoid it for the tensors with three or
+  more virtual orbitals.
+* `cc::transform_integrals` computes the (pq|rs) for one shell pair pq of
+  each orbit of H, and transforms rs in blocks, by way of the symmetry
+  orbitals. In the second half the (pq|tu) of the pairs pq computed, times
+  the size of the orbit, are added to the blocks in the symmetry orbitals
+  that the irrep of tu allows; the others would cancel out over the orbit.
+* `cc::Triples` keeps, for a triple ijk, the W_ijk^abc whose abc have the
+  irrep of ijk, 1/|H| of them, in blocks by the irreps of a and b.
+* With MPI the virtual orbitals of each irrep are shared out, so that the
+  processes have equal parts of every block.
+
+Each product runs over 1/|H| of the elements of both operands, of the result
+too: the (ac|bd) tau_ij^cd and the (T) correction take up to |H|^2 = 64 times
+fewer operations with D2h, and the memory is divided by 8. The blocks are
+small, and copying and adding them takes a larger part of the time, so the
+gain is less than that for small molecules. Seconds on 4 cores of a Xeon
+Silver 4310, cc-pVDZ with a frozen core, before and after:
+
+| | integrals | CCSD | (T) | memory of the process |
+|---|---|---|---|---|
+| benzene | 1.7 → 0.6 | 5.8 → 1.0 | 11.2 → 0.5 | 1.25 → 0.57 GB |
+| naphthalene | 9.7 → 2.1 | 88.2 → 4.5 | 195 → 6.7 | 6.1 → 1.3 GB |
+
 ## Not done
 
 * The gradient (`*CoreGradientGenerator`) and the density-fitted J use all
   the quartets.
 * The exchange-correlation kernel of TD and CPHF is integrated on the whole
-  grid. MP2 and coupled cluster do not use symmetry.
+  grid. MP2 does not use symmetry.
+* The energy of (T) is summed over all the orbitals of degenerate levels;
+  one component of each would do.
 * The orbitals keep the blocks of H, and their labels: blocks of the
   irreducible representations of G (degenerate ones included) are not
   done.

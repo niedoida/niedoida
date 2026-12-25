@@ -48,6 +48,7 @@ namespace niedoida {
             const Eigen::VectorXd& mo_energies(core::Spin) const override;
             const Eigen::MatrixXd& mo_coefficients(core::Spin) const override;
             const Eigen::VectorXd& mo_occupations(core::Spin) const override;
+            const std::vector<std::size_t>& mo_irreps(core::Spin) const override;
             const Eigen::MatrixXd& density_matrix(core::Spin) const override;
             double electronic_energy() const override;
             double efield_energy() const override;
@@ -71,6 +72,7 @@ namespace niedoida {
             Eigen::MatrixXd m_prev_P;
 
             Eigen::MatrixXd m_C;
+            std::vector<std::size_t> m_mo_irreps;
             Eigen::VectorXd m_n;
 
             Eigen::MatrixXd m_J;
@@ -113,6 +115,12 @@ namespace niedoida {
         const Eigen::VectorXd& RHF::mo_occupations(core::Spin) const
         {
             return m_n;
+        }
+
+        inline
+        const std::vector<std::size_t>& RHF::mo_irreps(core::Spin) const
+        {
+            return m_mo_irreps;
         }
 
         inline

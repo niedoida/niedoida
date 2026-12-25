@@ -161,6 +161,7 @@ namespace niedoida {
 
             C = Eigen::MatrixXd::Zero(_size, _size);
             epsilons.resize(_size);
+            _mo_blocks.assign(_size, 0);
             std::size_t k = 0;
             for (const auto& [l, i] : order)
                 for (unsigned m = 0; m < 2 * l + 1; ++m, ++k) {

@@ -181,7 +181,8 @@ General
    whose group is C2v. The symmetry of the molecule is detected first (see
    :yml:item:`tol_dist`), and a group that is not one of its subgroups stops
    the calculation with an error. The group of the molecule itself changes
-   nothing.
+   nothing, except for the geometry optimization of a degenerate state,
+   which it keeps from distorting the molecule.
 
    Otherwise the molecule is moved to the standard orientation of the
    requested group, which is in general not that of the group of the
@@ -580,6 +581,13 @@ Geometry optimization
    * :yml:item:`external_charges`, :yml:item:`external_electric_field` and
      :yml:item:`threshold_linear_independence` are ignored in the whole run,
      the final single-point calculation included.
+
+   The density of one component of a degenerate excited state, or of an open
+   shell with a partly filled degenerate level, has a lower symmetry than the
+   molecule. The log then has a warning, and the forces distort the molecule
+   (the Jahn-Teller effect). To optimize it without the distortion, give its
+   point group as :yml:item:`symmetry_group`: the gradient is then averaged
+   over the group.
 
    .. yml:item:: method:name
 

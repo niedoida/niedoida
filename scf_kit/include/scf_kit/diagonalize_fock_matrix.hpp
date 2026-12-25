@@ -21,6 +21,13 @@ namespace niedoida {
             virtual void operator()(const Eigen::MatrixXd& F,
                                     Eigen::MatrixXd& C,
                                     Eigen::VectorXd& epsilons) const = 0;
+
+            /// the block of each MO of the last call, see
+            /// LinIndDiagonalizeFockMatrix (all 0 without blocks)
+            const std::vector<std::size_t>& mo_blocks() const { return _mo_blocks; }
+
+        protected:
+            mutable std::vector<std::size_t> _mo_blocks;
         };
 
         /**
@@ -85,13 +92,9 @@ namespace niedoida {
                             Eigen::MatrixXd& C,
                             Eigen::VectorXd& epsilons) const;
 
-            // the block of each MO of the last call (all 0 without blocks)
-            const std::vector<std::size_t>& mo_blocks() const { return _mo_blocks; }
-
         private:
             Eigen::MatrixXd _B;
             std::vector<std::size_t> _blocks;
-            mutable std::vector<std::size_t> _mo_blocks;
         };
     }
 }

@@ -295,6 +295,20 @@ noted.
   alpha and beta Fock matrices, and its energy is not stationary in all
   orbital rotations (for triplet CH2/cc-pVDZ it is 0.020 hartree above that
   of PySCF's ROHF), so the gradient formula does not apply to it.
+* **Gradients of degenerate states.** The gradient is computed on one atom
+  of each set that symmetry relates and copied to the others, but one
+  component of a degenerate excited state, or an unrestricted reference with
+  a partly filled degenerate level, has a density of lower symmetry than the
+  molecule. As long as the molecule kept its symmetry, the optimization
+  followed a wrong gradient, whose components did not add up to zero: for the
+  first E state of ammonia (CIS/6-31G) -0.043 instead of -0.176 hartree/bohr
+  along the N-H stretch. Only the operations that leave the density unchanged
+  are now used to copy it, and the log has a warning. The forces may distort
+  the molecule; with ``symmetry_group`` they are averaged over that group,
+  which keeps it. The gradients of this state and of the methane cation
+  (UHF/6-31G) agree with PySCF and with finite differences of the energy, and
+  so does the distorted minimum of the cation. States without degeneracy do
+  not change.
 
 * **D3 dispersion correction.** ``total_energy`` left out the correction:
   the log gave ``dispersion_energy`` and the uncorrected total. It is now the

@@ -232,6 +232,23 @@ checks of invariance cost 0.03-0.3 s and the projections 0.15-2.9 s
 (C60) over a whole SCF. Naphthalene has no symmetry beyond D2h, so `full`
 is `abelian` there.
 
+## After the SCF
+
+`scf::SCF::mo_irreps(spin)` gives the irrep of H of each MO, as an index into
+`System::scf_symmetry` (`character`, `irrep_label`). It is exact, for the
+orbitals of a degenerate level too, because every MO comes from one block. The
+labels in the log are those of G, for orbitals that `core::symmetrize_mo`
+has mixed within each level; the two sets of orbitals must not be confused.
+
+The gradient is computed on one atom of each orbit and copied to the
+others. The operations that may copy it are those that leave the density of
+the state unchanged, which are fewer than G for a component of a degenerate
+state. `core::GradientSymmetry` finds them, from the densities and the
+transition densities (which may change sign). When they are not all of G the
+forces distort the molecule; if the input fixes the group with
+`symmetry_group`, the gradient is averaged over it. None of this depends on
+`scf: symmetry`.
+
 ## Not done
 
 * The gradient (`*CoreGradientGenerator`), the density-fitted J, CPHF and

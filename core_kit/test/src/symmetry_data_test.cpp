@@ -25,6 +25,9 @@
 // - the pairs, the distinct quartets and the skeleton J and K work for G
 //   as for H, and the builders and core::symmetrize_xc reduce with G, H
 //   or nothing, as the densities allow.
+// - scf::SCF::mo_irreps gives the irrep of each MO of an SCF.
+// - core::GradientSymmetry finds the operations that leave the density of
+//   a state unchanged, and gives the gradient on all the atoms.
 
 #include <boost/test/unit_test.hpp>
 
@@ -39,14 +42,19 @@
 #include <vector>
 
 #include "core_kit/core_kit.hpp"
+#include "core_kit/gradient_symmetry.hpp"
 #include "core_kit/orthonormal_basis.hpp"
 #include "core_kit/symmetric_shell_pairs.hpp"
 #include "core_kit/symmetry_data.hpp"
 #include "core_kit/basis_set_info.hpp"
 #include "core_kit/fock_matrix_generator.hpp"
 #include "core_kit/significant_shell_quartet_index_generator.hpp"
+#include "gto_kit/default_integral_engines.hpp"
 #include "gto_kit/os1_integral_engine_factory.hpp"
+#include "scf_kit/convergence_accelerators.hpp"
 #include "scf_kit/diagonalize_fock_matrix.hpp"
+#include "scf_kit/rhf.hpp"
+#include "scf_kit/uhf.hpp"
 #include "symmetry_kit/symmetry_info.hpp"
 #include "test_systems.hpp"
 
@@ -894,6 +902,235 @@ namespace {
             }
         }
     }
+
+    // R(h) C_k = chi(h) C_k for the irrep of each MO k
+    void check_mo_irreps(const core::SymmetryData& sd,
+                         const Eigen::MatrixXd& C,
+                         const std::vector<std::size_t>& irreps)
+    {
+        BOOST_REQUIRE(irreps.size() == std::size_t(C.cols()));
+        double max = 0;
+        for (Eigen::Index k = 0; k < C.cols(); ++k) {
+            BOOST_REQUIRE(irreps[k] < sd.no_irreps());
+            for (std::size_t h = 0; h < sd.order(); ++h)
+                for (std::size_t mu = 0; mu < sd.no_aos(); ++mu)
+                    max = std::max(max,
+                                   std::abs(sd.ao_sign(h, mu) * C(mu, k) -
+                                            sd.character(irreps[k], h) *
+                                                C(sd.ao_image(h, mu), k)));
+        }
+        BOOST_TEST(max < 1e-12);
+    }
+
+    // The irreps of the MOs after some iterations of an SCF, which orders
+    // the MOs of all the irreps by energy
+    void test_mo_irreps()
+    {
+        const std::vector<Molecule> ms = molecules();
+        for (const Molecule& m : {ms[0], ms[1], ms[3]}) { // water, ammonia, methane
+            for (const bool symmetric : {true, false}) {
+                BOOST_TEST_CONTEXT(m.name << (symmetric ? "" : " without symmetry"))
+                {
+                    const std::shared_ptr<core::System> system = create_scf_system(m, symmetric);
+                    const core::SymmetryData* sd = system->scf_symmetry.get();
+                    const auto one_e = gto::OS1OneElectronIntegralEngineFactory(1e-14).make(system);
+                    core::BasisSet& bs = system->basis_set;
+                    bs.overlap_matrix.reset(new Eigen::MatrixXd(one_e->overlap_matrix()));
+                    bs.kinetic_matrix.reset(new Eigen::MatrixXd(one_e->kinetic_matrix()));
+                    system->external_potential_matrix.reset(new Eigen::MatrixXd(
+                        gto::DefaultNucPotentialFactory().make(system)->potential_matrix()));
+                    system->efield_energy.reset(new double(0));
+                    core::OrthonormalBasis basis =
+                        core::orthonormal_basis(*bs.overlap_matrix, 1e-8, sd);
+                    const std::vector<std::size_t> blocks = basis.block_sizes;
+                    const Eigen::MatrixXd B = basis.vectors;
+                    bs.the_basis.reset(new Eigen::MatrixXd(B));
+                    const std::size_t n = bs.real_size();
+
+                    const auto occupations = [&] {
+                        return std::make_unique<core::AufbauOccupations>(
+                            n, system->no_electrons(), 1, std::nullopt);
+                    };
+                    const auto fock = [&] {
+                        return std::make_unique<core::HFFockMatrixGenerator>(
+                            system,
+                            std::make_unique<core::CombinedJKMatrixGenerator>(
+                                system, ie_factory(), 1e-12, 64 << 20,
+                                std::make_unique<core::NoSymmetryPetiteList>()));
+                    };
+                    const auto diagonalize = [&] {
+                        return std::make_unique<scf::LinIndDiagonalizeFockMatrix>(B, blocks);
+                    };
+
+                    scf::RHF rhf(system, occupations(), fock(), diagonalize(),
+                                 std::make_unique<scf::NullConvergenceAccelerator>(),
+                                 false, std::nullopt, 1e-8, 1e-8);
+                    scf::UHF uhf(system, occupations(), fock(), diagonalize(),
+                                 std::make_unique<scf::NullConvergenceAccelerator>(),
+                                 false, std::nullopt, std::nullopt, 1e-8, 1e-8);
+                    BOOST_TEST(rhf.mo_irreps(core::SPIN_ALPHA).empty());
+                    for (scf::SCF* scf : {static_cast<scf::SCF*>(&rhf),
+                                          static_cast<scf::SCF*>(&uhf)}) {
+                        // from the orbitals of the core Hamiltonian
+                        const Eigen::MatrixXd zero = Eigen::MatrixXd::Zero(n, n);
+                        scf->set_initial_density_matrix(zero, zero);
+                        for (int i = 0; i < 3; ++i)
+                            scf->next_iteration();
+                        for (const core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+                            const std::vector<std::size_t>& irreps = scf->mo_irreps(s);
+                            if (symmetric) {
+                                check_mo_irreps(*sd, scf->mo_coefficients(s), irreps);
+                                // each irrep has the MOs of its block
+                                for (std::size_t g = 0; g < sd->no_irreps(); ++g)
+                                    BOOST_TEST(std::size_t(std::count(
+                                                   irreps.begin(), irreps.end(), g)) == blocks[g]);
+                            } else
+                                BOOST_TEST((irreps == std::vector<std::size_t>(n, 0)));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // the average of the gradient over some elements of the group
+    Eigen::MatrixXd average_gradient(const core::System& system,
+                                     const core::AOGroupAction& G,
+                                     const std::vector<std::size_t>& elements,
+                                     const Eigen::MatrixXd& gradient)
+    {
+        const std::vector<Eigen::MatrixXd>& M =
+            system.symmetry_info->finite_symmetry_group().elements();
+        Eigen::MatrixXd result = Eigen::MatrixXd::Zero(gradient.rows(), 3);
+        for (std::size_t g : elements)
+            for (Eigen::Index a = 0; a < gradient.rows(); ++a)
+                result.row(G.atom_image(g, a)) +=
+                    (M[G.element(g)] * gradient.row(a).transpose()).transpose();
+        return result / double(elements.size());
+    }
+
+    // The operations expected to leave a density unchanged are found; from
+    // the rows of a gradient with their symmetry on the unique atoms, the
+    // whole gradient comes out, and its average over G
+    void check_gradient_symmetry(const core::System& system,
+                                 const core::AOGroupAction& G,
+                                 const core::GradientSymmetry& gs,
+                                 const std::vector<std::size_t>& expected,
+                                 std::mt19937& rng)
+    {
+        const std::size_t no_atoms = system.atoms.size();
+        BOOST_TEST(gs.order() == G.order());
+        BOOST_TEST(gs.state_order() == expected.size());
+        BOOST_TEST(gs.is_complete() == (expected.size() == G.order()));
+
+        // the unique atoms: the first of each orbit
+        std::vector<unsigned> unique;
+        for (std::size_t a = 0; a < no_atoms; ++a) {
+            bool first = true;
+            for (std::size_t g : expected)
+                first = first && G.atom_image(g, a) >= a;
+            if (first)
+                unique.push_back(a);
+        }
+        BOOST_TEST(gs.unique_atoms() == unique, boost::test_tools::per_element());
+
+        std::uniform_real_distribution<double> u(-1, 1);
+        Eigen::MatrixXd random(no_atoms, 3);
+        for (Eigen::Index i = 0; i < random.size(); ++i)
+            random(i) = u(rng);
+        const Eigen::MatrixXd gradient = average_gradient(system, G, expected, random);
+        Eigen::MatrixXd rows(unique.size(), 3);
+        for (std::size_t i = 0; i < unique.size(); ++i)
+            rows.row(i) = gradient.row(unique[i]);
+        std::vector<std::size_t> all(G.order());
+        for (std::size_t g = 0; g < all.size(); ++g)
+            all[g] = g;
+        BOOST_TEST((gs.all_atoms(rows) - gradient).cwiseAbs().maxCoeff() < 1e-12);
+        BOOST_TEST((gs.average(gradient) - average_gradient(system, G, all, random))
+                       .cwiseAbs().maxCoeff() < 1e-12);
+    }
+
+    void test_gradient_symmetry()
+    {
+        std::mt19937 rng(17);
+        std::vector<Molecule> ms = molecules();
+        for (const Molecule& m : more_molecules())
+            ms.push_back(m);
+        for (const Molecule& m : ms) {
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const std::shared_ptr<core::System> system = create_system(m);
+                const std::shared_ptr<const core::SymmetryData> sd =
+                    core::SymmetryData::create(*system, core::SymmetryData::Level::full);
+                BOOST_REQUIRE(sd);
+                const core::AOGroupAction& H = sd->subgroup();
+                const core::AOGroupAction& G = sd->full_group() ? *sd->full_group() : H;
+                const std::size_t n = sd->no_aos();
+
+                // the elements of H among those of G, and those of a
+                // subgroup of H: the kernel of its irrep chi
+                const std::size_t chi = sd->no_irreps() - 1;
+                std::vector<std::size_t> all, sub, kernel;
+                for (std::size_t g = 0; g < G.order(); ++g) {
+                    all.push_back(g);
+                    for (std::size_t h = 0; h < sd->order(); ++h)
+                        if (sd->element(h) == G.element(g)) {
+                            sub.push_back(g);
+                            if (sd->character(chi, h) == 1)
+                                kernel.push_back(g);
+                        }
+                }
+
+                const Eigen::MatrixXd P = G.symmetrize(random_symmetric(n, rng));
+                const Eigen::MatrixXd Q = H.symmetrize(random_symmetric(n, rng));
+                const Eigen::MatrixXd none;
+                // transition densities of the irreps 1 and chi of H, not
+                // symmetric
+                const Eigen::MatrixXd A = Eigen::MatrixXd::Random(n, n);
+                const Eigen::MatrixXd X = H.symmetrize(A);
+                Eigen::MatrixXd Y = Eigen::MatrixXd::Zero(n, n);
+                for (std::size_t h = 0; h < sd->order(); ++h)
+                    Y += sd->character(chi, h) * sd->apply(h, A);
+
+                BOOST_TEST_CONTEXT("a density invariant under G")
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P, &P}, {&none, &none}),
+                        all, rng);
+                BOOST_TEST_CONTEXT("one spin invariant under H only")
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P, &Q}), sub, rng);
+                // up to its sign
+                BOOST_TEST_CONTEXT("a transition density")
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P}, {&Y, &none}), sub, rng);
+                // the sign has to be that of both
+                BOOST_TEST_CONTEXT("two transition densities of different irreps")
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P}, {&X, &Y}), kernel, rng);
+                BOOST_TEST_CONTEXT("no symmetry")
+                {
+                    const Eigen::MatrixXd D = random_symmetric(n, rng);
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P, &D}), {0}, rng);
+                }
+            }
+        }
+
+        // atoms related by symmetry with different basis sets: only the
+        // plane of the molecule is left of C2v
+        const std::shared_ptr<core::System> water = create_system(molecules()[0]);
+        water->basis_set.atomic_basis_sets()[1]->add_valence_shell().fill(
+            {0}, Eigen::VectorXd::Constant(1, 0.1), Eigen::MatrixXd::Constant(1, 1, 1.0));
+        const Eigen::MatrixXd S =
+            gto::OS1OneElectronIntegralEngineFactory(1e-14).make(water)->overlap_matrix();
+        const core::GradientSymmetry gs(*water, {&S});
+        BOOST_TEST(gs.order() == 2u);
+        BOOST_TEST(gs.is_complete());
+        BOOST_TEST(gs.unique_atoms().size() == 3u);
+
+        BOOST_CHECK_THROW(gs.all_atoms(Eigen::MatrixXd::Zero(2, 3)), std::invalid_argument);
+        BOOST_CHECK_THROW(gs.average(Eigen::MatrixXd::Zero(2, 3)), std::invalid_argument);
+    }
 }
 
 test_suite* test_symmetry_data_suite()
@@ -907,5 +1144,7 @@ test_suite* test_symmetry_data_suite()
     ts->add(BOOST_TEST_CASE(&test_symmetric_shell_pairs));
     ts->add(BOOST_TEST_CASE(&test_skeleton_jk));
     ts->add(BOOST_TEST_CASE(&test_full_group));
+    ts->add(BOOST_TEST_CASE(&test_mo_irreps));
+    ts->add(BOOST_TEST_CASE(&test_gradient_symmetry));
     return ts;
 }

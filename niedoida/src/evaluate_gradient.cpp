@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include "core_kit/gradient_symmetry.hpp"
 #include "core_kit/integral_cache.hpp"
 #include "gto_kit/default_integral_engines.hpp"
 #include "io_kit/log.hpp"
@@ -50,11 +51,6 @@ namespace niedoida {
 
         // change coords
         update_coords(*new_system, coords);
-        const symmetry::FiniteSymmetryGroup& fsg =
-            new_system->symmetry_info->finite_symmetry_group();
-        const std::vector<std::vector<unsigned>>& fsg_perm_rep =
-            new_system->symmetry_info->perm_rep();
-        const std::vector<Eigen::MatrixXd>& fsg_cart_rep = fsg.elements();
 
         // update
         std::shared_ptr<core::TotalEFieldPotentialFactory> ef_potential_factory(
@@ -139,6 +135,8 @@ namespace niedoida {
 
         // the excited state followed: its amplitudes and the TD setup
         Eigen::MatrixXd td_x, td_y;
+        // the same in the AO basis
+        Eigen::MatrixXd td_x_ao, td_y_ao;
         std::shared_ptr<td::XCMultiKernelGenerator> td_kernel;
         core::TwoElectronOperator td_exchange;
         td::RestrictedTD::Multiplicity td_multiplicity =
@@ -252,6 +250,10 @@ namespace niedoida {
             td_y = amplitudes(y.col(state));
             gd.last_coeffs = td_x;
 
+            const auto C_virt = C.rightCols(no_virt);
+            td_x_ao = C.leftCols(no_occ) * td_x * C_virt.transpose();
+            td_y_ao = C.leftCols(no_occ) * td_y * C_virt.transpose();
+
             io::Log::instance().write(
                 io::Logger::NORMAL, "excited state", std::size_t(state + 1));
             io::Log::instance().write(
@@ -260,23 +262,36 @@ namespace niedoida {
             energy += omega(state);
         }
 
-        std::vector<bool> done(no_atoms, false);
+        // the atoms that the symmetry of the state does not relate; that of
+        // one component of a degenerate state is lower than the molecule's
+        const core::GradientSymmetry gradient_symmetry(
+            *new_system,
+            {&ctx->P[core::SPIN_ALPHA], &ctx->P[core::SPIN_BETA]},
+            {&td_x_ao, &td_y_ao});
+        const std::vector<unsigned>& unique_atoms =
+            gradient_symmetry.unique_atoms();
 
-        std::vector<unsigned> unique_atoms;
+        // Such a state distorts the molecule, unless the input asks to keep
+        // the group: then the gradient is averaged over it
+        const auto* symmetry_info = dynamic_cast<const symmetry::SymmetryInfo*>(
+            new_system->symmetry_info.get());
+        const bool keep_group = symmetry_info && symmetry_info->requested_group();
 
-        for (std::size_t a = 0; a < no_atoms; ++a) {
-            if (done[a])
-                continue;
-
-            unique_atoms.push_back(a);
-
-            done[a] = true;
-
-            for (std::size_t e = 0; e < fsg_cart_rep.size(); ++e)
-                done[fsg_perm_rep[e][a]] = true;
+        if (!gradient_symmetry.is_complete()) {
+            const std::string group =
+                new_system->symmetry_info->symmetry_group().name();
+            io::Log::instance().write(
+                io::Logger::TERSE,
+                "warning",
+                "the electron density has a lower symmetry than the molecule, " +
+                    group + " (a degenerate state?); " +
+                    (keep_group
+                         ? "the gradient is averaged over the group, to keep "
+                           "the symmetry_group of the input"
+                         : "the gradient may distort the molecule, use "
+                           "symmetry_group to keep its symmetry"));
         }
 
-        const std::size_t no_unique_atoms = unique_atoms.size();
         Eigen::MatrixXd unique_atoms_gradient;
         {
             // the energy-weighted density matrix of the canonical orbitals
@@ -313,40 +328,10 @@ namespace niedoida {
                 unique_atoms,
                 ctx->gData->integral_threshold);
 
-        Eigen::MatrixXd all_atoms_gradient = Eigen::MatrixXd::Zero(no_atoms, 3);
-
-        done = std::vector<bool>(no_atoms, false);
-
-        for (std::size_t i = 0; i < no_unique_atoms; ++i) {
-            const std::size_t a = unique_atoms[i];
-
-            const Eigen::RowVectorXd de = unique_atoms_gradient.row(i);
-
-            all_atoms_gradient.row(a) = de;
-
-            done[a] = true;
-
-            for (std::size_t e = 0; e < fsg_cart_rep.size(); ++e) {
-
-                const std::vector<unsigned>& pr = fsg_perm_rep[e];
-                const Eigen::MatrixXd& cr = fsg_cart_rep[e];
-
-                const unsigned b = pr[a];
-
-                if (done[b])
-                    continue;
-
-                Eigen::MatrixXd CR = Eigen::MatrixXd::Zero(3, 3);
-
-                for (int i = 0; i < 3; ++i)
-                    for (int j = 0; j < 3; ++j)
-                        CR(i, j) = cr(i, j);
-
-                all_atoms_gradient.row(b) = (CR * de.transpose()).transpose();
-
-                done[b] = true;
-            }
-        }
+        Eigen::MatrixXd all_atoms_gradient =
+            gradient_symmetry.all_atoms(unique_atoms_gradient);
+        if (keep_group && !gradient_symmetry.is_complete())
+            all_atoms_gradient = gradient_symmetry.average(all_atoms_gradient);
 
         // transform gradient to input coordinates
         Eigen::MatrixXd A = Eigen::MatrixXd::Zero(3, 3);

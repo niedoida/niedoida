@@ -514,6 +514,10 @@ New features
 Other fixes
 ~~~~~~~~~~~
 
+* **Antimony.** An input with ``Sb`` stopped with *Isotope not found: Sb* unless
+  the mass number was given (``121 Sb``), as the table of default isotopes had
+  its entry under the symbol of lead. It was the only such element. The energy
+  of SbH₃ (RHF/3-21G) agrees with PySCF to 1e-8 hartree.
 * **SCF convergence with incremental Fock builds.** An incremental build
   leaves out the terms dP_kl (ij|kl) below the integral threshold, and near
   convergence, where the change of the density matrix dP is small, that is

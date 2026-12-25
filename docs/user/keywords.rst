@@ -406,9 +406,8 @@ SCF
 
       Specifies the maximum number of SCF iterations. Default is *50*.
       If the SCF has not converged after them, niedoida does not go on to the
-      results and ends with *termination: abnormal* and exit code 1. More
-      iterations seldom help if the energy oscillates; a level shift
-      (:yml:item:`shift_1`) usually does, see :ref:`scf-convergence`.
+      results and ends with *termination: abnormal* and exit code 1. See
+      :ref:`scf-convergence` for what to do then.
 
    .. yml:item:: energy_threshold:value
 
@@ -439,7 +438,8 @@ SCF
 
       Level shift: a positive *value*, in hartree, added to the energies of some
       of the orbitals during the iterations. It can make an oscillating SCF
-      converge, though more slowly, and does not change the converged energy. In
+      converge, though more slowly. The converged energy does not include it, but
+      may be that of another state, see :ref:`scf-convergence`. In
       RHF calculations it raises the virtual orbitals over the occupied ones, in
       UHF calculations it does so for spin α, and in ROHF calculations it raises
       the singly occupied orbitals over the doubly occupied ones. By default

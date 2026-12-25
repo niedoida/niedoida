@@ -97,29 +97,29 @@ most common cause. Then look at ``E`` and ``dPMax`` in the iterations.
 If they decrease steadily, only too slowly, increase
 :yml:item:`scf.max_no_iterations`.
 
-If they jump up and down, more iterations do not help. This happens in molecules
-with a small gap between the occupied and the virtual orbitals, such as those of
-transition metals. Try, in this order:
+If they jump up and down, the reason is usually a small gap between the occupied and
+the virtual orbitals, as in molecules of transition metals: the orbitals which are
+filled change from one iteration to the next. After 12 such iterations niedoida
+holds the occupied orbitals, see :yml:item:`scf.occupations`, and writes ``occupations:
+held by a level shift`` in the log. Try, in this order:
 
-1. A level shift, :yml:item:`scf.shift_1` of *0.2*, and then *0.5*, together with more
-   iterations::
+1. More iterations, since those after the orbitals are held may be too few::
 
       scf:
-        shift_1: 0.2
         max_no_iterations: 200
 
-   The energy at the end is not affected, but **the energies of the virtual
-   orbitals are**, so do not use it for excited states, MP2, coupled clusters
-   and polarizabilities.
-2. :yml:item:`scf.symmetry` *none*, or the other
+2. A level shift, :yml:item:`scf.shift_1` of *0.2*, and then *0.5*, also with more
+   iterations. It is not taken out of **the energies of the virtual orbitals**, so do
+   not use it for excited states, MP2, coupled clusters and polarizabilities.
+3. :yml:item:`scf.symmetry` *none*, or the other
    :yml:item:`scf.initial_guess`.
-3. A hybrid functional, like *pbe0*, if the calculation was one with a functional
+4. A hybrid functional, like *pbe0*, if the calculation was one with a functional
    without exact exchange, which makes the gap small. This is another method, so
    use it for all the molecules which you compare.
 
-Three examples, PBE/3-21G calculations that oscillate with the default settings,
-show that no value of the shift suits all the molecules. The numbers are those of
-the iterations until convergence, and a dash means that 200 were not enough:
+Three examples, PBE/3-21G calculations in which the filled orbitals change, show that
+none of the other settings suits all the molecules. The numbers are those of the
+iterations until convergence, and a dash means that 200 were not enough:
 
 .. list-table::
    :header-rows: 1
@@ -130,10 +130,10 @@ the iterations until convergence, and a dash means that 200 were not enough:
      - FeCO
      - Cr\ :sub:`2`
      - NiCl\ :sub:`2`, triplet
-   * - *max_no_iterations: 200*
-     - --
-     - --
-     - --
+   * - *max_no_iterations: 200* only
+     - 29
+     - 59
+     - 46
    * - *shift_1: 0.2*
      - 163
      - --
@@ -143,22 +143,23 @@ the iterations until convergence, and a dash means that 200 were not enough:
      - 50
      - 40
    * - *symmetry: none*
-     - --
+     - 33
      - --
      - 76
    * - *initial_guess: core_hamiltonian*
      - --
      - --
-     - --
+     - 42
    * - *theory: pbe0* instead of *pbe*
      - 12
      - 13
      - 12
 
 A converged SCF is not always the ground state. In NiCl\ :sub:`2` the energy without
-symmetry is lower by 0.012 hartree than with it. For open shells and for
-transition metals compare a few calculations: with and without symmetry, from both
-initial guesses, and with other multiplicities.
+symmetry is lower by 0.012 hartree than with it, and in FeCO the energy with
+*shift_1: 0.2* is higher by 0.106 hartree than without the shift. For open shells and
+for transition metals compare a few calculations: with and without symmetry, from
+both initial guesses, and with other multiplicities.
 
 :yml:item:`scf.occupations` *fermi* makes all three converge in 12 to 31 iterations, but
 to a wrong energy, see :yml:item:`smear`.

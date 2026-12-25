@@ -286,22 +286,25 @@ on another computer:
    * - MP2
      - 3
    * - PBE, PBE0
-     - 10--13
-   * - ωB97X-V
-     - 21
-   * - M06-2X
+     - 9--10
+   * - ωB97X-V, M06-2X
+     - 23
+   * - PBE0 and 3 excited singlets (TDA)
      - 29
    * - CCSD, frozen core
-     - 23
+     - 2.4
    * - CCSD(T), frozen core
-     - 50
-   * - PBE0 and 3 excited singlets (TDA)
-     - 32
+     - 3.4
+   * - CCSD, frozen core, without symmetry
+     - 21
+   * - CCSD(T), frozen core, without symmetry
+     - 44
 
 What to do when a calculation takes too long:
 
 * Give the molecule its symmetry. An exactly or almost symmetric geometry is
-  recognized and used, see :yml:item:`tol_dist`.
+  recognized and used, see :yml:item:`tol_dist`. Coupled clusters gain the most, as
+  the table shows.
 * Use all the cores: niedoida does by default. On more than one node start one
   process per node, see :doc:`running`.
 * Raise :yml:item:`integration_params.cache_size`, if the log gives an ``integral

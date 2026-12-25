@@ -74,15 +74,46 @@ namespace niedoida {
                 _layout->complete = true;
         }
 
+        misc::Quadrature
+        ProductGrid::radial_grid(std::size_t a,
+                                 const PartitionFunction&,
+                                 const SphericalGrid&,
+                                 std::optional<std::size_t>) const
+        {
+            return (*_rg)(*_system->basis_set.atomic_basis_sets()[a]);
+        }
+
+        double ProductGrid::ao_threshold(std::size_t no_shells,
+                                         double r,
+                                         double r_w) const
+        {
+            // The XC integrators drop the values below
+            // xc_ao_threshold(N) / (w_p max_k |phi_k(p)|) anyway, N the
+            // points of the atom, and a point p of a shell with n points
+            // has the weight w_p of about 4 pi r^2 w_r / n.  N / n is the
+            // number of radial shells when all have the same angular grid.
+            // The margin leaves room for shells with fewer points than the
+            // average, and for the derivatives, which the integrators
+            // compare as well.
+            const double margin = 1000;
+            return xc_ao_threshold(no_shells) /
+                   (margin * _max_ao_value * 4 * std::numbers::pi * r * r *
+                    r_w);
+        }
+
         std::vector<std::shared_ptr<core::Grid::Block>>
         ProductGrid::make_atomic_grid(std::size_t a,
                                       const PartitionFunction& pf) const
         {
-            const misc::Quadrature rg =
-                (*_rg)(*_system->basis_set.atomic_basis_sets()[a]);
-
             std::vector<std::size_t>* const angular_indices =
                 _layout ? &_layout->angular_indices[a] : nullptr;
+
+            const misc::Quadrature rg =
+                radial_grid(a,
+                            pf,
+                            *_sg,
+                            _replay ? std::optional(angular_indices->size())
+                                    : std::nullopt);
 
             if (_replay) {
                 if (angular_indices->size() != rg.size())
@@ -92,9 +123,6 @@ namespace niedoida {
                 angular_indices->assign(rg.size(),
                                         AngularLayout::no_angular_grid);
             }
-
-            // safety factor of the AO threshold below
-            const double margin = 1000;
 
             std::vector<std::shared_ptr<Block>> ag;
             ag.reserve(rg.size());
@@ -106,23 +134,13 @@ namespace niedoida {
                 const double r_w = (*i).second;
 
                 // The points of this shell keep the shells whose
-                // functions may exceed ao_threshold there.  The XC
-                // integrators drop the values below
-                // xc_ao_threshold(N) / (w_p max_k |phi_k(p)|) anyway, N
-                // the points of the atom, and a point p of a shell with n
-                // points has the weight w_p of about 4 pi r^2 w_r / n.
-                // N / n is the number of radial shells when all have the
-                // same angular grid.  The margin leaves room for shells
-                // with fewer points than the average, and for the
-                // derivatives, which the integrators compare as well.
-                const double ao_threshold =
-                    xc_ao_threshold(rg.size()) /
-                    (margin * _max_ao_value * 4 * std::numbers::pi * r2 * r_w);
+                // functions may exceed the threshold there.
+                const double threshold = ao_threshold(rg.size(), r, r_w);
 
                 // Beyond the range of all basis functions there is nothing
                 // to integrate: choosing an angular grid and making its
                 // points, which would all be dropped, can be skipped.
-                if (!_sg->in_range(a, r, ao_threshold))
+                if (!_sg->in_range(a, r, threshold))
                     continue;
 
                 std::size_t angular_index = AngularLayout::no_angular_grid;
@@ -135,7 +153,7 @@ namespace niedoida {
                 }
 
                 const std::shared_ptr<core::Grid::Block> block =
-                    (*_sg)(a, r, angular_index, ao_threshold);
+                    (*_sg)(a, r, angular_index, threshold);
 
                 block->weights *= r2 * r_w;
 

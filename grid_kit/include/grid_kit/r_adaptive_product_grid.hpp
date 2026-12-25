@@ -5,59 +5,54 @@
 #ifndef NIEDOIDA_GRID_KIT_R_ADAPTIVE_PRODUCT_GRID_HPP
 #define NIEDOIDA_GRID_KIT_R_ADAPTIVE_PRODUCT_GRID_HPP
 
-#include "grid_kit/product_grid.hpp"
-#include "grid_kit/grid_integral_implementation.hpp"
 #include "grid_kit/radial_mapping.hpp"
+#include "grid_kit/rho0_adaptive_grid.hpp"
 
 #include <functional>
+#include <memory>
+#include <optional>
 
 namespace niedoida {
     namespace grid {
-        class RAdaptiveProductGrid: 
-            public AtomicGrid,
-            private GridIntegralImplementation {
+        /*
+         * Rho0AdaptiveGrid with the number of radial shells of every atom
+         * adapted as well: the smallest one with which the integrals of the
+         * promolecular density and of its XC energy over the atom agree within
+         * accuracy with those with the next smaller and the next larger
+         * number.  An atom that needs more shells than the radial grid of the
+         * constructor has gets that radial grid.
+         */
+        class RAdaptiveProductGrid : public Rho0AdaptiveGrid {
         public:
             // the radial mapping of an element, by its atomic number
             typedef std::function<std::unique_ptr<RadialMapping>(unsigned)>
                 RadialMappingFactory;
 
+            // radial_mapping is the mapping of the radial grid rg
             RAdaptiveProductGrid(
                 std::shared_ptr<const core::System> system,
-                std::unique_ptr<PartitionFunction> pf, 
-                std::unique_ptr<SphericalGrid> sg,
+                std::unique_ptr<PartitionFunction> pf,
+                std::unique_ptr<RadialGrid> rg,
                 RadialMappingFactory radial_mapping,
-                std::unique_ptr<core::AOValueEngine> ao_value_engine,
+                std::unique_ptr<SphericalGrid> sg,
+                std::shared_ptr<const core::AOValueEngineFactory>
+                    ao_value_engine_factory,
                 double accuracy,
-                std::size_t max_radial_grid_size,
-                std::size_t max_spherical_grid_size);
+                std::size_t max_no_radial_grid_points,
+                std::size_t max_spherical_grid_size,
+                const xc::XCFunctional& xc_functional = {});
 
         protected:
-            std::vector<std::shared_ptr<Block>> make_atomic_grid(std::size_t a, const PartitionFunction&) const override;
-
-            std::pair<double, unsigned> adapt_spherical_grid(double) const;
+            misc::Quadrature
+            radial_grid(std::size_t a,
+                        const PartitionFunction&,
+                        const SphericalGrid&,
+                        std::optional<std::size_t> no_shells) const override;
 
         private:
-            typedef std::vector<std::pair<double,unsigned> > DistanceAngularSizes;
-            mutable std::vector<DistanceAngularSizes> _distance_angular_sizes;
-
-            double _density(const Grid::Block& block) const;
-
             std::shared_ptr<const core::System> _system;
-            std::unique_ptr<SphericalGrid> _sg;
             RadialMappingFactory _radial_mapping;
-
             double _accuracy;
-            double _angular_accuracy;
-            std::size_t _max_radial_grid_size;
-            std::size_t _max_spherical_grid_size;
-
-            const Eigen::MatrixXd _density_matrix;
-            std::unique_ptr<double[]> _overlap_buf;
-
-            mutable const PartitionFunction* _pf;
-            mutable std::size_t _curr_atom;
-            mutable std::size_t _prev_atom;
-            mutable std::size_t _prev_grid_size;
         };
     }
 }

@@ -256,8 +256,10 @@ namespace {
         BOOST_CHECK_EQUAL(grid::no_radial_shells(8, 1), 1u);
     }
 
-    // full_rho0_adaptive takes the logm mapping from LogmMapping, the other
-    // grids from logm_radial_grid, which drops the first of n + 1 points
+    // full_rho0_adaptive takes the logm mapping from LogmMapping for the
+    // numbers of shells it tries, and its largest radial grid, like the other
+    // types of grid, from logm_radial_grid, which drops the first of n + 1
+    // points
     void test_logm_mapping_is_that_of_the_radial_grid()
     {
         for (unsigned z = 1; z <= 20; ++z) {

@@ -184,19 +184,18 @@ namespace {
                                        "full_rho0_adaptive"}) {
             // The sizes the radial quadrature can have.  The product grids
             // give H 0.8 of the points with logm, and drop the first of one
-            // more; full_rho0_adaptive tries sizes from 7 up.
+            // more; full_rho0_adaptive also tries smaller ones, from 7 up.
             std::vector<std::vector<double>> logm, koester, treutler;
+            logm.push_back(logm_radii(max_no_radial_points * 4 / 5 + 1));
+            logm.back().erase(logm.back().begin());
+            koester.push_back(koester_radii(max_no_radial_points));
+            treutler.push_back(treutler_radii(max_no_radial_points));
             if (type == "full_rho0_adaptive") {
                 for (std::size_t n : {7, 9, 11, 15, 19, 23, 31, 39, 47}) {
                     logm.push_back(logm_radii(n));
                     koester.push_back(koester_radii(n));
                     treutler.push_back(treutler_radii(n));
                 }
-            } else {
-                logm.push_back(logm_radii(max_no_radial_points * 4 / 5 + 1));
-                logm.back().erase(logm.back().begin());
-                koester.push_back(koester_radii(max_no_radial_points));
-                treutler.push_back(treutler_radii(max_no_radial_points));
             }
 
             for (const std::string mapping : {"", "logm", "koester", "treutler"}) {

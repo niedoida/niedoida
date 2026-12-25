@@ -778,6 +778,13 @@ Other fixes
 * **The basis set cndo** is no longer in ``niedoida.cfg``. Its file was never
   part of the program, so ``basis_set: cndo`` stopped with "can't open basis
   set file".
+* **Files of the dipole operator written by** ``output: mesh_london``. The x
+  and z components were swapped: the ``.px.alpha.mo`` and ``.px.beta.mo``
+  files had the z component and the ``.pz.alpha.mo`` and ``.pz.beta.mo`` files
+  the x component. Each file now has the component in its name. All earlier
+  releases are affected, so a program that reads these files and swaps them
+  back has to stop doing so. The files of the atomic charges, dipoles and
+  quadrupoles were right.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

@@ -1,6 +1,7 @@
 import unittest
 
 import numpy as np
+from cclib.parser import utils
 
 from niedoida_test_case import NiedoidaTestCase
 
@@ -125,13 +126,15 @@ class NiedoidaSmokeCaseMolden(NiedoidaTestCase):
             self.assertEqual(
                 [len(c) for c in molden.coefficients[spin]],
                 [no_functions] * no_orbitals)
-        for spin, energies in zip(spins, self.data[suffix].moenergies):
+        for spin, energies_ev in zip(spins, self.data[suffix].moenergies):
             occupations = spins[spin]
             self.assertEqual(
                 molden.occupations[spin],
                 occupations + [0] * (no_functions - len(occupations)))
             np.testing.assert_allclose(
-                molden.energies[spin], energies, rtol=0, atol=1e-5)
+                molden.energies[spin],
+                energies_ev / utils.convertor(1, 'hartree', 'eV'),
+                rtol=0, atol=1e-5)
 
     def test_rhf(self):
         self.check_orbitals("", {'Alpha': [2] * 5})

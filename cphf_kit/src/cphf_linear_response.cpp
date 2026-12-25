@@ -294,26 +294,57 @@ namespace {
         return irreps;
     }
 
-    // 1 for the unknowns of the irrep that the right-hand side b belongs to,
-    // 0 for the others; 1 for all if it has parts in several, or if the
-    // irreps are not known (empty). The matrix has no elements between
-    // different irreps, but the integration grid of the exchange-correlation
-    // kernel is symmetric only approximately, and with a part in another
-    // irrep a response density needs all the shell quartets.
-    Eigen::VectorXd irrep_mask(const std::vector<std::size_t>& irreps,
-                               const Eigen::VectorXd& b)
+    // The unknowns of the irrep that the right-hand side b belongs to; all of
+    // them if it has parts in several, or if the irreps are not known (empty).
+    std::vector<Eigen::Index> coupled_unknowns(const std::vector<std::size_t>& irreps,
+                                               const Eigen::VectorXd& b)
     {
-        Eigen::VectorXd mask = Eigen::VectorXd::Ones(b.size());
-        Eigen::Index max;
-        if (irreps.empty() || b.cwiseAbs().maxCoeff(&max) == 0)
-            return mask;
-        for (Eigen::Index i = 0; i < b.size(); ++i)
-            if (irreps[std::size_t(i)] != irreps[std::size_t(max)]) {
-                if (b(i) != 0)
-                    return Eigen::VectorXd::Ones(b.size());
-                mask(i) = 0;
-            }
-        return mask;
+        std::vector<Eigen::Index> all, coupled;
+        Eigen::Index max = 0;
+        if (b.size() > 0)
+            b.cwiseAbs().maxCoeff(&max);
+        bool pure = !irreps.empty();
+        for (Eigen::Index i = 0; i < b.size(); ++i) {
+            all.push_back(i);
+            if (irreps.empty())
+                continue;
+            if (irreps[std::size_t(i)] == irreps[std::size_t(max)])
+                coupled.push_back(i);
+            else if (b(i) != 0)
+                pure = false;
+        }
+        return pure ? coupled : all;
+    }
+
+    // Solves A x = b for the unknowns of the irrep of b only. The matrix has
+    // no elements between different irreps, but the other unknowns would not
+    // stay zero: the integration grid of the exchange-correlation kernel is
+    // symmetric only approximately, and GMRES amplifies the rounding errors in
+    // its vectors as the residual falls. With a part in another irrep a
+    // response density needs all the shell quartets.
+    niedoida::misc::GMRESResult solve(const std::vector<std::size_t>& irreps,
+                                      const niedoida::misc::LinearMap& apply_A,
+                                      const niedoida::misc::LinearMap& apply_M,
+                                      const Eigen::VectorXd& b,
+                                      Eigen::VectorXd& x)
+    {
+        const std::vector<Eigen::Index> rows = coupled_unknowns(irreps, b);
+        const auto restricted = [&rows, &b](const niedoida::misc::LinearMap& apply) {
+            return [&rows, &b, &apply](const Eigen::VectorXd& v, Eigen::VectorXd& w) {
+                Eigen::VectorXd full_v = Eigen::VectorXd::Zero(b.size());
+                Eigen::VectorXd full_w(b.size());
+                full_v(rows) = v;
+                apply(full_v, full_w);
+                w = full_w(rows);
+            };
+        };
+        const Eigen::VectorXd part_b = b(rows);
+        Eigen::VectorXd part_x = x(rows);
+        const niedoida::misc::GMRESResult result =
+            niedoida::misc::gmres(restricted(apply_A), restricted(apply_M), part_b, part_x);
+        x.setZero();
+        x(rows) = part_x;
+        return result;
     }
 
     void log_solver_result(const niedoida::misc::GMRESResult& result)
@@ -417,11 +448,10 @@ namespace niedoida {
             // Rozwiazanie rownan CPHF
             const cphf_context_UHF* ctx =
                 static_cast<const cphf_context_UHF*>(ctx_ptr);
-            const Eigen::VectorXd mask = irrep_mask(irreps(), b);
-            const misc::GMRESResult result = misc::gmres(
-                [ctx, &mask](const Eigen::VectorXd& v, Eigen::VectorXd& Av) {
+            const misc::GMRESResult result = solve(
+                irreps(),
+                [ctx](const Eigen::VectorXd& v, Eigen::VectorXd& Av) {
                     mult_UHF(ctx, v, Av);
-                    Av.array() *= mask.array();
                 },
                 [ctx](const Eigen::VectorXd& v, Eigen::VectorXd& PCv) {
                     pcApply_UHF(ctx, v, PCv);
@@ -537,11 +567,10 @@ namespace niedoida {
             // Rozwiazanie rownan CPHF
             const cphf_context_RHF* ctx =
                 static_cast<const cphf_context_RHF*>(ctx_ptr);
-            const Eigen::VectorXd mask = irrep_mask(irreps(), b);
-            const misc::GMRESResult result = misc::gmres(
-                [ctx, &mask](const Eigen::VectorXd& v, Eigen::VectorXd& Av) {
+            const misc::GMRESResult result = solve(
+                irreps(),
+                [ctx](const Eigen::VectorXd& v, Eigen::VectorXd& Av) {
                     mult_RHF(ctx, v, Av);
-                    Av.array() *= mask.array();
                 },
                 [ctx](const Eigen::VectorXd& v, Eigen::VectorXd& PCv) {
                     pcApply_RHF(ctx, v, PCv);

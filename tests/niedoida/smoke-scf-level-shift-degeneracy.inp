@@ -1,0 +1,23 @@
+# Two electrons in the two degenerate pi* orbitals, half in each of them,
+# with a level shift.  The test runs it without the shift, too.
+title: singlet o2, equally filled degenerate orbitals with a level shift
+
+run_type: single_point
+basis_set: 6-31g
+theory: hf
+
+units:
+  length: angstrom
+  energy: hartree
+
+scf:
+  method: rhf
+  energy_threshold: 1e-9
+  density_threshold: 1e-8
+  occupations: aufbau
+  degeneracy_threshold: 0.01
+  shift_1: 0.5
+
+atoms:
+ - O  0.0000000   0.0000000   0.6040000
+ - O  0.0000000   0.0000000  -0.6040000

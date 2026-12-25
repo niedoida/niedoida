@@ -24,6 +24,7 @@ set (SRCS
     src/rhf.cpp
     src/rohf.cpp
     src/shift_fock_matrix.cpp
+    src/sort_by_unshifted_energies.cpp
     src/uhf.cpp)
 
 add_library (scf_kit ${SRCS} ${HDRS})

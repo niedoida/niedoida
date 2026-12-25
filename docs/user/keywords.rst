@@ -440,6 +440,13 @@ SCF
       * *maximum_overlap* - the orbitals that overlap most with the occupied
         orbitals of the initial guess are filled
 
+      *fermi*, and *aufbau* with a :yml:item:`degeneracy_threshold`, take the
+      occupations from the orbital energies. With a level shift
+      (:yml:item:`shift_1`) these are the energies without the shift, as are
+      those in the output, so the converged occupations and energy do not depend
+      on it. The shift then only damps the mixing of the orbitals: it does not
+      keep an orbital occupied when another one gets below it.
+
    .. yml:item:: degeneracy_threshold:value
 
       Used only when :yml:item:`occupations` is set to *aufbau*. The electrons

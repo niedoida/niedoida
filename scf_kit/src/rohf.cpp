@@ -99,8 +99,15 @@ namespace niedoida {
             m_prev_P[core::SPIN_ALPHA] = m_P[core::SPIN_ALPHA];
             m_prev_P[core::SPIN_BETA] = m_P[core::SPIN_BETA];
 
+            // the Fock matrix without the shifts, if the occupation numbers
+            // need the orbital energies without them
+            std::optional<Eigen::MatrixXd> unshifted_F;
+
             if (!m_first_iteration) {
                 if (m_shift_1) {
+                    if (m_occ->follow_energies())
+                        unshifted_F = m_F;
+
                     shift_fock_matrix(m_F,
                                       m_S,
                                       m_C,
@@ -119,6 +126,10 @@ namespace niedoida {
 
             (*m_diagonalize_fock_matrix)(m_F, m_C, m_epsilons);
             m_mo_irreps = m_diagonalize_fock_matrix->mo_blocks();
+
+            if (unshifted_F)
+                sort_by_unshifted_energies(
+                    *unshifted_F, m_C, m_epsilons, m_mo_irreps);
 
             m_n[core::SPIN_ALPHA] =
                 m_occ->occupation_numbers(m_epsilons, m_C, core::SPIN_ALPHA);

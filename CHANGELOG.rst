@@ -388,6 +388,18 @@ noted.
   functional for which no parameters are known the correction was silently
   skipped; the calculation now stops with an error. Parameters are known for
   more functionals, and for Hartree-Fock.
+* **Occupation numbers with a level shift.** ``scf: occupations: fermi``, and
+  ``aufbau`` with a ``degeneracy_threshold``, took the occupation numbers from
+  orbital energies that contained the shift of ``scf: shift_1`` and
+  ``shift_2``. The gap was too large by the shift, so the electrons were
+  smeared too little, and degenerate orbitals were not filled equally: for
+  water (HF/6-31G) with ``smear: 0.1`` the energy with ``shift_1: 0.5`` was
+  0.066 hartree below the one without a shift. The occupation numbers now
+  follow the orbital energies without the shift in every iteration, and the
+  converged energy and occupation numbers do not depend on it; they agree with
+  PySCF. Calculations without a shift, or with whole occupation numbers
+  (``aufbau`` without a ``degeneracy_threshold``, the default, and
+  ``maximum_overlap``), do not change.
 
 New features
 ~~~~~~~~~~~~

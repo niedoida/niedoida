@@ -139,14 +139,13 @@ namespace niedoida {
                 std::unique_ptr<core::Grid> proxy(new GridProxy((*i).second));
                 return proxy;
             }
-            std::shared_ptr<core::Grid> grid;
             std::shared_ptr<ProductGrid> product_grid;
 
             std::unique_ptr<PartitionFunction> pf(
                 new SSPartitionFunction(system));
 
-            // the radial grid of the product grids, and the mapping of
-            // RAdaptiveProductGrid, which has a radial quadrature of its own
+            // the radial grid, and its mapping for RAdaptiveProductGrid,
+            // which also tries smaller ones
             std::unique_ptr<RadialGrid> radial_grid;
             RAdaptiveProductGrid::RadialMappingFactory radial_mapping;
             switch (_radial_mapping) {
@@ -225,7 +224,8 @@ namespace niedoida {
             // grids everywhere, while the density of the atom may be not.
             if (system->atoms.size() == 1 &&
                 (grid_type == ANGULAR_RHO0_ADAPTIVE_GRID ||
-                 grid_type == ANGULAR_VXC0_ADAPTIVE_GRID))
+                 grid_type == ANGULAR_VXC0_ADAPTIVE_GRID ||
+                 grid_type == FULL_RHO0_ADAPTIVE_GRID))
                 grid_type = PRUNED_GRID;
 
             // the size max_no_angular_points comes to: the smallest angular
@@ -328,30 +328,30 @@ namespace niedoida {
                 io::Log::instance().write(io::Logger::NORMAL,
                                           "requested_accuracy",
                                           -std::log10(_accuracy));
-                grid.reset(new RAdaptiveProductGrid(system,
-                                                    std::move(pf),
-                                                    std::move(spherical_grid),
-                                                    radial_mapping,
-                                                    _aove_factory->make(system),
-                                                    _accuracy,
-                                                    _max_no_radial_points,
-                                                    max_no_angular_points));
+                product_grid.reset(
+                    new RAdaptiveProductGrid(system,
+                                             std::move(pf),
+                                             std::move(radial_grid),
+                                             radial_mapping,
+                                             std::move(spherical_grid),
+                                             _aove_factory,
+                                             _accuracy,
+                                             _max_no_radial_points,
+                                             max_no_angular_points,
+                                             _xc_functional));
                 break;
             }
 
-            if (product_grid) {
-                std::shared_ptr<AngularLayout>& layout =
-                    _layouts[layout_key(*system)];
-                if (layout && layout->complete) {
-                    io::Log::instance().write(io::Logger::NORMAL,
-                                              "angular grids",
-                                              "those of the first geometry");
-                } else {
-                    layout = std::make_shared<AngularLayout>();
-                }
-                product_grid->set_angular_layout(layout);
-                grid = product_grid;
+            std::shared_ptr<AngularLayout>& layout =
+                _layouts[layout_key(*system)];
+            if (layout && layout->complete) {
+                io::Log::instance().write(io::Logger::NORMAL,
+                                          "angular grids",
+                                          "those of the first geometry");
+            } else {
+                layout = std::make_shared<AngularLayout>();
             }
+            product_grid->set_angular_layout(layout);
 
             // keep the grids of the last few systems
             if (_sg_map.size() > 3) {
@@ -359,7 +359,7 @@ namespace niedoida {
                 _sg_order.pop_front();
             }
 
-            _sg_map[system] = grid;
+            _sg_map[system] = product_grid;
             _sg_order.push_back(system);
 
             return make(system);

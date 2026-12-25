@@ -10,6 +10,8 @@
 #include "grid_kit/atomic_grid.hpp"
 #include "core_kit/ao_value_engine_factory.hpp"
 
+#include <optional>
+
 namespace niedoida {
     namespace grid {
         class RadialGrid {
@@ -80,6 +82,22 @@ namespace niedoida {
             void set_angular_layout(std::shared_ptr<AngularLayout> layout);
 
         protected:
+            // The radial shells of atom a, by default those the RadialGrid
+            // of the constructor gives its element.  no_shells is the number
+            // of shells the atom had at the first geometry, if the grid takes
+            // its angular grids from there: the shells must be the same.
+            virtual misc::Quadrature
+            radial_grid(std::size_t a,
+                        const PartitionFunction&,
+                        const SphericalGrid&,
+                        std::optional<std::size_t> no_shells) const;
+
+            // The basis functions that nowhere exceed this on a shell of
+            // radius r and radial weight r_w, one of no_shells, do not count
+            // there.
+            double
+            ao_threshold(std::size_t no_shells, double r, double r_w) const;
+
             virtual std::size_t spherical_grid_size(std::size_t a, double r, const PartitionFunction&, const SphericalGrid&) const = 0;
 
             std::vector<std::shared_ptr<Block>>

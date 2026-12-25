@@ -4,228 +4,56 @@
 
 #include "grid_kit/r_adaptive_product_grid.hpp"
 
-#include "grid_kit/grid_utils.hpp"
-
-#include <iostream>
-
-#include <numbers>
-#include <tuple>
-#include <functional>
-#include <boost/rational.hpp>
-
 #include <algorithm>
 #include <cmath>
-#include <limits>
-
-#include "core_kit/core_utils.hpp"
-#include "core_kit/promolecule.hpp"
-
-namespace la = niedoida::la;
-
+#include <iterator>
+#include <map>
+#include <numbers>
+#include <numeric>
+#include <utility>
+#include <vector>
 
 namespace {
-    typedef std::map<boost::rational<unsigned>, std::pair<double, unsigned>>
-        Cache;
+    using namespace niedoida;
 
-    static const std::size_t sizes[] = {7,
-                                        9,
-                                        11,
-                                        15,
-                                        19,
-                                        23,
-                                        31,
-                                        39,
-                                        47,
-                                        63,
-                                        79,
-                                        95,
-                                        127,
-                                        159,
-                                        191,
-                                        255,
-                                        319,
-                                        383};
+    // The numbers of radial shells to try.  A quadrature with 2 n + 1 points
+    // has all the points of the one with n: from 15 on a half to two thirds of
+    // the shells of each have been integrated before.
+    constexpr std::size_t sizes[] = {7,
+                                     9,
+                                     11,
+                                     15,
+                                     19,
+                                     23,
+                                     31,
+                                     39,
+                                     47,
+                                     63,
+                                     79,
+                                     95,
+                                     127,
+                                     159,
+                                     191,
+                                     255,
+                                     319,
+                                     383};
 
-    static const std::size_t no_sizes = sizeof(sizes) / sizeof(sizes[0]);
-
-    std::tuple<double,
-                 double,
-                 std::vector<std::tuple<double, double, unsigned>>,
-                 std::size_t>
-    simple_adaptive_gc(double x1,
-                       double x2,
-                       std::function<std::pair<double, unsigned>(double)> fun,
-                       double eps,
-                       unsigned max_n,
-                       const niedoida::grid::RadialMapping& t)
+    // misc::gauss_chebyshev_0_quadrature with n points on (0, 1), mapped to
+    // the radii.  Points that two of them share have identical radii.
+    misc::Quadrature radial_quadrature(std::size_t n,
+                                       const grid::RadialMapping& mapping)
     {
-        if (x2 < x1)
-            std::swap(x1, x2);
-
-        unsigned m = 0;
-        unsigned mm = 0;
-
-        const double d = (x2 - x1) / 2;
-
-        Cache cache;
-
-        double prev_q;
-        double q = 0;
-
-        std::vector<std::tuple<double, double, unsigned>> quadrature;
-
-        for (unsigned n = 0; n < no_sizes; ++n) {
-
-            if (sizes[n] > max_n)
-                break;
-
-            prev_q = q;
-
-            const double s = std::numbers::pi / (sizes[n] + 1);
-
-            q = 0;
-            quadrature.clear();
-            for (unsigned i = 0; i < sizes[n]; ++i) {
-                const double x = t.radius(x1 + d * (1 + std::cos((i + 1) * s)));
-                const double w =
-                    t.derivative(x1 + d * (1 + std::cos((i + 1) * s))) * d * s *
-                    sin((i + 1) * s);
-
-                std::pair<double, unsigned> v;
-
-                const boost::rational<unsigned> f(i + 1, sizes[n] + 1);
-                const Cache::const_iterator j = cache.find(f);
-
-                if (j != cache.end()) {
-                    v = (*j).second;
-                    mm += 1;
-                } else {
-                    v = fun(x);
-                    cache[f] = v;
-
-                    m += 1;
-                }
-
-                quadrature.push_back(std::make_tuple(x, w, v.second));
-
-                q += w * v.first;
-            }
-
-            std::cout << n << ", " << q << ", " << prev_q << ", " << q - prev_q
-                      << std::endl;
-
-            if (n > 0 && std::abs(q - prev_q) < eps) {
-                break;
-            }
+        misc::Quadrature q;
+        q.reserve(n);
+        for (std::size_t i = 1; i <= n; ++i) {
+            const std::size_t d = std::gcd(i, n + 1);
+            const double t =
+                std::numbers::pi * double(i / d) / double((n + 1) / d);
+            const double x = (1 + std::cos(t)) / 2;
+            const double w = std::numbers::pi / double(n + 1) * std::sin(t) / 2;
+            q.emplace_back(mapping.radius(x), w * mapping.derivative(x));
         }
-
-        //        Log::instance().write("radial grid size",
-        //        int(quadrature.size())); Log::instance().write("q", q);
-        //        Log::instance().write("requested accuracy", -std::log10(eps));
-        //        Log::instance().write("achieved accuracy",
-        //        -std::log10(std::abs(q - prev_q))); Log::instance().write("no
-        //        funcalls", int(m)); Log::instance().write("no cached",
-        //        int(mm));
-
-        return std::make_tuple(q, std::abs(q - prev_q), quadrature, m);
-    }
-
-    std::tuple<double,
-                 double,
-                 std::vector<std::tuple<double, double, unsigned>>,
-                 std::size_t>
-    simple_adaptive_emcl(
-        double x1,
-        double x2,
-        std::function<std::pair<double, unsigned>(double)> fun,
-        double eps,
-        unsigned max_n,
-        const niedoida::grid::RadialMapping& t)
-    {
-        if (x2 < x1)
-            std::swap(x1, x2);
-
-        unsigned m = 0;
-        unsigned mm = 0;
-
-        Cache cache;
-
-        double prev_q;
-        double q = 0;
-
-        std::vector<std::tuple<double, double, unsigned>> quadrature;
-
-        for (unsigned n = 0; n < no_sizes; ++n) {
-
-            unsigned s = sizes[n] + 1;
-
-            if (s > max_n)
-                break;
-
-            prev_q = q;
-
-            std::cout << "n: " << n << ": " << std::endl;
-
-            q = 0;
-            quadrature.clear();
-            for (unsigned i = 1; i < s; ++i) {
-                const double qi =
-                    static_cast<double>(i) / static_cast<double>(s);
-                const double x = t.radius(qi);
-                const double w = t.derivative(qi) / s;
-
-                std::cout << "i: " << i << ", " << x << ", " << w << std::endl;
-
-                std::pair<double, unsigned> v;
-
-                const boost::rational<unsigned> f(i + 1, s);
-                const Cache::const_iterator j = cache.find(f);
-
-                if (j != cache.end()) {
-                    v = (*j).second;
-                    mm += 1;
-                } else {
-                    v = fun(x);
-                    cache[f] = v;
-
-                    m += 1;
-                }
-
-                quadrature.push_back(std::make_tuple(x, w, v.second));
-
-                q += w * v.first;
-            }
-
-            //            for (std::size_t i = 1; i < s; ++i) {
-            //                const double _alpha = 1;
-            //                const int _m = 2;
-            //                const double qi = static_cast<double>(i) /
-            //                static_cast<double>(s); std::cout << "i: " << i <<
-            //                ", "
-            //                          << _alpha * std::pow(qi, _m) *
-            //                          std::pow(1 - qi, -_m) << ", "
-            //                          << 1.0 / s * _alpha * _m * std::pow(qi,
-            //                          _m - 1) * std::pow(1 - qi, -_m - 1) <<
-            //                          std::endl;
-            //            }
-
-            //            std::cout << n << ", " << q << ", " << prev_q << ", "
-            //            << q - prev_q << std::endl;
-
-            if (n > 0 && std::abs(q - prev_q) < eps) {
-                break;
-            }
-        }
-
-        //        Log::instance().write("radial grid size",
-        //        int(quadrature.size())); Log::instance().write("q", q);
-        //        Log::instance().write("requested accuracy", -std::log10(eps));
-        //        Log::instance().write("achieved accuracy",
-        //        -std::log10(std::abs(q - prev_q))); Log::instance().write("no
-        //        funcalls", int(m)); Log::instance().write("no cached",
-        //        int(mm));
-
-        return std::make_tuple(q, std::abs(q - prev_q), quadrature, m);
+        return q;
     }
 }
 
@@ -234,167 +62,100 @@ namespace niedoida {
         RAdaptiveProductGrid::RAdaptiveProductGrid(
             std::shared_ptr<const core::System> system,
             std::unique_ptr<PartitionFunction> pf,
-            std::unique_ptr<SphericalGrid> sg,
+            std::unique_ptr<RadialGrid> rg,
             RadialMappingFactory radial_mapping,
-            std::unique_ptr<core::AOValueEngine> ao_value_engine,
+            std::unique_ptr<SphericalGrid> sg,
+            std::shared_ptr<const core::AOValueEngineFactory>
+                ao_value_engine_factory,
             double accuracy,
-            std::size_t max_radial_grid_size,
-            std::size_t max_spherical_grid_size) :
-            AtomicGrid(system,
-                       std::move(pf),
-                       max_ao_value(*system, *ao_value_engine)),
-            GridIntegralImplementation(system, std::move(ao_value_engine)),
-            _distance_angular_sizes(system->atoms.size()),
+            std::size_t max_no_radial_grid_points,
+            std::size_t max_spherical_grid_size,
+            const xc::XCFunctional& xc_functional) :
+            Rho0AdaptiveGrid(system,
+                             std::move(pf),
+                             std::move(rg),
+                             std::move(sg),
+                             ao_value_engine_factory,
+                             accuracy,
+                             max_no_radial_grid_points,
+                             max_spherical_grid_size,
+                             xc_functional),
             _system(system),
-            _sg(std::move(sg)),
             _radial_mapping(std::move(radial_mapping)),
-            _accuracy(accuracy),
-            _angular_accuracy(accuracy),
-            _max_radial_grid_size(max_radial_grid_size),
-            _max_spherical_grid_size(max_spherical_grid_size),
-            _density_matrix(
-                (system->promolecule->average_density_matrix(core::SPIN_ALPHA) +
-                 system->promolecule->average_density_matrix(core::SPIN_BETA)) /
-                2),
-            _overlap_buf(new double[(m_bs_info.m_no_contractions *
-                                     (m_bs_info.m_no_contractions + 1)) /
-                                    2]),
-            _prev_atom(std::size_t(-1))
+            _accuracy(accuracy)
         {
         }
 
-        double ffff(double x) { return 5 * std::exp(-2 * x) * x; }
-
-        class TransformedFunction {
-        public:
-            TransformedFunction(std::function<double(double)> f,
-                                const RadialMapping& t);
-
-            double operator()(double x) const
-            {
-                return _t.derivative(x) * _f(_t.radius(x));
-            }
-
-        private:
-            std::function<double(double)> _f;
-            const RadialMapping& _t;
-        };
-
-        std::vector<std::shared_ptr<core::Grid::Block>>
-        RAdaptiveProductGrid::make_atomic_grid(
-            std::size_t a, const PartitionFunction& pf) const
+        misc::Quadrature RAdaptiveProductGrid::radial_grid(
+            std::size_t a,
+            const PartitionFunction& pf,
+            const SphericalGrid& sg,
+            std::optional<std::size_t> no_shells) const
         {
-            _curr_atom = a;
-            _pf = &pf;
-
-            double Q;
-            double total;
-            std::vector<std::tuple<double, double, unsigned>> q;
-            unsigned nf;
-
-            std::function<std::pair<double, unsigned>(double)> f;
-
-            f = std::bind(
-                std::mem_fn(&RAdaptiveProductGrid::adapt_spherical_grid),
-                this, std::placeholders::_1);
-
+            const misc::Quadrature largest =
+                ProductGrid::radial_grid(a, pf, sg, no_shells);
             const std::unique_ptr<RadialMapping> mapping = _radial_mapping(
                 _system->atoms[a]->isotope->element->atomic_number);
 
-            std::tie(Q, total, q, nf) = simple_adaptive_gc(
-                0, 1, f, _accuracy, _max_radial_grid_size, *mapping);
+            if (no_shells)
+                return *no_shells == largest.size()
+                           ? largest
+                           : radial_quadrature(*no_shells, *mapping);
 
-            std::vector<std::shared_ptr<core::Grid::Block>> grid;
+            // The integrals over the shells tried, by radius.  Their angular
+            // grids are not kept: the search for that of a shell starts from
+            // the size of the shell before, which is far away in the small
+            // quadratures, and may end at more points than the shell needs.
+            std::map<double, ShellIntegrals> shells;
 
-            for (std::size_t i = 0; i < q.size(); ++i) {
-                double r, r_w;
-                unsigned n;
-                std::tie(r, r_w, n) = q[i];
-
-                std::shared_ptr<core::Grid::Block> block =
-                    (*_sg)(_curr_atom, r, n, _angular_accuracy / 1e3);
-                block->weights *= r * r * r_w;
-                grid.push_back(block);
-            }
-
-            return grid;
-        }
-
-        std::pair<double, unsigned>
-        RAdaptiveProductGrid::adapt_spherical_grid(double r) const
-        {
-            const double r2 = r * r;
-
-            double prev_rho = 0;
-            double next_rho = 0;
-
-            const std::size_t n = _sg->size_index(_max_spherical_grid_size);
-
-            unsigned n0 = 0;
-
-            DistanceAngularSizes& das = _distance_angular_sizes[_curr_atom];
-
-            double mind = 1e5;
-            std::size_t mini = 0;
-            for (std::size_t i = 0; i < das.size(); ++i) {
-                const double d = std::abs(das[i].first - r);
-                if (d < mind) {
-                    mind = d;
-                    mini = i;
+            const auto integrate = [&](const misc::Quadrature& q) {
+                ShellIntegrals sum;
+                for (const auto& [r, w] : q) {
+                    if (!sg.in_range(a, r, ao_threshold(q.size(), r, w)))
+                        continue;
+                    auto i = shells.find(r);
+                    if (i == shells.end()) {
+                        const std::size_t k = spherical_grid_size(a, r, pf, sg);
+                        i = shells.emplace(r, shell_integrals(a, r, k, pf, sg))
+                                .first;
+                    }
+                    sum.density += w * i->second.density;
+                    sum.xc_energy += w * i->second.xc_energy;
                 }
+                return sum;
+            };
+
+            // the numbers of shells to try, below that of the largest grid
+            const std::vector<std::size_t> numbers(
+                std::begin(sizes),
+                std::lower_bound(
+                    std::begin(sizes), std::end(sizes), largest.size()));
+
+            // Two consecutive sizes alone can agree by chance: for Ni in
+            // NiCl2 the densities with 79 and 95 shells do within 1e-7, and
+            // the energy with 95 is 20 microhartree off.
+            misc::Quadrature previous;
+            ShellIntegrals previous_integrals;
+            bool previous_agrees = false;
+            for (std::size_t k = 0; k <= numbers.size(); ++k) {
+                misc::Quadrature q =
+                    k < numbers.size() ? radial_quadrature(numbers[k], *mapping)
+                                       : largest;
+                const ShellIntegrals integrals = integrate(q);
+                const bool agrees =
+                    !previous.empty() &&
+                    std::abs(integrals.density - previous_integrals.density) <
+                        _accuracy &&
+                    std::abs(integrals.xc_energy -
+                             previous_integrals.xc_energy) < _accuracy;
+                if (agrees && previous_agrees)
+                    return previous;
+                previous = std::move(q);
+                previous_integrals = integrals;
+                previous_agrees = agrees;
             }
 
-            if (mind < 1)
-                n0 = das[mini].second / 2;
-
-            for (unsigned i = n0; i < n; ++i) {
-                std::shared_ptr<core::Grid::Block> block =
-                    (*_sg)(_curr_atom, r, i, _angular_accuracy / 1e3);
-                const std::size_t bs = block->size;
-
-                (*_pf)(_curr_atom,
-                       bs,
-                       block->coords.data(),
-                       block->weights.data());
-
-                block->weights *= r2;
-
-                next_rho = _density(*block);
-                const double delta = std::abs(next_rho - prev_rho);
-                if (delta < _angular_accuracy) {
-                    return std::make_pair(next_rho, i > 0 ? i - 1 : i);
-                }
-                prev_rho = next_rho;
-            }
-
-            das.push_back(std::make_pair(r, n));
-
-            return std::make_pair(next_rho, n);
-        }
-
-        double RAdaptiveProductGrid::_density(const Grid::Block& block) const
-        {
-            double result = 0;
-
-            std::shared_ptr<const BlockAOData> data =
-                block_ao_data(block, _angular_accuracy / 1e3, 0);
-
-            // in each point of the block...
-            for (std::size_t p = 0; p < block.size; ++p) {
-
-                std::size_t n = data->point_ao_data[p].no_contractions;
-                const double* const v = data->point_ao_data[p].values;
-                double* s = _overlap_buf.get();
-
-                calc_overlap(n, v, s);
-
-                const std::size_t* indices = data->point_ao_data[p].indices;
-
-                result +=
-                    block.weights[p] * density(_density_matrix, n, s, indices);
-            }
-
-            return result;
+            return largest;
         }
     }
 }

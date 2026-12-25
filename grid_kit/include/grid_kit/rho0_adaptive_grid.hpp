@@ -46,6 +46,20 @@ namespace niedoida {
 
             bool concurrent_atoms() const override { return true; }
 
+            // The integrals of the promolecular density and of its XC energy,
+            // with both spins alike, over a radial shell, partitioned and
+            // times r^2.  Without a functional the energy is zero.
+            struct ShellIntegrals {
+                double density = 0;
+                double xc_energy = 0;
+            };
+
+            ShellIntegrals shell_integrals(std::size_t a,
+                                           double r,
+                                           std::size_t angular_index,
+                                           const PartitionFunction&,
+                                           const SphericalGrid&) const;
+
         private:
             // what a thread choosing angular grids keeps between the radial
             // shells of the atom it works on
@@ -63,6 +77,14 @@ namespace niedoida {
                 std::size_t prev_atom = 0;
                 std::size_t prev_grid_index = 0;
             };
+
+            // the sphere of radius r around atom a with an angular grid,
+            // partitioned, times r^2
+            std::shared_ptr<Grid::Block> _shell(std::size_t a,
+                                                double r,
+                                                std::size_t angular_index,
+                                                const PartitionFunction&,
+                                                const SphericalGrid&) const;
 
             // the integral of the promolecular density over a block, and of
             // its XC energy, with both spins alike

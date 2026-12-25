@@ -1434,18 +1434,32 @@ Grid
       * *angular_s_adaptive* - adaptive angular grid designed to reproduce the overlap matrix
       * *angular_rho0_adaptive* (default) - adaptive angular grid designed to reproduce the density of the promolecule, and with GGA and meta-GGA functionals also its exchange-correlation energy
       * *angular_vxc0_adaptive* - adaptive angular grid designed to reproduce the exchange-correlation potential of the promolecule
-      * *full_rho0_adaptive* - fully (angularly and radially) adaptive grid designed to reproduce the density of the promolecule
+      * *full_rho0_adaptive* - *angular_rho0_adaptive* with the number of radial shells of every atom adapted in the same way
 
-      The *pruned*, *angular_rho0_adaptive* and *angular_vxc0_adaptive* grids
-      use at most 26 angular points, or 50 with meta-GGA functionals, in the
-      core, within 0.2 bohr of a nucleus (0.1 bohr for the d and f elements),
-      where the density is nearly spherical. Around the core of the d and f elements, up to 3 bohr, they
-      use at least 194 and 302 points, unless *max_no_angular_points* is
+      The *pruned*, *angular_rho0_adaptive*, *angular_vxc0_adaptive* and
+      *full_rho0_adaptive* grids use at most 26 angular points, or 50 with
+      meta-GGA functionals, in the core, within 0.2 bohr of a nucleus (0.1 bohr
+      for the d and f elements), where the density is nearly spherical. Around
+      the core of the d and f elements, up to 3 bohr, they use at least 194 and
+      302 points, unless *max_no_angular_points* is
       lower: the promolecule is made of spherical atoms and does not show the
       partly filled d and f shells. A single atom gets the *pruned* grid
-      instead of one adapted to its promolecule. All types but
-      *full_rho0_adaptive* leave out the radial shells that no basis function
-      reaches.
+      instead of one adapted to its promolecule. All types leave out the
+      radial shells that no basis function reaches.
+
+      The *full_rho0_adaptive* grid gives every atom the smallest number of
+      radial shells, out of 18 between 7 and 383, with which the integrals of
+      the density and of the exchange-correlation energy of the promolecule
+      over the atom agree within :yml:item:`accuracy` with those with the next
+      smaller and the next larger number, but no more than the other types,
+      see :yml:item:`max_no_radial_points`. With the default *accuracy* and
+      *max_no_radial_points* the atoms need more shells than that, and the grid
+      is that of *angular_rho0_adaptive*, which is made faster. With
+      *max_no_radial_points* of *400* the energies of 16 molecules with
+      elements from H to I (B3LYP, def2-SVP and 3-21G) are within 6e-8 hartree
+      of the limit on average and 2e-7 at most, with twice as many points as
+      by default. *angular_rho0_adaptive* with *max_no_radial_points* of *200*
+      to *250* does as well with as many points.
 
    .. yml:item:: angular:name
 
@@ -1482,8 +1496,7 @@ Grid
       With *koester* and *treutler* the elements of the third, fourth, fifth
       and sixth row get 1.1, 1.25, 1.4 and 1.5 of the number of shells given
       by :yml:item:`max_no_radial_points`, and the lighter ones, H and He
-      included, just that number. The *full_rho0_adaptive* grid has no such
-      factors, for any mapping.
+      included, just that number.
 
       Any other *name* stops the calculation with an error. The energy
       converges to the same value with all of them as

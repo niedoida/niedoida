@@ -1412,11 +1412,8 @@ Output
       ``<input_file>.<operator>.beta.mo``), and the energies of the occupied
       and of the virtual orbitals (``<input_file>.epsilon_occ.alpha``,
       ``<input_file>.epsilon_virt.alpha`` and the corresponding ``beta``
-      files). At present two names of the files of the dipole operator are
-      swapped: ``<input_file>.px.*`` has its *z* component, and
-      ``<input_file>.pz.*`` its *x* component. See also
-      :yml:item:`mesh_london_homo_lumo_swap`. Default *logical_value* is
-      *false*.
+      files). See also :yml:item:`mesh_london_homo_lumo_swap`. Default
+      *logical_value* is *false*.
 
 Grid
 ^^^^

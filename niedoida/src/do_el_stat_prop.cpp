@@ -900,12 +900,12 @@ namespace niedoida {
                 const std::string file_path_z_beta =
                     config.job_name() + ".pz" + ".beta.mo";
 
-                la::save_arma_ascii(electron_operator_mo_alpha_restricted_x, file_path_z_alpha);
+                la::save_arma_ascii(electron_operator_mo_alpha_restricted_x, file_path_x_alpha);
                 la::save_arma_ascii(electron_operator_mo_alpha_restricted_y, file_path_y_alpha);
-                la::save_arma_ascii(electron_operator_mo_alpha_restricted_z, file_path_x_alpha);
-                la::save_arma_ascii(electron_operator_mo_beta_restricted_x, file_path_z_beta);
+                la::save_arma_ascii(electron_operator_mo_alpha_restricted_z, file_path_z_alpha);
+                la::save_arma_ascii(electron_operator_mo_beta_restricted_x, file_path_x_beta);
                 la::save_arma_ascii(electron_operator_mo_beta_restricted_y, file_path_y_beta);
-                la::save_arma_ascii(electron_operator_mo_beta_restricted_z, file_path_x_beta);
+                la::save_arma_ascii(electron_operator_mo_beta_restricted_z, file_path_z_beta);
             }
 
             const auto bits_q =

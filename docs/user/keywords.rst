@@ -435,10 +435,28 @@ SCF
       Valid *name* values are:
 
       * *aufbau* (default) - the orbitals with the lowest energies are filled
+        (but see below)
       * *fermi* - the occupations follow the Fermi-Dirac distribution, see
         :yml:item:`smear`
       * *maximum_overlap* - the orbitals that overlap most with the occupied
         orbitals of the initial guess are filled
+
+      With a functional the energy of an orbital rises when it is filled. If
+      the electrons fill only a part of a degenerate or nearly degenerate
+      level, an empty orbital may then be lower than a filled one whichever
+      are filled, and with *aufbau* the SCF swaps them for ever. An example is
+      linear CuCl\ :sub:`2` with PBE, with a hole in the
+      :math:`\pi_\mathrm{g}^*` level. So after 12 iterations in which orbitals
+      were swapped, the orbitals occupied at that point are held to the end of
+      the SCF, by a level shift that is not included in the orbital energies;
+      the log says ``occupations: held by a level shift``. The occupied
+      orbitals are then listed first, although an empty one may have a lower
+      energy. The result is a stationary point of the energy, but not
+      necessarily the lowest one: compare it with that of another
+      :yml:item:`initial_guess` when in doubt. Fractional occupations
+      (:yml:item:`degeneracy_threshold`, *fermi*) avoid the swaps in another
+      way and give another density, which keeps the symmetry of the molecule,
+      and another energy (0.3 millihartree lower for CuCl\ :sub:`2`).
 
    .. yml:item:: degeneracy_threshold:value
 

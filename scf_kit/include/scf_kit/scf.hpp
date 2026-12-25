@@ -95,6 +95,22 @@ namespace niedoida {
         class SCF: public PSCF {
         public:
             /**
+             * @brief Keeps the orbitals occupied in the initial density
+             * matrix occupied, also where the aufbau rule would not.
+             *
+             * For an SCF that starts from the density of another one that
+             * ended so (occupations_held). It has no effect if the SCF was
+             * made not to hold occupations.
+             */
+            virtual void hold_occupations() = 0;
+
+            /**
+             * @brief Whether the SCF has stopped following the aufbau rule,
+             * see OccupationHold.
+             */
+            virtual bool occupations_held() const = 0;
+
+            /**
              * @brief Molecular orbital coefficients for given spin.
              *
              */

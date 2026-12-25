@@ -640,6 +640,24 @@ Other fixes
   change. The last two or three builds of an SCF are full instead of
   incremental, which makes test-basis-cc-pvqz, an SCF that converged without
   the tail, about 4% slower.
+* **SCFs in which the aufbau rule swaps orbitals for ever.** The SCF of
+  linear CuCl2 (UKS, PBE/def2-SVP) did not converge in 200 iterations on any
+  grid. The molecule has a hole in its pi_g* level, and with a functional
+  that has no exact exchange the empty one of the two orbitals is 1.1
+  millihartree lower than the filled one, whichever it is (with B3LYP it is
+  higher, by 73), so each iteration filled the other one. After 12 iterations
+  with such a swap the occupied orbitals are now held to the end of the SCF by
+  a small level shift, which is taken out of the orbital energies, and the
+  occupied orbitals come first, also in the lists of the log. CuCl2 converges
+  in 30 iterations with the default thresholds. The energy, -2559.828722
+  hartree, agrees with that of the same solution in PySCF (maximum overlap
+  method) to 3e-6, and PySCF's stability analysis shows that it is a minimum.
+  The next steps of a geometry optimization hold them from the start. CuCl2
+  with BLYP, and CuCl2, NiCl2 and AgCl2 with PBE/3-21G, which did not
+  converge in 100 iterations either, converge in 27 to 48. SCFs with fewer
+  than 12 such swaps do not change, among them all the older ones of the test
+  suite and 220 others of small molecules and atoms, 146 of them with a 3d
+  metal. A Cu atom with PBE/3-21G still does not converge.
 * **The frame of the steps of a geometry optimization.** Each step moves
   the molecule to a standard orientation, and its SCF starts from the
   density matrix of the step before. A symmetric top has several standard

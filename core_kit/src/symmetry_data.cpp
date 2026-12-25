@@ -190,6 +190,14 @@ namespace niedoida {
             d->m_characters.resize(order, order);
             for (std::size_t g = 0; g < order; ++g)
                 d->m_characters.row(g) = characters[g].transpose();
+            d->m_irrep_products.resize(order, order);
+            for (std::size_t a = 0; a < order; ++a)
+                for (std::size_t b = 0; b < order; ++b) {
+                    const Eigen::VectorXi chi = characters[a].cwiseProduct(characters[b]);
+                    d->m_irrep_products(a, b) =
+                        std::find(characters.begin(), characters.end(), chi) -
+                        characters.begin();
+                }
 
             // the SOs: the AOs of the first atom of each orbit of atoms,
             // projected onto each irrep
@@ -313,6 +321,141 @@ namespace niedoida {
         {
             const double scale = A.size() ? std::max(1.0, A.cwiseAbs().maxCoeff()) : 1.0;
             return asymmetry(A) <= tol * scale;
+        }
+
+        Eigen::MatrixXd SymmetryData::project(std::size_t irrep,
+                                              const Eigen::MatrixXd& A) const
+        {
+            assert(std::size_t(A.rows()) == no_aos());
+            assert(std::size_t(A.cols()) == no_aos());
+            const std::size_t n = no_aos();
+            Eigen::MatrixXd B = A;
+            for (std::size_t h = 1; h < order(); ++h) {
+                const std::vector<std::size_t>& img = m_ao_image[h];
+                const std::vector<int>& s = m_ao_sign[h];
+                for (std::size_t nu = 0; nu < n; ++nu) {
+                    // h is its own inverse
+                    const double* a = A.col(img[nu]).data();
+                    double* b = B.col(nu).data();
+                    const int chi_nu = m_characters(irrep, h) * s[nu];
+                    for (std::size_t mu = 0; mu < n; ++mu)
+                        b[mu] += chi_nu * s[mu] * a[img[mu]];
+                }
+            }
+            return B / double(order());
+        }
+
+        std::optional<std::size_t> SymmetryData::common_irrep(
+            std::initializer_list<const Eigen::MatrixXd*> matrices, double tol) const
+        {
+            const auto skipped = [](const Eigen::MatrixXd* A) {
+                return !A || A->size() == 0;
+            };
+
+            // the characters are read off the largest element
+            const Eigen::MatrixXd* largest = nullptr;
+            double max = 0;
+            Eigen::Index row = 0, col = 0;
+            for (const Eigen::MatrixXd* A : matrices) {
+                if (skipped(A))
+                    continue;
+                Eigen::Index i, j;
+                const double m = A->cwiseAbs().maxCoeff(&i, &j);
+                if (m > max) {
+                    largest = A;
+                    max = m;
+                    row = i;
+                    col = j;
+                }
+            }
+            if (!largest)
+                return 0;
+
+            Eigen::RowVectorXi chi = Eigen::RowVectorXi::Ones(order());
+            for (std::size_t h = 1; h < order(); ++h) {
+                const double image =
+                    m_ao_sign[h][row] * m_ao_sign[h][col] *
+                    (*largest)(m_ao_image[h][row], m_ao_image[h][col]);
+                chi(h) = (image > 0) == ((*largest)(row, col) > 0) ? 1 : -1;
+            }
+            std::size_t irrep = 0;
+            while (irrep < no_irreps() && m_characters.row(irrep) != chi)
+                ++irrep;
+            if (irrep == no_irreps())
+                return std::nullopt;
+
+            const std::size_t n = no_aos();
+            for (const Eigen::MatrixXd* A : matrices) {
+                if (skipped(A))
+                    continue;
+                assert(std::size_t(A->rows()) == n && std::size_t(A->cols()) == n);
+                for (std::size_t h = 1; h < order(); ++h) {
+                    const std::vector<std::size_t>& img = m_ao_image[h];
+                    const std::vector<int>& s = m_ao_sign[h];
+                    for (std::size_t nu = 0; nu < n; ++nu) {
+                        const int chi_nu = chi(h) * s[nu];
+                        for (std::size_t mu = 0; mu < n; ++mu)
+                            if (std::abs(chi_nu * s[mu] * (*A)(img[mu], img[nu]) -
+                                         (*A)(mu, nu)) > tol * max)
+                                return std::nullopt;
+                    }
+                }
+            }
+            return irrep;
+        }
+
+        std::vector<std::size_t> SymmetryData::orbital_irreps(const Eigen::MatrixXd& C,
+                                                              double tol) const
+        {
+            assert(std::size_t(C.rows()) == no_aos());
+            std::vector<std::size_t> irreps;
+            irreps.reserve(C.cols());
+            for (Eigen::Index i = 0; i < C.cols(); ++i) {
+                Eigen::Index row;
+                const double max = C.col(i).cwiseAbs().maxCoeff(&row);
+                Eigen::RowVectorXi chi = Eigen::RowVectorXi::Ones(order());
+                for (std::size_t h = 1; h < order(); ++h) {
+                    const std::vector<std::size_t>& img = m_ao_image[h];
+                    const std::vector<int>& s = m_ao_sign[h];
+                    chi(h) = (s[row] * C(img[row], i) > 0) == (C(row, i) > 0) ? 1 : -1;
+                    for (std::size_t mu = 0; mu < no_aos(); ++mu)
+                        if (std::abs(chi(h) * s[mu] * C(img[mu], i) - C(mu, i)) >
+                            tol * max)
+                            return {};
+                }
+                std::size_t irrep = 0;
+                while (irrep < no_irreps() && m_characters.row(irrep) != chi)
+                    ++irrep;
+                if (irrep == no_irreps())
+                    return {};
+                irreps.push_back(irrep);
+            }
+            return irreps;
+        }
+
+        std::vector<std::size_t>
+        agreed_irreps(const std::vector<std::optional<std::size_t>>& irreps,
+                      const boost::mpi::communicator& comm)
+        {
+            const int n = int(irreps.size());
+            if (n == 0)
+                return {};
+            // -1 where there is none; the largest of the irreps and of their
+            // negatives are those of every process if they agree
+            std::vector<int> local(2 * n), max(2 * n);
+            for (int i = 0; i < n; ++i) {
+                local[i] = irreps[i] ? int(*irreps[i]) : -1;
+                local[n + i] = -local[i];
+            }
+            boost::mpi::all_reduce(comm, local.data(), 2 * n, max.data(),
+                                   boost::mpi::maximum<int>());
+            std::vector<std::size_t> agreed(irreps.size());
+            for (int i = 0; i < n; ++i) {
+                if (max[i] < 0 || max[n + i] != -max[i])
+                    return {};
+                agreed[i] = std::size_t(max[i]);
+            }
+            return agreed;
         }
 
         namespace {

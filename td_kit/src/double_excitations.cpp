@@ -82,6 +82,15 @@ namespace niedoida {
             return r;
         }
 
+        std::vector<std::size_t>
+        DoublesBorder::irreps(const std::vector<std::size_t>& s_irreps) const
+        {
+            std::vector<std::size_t> r = s_irreps;
+            if (!r.empty())
+                r.resize(r.size() + m_doubles.size(), 0);
+            return r;
+        }
+
         Eigen::MatrixXd
         DoublesBorder::starting_vectors(const Eigen::MatrixXd& v) const
         {

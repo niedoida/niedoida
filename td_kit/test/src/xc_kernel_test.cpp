@@ -13,6 +13,8 @@
 //  - its spin-resolved response potentials, against the change of V_alpha
 //    and V_beta for independent alpha and beta perturbations, of an
 //    open-shell and of a closed-shell ground state;
+//  - kernel_damping and kernel_variables, the changes the kernel makes where
+//    the density is low;
 //  - excitation_potential, against central differences of the singlet
 //    kernel along the transition density;
 //  - excitation_gradient, against central differences in the nuclear
@@ -353,11 +355,12 @@ namespace {
             const auto kernel = s.kernel_generator();
 
             for (const auto perturbation :
-                 {Perturbation::SINGLET, Perturbation::TRIPLET}) {
+                 {Perturbation::SINGLET, Perturbation::TRIPLET,
+                  Perturbation::GROUND_STATE}) {
                 kernel->set_density_matrix(P, P, perturbations(d, d),
                                            perturbation);
 
-                const bool singlet = perturbation == Perturbation::SINGLET;
+                const bool singlet = perturbation != Perturbation::TRIPLET;
 
                 for (std::size_t k = 0; k < d.size(); ++k) {
                     const Eigen::MatrixXd da = h * d[k];
@@ -373,6 +376,112 @@ namespace {
                           f.tolerance);
                 }
             }
+        }
+    }
+
+    // The factor of the terms of a spin in the kernel: a smooth step between
+    // the two limits of the density, for GGA and meta-GGA functionals only
+    void test_kernel_damping()
+    {
+        const auto damping = [](const char* name, double rho) {
+            return td::kernel_damping(xc::find_xc_method(name)->functional,
+                                      rho);
+        };
+
+        const double low = 0.5 * td::xc_kernel_min_density;
+        const double high = 0.5 * td::xc_kernel_full_density;
+
+        for (const double rho : {0.0, 0.5 * low, low, 2 * low, high, 1.0})
+            BOOST_CHECK_EQUAL(damping("svwn", rho), 1);
+
+        for (const char* const name : {"pbe", "blyp", "tpss"}) {
+            for (const double rho : {0.0, 0.5 * low, low})
+                BOOST_CHECK_EQUAL(damping(name, rho), 0);
+            for (const double rho : {high, 2 * high, 1.0})
+                BOOST_CHECK_EQUAL(damping(name, rho), 1);
+
+            BOOST_CHECK_CLOSE(damping(name, std::sqrt(low * high)), 0.5, 1e-8);
+
+            // no jumps, and no decrease
+            double last = 0;
+            for (int i = 1; i <= 100; ++i) {
+                const double d =
+                    damping(name, low * std::pow(high / low, i / 100.0));
+                BOOST_CHECK_GE(d, last);
+                BOOST_CHECK_LE(d - last, 0.02);
+                last = d;
+            }
+        }
+    }
+
+    // Where the kernel takes the derivatives of the functional: for GGA and
+    // meta-GGA functionals without the spins below half of the density
+    // limit, and for GGA ones with gradients not below a fraction of the
+    // density where that is low; everything else as it is
+    void test_kernel_variables()
+    {
+        const auto check_variables = [](const char* name,
+                                        const xc::XCVariables& x,
+                                        const xc::XCVariables& expected) {
+            const auto a =
+                td::kernel_variables(xc::find_xc_method(name)->functional, x);
+            for (const auto m :
+                 {&xc::XCVariables::rhoa, &xc::XCVariables::rhob,
+                  &xc::XCVariables::gammaaa, &xc::XCVariables::gammaab,
+                  &xc::XCVariables::gammabb, &xc::XCVariables::taua,
+                  &xc::XCVariables::taub})
+                BOOST_CHECK_CLOSE(a.*m, expected.*m, 1e-10);
+        };
+
+        const double low = 0.49 * td::xc_kernel_min_density;
+        // the shortest gradient of a spin density of 1e-8
+        const double g = td::xc_kernel_min_gradient * 1e-8 *
+                         (1 - 1e-8 / td::xc_kernel_normal_density);
+
+        // the tail of a molecule, |grad rho| / rho = 1.5 and 2, and a point
+        // with a high density
+        const xc::XCVariables tail{1e-7, 1e-8, 2.25e-14, 2e-15, 4e-16, 1e-7, 1e-8};
+        const xc::XCVariables high{0.3, 0.2, 0.1, 0.05, 0.08, 0.4, 0.3};
+        // critical points between atoms
+        const xc::XCVariables bond{0.1, 0.1, 0, 0, 0, 0.1, 0.1};
+        const xc::XCVariables weak{1e-5, 1e-5, 1e-14, 1e-14, 1e-14, 1e-5, 1e-5};
+        // hardly any density of one spin, and of both
+        const xc::XCVariables alpha{1e-7, low, 2.25e-14, 1e-16, 1e-18, 1e-7, 1e-9};
+        const xc::XCVariables none{low, low, 1e-18, 1e-18, 1e-18, 1e-9, 1e-9};
+        // an extremum of the alpha density, with a gradient 100 times
+        // shorter than the shortest and at 60 degrees to that of beta, which
+        // is 4 times as long as the shortest
+        const xc::XCVariables extremum{
+            1e-8, 1e-8, 1e-4 * g * g, 0.5 * 1e-2 * g * 4 * g, 16 * g * g,
+            1e-12, 1e-8};
+
+        for (const char* const name : {"svwn", "pbe", "blyp", "tpss"}) {
+            check_variables(name, tail, tail);
+            check_variables(name, high, high);
+            check_variables(name, bond, bond);
+            check_variables(name, weak, weak);
+        }
+
+        for (const char* const name : {"pbe", "blyp", "tpss"}) {
+            check_variables(name, alpha,
+                            {1e-7, 0, 2.25e-14, 0, 0, 1e-7, 0});
+            check_variables(name, none, {});
+        }
+
+        for (const auto& x : {alpha, none, extremum})
+            check_variables("svwn", x, x);
+        check_variables("tpss", extremum, extremum);
+
+        for (const char* const name : {"pbe", "blyp"}) {
+            check_variables(name, extremum,
+                            {1e-8, 1e-8, g * g, 0.5 * g * 4 * g, 16 * g * g,
+                             1e-12, 1e-8});
+
+            // the gradients of a closed shell stay parallel, also at the
+            // extremum itself
+            for (const double gamma : {0.0, 1e-6 * g * g})
+                check_variables(name, {1e-8, 1e-8, gamma, gamma, gamma, 0, 0},
+                                {1e-8, 1e-8, g * g, g * g, g * g, 0, 0});
         }
     }
 
@@ -458,11 +567,13 @@ namespace {
             const Perturbation singlet = Perturbation::SINGLET;
             const Perturbation triplet = Perturbation::TRIPLET;
             const Perturbation resolved = Perturbation::SPIN_RESOLVED;
+            const Perturbation ground = Perturbation::GROUND_STATE;
             const std::vector<Call> calls = {
                 {P5, P5, singlet},  {P5, P5, singlet},  {P5, P5, triplet},
                 {P4, P4, triplet},  {P4, P4, singlet},  {P4, P4, resolved},
                 {P5, P4, resolved}, {P5, P4, resolved}, {P4, P5, resolved},
-                {P5, P5, resolved}, {P5, P5, triplet}};
+                {P5, P5, resolved}, {P5, P5, triplet},  {P5, P5, ground},
+                {P5, P5, singlet}};
 
             const auto kept = s.kernel_generator();
 
@@ -709,6 +820,8 @@ test_suite* test_xc_kernel_suite()
 {
     test_suite* ts = BOOST_TEST_SUITE("xc_kernel");
     ts->add(BOOST_TEST_CASE(&test_potential));
+    ts->add(BOOST_TEST_CASE(&test_kernel_damping));
+    ts->add(BOOST_TEST_CASE(&test_kernel_variables));
     ts->add(BOOST_TEST_CASE(&test_closed_shell_kernel));
     ts->add(BOOST_TEST_CASE(&test_spin_resolved_kernel));
     ts->add(BOOST_TEST_CASE(&test_repeated_calls));

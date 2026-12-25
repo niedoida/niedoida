@@ -110,10 +110,30 @@ weight 1, as without symmetry.
 The log has `symmetry: D2h` (the name of the group used, G or H) or
 `symmetry: C1` in each `forming JK` (`forming J`, `forming K`) section
 when the SCF uses symmetry; with `output_verbosity: verbose` also the wall
-times of the choice and of the projections. C1 is expected for
-transition and response densities (TD, CPHF), which are not totally
-symmetric, and for an incremental build after a density that was not
-invariant.
+times of the choice and of the projections. C1 is expected for an
+incremental build after a density that was not invariant.
+
+### Densities of other irreps
+
+A response or transition density of an irrep Gamma of H has
+R(h) P R(h)^T = chi_Gamma(h) P. The matrices of the image of a quartet
+under h are then those of the quartet itself, transformed and multiplied by
+chi_Gamma(h), so the distinct quartets are enough here too, and the
+projection at the end is
+
+    J = 1/|H| sum_h chi_Gamma(h) R(h) J' R(h)^T.
+
+The builders find Gamma from the densities (`SymmetryData::common_irrep`);
+the caller does nothing but keep each density in one irrep:
+
+* `ReducedShellPairs::choose` tries this after G and H, for the densities of
+  both spins together (CPHF); the log then has the name of H.
+* `PseudoFockMultiMatrixGenerator` (TD, the Z-vector equations) takes many
+  densities at a time, which may be of different irreps, but each of one;
+  if any has parts in several, all the quartets are used for all of them.
+
+G does not help: a density of a degenerate irrep is not multiplied by a
+number under all its elements.
 
 In an incremental build the accumulated matrix of the previous densities
 is projected along with the new contribution. That is harmless when the
@@ -232,10 +252,52 @@ checks of invariance cost 0.03-0.3 s and the projections 0.15-2.9 s
 (C60) over a whole SCF. Naphthalene has no symmetry beyond D2h, so `full`
 is `abelian` there.
 
+## After the SCF
+
+`scf::SCF::mo_irreps(spin)` gives the irrep of H of each MO, as an index into
+`System::scf_symmetry` (`character`, `irrep_label`). It is exact, for the
+orbitals of a degenerate level too, because every MO comes from one block. The
+labels in the log are those of G, for orbitals that `core::symmetrize_mo`
+has mixed within each level; the two sets of orbitals must not be confused.
+
+The response of the closed- or open-shell reference has no elements between
+excitations i -> a of different irreps Gamma_i x Gamma_a of H:
+
+* Excited states: `td::excitation_irreps` gives the irrep of each excitation,
+  and the Davidson solvers (`misc::davidson_liu_diagonalize`,
+  `misc::davidson_rpa`) take them as blocks. Every block has a subspace of its
+  own, the products of all of them are computed together, and the roots are
+  merged by energy (misc_kit/src/davidson_blocks.hpp). The next root of each
+  block is followed until it is certainly above the last one wanted, so no
+  state is missed for want of a starting vector in its irrep. The doubly
+  excited configurations of the dressed methods are of the irrep 0.
+* CPHF: `CPHF_Hessian::responses` divides the perturbations into their parts in
+  the irreps and solves for an orthonormal basis of those of each irrep. The
+  dipole in any frame takes three solutions, those of x, y and z of the
+  standard frame, or combinations within an irrep.
+* The label of an excited state is the irrep of G of its transition density
+  (`core::MatrixSymmetry`), also for a component of a degenerate state.
+
+The gradient is computed on one atom of each orbit and copied to the
+others. The operations that may copy it are those that leave the density of
+the state unchanged, which are fewer than G for a component of a degenerate
+state. `core::GradientSymmetry` finds them, from the densities and the
+transition densities (which may change sign). When they are not all of G the
+forces distort the molecule; if the input fixes the group with
+`symmetry_group`, the gradient is averaged over it. None of this depends on
+`scf: symmetry`.
+
+Matrices in the AO basis belong to one standard frame, and the frame may turn
+by 90 degrees from one step of an optimization to the next.
+`core::ao_rotation` turns them; `evaluate_gradient` uses it for the density
+and the excited state that it takes from the last step.
+
 ## Not done
 
-* The gradient (`*CoreGradientGenerator`), the density-fitted J, CPHF and
-  TD use all the quartets.
+* The gradient (`*CoreGradientGenerator`) and the density-fitted J use all
+  the quartets.
+* The exchange-correlation kernel of TD and CPHF is integrated on the whole
+  grid. MP2 and coupled cluster do not use symmetry.
 * The orbitals keep the blocks of H, and their labels: blocks of the
   irreducible representations of G (degenerate ones included) are not
   done.

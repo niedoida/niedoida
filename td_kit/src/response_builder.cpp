@@ -27,12 +27,16 @@ namespace niedoida {
             RestrictedTD::Multiplicity multiplicity,
             core::PseudoFockMultiMatrixGenerator& fock_generator,
             std::shared_ptr<XCMultiKernelGenerator> kernel_generator,
-            double hf_exchange_contribution) :
+            double hf_exchange_contribution,
+            bool ground_state) :
             m_multiplicity(multiplicity),
             m_fock_generator(&fock_generator),
             m_kernel_generator(std::move(kernel_generator)),
-            m_hf_x_contrib(hf_exchange_contribution)
+            m_hf_x_contrib(hf_exchange_contribution),
+            m_ground_state(ground_state)
         {
+            assert(!ground_state || multiplicity == RestrictedTD::SINGLET);
+
             const std::size_t no_occ = system->no_electrons(core::SPIN_ALPHA);
             const std::size_t no_virt = system->basis_set.real_size() - no_occ;
 
@@ -116,8 +120,10 @@ namespace niedoida {
                     m_ground_state_density,
                     m_ground_state_density,
                     symmetrized_P,
-                    singlet ? XCMultiKernelGenerator::Perturbation::SINGLET
-                            : XCMultiKernelGenerator::Perturbation::TRIPLET);
+                    m_ground_state
+                        ? XCMultiKernelGenerator::Perturbation::GROUND_STATE
+                    : singlet ? XCMultiKernelGenerator::Perturbation::SINGLET
+                              : XCMultiKernelGenerator::Perturbation::TRIPLET);
 
             std::vector<Terms> t(static_cast<std::size_t>(no_vectors));
 

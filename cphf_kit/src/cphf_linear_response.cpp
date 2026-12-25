@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
+#include "core_kit/symmetry_data.hpp"
 #include "cphf_kit/cphf_linear_response.hpp"
 #include "io_kit/log.hpp"
 #include "misc_kit/gmres.hpp"
@@ -274,6 +275,78 @@ namespace {
         Ax = mat_to_vec(AX);
     }
 
+    // the irreps of the excitations from the no_occ first MOs of C to the
+    // others, packed like the unknowns (see CPHF_linearResponse::irreps)
+    std::vector<std::size_t>
+    excitation_irreps(const niedoida::core::System& system,
+                      const Eigen::MatrixXd& C,
+                      std::size_t no_occ)
+    {
+        const niedoida::core::SymmetryData* symmetry = system.scf_symmetry.get();
+        if (!symmetry)
+            return {};
+
+        const std::vector<std::size_t> mo = symmetry->orbital_irreps(C);
+        std::vector<std::size_t> irreps;
+        for (std::size_t a = no_occ; a < mo.size(); ++a)
+            for (std::size_t i = 0; i < no_occ; ++i)
+                irreps.push_back(symmetry->irrep_product(mo[i], mo[a]));
+        return irreps;
+    }
+
+    // The unknowns of the irrep that the right-hand side b belongs to; all of
+    // them if it has parts in several, or if the irreps are not known (empty).
+    std::vector<Eigen::Index> coupled_unknowns(const std::vector<std::size_t>& irreps,
+                                               const Eigen::VectorXd& b)
+    {
+        std::vector<Eigen::Index> all, coupled;
+        Eigen::Index max = 0;
+        if (b.size() > 0)
+            b.cwiseAbs().maxCoeff(&max);
+        bool pure = !irreps.empty();
+        for (Eigen::Index i = 0; i < b.size(); ++i) {
+            all.push_back(i);
+            if (irreps.empty())
+                continue;
+            if (irreps[std::size_t(i)] == irreps[std::size_t(max)])
+                coupled.push_back(i);
+            else if (b(i) != 0)
+                pure = false;
+        }
+        return pure ? coupled : all;
+    }
+
+    // Solves A x = b for the unknowns of the irrep of b only. The matrix has
+    // no elements between different irreps, but the other unknowns would not
+    // stay zero: the integration grid of the exchange-correlation kernel is
+    // symmetric only approximately, and GMRES amplifies the rounding errors in
+    // its vectors as the residual falls. With a part in another irrep a
+    // response density needs all the shell quartets.
+    niedoida::misc::GMRESResult solve(const std::vector<std::size_t>& irreps,
+                                      const niedoida::misc::LinearMap& apply_A,
+                                      const niedoida::misc::LinearMap& apply_M,
+                                      const Eigen::VectorXd& b,
+                                      Eigen::VectorXd& x)
+    {
+        const std::vector<Eigen::Index> rows = coupled_unknowns(irreps, b);
+        const auto restricted = [&rows, &b](const niedoida::misc::LinearMap& apply) {
+            return [&rows, &b, &apply](const Eigen::VectorXd& v, Eigen::VectorXd& w) {
+                Eigen::VectorXd full_v = Eigen::VectorXd::Zero(b.size());
+                Eigen::VectorXd full_w(b.size());
+                full_v(rows) = v;
+                apply(full_v, full_w);
+                w = full_w(rows);
+            };
+        };
+        const Eigen::VectorXd part_b = b(rows);
+        Eigen::VectorXd part_x = x(rows);
+        const niedoida::misc::GMRESResult result =
+            niedoida::misc::gmres(restricted(apply_A), restricted(apply_M), part_b, part_x);
+        x.setZero();
+        x(rows) = part_x;
+        return result;
+    }
+
     void log_solver_result(const niedoida::misc::GMRESResult& result)
     {
         namespace io = niedoida::io;
@@ -375,7 +448,8 @@ namespace niedoida {
             // Rozwiazanie rownan CPHF
             const cphf_context_UHF* ctx =
                 static_cast<const cphf_context_UHF*>(ctx_ptr);
-            const misc::GMRESResult result = misc::gmres(
+            const misc::GMRESResult result = solve(
+                irreps(),
                 [ctx](const Eigen::VectorXd& v, Eigen::VectorXd& Av) {
                     mult_UHF(ctx, v, Av);
                 },
@@ -396,6 +470,18 @@ namespace niedoida {
         }
 
         bool CPHF_linearResponse_UHF::is_restricted() const { return false; }
+
+        std::vector<std::size_t> CPHF_linearResponse_UHF::irreps() const
+        {
+            std::vector<std::size_t> r =
+                excitation_irreps(*system, matFreeC_alpha, Nocc_alpha);
+            const std::vector<std::size_t> beta =
+                excitation_irreps(*system, matFreeC_beta, Nocc_beta);
+            r.insert(r.end(), beta.begin(), beta.end());
+            if (r.size() != Nocc_alpha * Nvirt_alpha + Nocc_beta * Nvirt_beta)
+                r.clear();
+            return r;
+        }
 
         // ###############################################################################################
         // ##################     CPHF_linearResponse_RHF
@@ -481,7 +567,8 @@ namespace niedoida {
             // Rozwiazanie rownan CPHF
             const cphf_context_RHF* ctx =
                 static_cast<const cphf_context_RHF*>(ctx_ptr);
-            const misc::GMRESResult result = misc::gmres(
+            const misc::GMRESResult result = solve(
+                irreps(),
                 [ctx](const Eigen::VectorXd& v, Eigen::VectorXd& Av) {
                     mult_RHF(ctx, v, Av);
                 },
@@ -501,6 +588,11 @@ namespace niedoida {
         }
 
         bool CPHF_linearResponse_RHF::is_restricted() const { return true; }
+
+        std::vector<std::size_t> CPHF_linearResponse_RHF::irreps() const
+        {
+            return excitation_irreps(*system, matFreeC, Nocc);
+        }
 
         // ###############################################################################################
         // ##################     funkcja: make_CPHF_linearResponse(....)

@@ -198,6 +198,25 @@ noted.
   1e-9 hartree, the gradients within 3e-9 hartree/bohr, of those without the
   cut-off. On the default grid the threshold is about what it was, and the
   excitation energies change by less than 1e-10 hartree.
+* **TDDFT kernel where the density is low.** The second derivatives of GGA and
+  meta-GGA functionals grow without limit where the density and its gradient
+  vanish. In the tail of a molecule with diffuse functions, at densities of
+  1e-10 to 1e-7, a few points of the grid could then change an excitation
+  energy by 0.1 eV and more, so that it depended on the grid: the lowest seven
+  singlets of LiH (aug-cc-pVDZ, B3LYP and BLYP) by up to 0.22 eV between eight
+  grids, those of NaH (def2-SVPD, PBE) by up to 0.37 eV. SCAN and B1B95 gave
+  states with energies that mean nothing. The kernel now leaves out a spin
+  whose density is below 5e-10, with a smooth transition up to 1.5e-9, and for
+  GGA functionals takes the gradient of a spin density to be at least half of
+  that density, a limit that decreases to zero as the density goes to 1e-5. The
+  same energies now agree within 0.03 eV, those of LiH with SCAN within 0.07 eV;
+  M06-L (0.16 eV) is not better than before. What is left is a property of the
+  functionals. TDA and RPA excitation energies with GGA and
+  meta-GGA functionals change, by up to 5e-4 eV for the lowest seven singlets
+  of water, HF, methane and ammonia (B3LYP/aug-cc-pVDZ), 2e-3 eV for ethylene,
+  7e-3 eV for BH and, depending on the functional, 0.06 eV for LiH, whose
+  densities are more diffuse; those with LDA functionals do not. The gradients of the excited states follow; for a state
+  of BH they were 0.08 hartree/bohr off.
 * **Radial mapping of the grid.** ``grid: radial_mapping`` was read, but no
   grid used it: ``koester`` gave the grid of ``logm``, the default, in all
   earlier releases. Every type of grid now takes its radial shells from the
@@ -224,10 +243,37 @@ noted.
     molecules 25-45%.
 
   Meta-GGA functionals gain more: the error of water with SCAN/6-31G* drops
-  from 1.1e-3 to 1.6e-4 hartree. With functionals of the B97 family the
-  error of the angular grids, up to 1.1e-5 hartree, is now the largest;
-  ``grid: accuracy: 1e-8`` removes most of it. ``max_no_radial_points: 75`` gives the
-  energies of before to the last digit. The mapping, ``logm``, is the same.
+  from 1.1e-3 to 1.6e-4 hartree. The mapping, ``logm``, is the same.
+* **The default grid follows the functional.** The default
+  (``angular_rho0_adaptive``) grid gave each radial shell the angular grid
+  that the density of the promolecule needs, whatever the functional. That is
+  enough for B3LYP and PBE, but the energies with others, mostly meta-GGA
+  functionals and those of the B97 family, were up to 7e-5 hartree off. With
+  a GGA or meta-GGA functional the exchange-correlation energy of the
+  promolecule now has to agree within ``accuracy`` as well, and with meta-GGA
+  functionals the core of the atoms has 50 angular points instead of 26, in
+  the ``pruned`` and ``angular_vxc0_adaptive`` grids too. For water, H2S and
+  the formyl radical with all 83 functionals (def2-SVP), compared with 974
+  angular points on the same radial shells:
+
+  - the error of the energy drops from 3.3e-6 to 7e-7 hartree on average.
+    It was above 1e-5 hartree with 12 functionals, and now is with one,
+    M08-HX (4.4e-5; 1.0e-5 with ``accuracy: 1e-8``). The largest errors with
+    BMK drop from 4.9e-5 to 5e-7, with M06 from 4.8e-5 to 6e-6, with B97M-V
+    from 2.1e-5 to 9e-7 and with ωB97X-D3 from 1.4e-5 to 1.8e-6;
+  - the error of hexane drops from 1.9e-4 to 4e-6 hartree with M06, from
+    7.4e-5 to 5e-6 with M06-2X and from 1.2e-5 to 7e-6 with B97M-V, but with
+    ωB97X-D3 only from 2.3e-5 to 1.9e-5 (7e-7 with ``accuracy: 1e-8``);
+  - the largest error of a component of the gradient drops from 3.6e-5 to
+    5e-6 hartree/bohr on average and from 3.3e-4 to 4.3e-5 at most, for 11
+    molecules without d elements and 11 functionals from B3LYP to BMK; with
+    M08-HX it stays at 2.6e-4 (1.9e-5 with ``accuracy: 1e-8``);
+  - the grids have 4% more points on average, from less than 1% (B3LYP) to
+    10% (SCAN). The SCF calculation and the gradient take 2% (B3LYP) and
+    5% (M06) longer for C10H22, and 7% and 17% for methanol.
+
+  Energies with B3LYP, PBE and similar functionals change by 3e-7 hartree or
+  less, those with SVWN and other LDA functionals not at all.
 * **max_no_angular_points above 974.** The Lebedev grids stopped at 974
   points, which any larger value gave without a message. Now a value from 975
   to 5810 gives the grid asked for, rounded up to the next size (see New
@@ -295,6 +341,46 @@ noted.
   alpha and beta Fock matrices, and its energy is not stationary in all
   orbital rotations (for triplet CH2/cc-pVDZ it is 0.020 hartree above that
   of PySCF's ROHF), so the gradient formula does not apply to it.
+* **Gradients of degenerate states.** The gradient is computed on one atom
+  of each set that symmetry relates and copied to the others, but one
+  component of a degenerate excited state, or an unrestricted reference with
+  a partly filled degenerate level, has a density of lower symmetry than the
+  molecule. As long as the molecule kept its symmetry, the optimization
+  followed a wrong gradient, whose components did not add up to zero: for the
+  first E state of ammonia (CIS/6-31G) -0.043 instead of -0.176 hartree/bohr
+  along the N-H stretch. Only the operations that leave the density unchanged
+  are now used to copy it, and the log has a warning. The forces may distort
+  the molecule; with ``symmetry_group`` they are averaged over that group,
+  which keeps it. The gradients of this state and of the methane cation
+  (UHF/6-31G) agree with PySCF and with finite differences of the energy, and
+  so does the distorted minimum of the cation. States without degeneracy do
+  not change.
+* **Density and excited state between optimization steps.** The SCF of a step
+  starts from the density of the last one, which is now turned when the
+  standard frame of the molecule turns. Without that, the hole of the methane
+  cation stayed along x of the new frame when the distortion had made its
+  axis z: the energy rose and the optimization did not converge. The excited
+  state followed is the one whose transition density overlaps most with the
+  last one; the amplitudes compared before depend on the signs of the MOs and
+  on the combinations within degenerate levels, which vary between steps.
+* **Missed excited states.** The excited states were sought from the
+  configurations with the ``no_roots`` lowest orbital energy differences. In
+  a symmetric molecule a state with no share of these could not be found, and
+  the one above it was printed in its place: for pyrazine (CIS/6-31G*) with
+  ``no_states: 1`` the state at 6.18 eV instead of the lowest one at 5.22 eV,
+  and for formaldehyde with ``no_states: 2`` the one at 10.23 eV instead of
+  the one at 9.88 eV. The states of each irreducible representation of the
+  abelian subgroup that the SCF uses are now sought separately, and the
+  lowest of all are printed. This needs the symmetry of the SCF: with
+  ``scf: symmetry: none``, or in a molecule without symmetry elements, states
+  can still be missed, and a larger ``no_roots`` helps. An instability of the
+  reference is now also reported if it is in a representation to which none
+  of those configurations belongs.
+* **Symmetry of excited states.** The irreducible representation of an excited
+  state is now that of its transition density (times that of the reference if
+  it is unrestricted). It was that of the largest configuration, which is not
+  known for one between two degenerate levels, such as the HOMO -> LUMO
+  states of benzene (``?symmetry`` in the log).
 
 * **D3 dispersion correction.** ``total_energy`` left out the correction:
   the log gave ``dispersion_energy`` and the uncorrected total. It is now the
@@ -514,6 +600,10 @@ New features
 Other fixes
 ~~~~~~~~~~~
 
+* **Antimony.** An input with ``Sb`` stopped with *Isotope not found: Sb* unless
+  the mass number was given (``121 Sb``), as the table of default isotopes had
+  its entry under the symbol of lead. It was the only such element. The energy
+  of SbH₃ (RHF/3-21G) agrees with PySCF to 1e-8 hartree.
 * **SCF convergence with incremental Fock builds.** An incremental build
   leaves out the terms dP_kl (ij|kl) below the integral threshold, and near
   convergence, where the change of the density matrix dP is small, that is
@@ -703,6 +793,17 @@ Other fixes
   less time for benzene, 14% less for water and 21% less for the gradient of
   formamide, and 7 MB less memory for benzene. The results change only by
   rounding.
+* **Symmetry in excited states and polarizabilities.** The excited states
+  (CIS, TDA, TDHF, TDDFT, dressed and unrestricted) and the coupled-perturbed
+  equations are solved for the irreducible representations of the abelian
+  subgroup that the SCF uses, and their Coulomb and exchange matrices are
+  built from the shell quartets that are distinct under it. Whole
+  calculations, SCF included, on 4 cores of a Xeon X3460: 8 CIS states of
+  benzene and naphthalene (cc-pVDZ) take 5.2 s instead of 15.3 s and 25 s
+  instead of 107 s, 4 of coronene (6-31G*) 145 s instead of 548 s; the
+  polarizability of naphthalene 6.6 s instead of 81 s. With B3LYP, where most
+  of the time is the exchange-correlation kernel on the grid, which symmetry
+  does not reduce, 8 states of naphthalene take 258 s instead of 420 s.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each
@@ -741,7 +842,10 @@ Other fixes
   converged, the triplets, too, if singlets are missing, and ends with
   "termination: abnormal", their number, and exit code 1. This holds for CIS,
   TDA, TDHF and TDDFT, with closed-shell and unrestricted references. When
-  some of the undressed states are missing, there is no dressing.
+  some of the undressed states are missing, there is no dressing. A dressing
+  that does not converge in ``max_no_dressing_iterations`` ends the
+  calculation in the same way, after the states of its last iteration; only
+  "dressing converged: 0" in the log used to tell.
 * **Geometry optimizations that do not converge** end with "termination:
   abnormal", the reason, and exit code 1. They used to write "status: not
   converged", go on to the single point at the last geometry, called the
@@ -877,6 +981,11 @@ Build and dependencies
   kernels, and their templates and scripts, are gone; the library is 7.2 MB
   instead of 9.1 MB. ``gto_d1_kit_test`` passes, so CI no longer counts it
   as a known failure.
+* The user manual is built for every pull request, and an error or a warning
+  in it, such as a reference to a keyword that does not exist, fails the check
+  (``.github/workflows/manual.yml``). The manual was corrected against the
+  program, and has new sections on reading the log, writing the input and
+  adding basis sets.
 * The built-in functionals are generated as a graph of their
   subexpressions, shared by the energy and all its derivatives. Generating
   each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes at most 2
@@ -909,8 +1018,13 @@ Known issues
 * Coupled cluster needs a closed-shell RHF reference without density
   fitting and runs in single-point calculations only. All integrals over the
   active orbitals are kept in memory, the four-virtual block among them
-  (8 n_v⁴ bytes, 0.8 GB for 100 virtual orbitals); with MPI every process
-  repeats the whole calculation.
+  (about 0.4 GB for 100 virtual orbitals), which the MPI processes share.
+* The virtual orbital energies keep the level shift of ``scf: shift_1`` and
+  ``shift_2`` after the SCF, so MP2, coupled-cluster and excitation energies
+  and polarizabilities calculated with a level shift are wrong.
+* ``output: mesh_london`` writes the z component of the dipole operator to the
+  ``.px.*.mo`` files and the x component to the ``.pz.*.mo`` files.
+* The basis set ``cndo`` cannot be used: its file is missing.
 * With MPI, excited states need nodes with processors of the same kind.
   Where OpenBLAS uses different kernels, the orbitals of the processes differ
   by rounding, and the excited-state solver, which magnifies the difference,

@@ -1,8 +1,19 @@
 .. keywords
 
+.. highlight:: yaml
+
 
 List of keywords
 ================
+
+Every entry below gives a keyword and the kind of value it takes: *name* is one
+of the listed words or a free text, *value* a number, *logical_value* *true* or
+*false*. The keywords of a section are written indented under its name, see
+:ref:`Sections <input-sections>`. Every input needs :yml:item:`atoms`; the other
+keywords are optional, and have their default values when they are left out.
+Keywords and the names used as values are case-sensitive, except where noted. A
+keyword that niedoida does not know, or one placed in a wrong section, stops the
+program with an error which names it (*Stray field*).
 
 General
 ^^^^^^^
@@ -10,8 +21,6 @@ General
 .. yml:item:: title:name
 
    Sets the title of the job to *name*.
-..   :arg str text: to jest tekst.
-
 
 .. yml:item:: theory:name
 
@@ -24,7 +33,9 @@ General
    Wave function and semi-empirical methods
 
    * *hf* [d3] (default) - Hartree-Fock method
-   * *eh* - extended Hückel method
+   * *eh* - extended Hückel method. It needs :yml:item:`basis_set` *eht* and
+     only gives the orbital energies and coefficients, in the ``eht`` section
+     of the log: no total energy, properties or excited states
 
    Local density approximation
 
@@ -38,9 +49,9 @@ General
    * *blyp* [d3] - combination of Becke’s 1988 exchange functional :cite:`becke1988:density-functional_exchange-energy_approximation` with the correlation functional of Lee, Yang, and Parr (LYP) :cite:`lee1988`
    * *bp86* [d3] - Becke's 1988 exchange functional with Perdew's 1986 correlation functional :cite:`perdew1986`
    * *olyp* [d3] - the OPTX exchange functional of Handy and Cohen :cite:`handy2001` with LYP correlation
-   * *pw91* - Perdew and Wang’s 1991 exchange-correlation fuctional :cite:`perdew1991,perdew1992`
-   * *mpw91* [d3] - modified Perdew and Wang’s exchange functional :cite:`adamo1998` with pw91 correlation functional :cite:`perdew1991,perdew1992`
-   * *mpw91lyp* [d3] -  modified Perdew and Wang’s exchange functional :cite:`adamo1998` with the correlation functional of Lee, Yang, and Parr (LYP) :cite:`lee1988`
+   * *pw91* - Perdew and Wang’s 1991 exchange-correlation functional :cite:`perdew1991,perdew1992`
+   * *mpw91* [d3] - modified Perdew and Wang’s exchange functional :cite:`adamo1998` with the PW91 correlation functional :cite:`perdew1991,perdew1992`
+   * *mpw91lyp* [d3] - modified Perdew and Wang’s exchange functional :cite:`adamo1998` with the correlation functional of Lee, Yang, and Parr (LYP) :cite:`lee1988`
    * *pbe* [d3] - The 1996 functional of Perdew, Burke and Ernzerhof :cite:`perdew1996`
    * *revpbe* [d3] - PBE with the exchange of Zhang and Yang :cite:`zhang1998`
    * *rpbe* [d3] - PBE with the exchange of Hammer, Hansen and Nørskov :cite:`hammer1999`
@@ -62,19 +73,19 @@ General
 
    Hybrids, which contain the given fraction of the Hartree-Fock (exact) exchange
 
-   * *hfvwn* - HFVWN method, combination of HF exchange with Vosko, Wilk and Nusair correlation functional (VWN) :cite:`vosko1980:accurate_spin_dependent`
-   * *b3lyp* [d3] - Becke 3 parameter hybrid functional, combination of Becke’s 1988 exchange functional, VWN functional for local correlation and LYP functional for non-local correlation :cite:`becke1993:density-functional_thermochemistry,stephens1994`
-   * *b3lyp5* [d3] - B3LYP functional with the VWN5 functional for local correlation :cite:`becke1993:density-functional_thermochemistry,stephens1994,vosko1980:accurate_spin_dependent`
-   * *mb3lyp* - B3LYP functional, as modified by Tognetti :cite:`tognetti2007`
-   * *b3pw91* [d3] - Becke 3 parameter hybrid functional with Perdew and Wang’s 1991 functional for non-local correlation (combination of Becke’s 1988 exchange functional, VWN functional for local correlation and Perdew and Wang’s 1991 functional for non-local correlation)
+   * *hfvwn* - 100%, combination of the HF exchange with Vosko, Wilk and Nusair correlation functional (VWN) :cite:`vosko1980:accurate_spin_dependent`
+   * *b3lyp* [d3] - 20%, Becke's three-parameter hybrid functional: Becke’s 1988 exchange, LYP correlation and, for the local correlation, the VWN functional fitted to the RPA energies (LDA_C_VWN_RPA in libxc), as in Gaussian :cite:`becke1993:density-functional_thermochemistry,stephens1994`
+   * *b3lyp5* [d3] - 20%, B3LYP with the VWN5 functional for the local correlation :cite:`becke1993:density-functional_thermochemistry,stephens1994,vosko1980:accurate_spin_dependent`
+   * *mb3lyp* - 15%, B3LYP as modified by Tognetti, Cortona and Adamo :cite:`tognetti2007`
+   * *b3pw91* [d3] - 20%, Becke's three-parameter hybrid functional :cite:`becke1993:density-functional_thermochemistry`: Becke’s 1988 exchange, Perdew and Wang’s 1991 functional for the non-local correlation :cite:`perdew1991` and their 1992 one for the local correlation :cite:`perdew1992`
    * *b1lyp* - 25%, 0.75 Becke 1988 exchange and LYP correlation :cite:`adamo1997`
    * *bhandhlyp* [d3] - 50%, half of Becke's 1988 exchange and LYP correlation :cite:`becke1993:half-and-half`
    * *x3lyp* [d3] - 21.8%, Xu and Goddard :cite:`xu2004`
    * *o3lyp* [d3] - 11.61%, B3LYP with OPTX exchange :cite:`cohen2001`
    * *mpw1pw91* [d3] - 25%, mPW91 :cite:`adamo1998`
    * *mpw1k* - 42.8%, mPW91 for barrier heights :cite:`lynch2000`
-   * *pbe0* [d3] - The 1996 functional of Perdew, Burke and Ernzerhof, as made into a hybrid by Adamo :cite:`adamo1999`
-   * *pbe38* [d3], *revpbe0* [d3] - PBE0 with 37.5% exact exchange; with the exchange of revPBE
+   * *pbe0* [d3] - 25%, the 1996 functional of Perdew, Burke and Ernzerhof, as made into a hybrid by Adamo and Barone :cite:`adamo1999`
+   * *pbe38* [d3], *revpbe0* [d3] - 37.5% and 25%, PBE0 with more exact exchange and with the exchange of revPBE
    * *b97* - 19.43%, Becke's 1997 functional :cite:`becke1997`
    * *b97-1* [d3], *b97-2* [d3], *b97-3* - 21%, 21% and 26.93%, its reparametrizations :cite:`hamprecht1998,wilson2001,keal2005`
 
@@ -108,12 +119,14 @@ General
    * *m08-hx* [d3] - 52.23% :cite:`zhao2008:m08`
    * *mn15* - 44% :cite:`yu2016:mn15`
 
-   Double hybrids, which also contain a fraction of the MP2 correlation; the
-   log gives their energy as ``total_mp2_energy``
+   Double hybrids, which also contain the given fractions of the exact exchange
+   and of the MP2 correlation. Choosing one of them turns the MP2 calculation on;
+   the log gives the energy as ``total_mp2_energy``, while ``total_energy`` is
+   that of the SCF, without the MP2 part
 
-   * *b2plyp* [d3] - combination of Becke's :cite:`becke1988:density-functional_exchange-energy_approximation` and HF exchange with the correlation functional of Lee, Yang, and Parr (LYP) :cite:`lee1988` and a perturbative second order part (MP2) :cite:`grimme2006`
-   * *mpw2plyp* [d3] - combination of modified Perdew and Wang's exchange :cite:`adamo1998`, HF exchange, correlation of Lee, Yang, and Parr :cite:`lee1988` and a perturbative second order part (MP2) :cite:`schwabe2006`
-   * *b2gp-plyp* [d3] - 65% exact exchange and 36% MP2 correlation :cite:`karton2008`
+   * *b2plyp* [d3] - 53% and 27%, combination of Becke's :cite:`becke1988:density-functional_exchange-energy_approximation` and HF exchange with the correlation functional of Lee, Yang, and Parr (LYP) :cite:`lee1988` and a perturbative second order part (MP2) :cite:`grimme2006`
+   * *mpw2plyp* [d3] - 55% and 25%, combination of modified Perdew and Wang's exchange :cite:`adamo1998`, HF exchange, correlation of Lee, Yang, and Parr :cite:`lee1988` and a perturbative second order part (MP2) :cite:`schwabe2006`
+   * *b2gp-plyp* [d3] - 65% and 36% :cite:`karton2008`
    * *pbe0-dh* [d3] - 50% and 12.5% :cite:`bremond2011`
    * *pbe-qidh* - 69.3% and 33.3% :cite:`bremond2014`
    * *r2scan0-dh*, *r2scan-cidh*, *r2scan-qidh* - r\ :sup:`2`\ SCAN double hybrids with 50%, 55.0% and 69.3% exact exchange and 12.5%, 16.7% and 33.3% MP2 correlation :cite:`wittmann2023`
@@ -131,9 +144,9 @@ General
    5e-3 eV; triplets of a closed-shell molecule do not depend on it.
 
    Geometry optimization of excited states is available neither with meta-GGA
-   functionals nor with VV10, and the coupled-perturbed properties
-   (polarizabilities) are available neither with these nor with range-separated
-   hybrids.
+   functionals nor with VV10, and the coupled-perturbed polarizability is
+   available neither with these nor with range-separated hybrids; the
+   sum-over-states one is, see :yml:item:`only_sos`.
 
    With an auxiliary basis set (:yml:item:`aux_basis_set`) the Coulomb part is
    fitted, and the exact exchange of all hybrids is computed exactly.
@@ -149,14 +162,17 @@ General
      have; with others the calculation stops with an error. ``total_energy``
      includes the correction, as does ``total_mp2_energy`` of a double hybrid;
      ``dispersion_energy`` in the log is the correction itself, in hartree. The
-     forces of a geometry optimization do not include it.
+     forces of a geometry optimization do not include it, so the optimized
+     geometry is that without the correction.
 
 .. yml:item:: run_type:name
 
    Specifies the type of calculation to be done. Possible *name* values are:
 
    * *single_point* (default) - single point calculations for a given geometry
-   * *geometry_optimization* - geometry optimization
+   * *geometry_optimization* - geometry optimization, followed by a
+     single-point calculation at the optimized geometry; see
+     :yml:section:`geometry_optimization`
 
 .. yml:item:: symmetry_group:name
 
@@ -165,7 +181,8 @@ General
    whose group is C2v. The symmetry of the molecule is detected first (see
    :yml:item:`tol_dist`), and a group that is not one of its subgroups stops
    the calculation with an error. The group of the molecule itself changes
-   nothing.
+   nothing, except for the geometry optimization of a degenerate state,
+   which it keeps from distorting the molecule.
 
    Otherwise the molecule is moved to the standard orientation of the
    requested group, which is in general not that of the group of the
@@ -184,25 +201,35 @@ General
    *name* is a Schoenflies symbol, in any case: C1, Cs, Ci, C\ *n*,
    C\ *n*\ v, C\ *n*\ h, D\ *n*, D\ *n*\ h, D\ *n*\ d (*n* from 2 to
    8), S4, S6, S8, S10, T, Th, Td, O, Oh, I or Ih, and ``C*v``, ``D*h`` or
-   ``Kh`` for linear molecules and atoms. With ``use_input_coords: true``,
+   ``Kh`` for linear molecules and atoms. With :yml:item:`use_input_coords`,
    only C1 can be given.
+
+.. yml:item:: use_input_coords:logical_value
+
+   If *true*, the calculation is carried out in the frame in which the atoms are
+   given: the molecule is neither moved to the standard frame nor symmetrized,
+   and is treated as having no symmetry (C1). Use it when the orbitals or the
+   matrices written to files have to refer to the coordinates of the input, or
+   when small distortions of a symmetric geometry matter. Default
+   *logical_value* is *false*.
 
 .. yml:item:: charge:value
 
-   Total charge of the system. Default *value* is *0*. 
+   Total charge of the system, in units of the elementary charge. Default
+   *value* is *0*.
 
 .. yml:item:: multiplicity:value
 
-   The multiplicity of the system. Default *value* is *1*.
+   The spin multiplicity of the system, *2S + 1*. Default *value* is *1*. Any
+   other one needs an *uhf* or *rohf* wave function, see :yml:item:`scf.method`.
 
 .. yml:item:: basis_set:name
 
-   Specifies name of the basis set to be used in calculations. All standard basis sets are
-   available. Full list of defined basis sets is specified in the :ref:`basis sets <basis-sets>` section.
-   Additional basis sets can be defined by user in a gaussian (g94) or molcas format.
-
-   * *sto-3g* (default)
-
+   Specifies the basis set to be used in the calculations. Default *name* is
+   *sto-3g*. The chapter :ref:`Basis sets <basis-sets>` lists the available ones
+   with the elements they cover, and tells how to add others, in the Gaussian
+   (g94) or the MOLCAS format. The names are written in lower case; an unknown
+   one stops the calculation.
 
 .. yml:item:: aux_basis_set:name
 
@@ -223,19 +250,25 @@ General
 
 .. yml:item:: posthf_aux_basis_set:name
 
-   Specifies name of a basis set used during density fitting process during posthf calculations.
-   If not specified no density fitting is performed. MP2 with density fitting needs a closed-shell
-   *rhf* reference; with a *uhf* one the calculation crashes.
+   Specifies the auxiliary basis set of density fitting in the MP2 calculation,
+   e.g. *cc-pvdz-ri* for *cc-pvdz*. If it is not specified, no density fitting
+   is performed. MP2 with density fitting needs a closed-shell *rhf* reference;
+   with a *uhf* one the calculation crashes.
 
-.. .. yml:item:: poisson_basis_set:name
+.. yml:item:: poisson_basis_set:name
 
-..   Specifies name of a basis set used during MP2 
-..   jw + MP2 poisson
+   Accepted and not used yet: the basis set is read and printed in the log, but
+   no calculation uses it.
 
 .. yml:item:: external_electric_field:[x_value, y_value, z_value]
 
-   Defines values of the external electric field vector, given as a list,
-   e.g. ``external_electric_field: [0.004, 0.0, 0.0]``. Default is 0 0 0.
+   The vector of a uniform external electric field in atomic units (1 au =
+   5.142e11 V/m), in the frame in which the atoms are given, e.g.
+   ``external_electric_field: [0.004, 0.0, 0.0]``. Default is
+   ``[0.0, 0.0, 0.0]``. Mind the sign: a dipole moment
+   **μ** has the energy +\ **μ**\ ·\ **F** in the field **F** given here, and
+   the electrons are pulled along **F**. In the usual convention, with the
+   energy −\ **μ**\ ·\ **F**, the same field has the opposite sign.
 
 .. yml:item:: external_charges:list
 
@@ -250,17 +283,20 @@ General
 
    The potential of the charges enters the one-electron Hamiltonian, and their
    interaction energy with the nuclei, with the external electric field and
-   with one another is included in the total energy. The charges are not taken into account when
-   the symmetry of the molecule is detected (see :yml:item:`tol_dist`).
+   with one another is included in the total energy. The charges are not taken
+   into account when the symmetry of the molecule is detected (see
+   :yml:item:`tol_dist`). A geometry optimization takes neither them nor the
+   external electric field into account.
 
 .. yml:item:: atoms:list
 
-   Specifies list of atoms and its coordinates. Each element of the list has
-   the form ``symbol x y z``: the element symbol (case insensitive) followed by
-   the cartesian coordinates in the length unit set in the :yml:section:`units`
-   section. The symbol may be preceded by the mass number of an isotope, e.g.
-   ``2 H 0.0 0.0 0.0``; the results do not depend on it at present. For more
-   information see section :ref:`input <atoms>`.
+   Specifies the list of atoms and their coordinates; this is the only keyword
+   that every input needs. Each element of the list has the form ``symbol x y
+   z``: the element symbol (case-insensitive) followed by the cartesian
+   coordinates in the length unit set in the :yml:section:`units` section,
+   which is bohr by default. The symbol may be preceded by the mass number of
+   an isotope, e.g. ``2 H 0.0 0.0 0.0``; the results do not depend on it at
+   present. For more information see :ref:`Atom definitions <atoms>`.
 
 .. yml:item:: tol_dist:value
 
@@ -275,25 +311,41 @@ General
 
 .. yml:section:: units:
 
-   This section controls various units in input and output files.
+   This section controls the units of the input and output files. Everything it
+   does not mention is in atomic units.
 
    .. yml:item:: energy:name
 
-      Specifies energy units. Posible units are:
+      Specifies the unit of the SCF energies in the log: ``total_energy`` and
+      the energies and thresholds listed during the iterations. Possible units
+      are:
 
       * *hartree* (default)
       * *eV*
 
+      The other energies do not depend on it. Those of the orbitals and of the
+      MP2, coupled-cluster, dispersion and geometry optimization parts are
+      always in hartree, and excitation energies are printed in hartree and in
+      eV.
+      The thresholds in the input are always in hartree.
+
    .. yml:item:: length:name
 
-      Specifies length (distance) units. Posible units are:
+      Specifies the unit of length in the input: of the coordinates of the
+      :yml:item:`atoms` and of the :yml:item:`external_charges`, and of
+      :yml:item:`tol_dist`. Possible units are:
 
       * *angstrom*
       * *bohr* (default)
 
+      The coordinates in the log are in bohr whatever the unit of the input.
+
    .. yml:item:: storage:name
 
-      Specifies storage units. Posible units are:
+      Specifies the unit of the amounts of memory given in the input: of
+      :yml:item:`integration_params.cache_size` and :yml:item:`aux_cache_size`
+      for the integrals, :yml:item:`grid.cache_size` for the grid and
+      :yml:item:`memory_pool` for MP2. Possible units are:
 
       * *byte*
       * *kilobyte*
@@ -302,12 +354,16 @@ General
 
 
 .. yml:section:: limits:
-    
+
    This section specifies system resources available during computations.
 
    .. yml:item:: cpu_time:value
 
-      Maximal CPU time in seconds, default *value* is *604 800* (7 days). 
+      Maximal CPU time in seconds. Default *value* is *604800* (7 days). It is
+      the time used by all the threads together, so a run with 16 threads that
+      are busy all the time reaches the default limit after about 10.5 hours.
+      The operating system then stops the program, without a message in the log.
+      On Windows there is no limit and the keyword is ignored.
 
 
 SCF
@@ -315,9 +371,13 @@ SCF
 
 .. yml:section:: scf:
 
-   Section consists of keywords controlling SCF calculations.
+   This section controls the self-consistent field calculations, Hartree-Fock as
+   well as DFT ones.
 
    .. yml:item:: method:name
+
+      The type of the wave function; with a functional, the same names select
+      the Kohn-Sham counterparts (RKS, ROKS, UKS). Possible *name* values are:
 
       * *rhf* (default) - restricted Hartree-Fock
       * *rohf* - restricted open-shell Hartree-Fock (Longuet-Higgins and Pople approximation :cite:`longuet-higgins1955:electronic_spectra_aromatic`)
@@ -325,10 +385,12 @@ SCF
 
    .. yml:item:: initial_guess:name
 
-      Specifies the initial guess for the Hartree-Fock wavefunction? 
+      Specifies the initial guess of the density and of the orbitals:
 
-      * *core_hamiltonian* - initial guess constructed from core hamiltonian
-      * *fragments* (default) - initial guess constructed from promolecular fragments
+      * *core_hamiltonian* - the orbitals of the one-electron Hamiltonian,
+        without the interaction of the electrons
+      * *fragments* (default) - the density of the promolecule, i.e. of the
+        separate atoms
 
    .. yml:item:: initial_guess_filename:name
 
@@ -337,49 +399,68 @@ SCF
 
    .. yml:item:: convergence_accelerator:name
 
-      Specifies whether to use convergence acceleration during the SCF
+      Specifies whether to use convergence acceleration during the SCF:
 
       * *none* - no convergence acceleration
-      * *diis* (default) - use Pulay’s direct inversion in the iterative subspace :cite:`pulay1982`.
-   
+      * *diis* (default) - Pulay’s direct inversion in the iterative subspace :cite:`pulay1982`
+
    .. yml:item:: max_no_iterations:value
 
-      Specifies maximum number of SCF iterations. Default *value* is *50*.
+      Specifies the maximum number of SCF iterations. Default *value* is *50*.
       If the SCF has not converged after them, niedoida does not go on to the
-      results and ends with *termination: abnormal* and exit code 1.
+      results and ends with *termination: abnormal* and exit code 1. More
+      iterations, a level shift (:yml:item:`shift_1`) or the other
+      :yml:item:`initial_guess` may help then.
 
    .. yml:item:: energy_threshold:value
 
-      Sets the SCF convergence criterion to energy change lower than a *value*. Default *value* is 1e-6 (0.000001).
+      The SCF is converged when the energy changes by less than *value*, in
+      hartree, between two iterations and the density meets
+      :yml:item:`density_threshold`. Default *value* is *1e-6*.
 
    .. yml:item:: density_threshold:value
 
-      Sets the SCF convergence criterion to density? change lower than a *value*. Default *value* is 1e-6 (0.000001).
+      The SCF is converged when no element of the density matrix changes by more
+      than *value* between two iterations, the Frobenius norm of the change
+      divided by the square of the number of basis functions is below a
+      hundredth of *value*, and the energy meets :yml:item:`energy_threshold`.
+      Default *value* is *1e-6*.
+
+      Both thresholds have to be larger than
+      :yml:item:`integration_params.threshold`.
 
    .. yml:item:: occupations:name
 
-      Specifies the way to determine orbital occupations during SCF calculations. Valid *names* are:
+      Specifies the way to determine the orbital occupations during the SCF.
+      Valid *name* values are:
 
-      * *aufbau* (default) - filling orbitals with respect to Aufbau principle
-      * *fermi* - filling orbitals with respect to Fermi-Dirac distribution
-      * *maximum_overlap* - filling orbitals most similar to the ones which were occupied in the previous SCF cycle
+      * *aufbau* (default) - the orbitals with the lowest energies are filled
+      * *fermi* - the occupations follow the Fermi-Dirac distribution, see
+        :yml:item:`smear`
+      * *maximum_overlap* - the orbitals that overlap most with the occupied
+        orbitals of the initial guess are filled
 
    .. yml:item:: degeneracy_threshold:value
 
-      Used only when :yml:item:`occupations` is set to *aufbau*. Electrons are distributed equally between
-      all orbitals, which energy differs from HOMO by less than *value*. When not set occupations are 
-      allways a whole number.
- 
+      Used only when :yml:item:`occupations` is set to *aufbau*. The electrons
+      are distributed equally between all the orbitals whose energies differ from
+      that of the HOMO by less than *value*, in hartree. If it is not set, all
+      the occupations are whole numbers.
+
    .. yml:item:: smear:value
 
-      Used only when :yml:item:`occupations` is set to *fermi*. 
-      Then electrons are distributed with respect to the Fermi-Dirac statistics with :math:`kT=value`. 
-      Fermi level is set to :math:`(E_{HOMO} + E_{LUMO})/2`. The default *value* is *0.001*.
+      Used only when :yml:item:`occupations` is set to *fermi*. The electrons are
+      distributed according to the Fermi-Dirac statistics with *kT* equal to
+      *value*, in hartree. The Fermi level is
+      :math:`(E_\mathrm{HOMO} + E_\mathrm{LUMO})/2`, separately for each spin; it
+      is not adjusted to the number of electrons, so the occupations add up to
+      that number only approximately when *value* is comparable with the gap.
+      Default *value* is *0.001*.
 
    .. yml:item:: symmetry:name
 
       Whether the SCF uses the point-group symmetry of the molecule. Valid
-      *names* are:
+      *name* values are:
 
       * *none* - no symmetry
       * *abelian* - the symmetry of the largest subgroup of the point group
@@ -404,30 +485,53 @@ SCF
         a molecule whose point group is abelian, *full* is the same as
         *abelian*.
 
-      With *abelian* or *full* the orbitals keep the symmetry of the
-      subgroup, so a solution of lower
+      With *abelian* or *full* the excited states (:yml:section:`td`) and the
+      coupled-perturbed equations of the polarizabilities are solved for each
+      irreducible representation of the subgroup separately, with the shell
+      quartets that are distinct under it. The orbitals keep the symmetry of
+      the subgroup, so a solution of lower
       symmetry, such as a symmetry-broken UHF state, cannot be reached; use
       *none* for it. When an orbital level of the point group is partly
       filled, the orbitals occupied are the components of the level that
       come first in the blocks. Symmetry is not used, and a note in the
       output says why, when the molecule is kept in the input frame
-      (``use_input_coords: true``), when external charges or a uniform
+      (:yml:item:`use_input_coords`), when external charges or a uniform
       electric field are present, or when the subgroup has no operation
       besides the identity (C3, for instance).
 
    .. yml:item:: shift_1:value
-      
-      This keyword controlls level shifting. *value* is a positive number. In RHF calculations
-      sets a gap size between virtual and occupied orbitals, in ROHF between single-occupied
-      and double-occupied orbitals and in UHF between virtual and occupied orbitals for spin α. 
+
+      Level shift: a positive *value*, in hartree, added to the energies of some
+      of the orbitals during the iterations. It can make an oscillating SCF
+      converge, though more slowly, and does not change the converged energy. In RHF
+      calculations it raises the virtual orbitals over the occupied ones, in UHF
+      calculations it does so for spin α, and in ROHF calculations it raises the
+      singly occupied orbitals over the doubly occupied ones. By default there is
+      no shift.
+
+      .. warning::
+
+         The energies of the raised orbitals keep the shift after the SCF, in
+         the log and in everything calculated from them. MP2 and
+         coupled-cluster energies, excitation energies and polarizabilities
+         are wrong with a level shift: *0.5* moves the lowest singlets of water
+         up by 13.6 eV. Use it only for the SCF energy and what is calculated
+         from the density, and for optimizations of the ground state.
 
    .. yml:item:: shift_2:value
 
-      Used only during UHF calculations. Sets a gap size between virtual and occupied orbitals for spin β. 
+      The second level shift, by default equal to :yml:item:`shift_1`. In UHF
+      calculations it raises the virtual orbitals over the occupied ones for
+      spin β, and in ROHF calculations the virtual orbitals over the doubly
+      occupied ones; in the latter it is ignored without :yml:item:`shift_1`.
 
    .. yml:item:: threshold_linear_independence:value
 
-      Threshold for elimination of (quasi)linear dependence from the basis set. Default *value* is *0*.
+      Threshold for the elimination of (quasi)linear dependence from the basis
+      set: the combinations of the basis functions that belong to eigenvalues of
+      the overlap matrix below *value* are left out. Default *value* is *0*. Set
+      it, e.g. to *1e-6*, for large molecules in basis sets with diffuse
+      functions. Geometry optimizations ignore it.
 
    .. yml:item:: incremental:logical_value
 
@@ -442,38 +546,51 @@ SCF
       remaining builds are full.
       Default *logical_value* is *true*.
 
-.. .. yml:section:: cdft:
+.. yml:section:: cdft:
 
-   .. yml:item:: population_type:name
-
-      lowdin
-      becke
-
-   .. yml:item:: atomic_weights_alpha:
-
-   .. yml:item:: atomic_weights_beta:
-
-   .. yml:item:: constrained_value:
-
-   .. yml:item:: initial_multiplier:
+   Accepted and not used yet: there is no constrained DFT.
 
 Geometry optimization
 ^^^^^^^^^^^^^^^^^^^^^
 
-
-
 .. yml:section:: geometry_optimization:
 
    This section specifies parameters controlling the geometry optimization
-   process.  The energy is minimized with the L-BFGS method of
+   process, which :yml:item:`run_type` *geometry_optimization* turns on. The
+   energy is minimized with the L-BFGS method of
    `DL-FIND <https://chemshell.org/dl-find/>`_ :cite:`kastner2009:dl-find`,
-   with an energy-based trust radius.  The optimization has converged when
+   with an energy-based trust radius. The optimization has converged when
    the largest component of the gradient is below 4.5e-4 hartree/bohr and
    the gradient, the step and the energy change meet the criteria DL-FIND
    derives from it.
    The analytic gradient needs an RHF or a UHF reference (with DFT, RKS or
    UKS); an ROHF reference, whose energy in the Longuet-Higgins and Pople
    approximation is not stationary in all orbital rotations, is rejected.
+   Basis sets with f or higher functions, such as *cc-pvtz*, stop the
+   optimization with an error.
+
+   After the optimization niedoida does a single-point calculation at the
+   optimized geometry, with the properties, the excited states and the MP2 or
+   coupled-cluster energies the input asks for. The coordinates in the log are in
+   bohr.
+
+   The forces are those of the SCF energy, or of the energy of the excited state
+   chosen with :yml:item:`state_of_interest`. The following does not change the
+   geometry, and the log has no warning about it:
+
+   * The MP2 correlation energy, also that of double hybrids, and the
+     :yml:item:`dispersion` correction are left out of the forces. They are
+     only added to the energy at the optimized geometry.
+   * :yml:item:`external_charges`, :yml:item:`external_electric_field` and
+     :yml:item:`threshold_linear_independence` are ignored in the whole run,
+     the final single-point calculation included.
+
+   The density of one component of a degenerate excited state, or of an open
+   shell with a partly filled degenerate level, has a lower symmetry than the
+   molecule. The log then has a warning, and the forces distort the molecule
+   (the Jahn-Teller effect). To optimize it without the distortion, give its
+   point group as :yml:item:`symmetry_group`: the gradient is then averaged
+   over the group.
 
    .. yml:item:: method:name
 
@@ -505,7 +622,8 @@ Integration params
 
 .. yml:section:: integration_params:
 
-   Set of integration parameters.
+   Parameters of the integrals over the basis functions. For those of the
+   numerical integration in DFT see :yml:section:`grid`.
 
    .. yml:item:: engine:name
 
@@ -514,12 +632,15 @@ Integration params
 
    .. yml:item:: threshold:value
 
-      Maximum value of integration error. Default *value* is *1e-12*.
+      Threshold for the two-electron integrals: contributions estimated to be
+      smaller than *value* are left out. It has to be smaller than
+      :yml:item:`scf.energy_threshold` and :yml:item:`scf.density_threshold`;
+      otherwise niedoida stops with an error. Default *value* is *1e-12*.
 
    .. yml:item:: cache_size:value
-     
-      Memory for two-electron integrals, in the storage units of the
-      ``units`` section (megabytes by default). The integrals are kept as
+
+      Memory for two-electron integrals, in the unit set with
+      :yml:item:`storage <units.storage>` (megabytes by default). The integrals are kept as
       they are computed, as long as they fit, and used again in the later
       SCF iterations, by the default MP2 method and by the excited states;
       the log gives the fraction found in the memory (``integral cache hit
@@ -539,7 +660,7 @@ Integration params
       a cache of their own. Default *value* is *256*.
 
    .. yml:item:: storage:name
- 
+
       Accepted and ignored: the integrals are never stored on a disk, and
       *cache_size* and *aux_cache_size* set how many are kept in memory. Valid
       *name* values are *none* (default), *local*, *shared* and *in_core*.
@@ -548,16 +669,25 @@ Møller-Plesset
 ^^^^^^^^^^^^^^
 
 .. yml:section:: moller_plesset:
-   
-   In this sections parameters controlling Møller-Plesset method are specified.
+
+   This section requests a second-order Møller-Plesset (MP2) calculation after
+   the SCF and sets its parameters. With density fitting
+   (:yml:item:`posthf_aux_basis_set`) MP2 is much faster. The log gives the
+   correlation energy and ``total_mp2_energy``, the sum of it and of the SCF
+   energy, in hartree.
 
    The reference should be a closed-shell *rhf* or a *uhf* one. An *rohf*
    reference is accepted, but the unpaired electrons are then counted as pairs
    and the MP2 energy is wrong.
 
-   .. yml:item:: order:logical_value
+   .. yml:item:: order:value
 
-      Sets an order of perturbation to a *logical_value*. The default *logical_value* is *0* (no perturbation analysis). At the moment only *0* and *2* are valid options.
+      The order of the perturbation theory: *0* (default) - no perturbation
+      theory, or *2* - MP2. A double hybrid does its MP2 calculation without it.
+
+   .. yml:item:: energy_only:logical_value
+
+      Accepted and ignored: MP2 always gives only the energy.
 
    .. yml:item:: dipole_moment:logical_value
 
@@ -566,32 +696,41 @@ Møller-Plesset
 
    .. yml:item:: degeneracy_corrected:logical_value
 
-      If *true* then DCPT2 (near-degeneracy corrected second-order perturbation theory) energy expression 
-      is applied instead of standard MP2 expression :cite:`assfeld1995`. The default *logical_value* is *false* meaning standard MP2 expression.
-      Ignored with a *uhf* reference.
+      If *true*, the energy expression of DCPT2 (degeneracy-corrected
+      second-order perturbation theory) :cite:`assfeld1995` is used instead of
+      the standard MP2 one. Default *logical_value* is *false*. Ignored with a
+      *uhf* reference.
 
    .. yml:item:: memory_pool:value
 
-      Maximal amount of memory to be used (in MB). Default *value* is *256*.
+      Maximal amount of memory to be used, in the unit set with
+      :yml:item:`storage <units.storage>` (megabytes by default). Default *value*
+      is *256*.
 
    .. yml:item:: no_frozen:value
 
-      Specifies number of frozen molecular orbitals (removed from correlation window). Default *value* is *0*.
- 
+      Number of the lowest occupied orbitals left out of the correlation
+      treatment (frozen core). With a *uhf* reference it is the number of the α
+      ones. Default *value* is *0*.
+
    .. yml:item:: no_deleted:value
 
-      Number of omitted virtual orbitals. Default value is *0*.
+      Number of the highest virtual orbitals left out of the correlation
+      treatment. With a *uhf* reference it is the number of the α ones. Default
+      *value* is *0*.
 
    .. yml:item:: no_frozen_beta:value
 
-      Number of frozen beta manifold occupied orbitals (relevant only for unrestricted case). Default *value* is *0*.
+      Number of the lowest occupied β orbitals left out with a *uhf* reference;
+      :yml:item:`no_frozen` does not set it. Default *value* is *0*.
 
    .. yml:item:: no_deleted_beta:value
 
-      Number of omitted beta virtual orbitals (relevant only for unrestricted case). Default value is *0*.
+      Number of the highest virtual β orbitals left out with a *uhf* reference;
+      :yml:item:`no_deleted` does not set it. Default *value* is *0*.
 
    .. yml:item:: type:name
-      
+
       Sets the implementation of MP2 without density fitting for an *rhf*
       reference. Valid *name* values are:
 
@@ -604,7 +743,7 @@ Møller-Plesset
       with a *uhf* reference, which have one implementation each.
 
       Laplace-transformed MP2 is not available. Its types *laplace_mo*,
-      *laplace_ao* and *laplace_ao_ls* are still accepted: with density
+      *laplace_ao*, *laplace_ao_ls* and *laplace_cholesky_df* are still accepted: with density
       fitting they are ignored like the others, so the result is that of the
       usual density-fitted MP2, and without it the calculation crashes.
 
@@ -706,11 +845,14 @@ Excited states
 
 .. yml:section:: td:
 
-   This section decribes parameters controlling time dependent calculations.
+   This section controls the calculation of excited states with the
+   time-dependent Hartree-Fock and density functional methods. The log gives
+   the excitation energies, the oscillator strengths and the largest
+   coefficients of the excitations, and counts the states from 1.
 
    .. yml:item:: type:name
 
-      Type of time dependent calculations. Without it no excited states are
+      Type of the time-dependent calculations. Without it no excited states are
       calculated. Possible *name* values are:
 
       * *tda* - Tamm-Dancoff approximation (in HF calculations results in CIS method)
@@ -733,28 +875,54 @@ Excited states
       lists the alpha and beta amplitudes separately, and dressing is not
       available.
 
+      The second derivatives of GGA and meta-GGA functionals vary sharply
+      where the density is low. With diffuse basis functions the excitation
+      energies of molecules with a very diffuse density therefore depend on
+      the grid more than the total energy does: those of LiH and NaH by up
+      to 0.03 eV with most functionals, 0.07 eV with SCAN and 0.16 eV with
+      M06-L, and those of water (B3LYP) by less than 1e-4 eV.
+
    .. yml:item:: multiplicity:value
 
-      If *value* is set to *1* performs calculations only for singlets, *2* results in calculation only for triplets, *3* results
-      in calculations for singlets and triplets.
-      Default *value* is *3*. Ignored with a *uhf* reference.
+      The states to calculate, for a closed-shell *rhf* reference. Unlike in
+      :yml:item:`the multiplicity of the ground state <multiplicity>`, *value* is
+      a code:
 
+      * *1* - singlets
+      * *2* - triplets
+      * *3* (default) - singlets and triplets
+
+      Ignored with a *uhf* reference.
 
    .. yml:item:: no_frozen:value
 
-      Number of frozen (core) orbitals. Default *value* is *0*.
+      Number of the lowest occupied (core) orbitals from which no excitations are
+      taken into account. Default *value* is *0*.
 
    .. yml:item:: no_deleted:value
 
-      Number of omitted virtual orbitals. Default *value* is *0*.
+      Number of the highest virtual orbitals to which no excitations are taken
+      into account. Default *value* is *0*.
 
    .. yml:item:: no_states:value
 
-      Requested number of states. Default *value* is *3*.
+      Requested number of states, of each multiplicity if both singlets and
+      triplets are calculated. It cannot exceed the number of single excitations,
+      i.e. the product of the numbers of the occupied and the virtual orbitals
+      taken into account. Default *value* is *3*.
 
    .. yml:item:: no_roots:value
 
-      Dimension of Davidson diagonalization subspace. Default *value* is :math:`2 \cdot`:yml:item:`no_states`. 
+      Number of states the Davidson diagonalization works on, and of the
+      configurations it starts from: those with the lowest orbital energy
+      differences. Default *value*, used also if a smaller one than
+      :yml:item:`no_states` is given, is twice :yml:item:`no_states`.
+
+      If the SCF uses symmetry (:yml:section:`scf`, *symmetry*), the states of
+      each irreducible representation of the abelian subgroup are sought
+      separately, from at least two configurations each, so that none of the
+      lowest states is missed because its configurations are not among the
+      lowest ones. Without symmetry a larger *value* makes that less likely.
 
    .. yml:item:: no_iterations:value
 
@@ -772,14 +940,16 @@ Excited states
       of its residual vector is below *value*. For *rpa* the residual is
       :math:`\sqrt{(|R_+|^2 + |R_-|^2)/2}` with
       :math:`R_\pm = (A \pm B)(X \pm Y) - \omega (X \mp Y)`, which is the
-      TDA residual when *B* vanishes. Default *value* is *1e-4* (Hartree).
+      TDA residual when *B* vanishes. Default *value* is *1e-4* (hartree).
       The deprecated spelling *dress_davidson_threshold* is still accepted;
       despite its name it sets this threshold, not that of the dressing
       iterations (see :yml:item:`dress_diagonalization_threshold`).
 
    .. yml:item:: integral_threshold:value
 
-      Maximum value of integration error. Default *value* is *1e-10*.
+      Threshold for the two-electron integrals in the calculation of the excited
+      states, as :yml:item:`integration_params.threshold` in the SCF. Default
+      *value* is *1e-10*.
 
    .. yml:item:: dress_method:name
 
@@ -837,11 +1007,11 @@ Excited states
 
    .. yml:item:: dress_diagonalization_threshold:value
 
-      Davidson diagonalization threshold during dressing iterations. Default *value* is *1e-3* (Hartree).
+      Davidson diagonalization threshold during dressing iterations. Default *value* is *1e-3* (hartree).
 
    .. yml:item:: dress_delta_energy:value
 
-      Energy window to scan for doubly excited configurations suitable for dressing. Default *value* is *0.2* (Hartree). 
+      Energy window to scan for doubly excited configurations suitable for dressing. Default *value* is *0.2* (hartree).
       Only the configurations :math:`j^2 \to b^2` are considered; :yml:item:`dress_double_energies` chooses their
       energies.
 
@@ -869,22 +1039,26 @@ Excited states
       Dressing (singlets, *type* *tda*) couples one excited state, see :yml:item:`dress_state`, with one doubly excited
       configuration :math:`D`: the term :math:`H_{qD} H_{Dq'} / (\omega - E_D)` is added to the matrix of CIS or TDA,
       where :math:`q` and :math:`q'` run over all single excitations and :math:`\omega` is the energy of the state in
-      the previous iteration. The iterations stop when no energy changes by more than 1e-4 Hartree. The log tells whether that happened (*dressing converged*; near a degeneracy of the state
-      and the configuration it can take tens of iterations), which state is dressed (*dressed state*) and the *weight of
-      the double excitation* in it. The coefficients of the state are normalized to 1 without the configuration, its
+      the previous iteration. The iterations stop when no energy changes by more than 1e-4 hartree; near a degeneracy of
+      the state and the configuration it can take tens of iterations. If *value* iterations are not enough, the output
+      has the states of the last one, whose energies are not self-consistent, and niedoida ends with
+      *termination: abnormal* and exit code 1. The log tells whether the dressing converged (*dressing converged*), which
+      state is dressed (*dressed state*) and the *weight of the double excitation* in it. The coefficients of the state
+      are normalized to 1 without the configuration, its
       transition dipole moment and oscillator strength take the weight into account. The term belongs to the dressed
       state: it also shifts the other states of the same symmetry, but their energies are not self-consistent.
 
    .. yml:item:: max_no_davidson_dressing_iterations:value
 
-      Maximum number of Davidson diagonalization iterations during dressing iteration. Default *value* is the same as actual *value* of :yml:item:`no_iterations`.
+      Maximum number of Davidson diagonalization iterations in one dressing iteration. Default *value* is that of
+      :yml:item:`no_iterations`.
       If fewer than :yml:item:`no_states` states have converged in the last dressing iteration, niedoida ends as described there.
 
    .. yml:item:: dress_state:value
 
       Number of the state to dress. Only states having non-negligible admixture of doubly excited configuration are counted:
       those for which the matrix element of the Hamiltonian between the state and a configuration within
-      :yml:item:`dress_delta_energy` is above 1e-3 Hartree.
+      :yml:item:`dress_delta_energy` is above 1e-3 hartree.
       The state is dressed with the nearest configuration it interacts with.
       Default *value* is *1* (dress the lowest state interacting with doubly excited configuration).
 
@@ -893,7 +1067,9 @@ Excited states
       Used only in excited-state geometry optimizations, i.e. when
       :yml:item:`run_type` is *geometry_optimization* and *type* in this
       section is set. *value* is the index of the excited state whose
-      energy is minimized, counted from *0* (the lowest excited state).
+      energy is minimized, counted from *0* (the lowest excited state), so it is
+      one less than the number the log gives to the state, and has to be smaller
+      than :yml:item:`no_states`.
       Singlet states are used if *multiplicity* in this section includes
       singlets, triplet states otherwise, and the states are computed with
       the *type* of this section: CIS or TDA (*tda*), TDHF or TDDFT
@@ -917,7 +1093,7 @@ Properties
 
 .. yml:section:: properties:
 
-   This section specifies which additional properties of analysed system should be computed.
+   This section specifies which properties of the system should be computed.
 
    .. yml:item:: max_multipole_moment_order:value
 
@@ -926,14 +1102,13 @@ Properties
 
    .. yml:section:: population_analyses:
 
-      Set of parameters controlling population analyses. 
+      The population analyses of the electron density to do.
 
       .. yml:item:: mulliken:logical_value
 
-         Mulliken population analysis :cite:`mulliken1955:electronic_population_analysis1`
-         :cite:`mulliken1955:electronic_population_analysis2` :cite:`mulliken1955:electronic_population_analysis3` 
-         :cite:`mulliken1955:electronic_population_analysis4` (default *logical_value* is *true*)
-   
+         Mulliken population analysis :cite:`mulliken1955:electronic_population_analysis1,mulliken1955:electronic_population_analysis2,mulliken1955:electronic_population_analysis3,mulliken1955:electronic_population_analysis4`
+         (default *logical_value* is *true*).
+
       .. yml:item:: lowdin:logical_value
 
          Löwdin population analysis (default *logical_value* is *true*).
@@ -955,12 +1130,12 @@ Properties
 
    .. yml:section:: bond_order_analyses:
 
-      Set of parameters controlling bond order analyses. 
+      The bond order analyses to do.
 
       .. yml:item:: mayer:logical_value
 
-         Mayer bond order analysis :cite:`mayer1986:bond_orders_valences` 
-         :cite:`mayer1983:charge_bond_order` (default *logical_value* is *true*).
+         Mayer bond order analysis
+         :cite:`mayer1986:bond_orders_valences,mayer1983:charge_bond_order` (default *logical_value* is *true*).
 
       .. yml:item:: gopinathan_jug:logical_value
 
@@ -968,19 +1143,30 @@ Properties
 
       .. yml:item:: nalewajski:logical_value
 
-         Nalewajski-Mrozek bond order analysis :cite:`nalewajski1994:modified_valence_indices`
-         :cite:`nalewajski1996:quantum_chemical_valence`  :cite:`mrozek1998:exploring_bonding_patterns` (default *logical_value* is *true*).
+         Nalewajski-Mrozek bond order analysis
+         :cite:`nalewajski1994:modified_valence_indices,nalewajski1996:quantum_chemical_valence,mrozek1998:exploring_bonding_patterns` (default *logical_value* is *true*).
 
 
    .. yml:section:: orbital_localization:
+
+      Localization of the orbitals, which is not available yet.
 
       .. yml:item:: cholesky:logical_value
 
          Accepted and not used yet: the orbitals are not localized. Default *logical_value* is *false*.
 
-   .. yml:section:: electric
+   .. yml:section:: spectroscopic:
 
-      Set of parameters controlling electric properties. They are computed
+      Spectroscopic properties, which are not available yet.
+
+      .. yml:item:: ir_frequencies:logical_value
+
+         Accepted and not used yet: the vibrational frequencies are not
+         calculated. Default *logical_value* is *false*.
+
+   .. yml:section:: electric:
+
+      Electric properties. They are computed
       from the SCF wave function at the end of a single-point calculation and
       printed in atomic units.
 
@@ -1077,11 +1263,46 @@ Properties
 
       .. yml:item:: polarizability:logical_value
 
-         If enabled calculate polarizability of the system. Default *logical_value* is *false*.
+         If enabled calculate the static dipole polarizability of the system in
+         the input frame, in two ways: the sum over states (``sos``), i.e. over
+         the single excitations with the differences of the orbital energies in
+         the denominators, and the coupled-perturbed Hartree-Fock or Kohn-Sham
+         method, which includes the response of the electron interaction. Default
+         *logical_value* is *false*.
 
-      .. .. yml:item:: polarizability_DCPHF:logical_value
+      .. yml:item:: only_sos:logical_value
 
-         false (default)
+         If enabled, :yml:item:`polarizability`,
+         :yml:item:`atom_atom_10N_mulliken` and :yml:item:`atom_atom_10N_lowdin`
+         are calculated only as the sum over states, without the
+         coupled-perturbed equations. It takes much less time, and works also
+         with meta-GGA functionals, range-separated hybrids and functionals with
+         VV10. Default *logical_value* is *false*.
+
+      .. yml:item:: atom_atom_10N_mulliken:logical_value
+
+         If enabled calculate the 10\ *N* × 10\ *N* matrix, where *N* is the
+         number of the atoms, of the linear response of the atomic charges,
+         dipoles and quadrupoles from the Mulliken partitioning to one
+         another's perturbations, in the input frame. Its rows and columns are
+         the charges of all the atoms, then the dipoles (*x*, *y*, *z* of the
+         first atom, of the second one, ...) and then, in the same way, the
+         quadrupoles (*xx*, *xy*, *xz*, *yy*, *yz*, *zz*). As
+         :yml:item:`polarizability`, it is calculated both as the sum over
+         states and with the coupled-perturbed equations. With
+         :yml:item:`pimuel` the matrices are also written to files. Default
+         *logical_value* is *false*.
+
+      .. yml:item:: atom_atom_10N_lowdin:logical_value
+
+         As :yml:item:`atom_atom_10N_mulliken`, with the Löwdin partitioning.
+         Default *logical_value* is *false*.
+
+      .. yml:item:: polarizability_DCPHF:logical_value
+
+         Accepted and not used, like *atom_atom_N_mulliken*,
+         *atom_atom_N_lowdin*, *atom_atom_4N_mulliken* and
+         *atom_atom_4N_lowdin*. Default *logical_value* is *false*.
 
       .. yml:item:: hyperpolarizability:logical_value
 
@@ -1094,48 +1315,23 @@ Properties
          α orbitals, together with their energies, are swapped before the
          files are written. Default *logical_value* is *false*.
 
-      .. .. yml:item:: atom_atom_N_mulliken:logical_value
-
-         false (default)
-
-      .. .. yml:item:: atom_atom_N_lowdin:logical_value
-
-         false (default)
-
-      .. .. yml:item:: atom_atom_4N_mulliken:logical_value
-
-         false (default)
-
-      .. .. yml:item:: atom_atom_4N_lowdin:logical_value
-
-         false (default)
-
-      .. .. yml:item:: atom_atom_10N_mulliken:logical_value
-
-         false (default)
-
-      .. .. yml:item:: atom_atom_10N_lowdin:logical_value
-
-         false (default)
-
-      .. .. yml:item:: only_sos:logical_value
-
-         false (default)
-
 Output
 ^^^^^^
 
 .. yml:section:: output:
 
-   In this section additional output format can be specified. 
-  
+   This section controls the amount of output and the additional files.
+
    .. yml:item:: binary:logical_value
 
       Accepted and not used yet: no binary output is written. Default *logical_value* is *false*.
 
    .. yml:item:: molden:logical_value
 
-      When *logical_value* is set to *true* output readable by `MOLDEN <http://www.cmbi.ru.nl/molden/>`_ is generated. Default *logical_value* is *false*.
+      If *true*, the basis set, the geometry and the molecular orbitals are written
+      to ``<input_file>.molden``, in the format of
+      `MOLDEN <https://www.theochem.ru.nl/molden/>`_, which many visualization
+      programs read. Default *logical_value* is *false*.
 
    .. yml:item:: output_verbosity:name
 
@@ -1198,9 +1394,10 @@ Output
 
    .. yml:item:: pimuel:logical_value
 
-      If *true*, the atomic partial charges, and the atomic partial dipole and
-      quadrupole moments in the input frame, requested in the
-      :yml:section:`electric` section are also written to
+      If *true*, the atomic partial charges, the atomic partial dipole and
+      quadrupole moments in the input frame, and the matrices of
+      :yml:item:`atom_atom_10N_mulliken` and :yml:item:`atom_atom_10N_lowdin`,
+      requested in the :yml:section:`electric` section, are also written to
       ``<input_file>.mulliken.*`` and ``<input_file>.lowdin.*`` files, as plain
       numbers without a header. Default *logical_value* is *false*.
 
@@ -1215,31 +1412,34 @@ Output
       ``<input_file>.<operator>.beta.mo``), and the energies of the occupied
       and of the virtual orbitals (``<input_file>.epsilon_occ.alpha``,
       ``<input_file>.epsilon_virt.alpha`` and the corresponding ``beta``
-      files). See also :yml:item:`mesh_london_homo_lumo_swap`. Default
-      *logical_value* is *false*.
+      files). At present two names of the files of the dipole operator are
+      swapped: ``<input_file>.px.*`` has its *z* component, and
+      ``<input_file>.pz.*`` its *x* component. See also
+      :yml:item:`mesh_london_homo_lumo_swap`. Default *logical_value* is
+      *false*.
 
 Grid
 ^^^^
 
 .. yml:section:: grid:
 
-   Specifies the integration grid to be used for numerical integrations in DFT.
+   Specifies the grid for the numerical integration in DFT.
 
    .. yml:item:: type:name
 
-      Type of grid to be used during calculations. Valid *name* values are:
+      Type of the grid. Valid *name* values are:
 
       * *simple* - simple grid (radial shells with equal number of angular points)
-      * *pruned* - simple grid with fewer angular points near the nuclei: 26 in the core, and a quarter and a half of *max_no_angular_points* farther out
-      * *angular_s_adaptive* - adaptive angular grid designed to reproduce S matrix
-      * *angular_rho0_adaptive* (default) - adaptive angular grid designed to reproduce density of promolecule
-      * *angular_vxc0_adaptive* - adaptive angular grid designed to reproduce exchange-correlation potential of promolecule
-      * *full_rho0_adaptive* - full adaptive grid (angular and radial) designed to reproduce density of promolecule
+      * *pruned* - simple grid with fewer angular points near the nuclei: 26 (50 with meta-GGA functionals) in the core, and a quarter and a half of *max_no_angular_points* farther out
+      * *angular_s_adaptive* - adaptive angular grid designed to reproduce the overlap matrix
+      * *angular_rho0_adaptive* (default) - adaptive angular grid designed to reproduce the density of the promolecule, and with GGA and meta-GGA functionals also its exchange-correlation energy
+      * *angular_vxc0_adaptive* - adaptive angular grid designed to reproduce the exchange-correlation potential of the promolecule
+      * *full_rho0_adaptive* - fully (angularly and radially) adaptive grid designed to reproduce the density of the promolecule
 
       The *pruned*, *angular_rho0_adaptive* and *angular_vxc0_adaptive* grids
-      use at most 26 angular points in the core, within 0.2 bohr of a nucleus
-      (0.1 bohr for the d and f elements), where the density is nearly
-      spherical. Around the core of the d and f elements, up to 3 bohr, they
+      use at most 26 angular points, or 50 with meta-GGA functionals, in the
+      core, within 0.2 bohr of a nucleus (0.1 bohr for the d and f elements),
+      where the density is nearly spherical. Around the core of the d and f elements, up to 3 bohr, they
       use at least 194 and 302 points, unless *max_no_angular_points* is
       lower: the promolecule is made of spherical atoms and does not show the
       partly filled d and f shells. A single atom gets the *pruned* grid
@@ -1249,9 +1449,9 @@ Grid
 
    .. yml:item:: angular:name
 
-      Specifies type of angular mapping on grid. Valid *name* values are:
+      Specifies the angular quadrature. Valid *name* values are:
 
-      * *gauss_legendre* - Gauss-Legendre quadrature 
+      * *gauss_legendre* - Gauss-Legendre quadrature
       * *lebedev_laikov* (default) - Lebedev-Laikov quadrature :cite:`lebedev1999`
 
    .. yml:item:: radial_mapping:name
@@ -1299,22 +1499,29 @@ Grid
 
    .. yml:item:: accuracy:value
 
-      Minimal accuracy requested during grid adaptation. Default *value* is *1e-7*.
-      The adaptive grids give each radial shell the smallest angular grid
-      on which the integral of the partitioned promolecular density (or
-      overlap, or exchange-correlation energy) over the shell agrees within
-      *value* with those on the next smaller and the next larger angular
-      grid. The angular grids chosen at the first geometry of a run are
-      kept at its later geometries (geometry optimizations, gradients), so
-      that the energy changes smoothly with the geometry and the analytic
-      gradient is its derivative.
+      Minimal accuracy requested during grid adaptation. Default *value* is
+      *1e-7*. The adaptive grids give each radial shell the smallest angular
+      grid on which the integral of the partitioned promolecular density (or
+      overlap, or exchange-correlation energy; the default *type* with a GGA
+      or meta-GGA functional looks at the density and the energy) over the
+      shell agrees within *value* with those on the next smaller and the next
+      larger angular grid. The angular grids chosen at the first geometry of a
+      run are kept at its later geometries (geometry optimizations,
+      gradients), so that the energy changes smoothly with the geometry and
+      the analytic gradient is its derivative.
 
-      With *1e-7* the angular grids cost less than 3e-7 hartree with B3LYP,
-      but 1e-6 with TPSSh (the formyl radical) and more with functionals of
-      the B97 family: 1e-5 with ωB97X-D3 (water) and 4e-6 with B97M-V (the
-      formyl radical), of which *1e-8* leaves 2e-6 or less. A few excitation
-      energies need *1e-8* too: the lowest one of triplet methylene is up to
-      5e-4 eV off with *1e-7*.
+      With *1e-7* the angular grids cost less than 1e-6 hartree with most
+      functionals (B3LYP, PBE, TPSSh, r2SCAN, ωB97X-V), 3e-6 with B97M-V, and
+      up to 2e-5 with ωB97X-D3, SCAN and those of the M05 and M06 families,
+      for 14 small molecules with elements from H to Br and def2-SVP. For
+      hexane they cost 4e-6 to 7e-6 hartree with M06, M06-2X and B97M-V, and
+      2e-5 with ωB97X-D3. *1e-8* leaves 3e-6 or less, with 1.3 times as many
+      points. There are two exceptions: M08-HX, with errors of 4e-5 and 1e-5
+      hartree, and the open 3d shell of NiCl2, which the promolecule does not
+      show and which costs up to 1e-5 hartree (M06-2X) whatever the *value*. A
+      few excitation energies need *1e-8* too: those of the two lowest states
+      of triplet methylene are up to 5e-4 eV off with *1e-7* and B3LYP, PBE or
+      BLYP, and 5e-3 eV with TPSSh and M06-2X, of which *1e-8* leaves 6e-4 eV.
 
    .. yml:item:: max_no_radial_points:value
 
@@ -1351,10 +1558,10 @@ Grid
       The *simple* grid has this many points on every shell, the adaptive
       grids at most this many, and the *pruned* grid takes 1/16, 1/4 and 1/2
       of *value*, rounded up in the same way, closer to the nuclei, but at
-      most 26 points in the core and enough around d and f elements (see
-      *type* above). By default the largest angular grid has 974 points with *lebedev_laikov*
-      and 1568 with *gauss_legendre*, and the *pruned* grid takes the smaller
-      ones as fractions of 1500 points.
+      most 26 points, or 50 with meta-GGA functionals, in the core and enough
+      around d and f elements (see :yml:item:`type`). By default the largest angular grid has 974 points with
+      *lebedev_laikov* and 1568 with *gauss_legendre*, and the *pruned* grid
+      takes the smaller ones as fractions of 1500 points.
 
       Points with negligible weights and negligible values of the basis
       functions are left out. The cut-offs follow the number of points of each
@@ -1372,20 +1579,21 @@ Grid
       energies of water, HCl, benzene and the dimers of water and of methane
       (def2-SVP) are within 2e-6 hartree of those with 99 shells of 590
       points. For better energies increase both numbers: with 50 shells of 302
-      points that of benzene is 5e-6 hartree off. The time of VV10 grows with the square of the number of points:
-      the SCF calculation of C10H22 with def2-SVP takes twice as long with
+      points that of benzene is 5e-6 hartree off. The time of VV10 grows with
+      the square of the number of points: the SCF calculation of C10H22 with def2-SVP takes twice as long with
       ωB97X-V as with ωB97X.
 
    .. yml:item:: vv10_max_no_angular_points:value
 
       Maximal number of angular points on a shell of the grid of VV10, as
       :yml:item:`max_no_angular_points`. Default *value* is *194*. The rest of
-      the parameters of this grid is that of the main one.
+      the parameters of this grid is that of the main one, but with the default
+      *type* it is adapted to the density alone, whatever the functional.
 
    .. yml:item:: cache_size:value
 
-      Memory for the values of the basis functions on the grid, in the
-      storage units of the ``units`` section (megabytes by default). The
+      Memory for the values of the basis functions on the grid, in the unit
+      set with :yml:item:`storage <units.storage>` (megabytes by default). The
       values computed in the first SCF cycle are kept while they fit, and the
       later cycles reuse them; the log gives the fraction reused
       (``ao_cache_hit_ratio``). Default *value* is *64*, which holds a small
@@ -1407,7 +1615,3 @@ Grid
       *false*, the grid is kept fixed in space, as in earlier versions, and
       the gradient is only approximately the derivative of the energy.
       Default *logical_value* is *true*.
-
-.. .. todo:: co to jest tol_dist (default = 5e-3)
-
-.. .. todo:: czy pola secondary_scf:basis_set oraz scf:mo_transpose_alpha scf:mo_transpose_beta sa uzywane czy nie

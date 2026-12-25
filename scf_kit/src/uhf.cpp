@@ -122,10 +122,14 @@ namespace niedoida {
             (*m_diagonalize_fock_matrix)(m_F[core::SPIN_ALPHA],
                                          m_C[core::SPIN_ALPHA],
                                          m_epsilons[core::SPIN_ALPHA]);
+            m_mo_irreps[core::SPIN_ALPHA] =
+                m_diagonalize_fock_matrix->mo_blocks();
 
             (*m_diagonalize_fock_matrix)(m_F[core::SPIN_BETA],
                                          m_C[core::SPIN_BETA],
                                          m_epsilons[core::SPIN_BETA]);
+            m_mo_irreps[core::SPIN_BETA] =
+                m_diagonalize_fock_matrix->mo_blocks();
 
             m_n[core::SPIN_ALPHA] =
                 m_occ->occupation_numbers(m_epsilons[core::SPIN_ALPHA],

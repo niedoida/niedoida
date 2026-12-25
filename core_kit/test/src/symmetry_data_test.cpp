@@ -25,9 +25,21 @@
 // - the pairs, the distinct quartets and the skeleton J and K work for G
 //   as for H, and the builders and core::symmetrize_xc reduce with G, H
 //   or nothing, as the densities allow.
+// - core::ao_rotation turns the overlap and kinetic-energy matrices with
+//   the molecule.
+// - scf::SCF::mo_irreps gives the irrep of each MO of an SCF.
+// - matrices and orbitals are assigned to the irreps of H, and the J and K
+//   of densities of any irrep, as those of a linear response, are built
+//   from the distinct quartets of H; those of densities with parts in
+//   several irreps are not.
+// - core::MatrixSymmetry gives the irrep of G of a matrix, also of one of
+//   a degenerate irrep.
+// - core::GradientSymmetry finds the operations that leave the density of
+//   a state unchanged, and gives the gradient on all the atoms.
 
 #include <boost/test/unit_test.hpp>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <set>
@@ -38,15 +50,26 @@
 #include <string>
 #include <vector>
 
+#include <Eigen/Geometry>
+
+#include "core_kit/ao_symmetry.hpp"
 #include "core_kit/core_kit.hpp"
+#include "core_kit/gradient_symmetry.hpp"
+#include "core_kit/mo_symmetry.hpp"
 #include "core_kit/orthonormal_basis.hpp"
+#include "core_kit/pseudo_fock_matrix_generator.hpp"
 #include "core_kit/symmetric_shell_pairs.hpp"
 #include "core_kit/symmetry_data.hpp"
 #include "core_kit/basis_set_info.hpp"
 #include "core_kit/fock_matrix_generator.hpp"
 #include "core_kit/significant_shell_quartet_index_generator.hpp"
+#include "gto_kit/default_integral_engines.hpp"
+#include "gto_kit/os1_integral_engine.hpp"
 #include "gto_kit/os1_integral_engine_factory.hpp"
+#include "scf_kit/convergence_accelerators.hpp"
 #include "scf_kit/diagonalize_fock_matrix.hpp"
+#include "scf_kit/rhf.hpp"
+#include "scf_kit/uhf.hpp"
 #include "symmetry_kit/symmetry_info.hpp"
 #include "test_systems.hpp"
 
@@ -235,6 +258,37 @@ namespace {
             U = V;
         }
         return U;
+    }
+
+    // The integrals of a molecule turned as a whole, by a rotation with and
+    // without an inversion, are those of the molecule with the AOs turned
+    void test_ao_rotation()
+    {
+        const Eigen::Matrix3d turn =
+            (Eigen::AngleAxisd(0.7, Eigen::Vector3d(1, -2, 0.5).normalized()) *
+             Eigen::AngleAxisd(2.1, Eigen::Vector3d::UnitX())).toRotationMatrix();
+        for (const Molecule& m : molecules()) {
+            for (const Eigen::Matrix3d& op : {turn, Eigen::Matrix3d(-turn)}) {
+                BOOST_TEST_CONTEXT(m.name)
+                {
+                    const std::shared_ptr<core::System> system = create_system(m);
+                    const auto integrals = [&system] {
+                        const auto one_e =
+                            gto::OS1OneElectronIntegralEngineFactory(1e-14).make(system);
+                        return std::array<Eigen::MatrixXd, 2>{one_e->overlap_matrix(),
+                                                              one_e->kinetic_matrix()};
+                    };
+                    const std::array<Eigen::MatrixXd, 2> before = integrals();
+                    const Eigen::MatrixXd D = core::ao_rotation(*system, op);
+                    for (auto& atom : system->atoms)
+                        atom->coords = (op * atom->coords).eval();
+                    const std::array<Eigen::MatrixXd, 2> after = integrals();
+                    for (std::size_t i = 0; i < 2; ++i)
+                        BOOST_TEST((D * before[i] * D.transpose() - after[i])
+                                       .cwiseAbs().maxCoeff() < 1e-10);
+                }
+            }
+        }
     }
 
     void test_representation()
@@ -754,6 +808,241 @@ namespace {
         }
     }
 
+    // The irreps of H of products, matrices and orbitals
+    void test_irreps()
+    {
+        std::mt19937 rng(29);
+        for (const Molecule& m : molecules()) {
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const std::shared_ptr<core::System> system = create_system(m);
+                const auto symmetry = core::SymmetryData::abelian(*system);
+                BOOST_REQUIRE(symmetry);
+                const core::SymmetryData& sd = *symmetry;
+                const std::size_t n = sd.no_aos();
+
+                for (std::size_t a = 0; a < sd.no_irreps(); ++a)
+                    for (std::size_t b = 0; b < sd.no_irreps(); ++b)
+                        for (std::size_t h = 0; h < sd.order(); ++h)
+                            BOOST_TEST(sd.character(sd.irrep_product(a, b), h) ==
+                                       sd.character(a, h) * sd.character(b, h));
+
+                // not symmetric, as a transition density
+                const Eigen::MatrixXd A =
+                    random_symmetric(n, rng).triangularView<Eigen::Upper>();
+                std::vector<Eigen::MatrixXd> parts;
+                Eigen::MatrixXd sum = Eigen::MatrixXd::Zero(n, n);
+                for (std::size_t g = 0; g < sd.no_irreps(); ++g) {
+                    parts.push_back(sd.project(g, A));
+                    sum += parts[g];
+                    for (std::size_t h = 0; h < sd.order(); ++h)
+                        BOOST_TEST(max_difference(sd.apply(h, parts[g]),
+                                                  sd.character(g, h) * parts[g]) < 1e-14);
+                }
+                BOOST_TEST(max_difference(sum, A) < 1e-13);
+                BOOST_TEST(max_difference(parts[0], sd.symmetrize(A)) < 1e-14);
+
+                const Eigen::MatrixXd zero = Eigen::MatrixXd::Zero(n, n);
+                const Eigen::MatrixXd empty;
+                BOOST_TEST((sd.common_irrep({&zero, nullptr, &empty}) == std::optional<std::size_t>(0)));
+                BOOST_TEST(!sd.common_irrep({&A}));
+                for (std::size_t g = 0; g < sd.no_irreps(); ++g) {
+                    const Eigen::MatrixXd other = -0.3 * parts[g].transpose();
+                    BOOST_TEST((sd.common_irrep({&parts[g]}) == std::optional<std::size_t>(g)));
+                    BOOST_TEST((sd.common_irrep({nullptr, &other, &zero, &empty, &parts[g]}) ==
+                                std::optional<std::size_t>(g)));
+                    const Eigen::MatrixXd& next = parts[(g + 1) % sd.no_irreps()];
+                    BOOST_TEST(!sd.common_irrep({&parts[g], &next}));
+                    const Eigen::MatrixXd nearly = parts[g] + 1e-7 * next;
+                    BOOST_TEST(!sd.common_irrep({&nearly}));
+                }
+
+                // orbitals: the SOs, mixed within each irrep
+                Eigen::MatrixXd C(n, 0);
+                std::vector<std::size_t> irreps;
+                for (std::size_t g = sd.no_irreps(); g-- > 0;) {
+                    const Eigen::MatrixXd U = sd.so_basis(g).toDense();
+                    Eigen::MatrixXd D(n, C.cols() + U.cols());
+                    D << C, U * random_symmetric(U.cols(), rng);
+                    C = D;
+                    irreps.insert(irreps.end(), U.cols(), g);
+                }
+                BOOST_TEST((sd.orbital_irreps(C) == irreps));
+                C.col(0) += 1e-5 * C.col(n - 1);
+                BOOST_TEST(sd.orbital_irreps(C).empty());
+            }
+        }
+    }
+
+    // J and K of densities of the irreps of H, from the distinct quartets of
+    // H, against those of all the quartets
+    void test_response_jk()
+    {
+        const double threshold = 1e-14;
+        const double tol = 1e-11;
+        const std::size_t cache_size = 64 << 20;
+        const core::TwoElectronOperator cam(0.19, 0.46, 0.33);
+        using core::Reduction;
+
+        for (const Molecule& m : molecules()) {
+            if (m.name == "benzene" || m.name == "CO2")
+                continue;
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const auto sys = create_scf_system(m, true);
+                const auto sys_c1 = create_scf_system(m, false);
+                const core::SymmetryData& sd = *sys->scf_symmetry;
+                const std::size_t n = sys->basis_set.real_size();
+                std::mt19937 rng(31);
+
+                // symmetric densities, as those of the CPHF
+                const auto petite_list = [] {
+                    return std::make_unique<core::NoSymmetryPetiteList>();
+                };
+                core::CombinedJKMatrixGenerator jk(
+                    sys, ie_factory(), threshold, cache_size, petite_list());
+                core::CombinedJKMatrixGenerator jk_c1(
+                    sys_c1, ie_factory(), threshold, cache_size, petite_list());
+                core::StandardJMatrixGenerator j(
+                    sys, ie_factory(), threshold, cache_size, petite_list());
+                core::StandardKMatrixGenerator k(
+                    sys, ie_factory(), threshold, cache_size, petite_list());
+                for (std::size_t g = 0; g <= sd.no_irreps(); ++g) {
+                    // the last ones have parts in two irreps, or the two
+                    // spins are of different irreps
+                    const bool mixed = g == sd.no_irreps();
+                    BOOST_TEST_CONTEXT((mixed ? "mixed" : sd.irrep_label(g)))
+                    {
+                        Eigen::MatrixXd P[2];
+                        for (std::size_t s = 0; s < 2; ++s)
+                            P[s] = sd.project(mixed ? s : g, 0.1 * random_symmetric(n, rng));
+                        jk.set_density_matrix(P[0], P[1], false);
+                        jk_c1.set_density_matrix(P[0], P[1], false);
+                        j.set_density_matrix(P[0], P[1], false);
+                        k.set_density_matrix(P[0], P[1], false);
+                        const Reduction expected = mixed ? Reduction::none : Reduction::subgroup;
+                        BOOST_TEST((jk.reduction() == expected));
+                        BOOST_TEST((j.reduction() == expected));
+                        BOOST_TEST((k.reduction() == expected));
+                        BOOST_TEST(max_difference(jk.coulomb_matrix(), jk_c1.coulomb_matrix()) < tol);
+                        BOOST_TEST(max_difference(j.coulomb_matrix(), jk_c1.coulomb_matrix()) < tol);
+                        for (const core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+                            BOOST_TEST(max_difference(jk.exchange_matrix(s), jk_c1.exchange_matrix(s)) < tol);
+                            BOOST_TEST(max_difference(k.exchange_matrix(s), jk_c1.exchange_matrix(s)) < tol);
+                        }
+                    }
+                }
+
+                // several transition densities at a time, which are not
+                // symmetric matrices: one of each irrep, and then also one
+                // with parts in all of them
+                for (const core::TwoElectronOperator& op : {core::TwoElectronOperator(), cam}) {
+                    core::PseudoFockMultiMatrixGenerator f(sys, ie_factory(), threshold, op);
+                    core::PseudoFockMultiMatrixGenerator f_c1(sys_c1, ie_factory(), threshold, op);
+                    for (const bool with_mixed : {false, true}) {
+                        for (const bool polarized : {false, true}) {
+                            const std::size_t no_densities = sd.no_irreps() + (with_mixed ? 1 : 0);
+                            std::vector<la::Tensor3> P;
+                            for (int s = 0; s < 2; ++s) {
+                                if (s == 1 && !polarized) {
+                                    P.push_back(P.front());
+                                    continue;
+                                }
+                                P.push_back(la::zeros(n, n, no_densities));
+                                for (std::size_t g = 0; g < no_densities; ++g) {
+                                    Eigen::MatrixXd D =
+                                        0.1 * random_symmetric(n, rng).triangularView<Eigen::Upper>().toDenseMatrix();
+                                    if (g < sd.no_irreps())
+                                        D = sd.project(g, D);
+                                    la::slice(P.back(), g) = D;
+                                }
+                            }
+                            f.set_density_matrix(P);
+                            f_c1.set_density_matrix(P);
+                            BOOST_TEST(f.used_distinct_quartets() == !with_mixed);
+                            BOOST_TEST(!f_c1.used_distinct_quartets());
+                            for (std::size_t g = 0; g < no_densities; ++g) {
+                                BOOST_TEST(max_difference(f.coulomb_matrix(g), f_c1.coulomb_matrix(g)) < tol);
+                                for (int s = 0; s < 2; ++s)
+                                    BOOST_TEST(max_difference(f.exchange_matrix(g, core::Spin(s)),
+                                                              f_c1.exchange_matrix(g, core::Spin(s))) < tol);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // the irreps of G of the matrices s x^T, s y^T and s z^T of the s and p
+    // functions, sums over all atoms: those of x, y and z. The labels of
+    // methane are not compared: in the character table of Td the numbers 1
+    // and 2 of the labels are interchanged.
+    void test_matrix_symmetry()
+    {
+        const std::map<std::string, std::array<std::string, 3>> expected = {
+            {"water", {"B1", "B2", "A1"}},
+            {"ammonia", {"E", "E", "A1"}},
+            {"BF3", {"E'", "E'", "A2\""}},
+            {"methane", {"", "", ""}},
+            {"ethylene", {"B3u", "B2u", "B1u"}},
+            {"benzene", {"E1u", "E1u", "A2u"}}};
+        for (const Molecule& m : molecules()) {
+            if (!expected.count(m.name))
+                continue;
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const std::shared_ptr<core::System> system = create_system(m);
+                const auto one_e = gto::OS1OneElectronIntegralEngineFactory(1e-14).make(system);
+                system->basis_set.overlap_matrix.reset(
+                    new Eigen::MatrixXd(one_e->overlap_matrix()));
+                const core::MatrixSymmetry symmetry(*system);
+                const std::vector<Eigen::MatrixXd> r =
+                    gto::OS1MultipoleIntegralEngine(*system).dipole_matrices();
+                const Eigen::MatrixXd S_inv = system->basis_set.overlap_matrix->inverse();
+                const symmetry::FiniteSymmetryGroup& fsg =
+                    system->symmetry_info->finite_symmetry_group();
+
+                // the matrices of functions of r in the AO basis transform
+                // with the inverse of R(g), densities with R(g) itself
+                std::vector<Eigen::MatrixXd> T;
+                std::set<std::size_t> vector_irreps;
+                for (std::size_t i = 0; i < 3; ++i) {
+                    T.push_back(S_inv * r[i] * S_inv);
+                    const std::size_t irrep = symmetry.irrep({T[i]});
+                    BOOST_REQUIRE(irrep != std::size_t(-1));
+                    vector_irreps.insert(irrep);
+                    if (m.name != "methane")
+                        BOOST_TEST(fsg.real_character_labels()[irrep] == expected.at(m.name)[i]);
+                }
+                // together they are the representation of the vectors
+                for (std::size_t c = 0; c < fsg.conjugacy_classes().size(); ++c) {
+                    double chi = 0;
+                    for (const std::size_t irrep : vector_irreps)
+                        chi += fsg.real_character_table()(irrep, c);
+                    BOOST_TEST(std::abs(
+                        chi - fsg.elements()[fsg.conjugacy_classes()[c][0]].trace()) < 1e-10);
+                }
+
+                // opposite densities of the two spins, any component of a
+                // degenerate irrep, and a sum of two irreps
+                BOOST_TEST(symmetry.irrep({T[0], -T[0]}) == symmetry.irrep({T[0]}));
+                const Eigen::MatrixXd xy = 0.6 * T[0] - 0.8 * T[1];
+                BOOST_TEST(symmetry.irrep({xy}) ==
+                           (expected.at(m.name)[0] == expected.at(m.name)[1]
+                                ? symmetry.irrep({T[0]})
+                                : std::size_t(-1)));
+                const Eigen::MatrixXd P = T[2] + S_inv;
+                const std::size_t symmetric = symmetry.irrep({S_inv});
+                BOOST_REQUIRE(symmetric != std::size_t(-1));
+                BOOST_TEST((fsg.real_character_table().row(symmetric).array() - 1).abs().maxCoeff() < 1e-10);
+                BOOST_TEST(symmetry.irrep({P}) ==
+                           (vector_irreps.count(symmetric) ? symmetric : std::size_t(-1)));
+                BOOST_TEST(symmetry.irrep({0 * P}) == std::size_t(-1));
+            }
+        }
+    }
+
     // a sparse R(g): column mu is the image of AO mu
     Eigen::SparseMatrix<double> ao_matrix(const core::System& system,
                                           const core::AOGroupAction& G, std::size_t g)
@@ -894,11 +1183,241 @@ namespace {
             }
         }
     }
+
+    // R(h) C_k = chi(h) C_k for the irrep of each MO k
+    void check_mo_irreps(const core::SymmetryData& sd,
+                         const Eigen::MatrixXd& C,
+                         const std::vector<std::size_t>& irreps)
+    {
+        BOOST_REQUIRE(irreps.size() == std::size_t(C.cols()));
+        double max = 0;
+        for (Eigen::Index k = 0; k < C.cols(); ++k) {
+            BOOST_REQUIRE(irreps[k] < sd.no_irreps());
+            for (std::size_t h = 0; h < sd.order(); ++h)
+                for (std::size_t mu = 0; mu < sd.no_aos(); ++mu)
+                    max = std::max(max,
+                                   std::abs(sd.ao_sign(h, mu) * C(mu, k) -
+                                            sd.character(irreps[k], h) *
+                                                C(sd.ao_image(h, mu), k)));
+        }
+        BOOST_TEST(max < 1e-12);
+    }
+
+    // The irreps of the MOs after some iterations of an SCF, which orders
+    // the MOs of all the irreps by energy
+    void test_mo_irreps()
+    {
+        const std::vector<Molecule> ms = molecules();
+        for (const Molecule& m : {ms[0], ms[1], ms[3]}) { // water, ammonia, methane
+            for (const bool symmetric : {true, false}) {
+                BOOST_TEST_CONTEXT(m.name << (symmetric ? "" : " without symmetry"))
+                {
+                    const std::shared_ptr<core::System> system = create_scf_system(m, symmetric);
+                    const core::SymmetryData* sd = system->scf_symmetry.get();
+                    const auto one_e = gto::OS1OneElectronIntegralEngineFactory(1e-14).make(system);
+                    core::BasisSet& bs = system->basis_set;
+                    bs.overlap_matrix.reset(new Eigen::MatrixXd(one_e->overlap_matrix()));
+                    bs.kinetic_matrix.reset(new Eigen::MatrixXd(one_e->kinetic_matrix()));
+                    system->external_potential_matrix.reset(new Eigen::MatrixXd(
+                        gto::DefaultNucPotentialFactory().make(system)->potential_matrix()));
+                    system->efield_energy.reset(new double(0));
+                    core::OrthonormalBasis basis =
+                        core::orthonormal_basis(*bs.overlap_matrix, 1e-8, sd);
+                    const std::vector<std::size_t> blocks = basis.block_sizes;
+                    const Eigen::MatrixXd B = basis.vectors;
+                    bs.the_basis.reset(new Eigen::MatrixXd(B));
+                    const std::size_t n = bs.real_size();
+
+                    const auto occupations = [&] {
+                        return std::make_unique<core::AufbauOccupations>(
+                            n, system->no_electrons(), 1, std::nullopt);
+                    };
+                    const auto fock = [&] {
+                        return std::make_unique<core::HFFockMatrixGenerator>(
+                            system,
+                            std::make_unique<core::CombinedJKMatrixGenerator>(
+                                system, ie_factory(), 1e-12, 64 << 20,
+                                std::make_unique<core::NoSymmetryPetiteList>()));
+                    };
+                    const auto diagonalize = [&] {
+                        return std::make_unique<scf::LinIndDiagonalizeFockMatrix>(B, blocks);
+                    };
+
+                    scf::RHF rhf(system, occupations(), fock(), diagonalize(),
+                                 std::make_unique<scf::NullConvergenceAccelerator>(),
+                                 false, std::nullopt, 1e-8, 1e-8);
+                    scf::UHF uhf(system, occupations(), fock(), diagonalize(),
+                                 std::make_unique<scf::NullConvergenceAccelerator>(),
+                                 false, std::nullopt, std::nullopt, 1e-8, 1e-8);
+                    BOOST_TEST(rhf.mo_irreps(core::SPIN_ALPHA).empty());
+                    for (scf::SCF* scf : {static_cast<scf::SCF*>(&rhf),
+                                          static_cast<scf::SCF*>(&uhf)}) {
+                        // from the orbitals of the core Hamiltonian
+                        const Eigen::MatrixXd zero = Eigen::MatrixXd::Zero(n, n);
+                        scf->set_initial_density_matrix(zero, zero);
+                        for (int i = 0; i < 3; ++i)
+                            scf->next_iteration();
+                        for (const core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+                            const std::vector<std::size_t>& irreps = scf->mo_irreps(s);
+                            if (symmetric) {
+                                check_mo_irreps(*sd, scf->mo_coefficients(s), irreps);
+                                // each irrep has the MOs of its block
+                                for (std::size_t g = 0; g < sd->no_irreps(); ++g)
+                                    BOOST_TEST(std::size_t(std::count(
+                                                   irreps.begin(), irreps.end(), g)) == blocks[g]);
+                            } else
+                                BOOST_TEST((irreps == std::vector<std::size_t>(n, 0)));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // the average of the gradient over some elements of the group
+    Eigen::MatrixXd average_gradient(const core::System& system,
+                                     const core::AOGroupAction& G,
+                                     const std::vector<std::size_t>& elements,
+                                     const Eigen::MatrixXd& gradient)
+    {
+        const std::vector<Eigen::MatrixXd>& M =
+            system.symmetry_info->finite_symmetry_group().elements();
+        Eigen::MatrixXd result = Eigen::MatrixXd::Zero(gradient.rows(), 3);
+        for (std::size_t g : elements)
+            for (Eigen::Index a = 0; a < gradient.rows(); ++a)
+                result.row(G.atom_image(g, a)) +=
+                    (M[G.element(g)] * gradient.row(a).transpose()).transpose();
+        return result / double(elements.size());
+    }
+
+    // The operations expected to leave a density unchanged are found; from
+    // the rows of a gradient with their symmetry on the unique atoms, the
+    // whole gradient comes out, and its average over G
+    void check_gradient_symmetry(const core::System& system,
+                                 const core::AOGroupAction& G,
+                                 const core::GradientSymmetry& gs,
+                                 const std::vector<std::size_t>& expected,
+                                 std::mt19937& rng)
+    {
+        const std::size_t no_atoms = system.atoms.size();
+        BOOST_TEST(gs.order() == G.order());
+        BOOST_TEST(gs.state_order() == expected.size());
+        BOOST_TEST(gs.is_complete() == (expected.size() == G.order()));
+
+        // the unique atoms: the first of each orbit
+        std::vector<unsigned> unique;
+        for (std::size_t a = 0; a < no_atoms; ++a) {
+            bool first = true;
+            for (std::size_t g : expected)
+                first = first && G.atom_image(g, a) >= a;
+            if (first)
+                unique.push_back(a);
+        }
+        BOOST_TEST(gs.unique_atoms() == unique, boost::test_tools::per_element());
+
+        std::uniform_real_distribution<double> u(-1, 1);
+        Eigen::MatrixXd random(no_atoms, 3);
+        for (Eigen::Index i = 0; i < random.size(); ++i)
+            random(i) = u(rng);
+        const Eigen::MatrixXd gradient = average_gradient(system, G, expected, random);
+        Eigen::MatrixXd rows(unique.size(), 3);
+        for (std::size_t i = 0; i < unique.size(); ++i)
+            rows.row(i) = gradient.row(unique[i]);
+        std::vector<std::size_t> all(G.order());
+        for (std::size_t g = 0; g < all.size(); ++g)
+            all[g] = g;
+        BOOST_TEST((gs.all_atoms(rows) - gradient).cwiseAbs().maxCoeff() < 1e-12);
+        BOOST_TEST((gs.average(gradient) - average_gradient(system, G, all, random))
+                       .cwiseAbs().maxCoeff() < 1e-12);
+    }
+
+    void test_gradient_symmetry()
+    {
+        std::mt19937 rng(17);
+        std::vector<Molecule> ms = molecules();
+        for (const Molecule& m : more_molecules())
+            ms.push_back(m);
+        for (const Molecule& m : ms) {
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const std::shared_ptr<core::System> system = create_system(m);
+                const std::shared_ptr<const core::SymmetryData> sd =
+                    core::SymmetryData::create(*system, core::SymmetryData::Level::full);
+                BOOST_REQUIRE(sd);
+                const core::AOGroupAction& H = sd->subgroup();
+                const core::AOGroupAction& G = sd->full_group() ? *sd->full_group() : H;
+                const std::size_t n = sd->no_aos();
+
+                // the elements of H among those of G, and those of a
+                // subgroup of H: the kernel of its irrep chi
+                const std::size_t chi = sd->no_irreps() - 1;
+                std::vector<std::size_t> all, sub, kernel;
+                for (std::size_t g = 0; g < G.order(); ++g) {
+                    all.push_back(g);
+                    for (std::size_t h = 0; h < sd->order(); ++h)
+                        if (sd->element(h) == G.element(g)) {
+                            sub.push_back(g);
+                            if (sd->character(chi, h) == 1)
+                                kernel.push_back(g);
+                        }
+                }
+
+                const Eigen::MatrixXd P = G.symmetrize(random_symmetric(n, rng));
+                const Eigen::MatrixXd Q = H.symmetrize(random_symmetric(n, rng));
+                const Eigen::MatrixXd none;
+                // transition densities of the irreps 1 and chi of H, not
+                // symmetric
+                const Eigen::MatrixXd A = Eigen::MatrixXd::Random(n, n);
+                const Eigen::MatrixXd X = H.symmetrize(A);
+                Eigen::MatrixXd Y = Eigen::MatrixXd::Zero(n, n);
+                for (std::size_t h = 0; h < sd->order(); ++h)
+                    Y += sd->character(chi, h) * sd->apply(h, A);
+
+                BOOST_TEST_CONTEXT("a density invariant under G")
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P, &P}, {&none, &none}),
+                        all, rng);
+                BOOST_TEST_CONTEXT("one spin invariant under H only")
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P, &Q}), sub, rng);
+                // up to its sign
+                BOOST_TEST_CONTEXT("a transition density")
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P}, {&Y, &none}), sub, rng);
+                // the sign has to be that of both
+                BOOST_TEST_CONTEXT("two transition densities of different irreps")
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P}, {&X, &Y}), kernel, rng);
+                BOOST_TEST_CONTEXT("no symmetry")
+                {
+                    const Eigen::MatrixXd D = random_symmetric(n, rng);
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P, &D}), {0}, rng);
+                }
+            }
+        }
+
+        // atoms related by symmetry with different basis sets: only the
+        // plane of the molecule is left of C2v
+        const std::shared_ptr<core::System> water = create_system(molecules()[0]);
+        water->basis_set.atomic_basis_sets()[1]->add_valence_shell().fill(
+            {0}, Eigen::VectorXd::Constant(1, 0.1), Eigen::MatrixXd::Constant(1, 1, 1.0));
+        const Eigen::MatrixXd S =
+            gto::OS1OneElectronIntegralEngineFactory(1e-14).make(water)->overlap_matrix();
+        const core::GradientSymmetry gs(*water, {&S});
+        BOOST_TEST(gs.order() == 2u);
+        BOOST_TEST(gs.is_complete());
+        BOOST_TEST(gs.unique_atoms().size() == 3u);
+
+        BOOST_CHECK_THROW(gs.all_atoms(Eigen::MatrixXd::Zero(2, 3)), std::invalid_argument);
+        BOOST_CHECK_THROW(gs.average(Eigen::MatrixXd::Zero(2, 3)), std::invalid_argument);
+    }
 }
 
 test_suite* test_symmetry_data_suite()
 {
     test_suite* ts = BOOST_TEST_SUITE("symmetry_data");
+    ts->add(BOOST_TEST_CASE(&test_ao_rotation));
     ts->add(BOOST_TEST_CASE(&test_representation));
     ts->add(BOOST_TEST_CASE(&test_symmetry_orbitals));
     ts->add(BOOST_TEST_CASE(&test_blocked_diagonalization));
@@ -907,5 +1426,10 @@ test_suite* test_symmetry_data_suite()
     ts->add(BOOST_TEST_CASE(&test_symmetric_shell_pairs));
     ts->add(BOOST_TEST_CASE(&test_skeleton_jk));
     ts->add(BOOST_TEST_CASE(&test_full_group));
+    ts->add(BOOST_TEST_CASE(&test_mo_irreps));
+    ts->add(BOOST_TEST_CASE(&test_irreps));
+    ts->add(BOOST_TEST_CASE(&test_response_jk));
+    ts->add(BOOST_TEST_CASE(&test_matrix_symmetry));
+    ts->add(BOOST_TEST_CASE(&test_gradient_symmetry));
     return ts;
 }

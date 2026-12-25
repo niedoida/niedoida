@@ -7,12 +7,14 @@
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
 #include "io_kit/log.hpp"
 #include "misc_kit/blackbox.hpp"
+#include "td_kit/excitation_irreps.hpp"
 #include "td_kit/response_builder.hpp"
 
 #include <cassert>
 #include <functional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace niedoida {
     namespace td {
@@ -69,7 +71,7 @@ namespace niedoida {
             const core::TwoElectronOperator& hf_exchange,
             const DoublesBorder* border,
             const Eigen::MatrixXd& v_0) :
-            RestrictedTD(system, eps, no_frozen, no_deleted, no_roots)
+            RestrictedTD(system, mo_coeffs, no_frozen, no_deleted)
         {
             assert(no_iterations >= 1);
             assert(system->no_electrons(core::SPIN_ALPHA) ==
@@ -105,12 +107,14 @@ namespace niedoida {
             Eigen::MatrixXd start =
                 v_0.size()
                     ? v_0
-                    : embed_initial_guess(m_ig_v_0, no_frozen, no_deleted);
+                    : starting_vectors(builder.delta_eps(), no_roots, m_irreps);
             Eigen::VectorXd diagonal = builder.delta_eps();
+            std::vector<std::size_t> irreps = m_irreps;
 
             if (border) {
                 start = border->starting_vectors(start);
                 diagonal = border->diagonal(diagonal);
+                irreps = border->irreps(irreps);
                 no_roots += unsigned(border->doubles().size());
             }
 
@@ -142,7 +146,8 @@ namespace niedoida {
                                        m_coefficients,
                                        m_y_coefficients,
                                        no_iterations,
-                                       diagonalization_threshold);
+                                       diagonalization_threshold,
+                                       irreps);
             } catch (const misc::RPAInstability& e) {
                 const std::string states =
                     multiplicity == SINGLET ? "singlet" : "triplet";

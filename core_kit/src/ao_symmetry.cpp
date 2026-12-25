@@ -28,6 +28,22 @@ namespace niedoida {
             return ar;
         }
 
+        Eigen::MatrixXd ao_rotation(const System& system, const Eigen::MatrixXd& op)
+        {
+            const BasisSetInfo bsi(system.basis_set);
+
+            Eigen::MatrixXd D =
+                Eigen::MatrixXd::Zero(bsi.m_no_contractions, bsi.m_no_contractions);
+            for (std::size_t a = 0; a < system.atoms.size(); ++a) {
+                const Eigen::MatrixXd d = atomic_ao_rotation(
+                    *system.basis_set.atomic_basis_sets()[a], op);
+                const std::size_t first = bsi.m_first_contraction_in_atom[a];
+                D.block(first, first, d.rows(), d.cols()) = d;
+            }
+
+            return D;
+        }
+
         la::Tensor3 ao_rotations(const System& system)
         {
             const symmetry::FiniteSymmetryGroup& fsg =

@@ -267,7 +267,8 @@ namespace niedoida {
                                                   std::move(spherical_grid),
                                                   _aove_factory,
                                                   no_angular_points,
-                                                  max_no_angular_points));
+                                                  max_no_angular_points,
+                                                  _xc_functional.needs_tau()));
                 break;
 
             case ANGULAR_S_ADAPTIVE_GRID:
@@ -300,7 +301,8 @@ namespace niedoida {
                                          _aove_factory,
                                          _accuracy,
                                          _max_no_radial_points,
-                                         max_no_angular_points));
+                                         max_no_angular_points,
+                                         _xc_functional));
                 break;
 
             case ANGULAR_VXC0_ADAPTIVE_GRID:

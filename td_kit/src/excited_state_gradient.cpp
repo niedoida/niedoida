@@ -46,22 +46,18 @@ namespace niedoida {
             }
 
             /*
-             * J[M], K[M] (with K[M]_{mu nu} = sum (mu la|nu si) M_{la si},
-             * the exchange integrals with a positive sign) and the singlet
-             * XC kernel f[M_s] = (f_aa + f_ab)[M_s] of the symmetric part
-             * M_s of each matrix M.
+             * J[M] and K[M] (with K[M]_{mu nu} = sum (mu la|nu si) M_{la si},
+             * the exchange integrals with a positive sign) of each matrix M.
              */
             struct Potentials {
-                std::vector<Eigen::MatrixXd> J, K, f;
+                std::vector<Eigen::MatrixXd> J, K;
             };
 
             Potentials potentials(const std::vector<Eigen::MatrixXd>& M,
                                   core::PseudoFockMultiMatrixGenerator& fm_gen,
-                                  XCMultiKernelGenerator* kernel,
-                                  const Eigen::MatrixXd& P0,
                                   bool exchange)
             {
-                const Eigen::Index n = P0.rows();
+                const Eigen::Index n = M.front().rows();
                 const Eigen::Index k = Eigen::Index(M.size());
 
                 std::vector<la::Tensor3> P(2);
@@ -82,27 +78,31 @@ namespace niedoida {
                                  : Eigen::MatrixXd(Eigen::MatrixXd::Zero(n, n)));
                 }
 
-                if (kernel) {
-                    std::vector<la::Tensor3> S(1);
-                    S[core::SPIN_ALPHA].resize(n, n, k);
-                    for (Eigen::Index i = 0; i < k; ++i)
-                        la::slice(S[core::SPIN_ALPHA], i) =
-                            0.5 * (M[std::size_t(i)] +
-                                   M[std::size_t(i)].transpose());
-
-                    kernel->set_density_matrix(
-                        P0,
-                        P0,
-                        S,
-                        XCMultiKernelGenerator::Perturbation::SINGLET);
-
-                    for (Eigen::Index i = 0; i < k; ++i)
-                        p.f.push_back(kernel->response_potential(
-                            std::size_t(i), core::SPIN_ALPHA));
-                } else
-                    p.f.assign(std::size_t(k), Eigen::MatrixXd::Zero(n, n));
-
                 return p;
+            }
+
+            /*
+             * The XC kernel f[M] = (f_aa + f_ab)[M] of a symmetric matrix M,
+             * zero without a kernel: that of the excitation (SINGLET) for a
+             * transition density, that of the ground state (GROUND_STATE)
+             * for a change of the ground-state density.
+             */
+            Eigen::MatrixXd
+            xc_potential(const Eigen::MatrixXd& M,
+                         XCMultiKernelGenerator* kernel,
+                         XCMultiKernelGenerator::Perturbation perturbation,
+                         const Eigen::MatrixXd& P0)
+            {
+                const Eigen::Index n = M.rows();
+                if (!kernel)
+                    return Eigen::MatrixXd::Zero(n, n);
+
+                std::vector<la::Tensor3> S(1);
+                S[core::SPIN_ALPHA].resize(n, n, 1);
+                la::slice(S[core::SPIN_ALPHA], 0) = M;
+                kernel->set_density_matrix(P0, P0, S, perturbation);
+
+                return kernel->response_potential(0, core::SPIN_ALPHA);
             }
 
             /*
@@ -440,15 +440,21 @@ namespace niedoida {
             core::PseudoFockMultiMatrixGenerator fm_gen(
                 system, ie_factory, threshold, exchange_operator);
 
-            const Potentials pot = potentials(
-                {T, Xps, Xma}, fm_gen, kernel_generator.get(), P0, cx != 0);
+            const Potentials pot =
+                potentials({T, Xps, Xma}, fm_gen, cx != 0);
+
+            using Perturbation = XCMultiKernelGenerator::Perturbation;
+            const Eigen::MatrixXd f_X = xc_potential(
+                Xps, kernel_generator.get(), Perturbation::SINGLET, P0);
+            const Eigen::MatrixXd f_T = xc_potential(
+                T, kernel_generator.get(), Perturbation::GROUND_STATE, P0);
 
             // 4 F'[T]: the response of the Fock matrix, J - c_x K / 2 +
             // f_xc, to the density T, times 4; with the XC kernel, also 4
             // times the derivative of the kernel term of the excitation
             // energy with respect to the ground-state density
             Eigen::MatrixXd FT = 4 * pot.J[0] - 2 * cx * pot.K[0] +
-                                 2 * pot.f[0];
+                                 2 * f_T;
             if (kernel_generator)
                 FT += 4 * kernel_generator->excitation_potential(D, Xps);
 
@@ -456,7 +462,7 @@ namespace niedoida {
             // and XC part of the excitation energy
             Eigen::MatrixXd Hp = -2 * cx * pot.K[1];
             if (singlet)
-                Hp += 4 * pot.J[1] + 2 * pot.f[1];
+                Hp += 4 * pot.J[1] + 2 * f_X;
             const Eigen::MatrixXd Hm = -2 * cx * pot.K[2];
 
             const Eigen::MatrixXd Hp_oo = Co.transpose() * Hp * Co;
@@ -478,7 +484,8 @@ namespace niedoida {
                                           RestrictedTD::SINGLET,
                                           fm_gen,
                                           kernel_generator,
-                                          cx);
+                                          cx,
+                                          true);
 
             const Eigen::MatrixXd Z = unflatten(
                 solve_z_vector(builder,
@@ -491,10 +498,11 @@ namespace niedoida {
             const Eigen::MatrixXd Zs =
                 0.5 * (Co * Z * Cv.transpose() + Cv * Z.transpose() * Co.transpose());
 
-            const Potentials pot_z =
-                potentials({Zs}, fm_gen, kernel_generator.get(), P0, cx != 0);
-            const Eigen::MatrixXd FZ = 4 * pot_z.J[0] - 2 * cx * pot_z.K[0] +
-                                       2 * pot_z.f[0];
+            const Potentials pot_z = potentials({Zs}, fm_gen, cx != 0);
+            const Eigen::MatrixXd FZ =
+                4 * pot_z.J[0] - 2 * cx * pot_z.K[0] +
+                2 * xc_potential(Zs, kernel_generator.get(),
+                                 Perturbation::GROUND_STATE, P0);
 
             // the energy-weighted density W = Lambda / 2, Lambda the
             // derivative of the Lagrangian with respect to orbital

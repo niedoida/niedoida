@@ -1,0 +1,72 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+# Builds the user manual (docs/user), as Read the Docs does after a merge and
+# the binary packages do at a release, so that an error in it shows up in the
+# pull request that makes it.  Warnings, e.g. about a reference to a keyword
+# that does not exist, are errors here, as on Read the Docs.
+#
+# It is not a job of ci.yml because the cache of the Conan dependencies is
+# keyed on that file, and the manual needs none of them.  The manual includes
+# README.rst and CHANGELOG.rst and takes the version from CMakeLists.txt, so it
+# is built on every change, which takes seconds.
+
+name: User manual
+
+on:
+  push:
+    branches: [dev, master, revival]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request supersedes a running build.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  manual:
+    name: Sphinx
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: docs/user/requirements.txt
+
+      - name: Install Sphinx
+        id: sphinx
+        run: python -m pip install -r docs/user/requirements.txt
+
+      # the format of Read the Docs
+      - name: Build the HTML pages
+        run: sphinx-build -W --keep-going -n -b html docs/user build/manual/html
+
+      # the format of the binary packages
+      - name: Build the single HTML page
+        if: ${{ !cancelled() && steps.sphinx.outcome == 'success' }}
+        run: sphinx-build -W --keep-going -n -b singlehtml docs/user build/manual/singlehtml
+
+      - name: Upload the manual
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: user-manual
+          path: |
+            build/manual/html
+            !build/manual/html/.doctrees
+          if-no-files-found: ignore
+          retention-days: 14

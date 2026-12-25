@@ -7,10 +7,12 @@
 #include <limits>
 
 namespace {
-    // Lebedev grids of 14, 26, 194 and 302 points are exact for spherical
-    // harmonics up to the degree 5, 7, 23 and 29.  With 14 points in the
-    // core the energy of GeH4 is 2.4 microhartree off, with 26 it is not.
+    // Lebedev grids of 14, 26, 50, 194 and 302 points are exact for
+    // spherical harmonics up to the degree 5, 7, 11, 23 and 29.  With 14
+    // points in the core the energy of GeH4 is 2.4 microhartree off, with 26
+    // it is not.
     constexpr std::size_t core_size = 26;
+    constexpr std::size_t meta_gga_core_size = 50;
 
     // CuCl2, NiCl2 and Fe(CO)5 are up to 940 microhartree off without a
     // lower bound, up to 1.6 with 110 points and up to 0.8 with 194
@@ -45,7 +47,7 @@ namespace {
 
 namespace niedoida {
     namespace grid {
-        AngularBounds angular_bounds(unsigned z, double r)
+        AngularBounds angular_bounds(unsigned z, double r, bool meta_gga)
         {
             constexpr std::size_t unlimited =
                 std::numeric_limits<std::size_t>::max();
@@ -53,8 +55,11 @@ namespace niedoida {
             const bool d = is_d_element(z);
             const bool f = is_f_element(z);
 
-            if (r < (d || f ? d_core_radius : core_radius))
-                return {core_size, core_size};
+            if (r < (d || f ? d_core_radius : core_radius)) {
+                const std::size_t size =
+                    meta_gga ? meta_gga_core_size : core_size;
+                return {size, size};
+            }
 
             if ((d || f) && r < d_radius)
                 return {f ? f_size : d_size, unlimited};

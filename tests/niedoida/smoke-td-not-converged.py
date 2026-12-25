@@ -15,27 +15,29 @@ class NiedoidaSmokeCaseTDNotConverged(NiedoidaTestCase):
         cls.data = cls.run_calculations(
             cls.NAME,
             reason="excited states did not converge: "
-                   "2 of 3 singlet states converged (no_iterations: 5); "
-                   "1 of 3 triplet states converged (no_iterations: 5)")
+                   "2 of 3 singlet states converged (no_iterations: 4); "
+                   "1 of 3 triplet states converged (no_iterations: 4)")
         cls.none = cls.run_variant(
-            cls.NAME, "none", "no_iterations: 5", "no_iterations: 2",
+            cls.NAME, "none", "no_iterations: 4", "no_iterations: 2",
             reason="excited states did not converge: "
                    "0 of 3 singlet states converged (no_iterations: 2); "
                    "0 of 3 triplet states converged (no_iterations: 2)")
         # enough iterations: the reference for the states of the others
         cls.full = cls.run_variant(
-            cls.NAME, "full", "no_iterations: 5", "no_iterations: 50")
+            cls.NAME, "full", "no_iterations: 4", "no_iterations: 50")
         # here only triplets are missing
         cls.tda = cls.run_variant(
-            cls.NAME, "tda", "type: rpa", "type: tda",
+            cls.NAME, "tda",
+            "type: rpa\n  no_states: 3\n  no_iterations: 4",
+            "type: tda\n  no_states: 3\n  no_iterations: 5",
             reason="excited states did not converge: "
                    "1 of 3 triplet states converged (no_iterations: 5)")
         cls.uhf = cls.run_variant(
             cls.NAME, "uhf", "method: rhf", "method: uhf",
             reason="excited states did not converge: "
-                   "2 of 3 states converged (no_iterations: 5)")
+                   "2 of 3 states converged (no_iterations: 4)")
         cls.uhf_none = cls.run_variant(
-            cls.NAME + "-uhf", "none", "no_iterations: 5", "no_iterations: 2",
+            cls.NAME + "-uhf", "none", "no_iterations: 4", "no_iterations: 2",
             reason="excited states did not converge: "
                    "0 of 3 states converged (no_iterations: 2)")
 

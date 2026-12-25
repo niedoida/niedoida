@@ -91,6 +91,7 @@ namespace niedoida {
                                   m_system->no_electrons(core::SPIN_ALPHA));
 
             (*m_diagonalize_fock_matrix)(m_F, m_C, m_epsilons);
+            m_mo_irreps = m_diagonalize_fock_matrix->mo_blocks();
 
             m_n = m_occ->occupation_numbers(m_epsilons, m_C, core::SPIN_ALPHA);
             m_P = scf::density_matrix(m_C, m_n);

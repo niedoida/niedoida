@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Thu Dec 24 13:16:29 2026
+ * File generation date: Fri Dec 25 23:40:01 2026
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -36,8 +36,7 @@ namespace niedoida {
             PRUNED_GRID,
             ANGULAR_S_ADAPTIVE_GRID,
             ANGULAR_RHO0_ADAPTIVE_GRID,
-            ANGULAR_VXC0_ADAPTIVE_GRID,
-            FULL_RHO0_ADAPTIVE_GRID
+            ANGULAR_VXC0_ADAPTIVE_GRID
         };
         enum AngularGridType {
             GAUSS_LEGENDRE_ANGULAR_GRID,

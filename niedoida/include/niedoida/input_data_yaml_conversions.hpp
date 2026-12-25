@@ -488,7 +488,9 @@ namespace YAML {
             else if( s == "angular_s_adaptive" ) v = niedoida::InputData::ANGULAR_S_ADAPTIVE_GRID;
             else if( s == "angular_rho0_adaptive" ) v = niedoida::InputData::ANGULAR_RHO0_ADAPTIVE_GRID;
             else if( s == "angular_vxc0_adaptive" ) v = niedoida::InputData::ANGULAR_VXC0_ADAPTIVE_GRID;
-            else if( s == "full_rho0_adaptive" ) v = niedoida::InputData::FULL_RHO0_ADAPTIVE_GRID;
+            else if( s == "full_rho0_adaptive" ) throw std::runtime_error(
+                "grid: the type \"full_rho0_adaptive\" has been removed, "
+                "use angular_rho0_adaptive, the default");
             else return false;
 
             return true;

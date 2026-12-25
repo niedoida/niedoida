@@ -9,9 +9,7 @@
 #include "grid_kit/grid_utils.hpp"
 #include "grid_kit/ll_spherical_grid.hpp"
 #include "grid_kit/pruned_grid.hpp"
-#include "grid_kit/r_adaptive_product_grid.hpp"
 #include "grid_kit/radial_grids.hpp"
-#include "grid_kit/radial_mapping.hpp"
 #include "grid_kit/rho0_adaptive_grid.hpp"
 #include "grid_kit/s_adaptive_grid.hpp"
 #include "grid_kit/simple_grid.hpp"
@@ -144,37 +142,25 @@ namespace niedoida {
             std::unique_ptr<PartitionFunction> pf(
                 new SSPartitionFunction(system));
 
-            // the radial grid, and its mapping for RAdaptiveProductGrid,
-            // which also tries smaller ones
             std::unique_ptr<RadialGrid> radial_grid;
-            RAdaptiveProductGrid::RadialMappingFactory radial_mapping;
             switch (_radial_mapping) {
             case LOGM_RADIAL_MAPPING:
                 io::Log::instance().write(
                     io::Logger::NORMAL, "radial grid generator", "gc-logm");
                 radial_grid.reset(new LogmRadialGrid(
                     misc::gauss_chebyshev_0_quadrature, _max_no_radial_points));
-                radial_mapping = [](unsigned atomic_number) {
-                    return std::make_unique<LogmMapping>(atomic_number);
-                };
                 break;
             case KOESTER_RADIAL_MAPPING:
                 io::Log::instance().write(
                     io::Logger::NORMAL, "radial grid generator", "gc-koester");
                 radial_grid.reset(new KoesterRadialGrid(
                     misc::gauss_chebyshev_0_quadrature, _max_no_radial_points));
-                radial_mapping = [](unsigned) {
-                    return std::make_unique<KoesterMapping>();
-                };
                 break;
             case TREUTLER_RADIAL_MAPPING:
                 io::Log::instance().write(
                     io::Logger::NORMAL, "radial grid generator", "gc-treutler");
                 radial_grid.reset(new TreutlerRadialGrid(
                     misc::gauss_chebyshev_0_quadrature, _max_no_radial_points));
-                radial_mapping = [](unsigned atomic_number) {
-                    return std::make_unique<TreutlerMapping>(atomic_number);
-                };
                 break;
             }
             io::Log::instance().write(io::Logger::NORMAL,
@@ -224,8 +210,7 @@ namespace niedoida {
             // grids everywhere, while the density of the atom may be not.
             if (system->atoms.size() == 1 &&
                 (grid_type == ANGULAR_RHO0_ADAPTIVE_GRID ||
-                 grid_type == ANGULAR_VXC0_ADAPTIVE_GRID ||
-                 grid_type == FULL_RHO0_ADAPTIVE_GRID))
+                 grid_type == ANGULAR_VXC0_ADAPTIVE_GRID))
                 grid_type = PRUNED_GRID;
 
             // the size max_no_angular_points comes to: the smallest angular
@@ -321,24 +306,6 @@ namespace niedoida {
                                          _accuracy,
                                          _max_no_radial_points,
                                          max_no_angular_points));
-                break;
-            case FULL_RHO0_ADAPTIVE_GRID:
-                io::Log::instance().write(
-                    io::Logger::NORMAL, "grid type", "full-rho0-adaptive");
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "requested_accuracy",
-                                          -std::log10(_accuracy));
-                product_grid.reset(
-                    new RAdaptiveProductGrid(system,
-                                             std::move(pf),
-                                             std::move(radial_grid),
-                                             radial_mapping,
-                                             std::move(spherical_grid),
-                                             _aove_factory,
-                                             _accuracy,
-                                             _max_no_radial_points,
-                                             max_no_angular_points,
-                                             _xc_functional));
                 break;
             }
 

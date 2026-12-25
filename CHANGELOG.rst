@@ -92,16 +92,15 @@ noted.
   one) and the forces on the atoms sum to zero. Geometry optimizations end at
   the minimum of the grid energy and, with coarse grids, take fewer steps.
   ``grid: weights_gradient: false`` gives the previous fixed-grid gradient.
-* **Grids other than the default.** The ``angular_s_adaptive``,
-  ``angular_vxc0_adaptive`` and ``full_rho0_adaptive`` grids chose the
-  angular grid of every radial shell from uninitialized memory: the products
-  of basis functions whose integrals they compare were never computed. They
-  now adapt to the overlap matrix, the exchange-correlation energy and the
-  promolecular density, as documented. With ``angular: gauss_legendre`` the
-  points lost basis functions that reach them, and with
-  ``max_no_radial_points`` of 12 or less every hydrogen atom got no grid
-  points at all. Energies with the default grid do not change; those of the
-  regression suite agree to all printed digits.
+* **Grids other than the default.** The ``angular_s_adaptive`` and
+  ``angular_vxc0_adaptive`` grids chose the angular grid of every radial
+  shell from uninitialized memory: the products of basis functions whose
+  integrals they compare were never computed. They now adapt to the overlap
+  matrix and the exchange-correlation energy, as documented. With
+  ``angular: gauss_legendre`` the points lost basis functions that reach
+  them, and with ``max_no_radial_points`` of 12 or less every hydrogen atom
+  got no grid points at all. Energies with the default grid do not change;
+  those of the regression suite agree to all printed digits.
 * **The default grid.** The default (``angular_rho0_adaptive``) grid chose
   the angular grid of each radial shell from a scrambled density: the values
   of the basis functions were copied into the matrix in the wrong order. It
@@ -274,22 +273,15 @@ noted.
 
   Energies with B3LYP, PBE and similar functionals change by 3e-7 hartree or
   less, those with SVWN and other LDA functionals not at all.
-* **The full_rho0_adaptive grid.** This grid, not the default, had rules of its
-  own for the angular grids, which the changes of the default grid above did
-  not reach: they followed the density of the promolecule alone, with no lower
-  bound around the d elements, and took a size on the agreement of two
-  consecutive ones. The number of radial shells was 95 at most, whatever the
-  element. With B3LYP the energies of NiCl2 and CuCl2 were 0.2 to 4.4
-  millihartree off, nearly all of it from the angular grids and 2e-5 hartree
-  from the radial ones; those of TiCl4 were 3e-5, of single O and Cl atoms
-  1.3e-4 and of water with M06 1.2e-5 hartree off. The grid now is the default
-  one but for the number of radial shells of each atom, which follows the
-  density and the exchange-correlation energy of the promolecule, up to the
-  number the default grid has, and the energies are as close to the limit as
-  with the default grid. The molecules get 1.3 to 2.2 times as many points as
-  before. The numbers of radial shells and the angular grids are kept through
-  a run, like the angular grids of the other adaptive types, and the grid no
-  longer writes the course of the adaptation to the standard output.
+* **The full_rho0_adaptive grid has been removed.** An input with
+  ``type: full_rho0_adaptive`` stops with an error; use
+  ``angular_rho0_adaptive``, the default. The type adapted the number of
+  radial shells to the promolecule as well, but had rules of its own for the
+  angular grids: with B3LYP the energies of NiCl2 and CuCl2 were 0.2 to 4.4
+  millihartree off, those of single O and Cl atoms 1.3e-4 hartree. With the
+  angular grids of the default type it was as accurate as that one, but not
+  more accurate for the same number of points, and slower. Results of the
+  other types do not change.
 * **max_no_angular_points above 974.** The Lebedev grids stopped at 974
   points, which any larger value gave without a message. Now a value from 975
   to 5810 gives the grid asked for, rounded up to the next size (see New

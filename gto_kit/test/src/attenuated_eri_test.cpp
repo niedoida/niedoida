@@ -163,17 +163,17 @@ namespace {
         // (ij|kl) -> 2 omega / sqrt(pi) S_ij S_kl, with a relative error of
         // the order of omega^2 r^2
         const double omega = 1e-5;
-        const Integrals small(s, TwoElectronOperator::long_range(omega));
+        const Integrals limit(s, TwoElectronOperator::long_range(omega));
         const Eigen::MatrixXd S =
             gto::OS1OneElectronIntegralEngine(*s).overlap_matrix();
         double d_small = 0;
-        for (std::size_t i = 0; i < small.n; ++i)
-            for (std::size_t j = 0; j < small.n; ++j)
-                for (std::size_t k = 0; k < small.n; ++k)
-                    for (std::size_t l = 0; l < small.n; ++l)
+        for (std::size_t i = 0; i < limit.n; ++i)
+            for (std::size_t j = 0; j < limit.n; ++j)
+                for (std::size_t k = 0; k < limit.n; ++k)
+                    for (std::size_t l = 0; l < limit.n; ++l)
                         d_small = std::max(
                             d_small,
-                            std::abs(small.at(i, j, k, l) *
+                            std::abs(limit.at(i, j, k, l) *
                                          std::sqrt(std::numbers::pi) /
                                          (2 * omega) -
                                      S(i, j) * S(k, l)));

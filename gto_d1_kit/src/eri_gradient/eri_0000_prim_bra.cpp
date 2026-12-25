@@ -13,10 +13,9 @@ namespace niedoida::gto_d1::eri_gradient_kernels {
 // (0, 0, 0, 0): adds the [e0|f0] of a primitive quartet to the sums, with
 // the vertical recurrence on the bra pair
 void eri_0000_prim_bra(
-    const double ae, const double* const A, const double be, const double* const B,
-    const double ce, const double* const C, const double de, const double* const D,
-    const double* const bs, double* const w0, double* const w1, double* const w2,
-    double* const w3)
+    double ae, const double* A, double be, const double* B,
+    double ce, const double* C, double de, const double* D,
+    const double* bs, double* w0, double* w1, double* w2, double* w3)
 {
     const double p = ae + be;
     const double q = ce + de;

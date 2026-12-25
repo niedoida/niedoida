@@ -1,0 +1,22 @@
+title: linear dressed TDA of FOOH with subtraction, frozen and deleted orbitals and a chosen double excitation
+basis_set: 6-31g
+theory: pbe
+td:
+  type: tda
+  multiplicity: 1
+  no_states: 5
+  no_frozen: 3
+  no_deleted: 2
+  diagonalization_threshold: 1e-5
+  dress_double_energies: excitation
+  dress_method: linear
+  dress_subtraction: true
+  dress_double: [13, 15]
+units:
+  length: angstrom
+  energy: hartree
+atoms:
+ - o 0.000000 0.000000 0.000000
+ - o 1.250000 0.000000 0.000000
+ - f -0.450000 1.400000 0.000000
+ - h 1.500000 0.150000 0.930000

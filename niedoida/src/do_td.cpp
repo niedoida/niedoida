@@ -14,6 +14,7 @@
 
 #include "misc_kit/phys_consts.hpp"
 #include "td_kit/tdks_dressed_tda.hpp"
+#include "td_kit/tdks_linear_dressed_rpa.hpp"
 #include "td_kit/tdks_linear_dressed_tda.hpp"
 #include "td_kit/tdks_rpa.hpp"
 #include "td_kit/tdks_tda.hpp"
@@ -23,9 +24,46 @@
 
 #include <algorithm>
 #include <array>
+#include <stdexcept>
+#include <string>
 
 namespace {
     using namespace niedoida;
+
+    // The requested states that did not converge.  They are not among the
+    // results, so the job has to fail, as when its SCF does not converge,
+    // but only after it has printed the states which did converge.
+    class MissingStates {
+    public:
+        // states: what they are called; keyword: the input keyword with the
+        // limit of iterations, max_no_iterations
+        void check(const std::string& states,
+                   std::size_t no_converged,
+                   std::size_t no_requested,
+                   const std::string& keyword,
+                   unsigned max_no_iterations)
+        {
+            if (no_converged >= no_requested)
+                return;
+
+            if (!m_missing.empty())
+                m_missing += "; ";
+            m_missing += std::to_string(no_converged) + " of " +
+                         std::to_string(no_requested) + " " + states +
+                         " converged (" + keyword + ": " +
+                         std::to_string(max_no_iterations) + ")";
+        }
+
+        void throw_if_any() const
+        {
+            if (!m_missing.empty())
+                throw std::runtime_error("excited states did not converge: " +
+                                         m_missing);
+        }
+
+    private:
+        std::string m_missing;
+    };
 
     // the Y amplitudes of full linear response (TDHF, TDDFT); null for CIS
     // and TDA, where Y = 0
@@ -36,10 +74,9 @@ namespace {
 
     // the doubly excited configurations of linear dressing; null for the
     // other methods
-    const td::TDKS_LinearDressedTDA*
-    linear_dressing(const td::RestrictedTD& rtd)
+    const td::LinearDressing* linear_dressing(const td::RestrictedTD& rtd)
     {
-        return dynamic_cast<const td::TDKS_LinearDressedTDA*>(&rtd);
+        return dynamic_cast<const td::LinearDressing*>(&rtd);
     }
 
     // "j->b,j->b" with the MOs counted from 1
@@ -142,8 +179,8 @@ namespace {
             rpa ? rpa->y_coefficients() : Eigen::MatrixXd();
 
         // the doubly excited configurations of linear dressing, normalized
-        // with X, as X^T X + d^T d = 1
-        const td::TDKS_LinearDressedTDA* dressed = linear_dressing(rtd);
+        // together with X and Y
+        const td::LinearDressing* dressed = linear_dressing(rtd);
         const Eigen::MatrixXd d =
             dressed ? dressed->double_amplitudes() : Eigen::MatrixXd();
 
@@ -163,7 +200,8 @@ namespace {
             io::Log::instance().write(
                 io::Logger::NORMAL,
                 "double excitation weights",
-                Eigen::VectorXd(d.colwise().squaredNorm().transpose()));
+                Eigen::VectorXd(
+                    dressed->double_weights().colwise().sum().transpose()));
 
         const Eigen::MatrixXd rct = fsg.real_character_table();
         const std::vector<std::string>& rcl = fsg.real_character_labels();
@@ -324,8 +362,9 @@ namespace {
     // Excited states of an unrestricted (UHF or UKS) reference: one set of
     // states, not spin-adapted, with <S^2>.  The amplitudes of each spin
     // are printed separately ("alpha coefficients", "beta coefficients"),
-    // labelled with that spin's MO numbers.
-    void do_td_unrestricted(
+    // labelled with that spin's MO numbers.  Returns the number of states
+    // that converged.
+    std::size_t do_td_unrestricted(
         const InputData& input_data,
         std::shared_ptr<const core::System> system,
         const scf::SCF& scf,
@@ -397,7 +436,7 @@ namespace {
                                   std::size_t(energies.size()));
 
         if (energies.size() == 0)
-            return;
+            return 0;
 
         io::Log::instance().write(io::Logger::NORMAL, "energies", energies);
         io::Log::instance().write(
@@ -507,6 +546,8 @@ namespace {
                    utd.transition_dipoles().row(n).squaredNorm();
 
         io::Log::instance().write(io::Logger::NORMAL, "oscillator_strength", f);
+
+        return std::size_t(energies.size());
     }
 }
 
@@ -528,14 +569,23 @@ namespace niedoida {
     {
         const InputData::TDParams& tp = input_data.td_params;
 
+        MissingStates missing;
+
         if (!scf->is_restricted()) {
-            do_td_unrestricted(input_data,
-                               system,
-                               *scf,
-                               two_e_ie_factory,
-                               ao_value_engine_factory,
-                               grid_factory,
-                               cc_sizes);
+            const std::size_t no_converged =
+                do_td_unrestricted(input_data,
+                                   system,
+                                   *scf,
+                                   two_e_ie_factory,
+                                   ao_value_engine_factory,
+                                   grid_factory,
+                                   cc_sizes);
+            missing.check("states",
+                          no_converged,
+                          tp.no_states,
+                          "no_iterations",
+                          tp.no_iterations);
+            missing.throw_if_any();
             return;
         }
 
@@ -660,8 +710,9 @@ namespace niedoida {
         };
 
         // dressed CIS / dressed TDA of the singlet states (TDA only;
-        // check_input rejects dressing with td type rpa)
-        auto dress = [&](std::unique_ptr<td::RestrictedTD>& rtd) {
+        // check_input rejects dressing with td type rpa); returns whether
+        // rtd is now the dressed calculation
+        auto dress = [&](std::unique_ptr<td::RestrictedTD>& rtd) -> bool {
             print_info(*rtd);
 
             Eigen::VectorXd energies = rtd->energies();
@@ -683,7 +734,7 @@ namespace niedoida {
                                   : td::Dress::ORBITAL);
 
             if (!dresser.is_active())
-                return;
+                return false;
 
             bool converged = false;
 
@@ -760,10 +811,13 @@ namespace niedoida {
                     "warning",
                     std::string("the dressed state is not among the "
                                 "converged states below, increase no_states"));
+
+            return true;
         };
 
         // the same, with the doubly excited configuration as one more row of
-        // the matrix
+        // the matrix; the undressed states if some of them did not converge
+        // and the energy of the configuration depends on them
         auto linear_dress = [&]() -> std::unique_ptr<td::RestrictedTD> {
             // j -> b, both counted from 0, b from the first virtual MO
             td::DoubleCouplings::Configuration d(no_occ - 1, 0);
@@ -788,14 +842,28 @@ namespace niedoida {
 
             if (tp.dress_double_energies ==
                 InputData::TDParams::EXCITATION_ENERGIES) {
-                const std::unique_ptr<td::RestrictedTD> undressed =
+                std::unique_ptr<td::RestrictedTD> undressed =
                     solve(td::RestrictedTD::SINGLET);
+
+                // the state of the single excitation can be a missing one
+                if (undressed->energies().size() < no_states)
+                    return undressed;
+
                 print_info(*undressed);
 
-                const auto single =
-                    td::main_state(undressed->coefficients()
-                                       .row((j - no_frozen) * eff_no_virt + b)
-                                       .transpose());
+                const Eigen::Index jb =
+                    Eigen::Index((j - no_frozen) * eff_no_virt + b);
+                const td::TDKS_RPA* response = full_response(*undressed);
+
+                Eigen::VectorXd weights =
+                    undressed->coefficients().row(jb).cwiseAbs2().transpose();
+                if (response)
+                    weights -= response->y_coefficients()
+                                   .row(jb)
+                                   .cwiseAbs2()
+                                   .transpose();
+
+                const auto single = td::main_state(weights);
 
                 if (!single)
                     throw std::runtime_error(
@@ -806,7 +874,14 @@ namespace niedoida {
                         "no_states");
 
                 energy = 2 * undressed->energies()(single->first);
-                v_0 = undressed->coefficients(true);
+
+                const Eigen::MatrixXd x = undressed->coefficients(true);
+                if (response) {
+                    const Eigen::MatrixXd y = response->y_coefficients(true);
+                    v_0.resize(x.rows(), 2 * x.cols());
+                    v_0 << x + y, x - y;
+                } else
+                    v_0 = x;
 
                 io::Log::instance().write(io::Logger::NORMAL,
                                           "state of the single excitation",
@@ -829,6 +904,19 @@ namespace niedoida {
             io::Log::instance().write(
                 io::Logger::NORMAL, "energy of the double excitation", energy);
 
+            if (tp.dress_subtraction) {
+                if (energy <= 0)
+                    throw std::runtime_error(
+                        "dress_subtraction needs a positive energy of the "
+                        "double excitation");
+
+                io::Log::instance().write(
+                    io::Logger::NORMAL,
+                    "subtracted",
+                    std::string("the effect of the double excitation at zero "
+                                "frequency"));
+            }
+
             if (is_degenerate(j, degeneracy) ||
                 is_degenerate(b + no_occ, degeneracy))
                 io::Log::instance().write(
@@ -846,6 +934,26 @@ namespace niedoida {
                                                 tp.integral_threshold,
                                                 {d});
 
+            const td::DoublesBorder border({{d, energy, couplings(d)}},
+                                           tp.dress_subtraction);
+
+            if (rpa)
+                return std::make_unique<td::TDKS_LinearDressedRPA>(
+                    system,
+                    C,
+                    eps,
+                    two_e_ie_factory,
+                    no_frozen,
+                    no_deleted,
+                    no_states,
+                    no_roots,
+                    tp.no_iterations,
+                    tp.diagonalization_threshold,
+                    tp.integral_threshold,
+                    xc_kernel_gen,
+                    border,
+                    v_0,
+                    hf_exchange);
             return std::make_unique<td::TDKS_LinearDressedTDA>(
                 system,
                 C,
@@ -859,7 +967,7 @@ namespace niedoida {
                 tp.diagonalization_threshold,
                 tp.integral_threshold,
                 xc_kernel_gen,
-                td::DoublesBorder({{d, energy, couplings(d)}}),
+                border,
                 v_0,
                 hf_exchange);
         };
@@ -882,13 +990,28 @@ namespace niedoida {
             std::unique_ptr<td::RestrictedTD> rtd =
                 linear ? linear_dress() : solve(multiplicity);
 
-            if (singlet && !linear && tp.dress_no_iterations > 0)
-                dress(rtd);
+            // the state to dress and the double excitation are chosen by the
+            // energies of all the states, so without some of them there is no
+            // dressing
+            const bool dressed = singlet && !linear &&
+                                 tp.dress_no_iterations > 0 &&
+                                 rtd->energies().size() == no_states &&
+                                 dress(rtd);
 
             print_info(*rtd);
 
             if (singlet)
                 print_singlet_properties(*rtd, eff_no_occ, eff_no_virt);
+
+            missing.check(singlet ? "singlet states" : "triplet states",
+                          std::size_t(rtd->energies().size()),
+                          no_states,
+                          dressed ? "max_no_davidson_dressing_iterations"
+                                  : "no_iterations",
+                          dressed ? tp.dress_no_davidson_iterations
+                                  : tp.no_iterations);
         }
+
+        missing.throw_if_any();
     }
 }

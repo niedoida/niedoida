@@ -10,13 +10,20 @@
 //    diagonalization of the dense matrix;
 //  - its states against those of the frequency-dependent matrix which the
 //    iterative dressing uses (Dress_matrix): the same energies, and the same
-//    weights of the single excitations.
+//    weights of the single excitations;
+//  - the same border of A + B and A - B, solved with davidson_rpa as
+//    TDKS_LinearDressedRPA does, against the dense RPA matrix, and the sum
+//    rule of the oscillator strengths;
+//  - that subtraction keeps the bordered matrix positive definite and leaves
+//    the static response alone.
 
 #include <boost/test/unit_test.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -147,15 +154,155 @@ namespace {
         }
     }
 
+    // all the states of the RPA with A and B, X above Y
+    void dense_rpa(const Eigen::MatrixXd& a,
+                   const Eigen::MatrixXd& b,
+                   Eigen::VectorXd& omega,
+                   Eigen::MatrixXd& xy)
+    {
+        const Eigen::Index n = a.rows();
+        Eigen::MatrixXd m(2 * n, 2 * n);
+        m << a, b, -b, -a;
+
+        const Eigen::EigenSolver<Eigen::MatrixXd> es(m);
+        std::vector<std::pair<double, Eigen::Index>> positive;
+        for (Eigen::Index k = 0; k < 2 * n; ++k) {
+            BOOST_REQUIRE_SMALL(es.eigenvalues()(k).imag(), 1e-10);
+            if (es.eigenvalues()(k).real() > 0)
+                positive.emplace_back(es.eigenvalues()(k).real(), k);
+        }
+        BOOST_REQUIRE_EQUAL(positive.size(), std::size_t(n));
+        std::sort(positive.begin(), positive.end());
+
+        omega.resize(n);
+        xy.resize(2 * n, n);
+        for (Eigen::Index k = 0; k < n; ++k) {
+            omega(k) = positive[std::size_t(k)].first;
+            const Eigen::VectorXd v =
+                es.eigenvectors().col(positive[std::size_t(k)].second).real();
+            xy.col(k) = v / std::sqrt(v.head(n).squaredNorm() -
+                                      v.tail(n).squaredNorm());
+        }
+    }
+
+    void test_rpa()
+    {
+        std::srand(20261224);
+
+        const Eigen::Index n = 40;
+        const unsigned no_states = 6;
+        const unsigned no_roots = 8;
+
+        const Eigen::MatrixXd a = create_a(n);
+        const Eigen::MatrixXd r = Eigen::MatrixXd::Random(n, n);
+        const Eigen::MatrixXd b = 0.01 * (r + r.transpose());
+        const auto doubles = create_doubles(n, {0.42, 1.1});
+        const td::DoublesBorder border(doubles);
+
+        const std::function<void(
+            const Eigen::MatrixXd&, Eigen::MatrixXd&, Eigen::MatrixXd&)>
+            products = [&](const Eigen::MatrixXd& v,
+                           Eigen::MatrixXd& apb,
+                           Eigen::MatrixXd& amb) {
+                const Eigen::MatrixXd s = border.singles_part(v);
+                apb = border.product((a + b) * s, v);
+                amb = border.product((a - b) * s, v);
+            };
+
+        Eigen::VectorXd omega;
+        Eigen::MatrixXd x, y;
+        const unsigned no_converged = misc::davidson_rpa(
+            products,
+            border.diagonal(a.diagonal()),
+            border.starting_vectors(Eigen::MatrixXd::Identity(n, no_roots)),
+            no_states,
+            no_roots + 2,
+            omega,
+            x,
+            y,
+            100,
+            1e-9);
+
+        BOOST_REQUIRE_EQUAL(no_converged, no_states);
+
+        // the configurations are in A only
+        Eigen::MatrixXd b_0 = Eigen::MatrixXd::Zero(n + 2, n + 2);
+        b_0.topLeftCorner(n, n) = b;
+
+        Eigen::VectorXd ref_omega;
+        Eigen::MatrixXd ref;
+        dense_rpa(dense(a, doubles), b_0, ref_omega, ref);
+
+        for (unsigned k = 0; k < no_states; ++k) {
+            BOOST_CHECK_SMALL(omega(k) - ref_omega(k), 1e-11);
+
+            Eigen::VectorXd xy(2 * (n + 2));
+            xy << x.col(k), y.col(k);
+            const double sign = ref.col(k).dot(xy) > 0 ? 1 : -1;
+            BOOST_CHECK_SMALL((sign * xy - ref.col(k)).norm(), 1e-7);
+        }
+
+        // sum over the states of omega |mu^T (X + Y)|^2 = mu^T (A - B) mu,
+        // with and without the configurations
+        const Eigen::VectorXd mu = Eigen::VectorXd::Random(n);
+        const Eigen::MatrixXd t = ref.topRows(n) + ref.middleRows(n + 2, n);
+        const double sum =
+            ref_omega.dot((mu.transpose() * t).transpose().cwiseAbs2());
+        BOOST_CHECK_CLOSE(sum, mu.dot((a - b) * mu), 1e-8);
+    }
+
+    void test_subtraction()
+    {
+        std::srand(20261224);
+
+        const Eigen::Index n = 20;
+        const Eigen::MatrixXd s = create_a(n);
+
+        // couplings too large for the energies
+        auto doubles = create_doubles(n, {0.05, 0.1});
+        for (td::DoubleExcitation& d : doubles)
+            d.couplings *= 5;
+
+        const auto bordered = [&](const td::DoublesBorder& border) {
+            const Eigen::MatrixXd unit =
+                Eigen::MatrixXd::Identity(n + 2, n + 2);
+            return Eigen::MatrixXd(
+                border.product(s * border.singles_part(unit), unit));
+        };
+        const auto lowest = [](const Eigen::MatrixXd& m) {
+            return Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd>(m)
+                .eigenvalues()(0);
+        };
+
+        BOOST_REQUIRE(lowest(s) > 0);
+        BOOST_CHECK(lowest(bordered(td::DoublesBorder(doubles))) < 0);
+
+        const td::DoublesBorder border(doubles, true);
+        const Eigen::MatrixXd m = bordered(border);
+
+        Eigen::MatrixXd shifted = s;
+        for (const td::DoubleExcitation& d : doubles)
+            shifted += d.couplings * d.couplings.transpose() / d.energy;
+
+        BOOST_CHECK_SMALL((m - dense(shifted, doubles)).norm(), 1e-12);
+        BOOST_CHECK_SMALL((m.diagonal() - border.diagonal(s.diagonal())).norm(),
+                          1e-12);
+        BOOST_CHECK(lowest(m) > 0);
+
+        // the response of the single excitations at zero frequency
+        BOOST_CHECK_SMALL(
+            (m.inverse().topLeftCorner(n, n) - s.inverse()).norm(), 1e-9);
+    }
+
     void test_main_state()
     {
-        // weights 0.16, 0.36 and 0.01; less than half
-        const auto found = td::main_state(Eigen::Vector3d(0.4, -0.6, 0.1));
+        const auto found = td::main_state(Eigen::Vector3d(0.16, 0.36, 0.01));
         BOOST_REQUIRE(found);
         BOOST_CHECK_EQUAL(found->first, 1);
         BOOST_CHECK_CLOSE(found->second, 0.36, 1e-10);
 
-        BOOST_CHECK(!td::main_state(Eigen::Vector2d(0.5, 0.45)));
+        // less than half
+        BOOST_CHECK(!td::main_state(Eigen::Vector2d(0.25, 0.2)));
         BOOST_CHECK(!td::main_state(Eigen::VectorXd()));
     }
 }
@@ -166,6 +313,8 @@ test_suite* test_double_excitations_suite()
 
     suite->add(BOOST_TEST_CASE(&test_diagonalization));
     suite->add(BOOST_TEST_CASE(&test_frequency_dependent_matrix));
+    suite->add(BOOST_TEST_CASE(&test_rpa));
+    suite->add(BOOST_TEST_CASE(&test_subtraction));
     suite->add(BOOST_TEST_CASE(&test_main_state));
 
     return suite;

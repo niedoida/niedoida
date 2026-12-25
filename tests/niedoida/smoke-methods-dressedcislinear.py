@@ -14,6 +14,14 @@ class NiedoidaSmokeCaseMethodsDressedcislinear(NiedoidaTestCase):
     @classmethod
     def setUpClass(cls):
         cls.data = cls.run_calculations("smoke-methods-dressedcislinear")
+        # too few iterations for the undressed states, on which the energy of
+        # the double excitation depends: no dressing
+        cls.short = cls.run_variant(
+            "smoke-methods-dressedcislinear", "short",
+            "dress_method: linear",
+            "dress_method: linear\n  no_iterations: 5",
+            reason="excited states did not converge: 1 of 5 singlet states "
+                   "converged (no_iterations: 5)")
 
     def test_excitation_energies(self):
         # 1.6610, 7.3602, 9.8247, 9.8964 and 10.1430 without dressing
@@ -40,6 +48,11 @@ class NiedoidaSmokeCaseMethodsDressedcislinear(NiedoidaTestCase):
     def test_configurations(self):
         self.assertEqual([len(state) > 0 for state in self.data.etsecs],
                          [True, False, True, True, True])
+
+    def test_undressed_not_converged(self):
+        log = "smoke-methods-dressedcislinear-short.log"
+        self.assertIsNone(self.log_value(log, "dressed with double excitation"))
+        self.assertEqual(len(self.short.etenergies), 1)
 
 
 if __name__ == '__main__':

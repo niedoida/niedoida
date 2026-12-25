@@ -1,0 +1,22 @@
+# A Davidson diagonalization that runs out of iterations: in 5 of them 2 of
+# the 3 singlets and 1 of the 3 triplets converge.  The test also runs other
+# numbers of iterations, TDA, and a UHF reference.
+title: water, tdhf, too few davidson iterations
+
+basis_set: 6-31g
+theory: hf
+scf:
+  method: rhf
+td:
+  type: rpa
+  no_states: 3
+  no_iterations: 5
+
+units:
+  length: bohr
+  energy: hartree
+
+atoms:
+ - O  0.0  0.0     0.2156
+ - H  0.0  1.4746 -0.8623
+ - H  0.0 -1.4746 -0.8623

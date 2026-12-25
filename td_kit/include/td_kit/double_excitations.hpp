@@ -25,10 +25,10 @@ namespace niedoida {
          * weight, and that weight; nothing if the states hold less than half
          * of the excitation.
          *
-         * @param amplitudes those of the excitation in all the states
+         * @param weights those of the excitation in all the states, X^2 - Y^2
          */
         std::optional<std::pair<Eigen::Index, double>>
-        main_state(const Eigen::VectorXd& amplitudes);
+        main_state(const Eigen::VectorXd& weights);
 
         /**
          * The couplings <S(i -> a)|H|D> of doubly excited configurations
@@ -94,17 +94,32 @@ namespace niedoida {
          * S + H (omega - E)^-1 H^T, see Dress_matrix: the self-consistent
          * states of the frequency-dependent matrix are the eigenvectors of
          * the bordered one.
+         *
+         * In full linear response S is A + B or A - B, see
+         * TDKS_LinearDressedRPA.
+         *
+         * With subtraction S is replaced by S + H E^-1 H^T, so that the
+         * configurations change nothing at zero frequency: elimination
+         * gives S + H [(omega - E)^-1 + E^-1] H^T. As
+         *
+         *     (s^T d^T) ( S + H E^-1 H^T   H ) (s) = s^T S s +
+         *               ( H^T              E ) (d)
+         *         (H^T s + E d)^T E^-1 (H^T s + E d)
+         *
+         * the bordered matrix is positive definite if S and E are.
          */
         class DoublesBorder {
         public:
-            // at least one configuration
-            explicit DoublesBorder(
-                const std::vector<DoubleExcitation>& doubles);
+            // at least one configuration; subtraction needs positive energies
+            explicit DoublesBorder(const std::vector<DoubleExcitation>& doubles,
+                                   bool subtraction = false);
 
             const std::vector<DoubleExcitation>& doubles() const
             {
                 return m_doubles;
             }
+
+            bool subtraction() const { return m_subtraction; }
 
             // the parts of the vectors b
             Eigen::MatrixXd singles_part(const Eigen::MatrixXd& b) const;
@@ -123,8 +138,52 @@ namespace niedoida {
 
         private:
             std::vector<DoubleExcitation> m_doubles;
+            bool m_subtraction;
             Eigen::MatrixXd m_couplings;
             Eigen::VectorXd m_energies;
+        };
+
+        // The doubly excited configurations in the states of the linear
+        // dressing methods, TDKS_LinearDressedTDA and TDKS_LinearDressedRPA
+        class LinearDressing {
+        public:
+            virtual ~LinearDressing() = default;
+
+            const std::vector<DoubleExcitation>& doubles() const
+            {
+                return m_doubles;
+            }
+
+            // the X amplitudes of the configurations (rows) in the converged
+            // states (columns)
+            const Eigen::MatrixXd& double_amplitudes() const
+            {
+                return m_amplitudes;
+            }
+
+            // their weights, X^2 - Y^2; those of the configurations and of
+            // the single excitations add up to 1 in each state, but either
+            // can be negative if Y is not 0
+            const Eigen::MatrixXd& double_weights() const { return m_weights; }
+
+        protected:
+            explicit LinearDressing(
+                const std::vector<DoubleExcitation>& doubles) :
+                m_doubles(doubles)
+            {
+            }
+
+            void set_double_amplitudes(const Eigen::MatrixXd& x,
+                                       const Eigen::MatrixXd& y)
+            {
+                m_amplitudes = x;
+                m_weights = x.cwiseAbs2() - y.cwiseAbs2();
+            }
+
+        private:
+            std::vector<DoubleExcitation> m_doubles;
+            Eigen::MatrixXd m_amplitudes;
+            Eigen::MatrixXd m_weights;
         };
     }
 }

@@ -229,6 +229,7 @@ namespace niedoida {
             unsigned dress_state=1; // fill-strategy: optional-scalar, yaml-key: "dress_state"
             DressMethod dress_method=TDParams::ITERATIVE_DRESSING; // fill-strategy: optional-scalar, yaml-key: "dress_method"
             std::vector<unsigned> dress_double; // fill-strategy: optional, yaml-key: "dress_double"
+            bool dress_subtraction=false; // fill-strategy: optional-scalar, yaml-key: "dress_subtraction"
             unsigned state_of_interest=0; // fill-strategy: optional-scalar, yaml-key: "state_of_interest"
         };
         struct Properties {

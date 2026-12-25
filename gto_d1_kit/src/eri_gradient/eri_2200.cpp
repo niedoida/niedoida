@@ -11,35 +11,33 @@
 
 namespace niedoida::gto_d1::eri_gradient_kernels {
 void eri_2200_1(
-    const double* const A, const double* const B, const double* const C,
-    const double* const D, const double* const w0, const double* const w1,
-    const double* const w2, const double* const w3, double* const gc);
+    const double* A, const double* B, const double* C, const double* D,
+    const double* w0, const double* w1, const double* w2, const double* w3,
+    double* gc);
 void eri_2200_2(
-    const double* const A, const double* const B, const double* const C,
-    const double* const D, const double* const w0, const double* const w1,
-    const double* const w2, const double* const w3, double* const gc);
+    const double* A, const double* B, const double* C, const double* D,
+    const double* w0, const double* w1, const double* w2, const double* w3,
+    double* gc);
 void eri_2200_3(
-    const double* const A, const double* const B, const double* const C,
-    const double* const D, const double* const w0, const double* const w1,
-    const double* const w2, const double* const w3, double* const gc);
+    const double* A, const double* B, const double* C, const double* D,
+    const double* w0, const double* w1, const double* w2, const double* w3,
+    double* gc);
 void eri_2200_prim_bra(
-    const double ae, const double* const A, const double be, const double* const B,
-    const double ce, const double* const C, const double de, const double* const D,
-    const double* const bs, double* const w0, double* const w1, double* const w2,
-    double* const w3);
+    double ae, const double* A, double be, const double* B,
+    double ce, const double* C, double de, const double* D,
+    const double* bs, double* w0, double* w1, double* w2, double* w3);
 void eri_2200_prim_ket(
-    const double ae, const double* const A, const double be, const double* const B,
-    const double ce, const double* const C, const double de, const double* const D,
-    const double* const bs, double* const w0, double* const w1, double* const w2,
-    double* const w3);
+    double ae, const double* A, double be, const double* B,
+    double ce, const double* C, double de, const double* D,
+    const double* bs, double* w0, double* w1, double* w2, double* w3);
 
 // (2, 2, 0, 0): the Cartesian derivatives with respect to the centres 1, 3, 4 (of 1 to 4)
 // from the sums of the primitive quartets; returns the centre whose
 // derivatives are minus the sum of these (of 0 to 3)
 unsigned eri_2200(
-    const double* const A, const double* const B, const double* const C,
-    const double* const D, const double* const w0, const double* const w1,
-    const double* const w2, const double* const w3, double* const gc)
+    const double* A, const double* B, const double* C, const double* D,
+    const double* w0, const double* w1, const double* w2, const double* w3,
+    double* gc)
 {
     eri_2200_1(A, B, C, D, w0, w1, w2, w3, gc);
     eri_2200_2(A, B, C, D, w0, w1, w2, w3, gc);
@@ -49,10 +47,9 @@ unsigned eri_2200(
 
 // (2, 2, 0, 0): adds the [e0|f0] of a primitive quartet to the sums
 void eri_2200_prim(
-    const double ae, const double* const A, const double be, const double* const B,
-    const double ce, const double* const C, const double de, const double* const D,
-    const double* const bs, double* const w0, double* const w1, double* const w2,
-    double* const w3)
+    double ae, const double* A, double be, const double* B,
+    double ce, const double* C, double de, const double* D,
+    const double* bs, double* w0, double* w1, double* w2, double* w3)
 {
     const double ABx = A[0] - B[0], ABy = A[1] - B[1], ABz = A[2] - B[2];
     const double CDx = C[0] - D[0], CDy = C[1] - D[1], CDz = C[2] - D[2];

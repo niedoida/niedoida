@@ -167,9 +167,10 @@ namespace niedoida {
         filler.target(instance.dress_state).fill_optional_scalar(std::forward<Ts>(keys)..., "dress_state");
         filler.target(instance.dress_method).fill_optional_scalar(std::forward<Ts>(keys)..., "dress_method");
         filler.target(instance.dress_double).fill_optional(std::forward<Ts>(keys)..., "dress_double");
+        filler.target(instance.dress_subtraction).fill_optional_scalar(std::forward<Ts>(keys)..., "dress_subtraction");
         filler.target(instance.state_of_interest).fill_optional_scalar(std::forward<Ts>(keys)..., "state_of_interest");
         {  // check-stray-fields block
-            std::set<std::string> correct_fields = {"type", "multiplicity", "no_frozen", "no_deleted", "no_states", "no_roots", "no_iterations", "diagonalization_threshold", "integral_threshold", "max_no_dressing_iterations", "max_no_davidson_dressing_iterations", "dress_diagonalization_threshold", "dress_delta_energy", "dress_double_energies", "dress_state", "dress_method", "dress_double", "state_of_interest"};
+            std::set<std::string> correct_fields = {"type", "multiplicity", "no_frozen", "no_deleted", "no_states", "no_roots", "no_iterations", "diagonalization_threshold", "integral_threshold", "max_no_dressing_iterations", "max_no_davidson_dressing_iterations", "dress_diagonalization_threshold", "dress_delta_energy", "dress_double_energies", "dress_state", "dress_method", "dress_double", "dress_subtraction", "state_of_interest"};
             filler.check_stray_fields(correct_fields, std::forward<Ts>(keys)...);
         } // end of check-stray-fields block
     } // end of fill function

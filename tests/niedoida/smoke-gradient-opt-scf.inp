@@ -1,0 +1,22 @@
+# A geometry optimization whose steps converge, but not the SCF of the single
+# point at the optimized geometry: without DIIS that of CO converges slowly.
+title: co hf optimization, too few scf iterations at the end
+
+run_type: geometry_optimization
+basis_set: sto-3g
+theory: hf
+
+scf:
+  max_no_iterations: 49
+  convergence_accelerator: none
+
+geometry_optimization:
+  coords: cartesian
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C  0.0  0.0  0.000
+ - O  0.0  0.0  1.008

@@ -497,15 +497,19 @@ New features
   twice the calculated energy of the single excitation j -> b instead of
   2 (eps_b - eps_j), which depends strongly on the amount of exact exchange in
   the functional. The default, ``orbital``, gives the same results as before.
-* **Dressed TDA and dressed CIS without iterations** (``td: dress_method:
+* **Dressed CIS, TDA, TDHF and TDDFT without iterations** (``td: dress_method:
   linear``): the doubly excited configuration is one more row and column of
-  the matrix, so a single diagonalization gives all the states, each
+  the matrix A, so a single diagonalization gives all the states, each
   consistent with its own energy, including the additional state that the
-  iterations on one chosen state (``iterative``, still the default) cannot
-  find. For HNO (HF/6-31G, ``dress_double_energies: excitation``) that is a
-  state at 3.32 eV made to 99.95% of the double excitation. The configuration
-  is HOMO,HOMO -> LUMO,LUMO, or that of ``dress_double: [j, b]``. The log gives
-  the weight of the configuration in each state.
+  iterations on one chosen state (``iterative``, still the default, only for
+  CIS and TDA) cannot find. For HNO (CIS/6-31G, ``dress_double_energies:
+  excitation``) that is a state at 3.32 eV made to 99.95% of the double
+  excitation. In TDHF and TDDFT (``type: rpa``) the sum of the oscillator
+  strengths does not change. The configuration is HOMO,HOMO -> LUMO,LUMO, or
+  that of ``dress_double: [j, b]``. The log gives the weight of the
+  configuration in each state.
+  ``dress_subtraction: true`` removes the effect of the configuration at zero
+  frequency, which keeps the energies of TDHF and TDDFT real.
 
 Other fixes
 ~~~~~~~~~~~
@@ -729,6 +733,15 @@ Other fixes
   keep to the geometry of the first one: a rounding difference between them,
   which the threads of the gradient bring about, made the excited-state
   solver fail. The user's guide describes how to run on several nodes.
+* **Excited states that do not converge** in the ``no_iterations`` of the
+  ``td`` section, or, with dressing, in its
+  ``max_no_davidson_dressing_iterations``, were left out of the results
+  without a message, and the calculation ended with "termination: normal",
+  even when no state converged at all. It now prints the states that
+  converged, the triplets, too, if singlets are missing, and ends with
+  "termination: abnormal", their number, and exit code 1. This holds for CIS,
+  TDA, TDHF and TDDFT, with closed-shell and unrestricted references. When
+  some of the undressed states are missing, there is no dressing.
 * **Geometry optimizations that do not converge** end with "termination:
   abnormal", the reason, and exit code 1. They used to write "status: not
   converged", go on to the single point at the last geometry, called the
@@ -740,7 +753,9 @@ Other fixes
   abnormal", the reason, and exit code 1, too. They used to stop after "scf
   converged: 0", without an energy or any of the properties, excited states
   and correlation energies asked for, but with "termination: normal" and exit
-  code 0.
+  code 0. The same holds for the single point at the end of a geometry
+  optimization, whose SCF starts again from the initial guess, and for CCSD
+  calculations that do not converge.
 * **Geometry optimization with density fitting.** Every geometry optimization
   with ``aux_basis_set`` ended in a segmentation fault at the first gradient,
   and RI-MP2 (``posthf_aux_basis_set``) after an optimization in one, too: the
@@ -869,6 +884,11 @@ Known issues
   electric field: every step, and the final single point, computes the
   molecule alone.
 * The ``fragments`` input key does not work.
+* Laplace-transformed MP2 is not available. The types ``laplace_mo``,
+  ``laplace_ao`` and ``laplace_ao_ls`` of ``moller_plesset`` are ignored with
+  density fitting and crash without it.
+* MP2 energies from an ROHF reference are wrong: the unpaired electrons are
+  counted as pairs.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.
 * Excited states cannot be computed from an ROHF reference, and geometry

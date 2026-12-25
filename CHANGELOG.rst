@@ -639,9 +639,9 @@ Other fixes
   The next steps of a geometry optimization hold them from the start. CuCl2
   with BLYP, and CuCl2, NiCl2 and AgCl2 with PBE/3-21G, which did not
   converge in 100 iterations either, converge in 27 to 48. SCFs with fewer
-  than 12 such swaps, among them all those of the test suite and 118 of
-  molecules with 3d metals, do not change. A Cu atom with PBE/3-21G still
-  does not converge.
+  than 12 such swaps do not change, among them all the older ones of the test
+  suite and 220 others of small molecules and atoms, 146 of them with a 3d
+  metal. A Cu atom with PBE/3-21G still does not converge.
 * **The frame of the steps of a geometry optimization.** Each step moves
   the molecule to a standard orientation, and its SCF starts from the
   density matrix of the step before. A symmetric top has several standard

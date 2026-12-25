@@ -3528,7 +3528,7 @@ namespace niedoida {
                 {&get_element_by_symbol("Cd"), 112}, // 112.411
                 {&get_element_by_symbol("In"), 115}, // 114.818
                 {&get_element_by_symbol("Sn"), 119}, // 118.710
-                {&get_element_by_symbol("Pb"), 122}, // 121.760
+                {&get_element_by_symbol("Sb"), 122}, // 121.760
                 {&get_element_by_symbol("Te"), 128}, // 127.60
                 {&get_element_by_symbol("I"), 127},  // 126.90447
                 {&get_element_by_symbol("Xe"), 131}, // 131.293

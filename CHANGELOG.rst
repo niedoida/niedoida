@@ -975,7 +975,10 @@ Build and dependencies
   in it, such as a reference to a keyword that does not exist, fails the check
   (``.github/workflows/manual.yml``). The manual was corrected against the
   program, and has new sections on reading the log, writing the input and
-  adding basis sets.
+  adding basis sets. New chapters are a tutorial, a guide to choosing the
+  method, with tables of what works with what, and troubleshooting. The list
+  of keywords is grouped by subject, with those that have no effect at the end
+  of each section.
 * The built-in functionals are generated as a graph of their
   subexpressions, shared by the energy and all its derivatives. Generating
   each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes at most 2
@@ -1014,6 +1017,12 @@ Known issues
   and polarizabilities calculated with a level shift are wrong.
 * ``output: mesh_london`` writes the z component of the dipole operator to the
   ``.px.*.mo`` files and the x component to the ``.pz.*.mo`` files.
+* The ``.molden`` file of a single-point calculation has no orbitals: its
+  ``[MO]`` section is empty.
+* Molecules which are almost, but not exactly linear, e.g. water with the
+  oxygen atom 0.01 to 0.05 bohr out of line, stop with the message that the
+  symmetry operations do not permute the atoms. ``use_input_coords: true``
+  avoids it.
 * The basis set ``cndo`` cannot be used: its file is missing.
 * With MPI, excited states need nodes with processors of the same kind.
   Where OpenBLAS uses different kernels, the orbitals of the processes differ

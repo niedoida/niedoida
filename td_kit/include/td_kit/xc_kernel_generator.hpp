@@ -38,6 +38,47 @@ namespace niedoida {
         // threshold is about 7e-11.
         inline constexpr double xc_kernel_ao_error = 1e-6;
 
+        // Where the density is low the second derivatives of a GGA
+        // functional grow like 1/|grad rho|: with B88 exchange the kernel of
+        // the transition density phi_i phi_a tends to |grad phi_a|^2 phi_i /
+        // |grad phi_i|, over a logarithm, which does not decay with the
+        // density of the ground state.  In the tail of a density made of
+        // Gaussian functions, where phi_i has extrema and nodes that mean
+        // nothing, this is singular, and one point of the grid that happens
+        // to be near changes an excitation energy by up to 0.1 eV (LiH and
+        // NaH with diffuse functions).  Those of the meta-GGA functionals
+        // SCAN and B1B95 can be off by far more than the energy itself.  The
+        // kernel of an excitation is therefore changed there:
+        //
+        //  - for GGA and meta-GGA functionals the terms of a spin with the
+        //    density rho_s are multiplied by kernel_damping(functional,
+        //    rho_s), which rises from 0 at half of xc_kernel_min_density
+        //    (bohr^-3) to 1 at half of xc_kernel_full_density.  It is smooth,
+        //    so that the energies are smooth functions of the geometry;
+        //  - the derivatives of the functional are taken at
+        //    kernel_variables(functional, x) instead of x: a spin below the
+        //    lower limit is absent, and for GGA functionals |grad rho_s| is
+        //    at least xc_kernel_min_gradient (bohr^-1) times rho_s, a limit
+        //    that goes linearly to zero as rho_s goes to
+        //    xc_kernel_normal_density, so that critical points between atoms
+        //    are left alone.  Far from a molecule with the ionization energy
+        //    I the ratio is 2 sqrt(2 I), 1 to 2 for most and above 0.5 down
+        //    to I = 0.85 eV.  Not for meta-GGA functionals: the changes of
+        //    tau and of |grad rho|^2 / (8 rho) cancel where one orbital is
+        //    left, and no longer would.
+        //
+        // The lowest singlets of water (B3LYP/aug-cc-pVDZ) change by 5e-4 eV
+        // at most, those of HCl by 4e-5 eV.
+        inline constexpr double xc_kernel_min_density = 1e-9;
+        inline constexpr double xc_kernel_full_density = 3e-9;
+        inline constexpr double xc_kernel_normal_density = 1e-5;
+        inline constexpr double xc_kernel_min_gradient = 0.5;
+
+        double kernel_damping(const xc::XCFunctional& functional, double rho);
+
+        xc::XCVariables kernel_variables(const xc::XCFunctional& functional,
+                                         xc::XCVariables x);
+
         class XCMultiKernelGenerator: 
             private grid::GridIntegralImplementation {
         public:
@@ -49,11 +90,17 @@ namespace niedoida {
                 std::size_t max_cache_size,
                 bool grid_response = true);
 
-            // How the densities of the two spins change.
+            // How the densities of the two spins change.  GROUND_STATE is
+            // for the response of the ground state to a perturbation, as in
+            // the Z-vector equations: the potential is the derivative of the
+            // XC potential of the SCF, without the changes that the others
+            // make where the density is low (kernel_damping and
+            // kernel_variables).
             enum class Perturbation {
                 SINGLET,       // both by the same density
                 TRIPLET,       // alpha by a density and beta by its negative
-                SPIN_RESOLVED  // each by its own density
+                SPIN_RESOLVED, // each by its own density
+                GROUND_STATE   // both by the same density
             };
 
             /*
@@ -64,10 +111,10 @@ namespace niedoida {
              *
              *   dV_s = f_s,alpha d(rho_alpha) + f_s,beta d(rho_beta).
              *
-             * SINGLET and TRIPLET need a closed shell (P_alpha equal to
+             * All but SPIN_RESOLVED need a closed shell (P_alpha equal to
              * P_beta) and use only fake_P[SPIN_ALPHA], the change of the
-             * alpha density.  dV_alpha is then f_aa + f_ab or f_aa - f_ab
-             * applied to it.
+             * alpha density.  dV_alpha is then f_aa + f_ab or, for TRIPLET,
+             * f_aa - f_ab applied to it.
              */
             void set_density_matrix(
                 const Eigen::MatrixXd& P_alpha,
@@ -76,8 +123,8 @@ namespace niedoida {
                 Perturbation perturbation);
 
             // dV_s of perturbation n (valid while *this lives); dV_beta only
-            // of SPIN_RESOLVED ones, as it is dV_alpha for SINGLET and
-            // -dV_alpha for TRIPLET
+            // of SPIN_RESOLVED ones, as it is -dV_alpha for TRIPLET and
+            // dV_alpha for the others
             Eigen::Map<const Eigen::MatrixXd> response_potential(std::size_t, core::Spin) const;
 
             /*
@@ -108,7 +155,8 @@ namespace niedoida {
              * analytic second derivatives in the ground-state density and
              * its gradient, with steps relative to their values at each
              * point; points with a ground-state density below 1e-10 are
-             * skipped.
+             * skipped.  The terms of w take the derivatives where the
+             * kernel does, see kernel_variables.
              *
              * Neither is available for meta-GGA functionals.
              *
@@ -188,8 +236,8 @@ namespace niedoida {
 
             // What the potentials need of the ground state at the points of
             // a block (a row per point): 1, 7 or 10 numbers per point for a
-            // closed shell with an LDA, GGA or meta-GGA functional, and 3,
-            // 24 or 37 spin resolved.
+            // closed shell with an LDA, GGA or meta-GGA functional, and 5,
+            // 26 or 39 spin resolved.
             struct BlockGroundState {
                 // the integral of the total density over the block
                 double density_integral;
@@ -202,10 +250,15 @@ namespace niedoida {
                 // points.  Spin resolved, the first ones with respect to
                 // g_aa, g_ab and g_bb and the matrix H of the second ones;
                 // for a closed shell, c and J_a^T H J (see
-                // xc_multi_kernel_generator.cpp).  Of the symmetric
-                // matrices, the lower triangles row by row.
+                // xc_multi_kernel_generator.cpp) times kernel_damping.  Of
+                // the symmetric matrices, the lower triangles row by row.
                 Eigen::MatrixXd first;
                 Eigen::MatrixXd second;
+
+                // Spin resolved, the square root of kernel_damping of each
+                // spin, by which its perturbation density and its potential
+                // are multiplied.
+                Eigen::MatrixXd damping;
             };
 
             // The ground state in each block of the grid, or null where this

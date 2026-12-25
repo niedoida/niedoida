@@ -24,13 +24,16 @@
  *     S = f_rr rX^2 + 4 f_rg rX w + 4 f_gg w^2 + 2 f_g z
  *                                                (d^2/de^2 E_xc[D + e X])
  *
- * and w = 2 int S.  dw/dD is int 2 [S_r0 phi phi + (2 S_g0 grad r0
- * + S_w grad rX) . grad(phi phi)], and the nuclear derivative of
- * int (T + 2 S) is a sum over the densities M = D, P, X of
- * int [alpha_M dr_M + beta_M . d grad r_M], with dr_M and d grad r_M the
- * changes of r_M and grad r_M when the functions of an atom move.  S_r0
- * and S_g0 hold the third derivatives of f; they are central differences
- * of S in r0 and g0.
+ * and w = 2 int S.  The derivatives of f in S are those of the kernel, at the
+ * kernel_variables() of r0 and g0 and times kernel_damping(); those in T, the
+ * XC potential of the ground state, are at r0 and g0.
+ *
+ * dw/dD is int 2 [S_r0 phi phi + (2 S_g0 grad r0 + S_w grad rX) .
+ * grad(phi phi)], and the nuclear derivative of int (T + 2 S) is a sum over
+ * the densities M = D, P, X of int [alpha_M dr_M + beta_M . d grad r_M],
+ * with dr_M and d grad r_M the changes of r_M and grad r_M when the
+ * functions of an atom move.  S_r0 and S_g0 hold the third derivatives of f;
+ * they are central differences of S in r0 and g0.
  *
  * With the grid response, the points of a block move with its atom and
  * the weights depend on the positions of all atoms, as in the ground-state
@@ -54,8 +57,9 @@
 namespace niedoida {
     namespace td {
         namespace {
-            // ground-state densities below this are skipped
-            const double density_threshold = 1e-10;
+            // ground-state densities below this are skipped; the functionals
+            // give zero below 4e-16
+            const double density_threshold = 1e-14;
 
             // relative step of the differences in r0 and g0
             const double step = 1e-4;
@@ -65,13 +69,16 @@ namespace niedoida {
                 double r = 0, g = 0, rr = 0, rg = 0, gg = 0;
             };
 
+            xc::XCVariables variables(double r, double g)
+            {
+                return {0.5 * r, 0.5 * r, 0.25 * g, 0.25 * g, 0.25 * g, 0, 0};
+            }
+
             Derivatives derivatives(const xc::XCFunctional& functional,
-                                    double r,
-                                    double g)
+                                    const xc::XCVariables& x)
             {
                 // zero with respect to the gradient for an LDA functional
-                const xc::XCFunctionalData e = functional(
-                    {0.5 * r, 0.5 * r, 0.25 * g, 0.25 * g, 0.25 * g, 0, 0}, 2);
+                const xc::XCFunctionalData e = functional(x, 2);
 
                 Derivatives d;
                 d.r = 0.5 * (e.de_dra + e.de_drb);
@@ -225,32 +232,52 @@ namespace niedoida {
                         z += grad[1][j](p) * grad[1][j](p);
                     }
 
-                    const Derivatives d = derivatives(m_functional, r0, g0);
+                    // the integrand S and its derivatives, zero where the
+                    // density is too low for the kernel, also at r0 - hr
+                    // below
+                    double S = 0, S_r0 = 0, S_g0 = 0, S_rX = 0, S_w = 0,
+                           S_z = 0;
 
-                    // S_r0, S_g0: the third derivatives
-                    const double hr = step * r0;
-                    const double S_r0 =
-                        (s_integrand(derivatives(m_functional, r0 + hr, g0), rX, w, z) -
-                         s_integrand(derivatives(m_functional, r0 - hr, g0), rX, w, z)) /
-                        (2 * hr);
+                    if (!m_gga || r0 * (1 - step) >= xc_kernel_min_density) {
+                        const auto kernel = [&](double r, double g) {
+                            Derivatives d = derivatives(
+                                m_functional,
+                                kernel_variables(m_functional, variables(r, g)));
+                            const double damping =
+                                kernel_damping(m_functional, 0.5 * r);
+                            for (double* const x :
+                                 {&d.r, &d.g, &d.rr, &d.rg, &d.gg})
+                                *x *= damping;
+                            return d;
+                        };
+                        const auto S_at = [&](double r, double g) {
+                            return s_integrand(kernel(r, g), rX, w, z);
+                        };
 
-                    double S_g0 = 0;
-                    if (m_gga) {
-                        const double hg = step * (g0 + std::pow(r0, 8.0 / 3));
-                        if (g0 >= hg)
-                            S_g0 = (s_integrand(derivatives(m_functional, r0, g0 + hg), rX, w, z) -
-                                    s_integrand(derivatives(m_functional, r0, g0 - hg), rX, w, z)) /
-                                   (2 * hg);
-                        else // one-sided, second order
-                            S_g0 = (-3 * s_integrand(d, rX, w, z) +
-                                    4 * s_integrand(derivatives(m_functional, r0, g0 + hg), rX, w, z) -
-                                    s_integrand(derivatives(m_functional, r0, g0 + 2 * hg), rX, w, z)) /
-                                   (2 * hg);
+                        const Derivatives k = kernel(r0, g0);
+                        S = s_integrand(k, rX, w, z);
+                        S_rX = 2 * k.rr * rX + 4 * k.rg * w;
+                        S_w = 4 * k.rg * rX + 8 * k.gg * w;
+                        S_z = 2 * k.g;
+
+                        // the third derivatives
+                        const double hr = step * r0;
+                        S_r0 = (S_at(r0 + hr, g0) - S_at(r0 - hr, g0)) /
+                               (2 * hr);
+
+                        if (m_gga) {
+                            const double hg =
+                                step * (g0 + std::pow(r0, 8.0 / 3));
+                            if (g0 >= hg)
+                                S_g0 = (S_at(r0, g0 + hg) -
+                                        S_at(r0, g0 - hg)) /
+                                       (2 * hg);
+                            else // one-sided, second order
+                                S_g0 = (-3 * S + 4 * S_at(r0, g0 + hg) -
+                                        S_at(r0, g0 + 2 * hg)) /
+                                       (2 * hg);
+                        }
                     }
-
-                    const double S_rX = 2 * d.rr * rX + 4 * d.rg * w;
-                    const double S_w = 4 * d.rg * rX + 8 * d.gg * w;
-                    const double S_z = 2 * d.g;
 
                     if (!m_gradient) {
                         a(p) = 2 * S_r0;
@@ -260,13 +287,16 @@ namespace niedoida {
                         continue;
                     }
 
+                    // the derivatives in T
+                    const Derivatives d =
+                        derivatives(m_functional, variables(r0, g0));
+
                     const double rP = rho[2](p);
                     double u = 0;
                     for (int j = 0; j < 3; ++j)
                         u += grad[0][j](p) * grad[2][j](p);
 
-                    F(p) = d.r * rP + 2 * d.g * u +
-                           2 * s_integrand(d, rX, w, z);
+                    F(p) = d.r * rP + 2 * d.g * u + 2 * S;
 
                     const double T_r0 = d.rr * rP + 2 * d.rg * u;
                     const double T_g0 = d.rg * rP + 2 * d.gg * u;

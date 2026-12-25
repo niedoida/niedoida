@@ -43,6 +43,10 @@ namespace niedoida {
              * @param hf_exchange_contribution c_x, the factor of the
              *        exchange matrices of fock_generator (1 for
              *        Hartree-Fock), core::TwoElectronOperator::factor()
+             * @param ground_state (A + B) b as the response of the
+             *        ground-state orbitals, not of an excitation, needs it
+             *        (singlets), see
+             *        XCMultiKernelGenerator::Perturbation::GROUND_STATE
              */
             ResponseBuilder(
                 std::shared_ptr<const core::System> system,
@@ -53,7 +57,8 @@ namespace niedoida {
                 RestrictedTD::Multiplicity multiplicity,
                 core::PseudoFockMultiMatrixGenerator& fock_generator,
                 std::shared_ptr<XCMultiKernelGenerator> kernel_generator,
-                double hf_exchange_contribution);
+                double hf_exchange_contribution,
+                bool ground_state = false);
 
             std::size_t no_occ() const { return m_no_occ; }
             std::size_t no_virt() const { return m_no_virt; }
@@ -97,6 +102,7 @@ namespace niedoida {
             core::PseudoFockMultiMatrixGenerator* m_fock_generator;
             std::shared_ptr<XCMultiKernelGenerator> m_kernel_generator;
             double m_hf_x_contrib;
+            bool m_ground_state;
         };
     }
 }

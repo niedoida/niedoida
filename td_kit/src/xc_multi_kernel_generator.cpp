@@ -115,6 +115,61 @@ namespace {
 
 namespace niedoida {
     namespace td {
+        double kernel_damping(const xc::XCFunctional& functional, double rho)
+        {
+            if (!functional.needs_gradient())
+                return 1;
+
+            if (2 * rho <= xc_kernel_min_density)
+                return 0;
+            if (2 * rho >= xc_kernel_full_density)
+                return 1;
+
+            // with two continuous derivatives
+            const double u =
+                std::log(2 * rho / xc_kernel_min_density) /
+                std::log(xc_kernel_full_density / xc_kernel_min_density);
+            return u * u * u * (10 + u * (6 * u - 15));
+        }
+
+        xc::XCVariables kernel_variables(const xc::XCFunctional& functional,
+                                         xc::XCVariables x)
+        {
+            if (!functional.needs_gradient())
+                return x;
+
+            const double min_rho = 0.5 * xc_kernel_min_density;
+            if (x.rhoa < min_rho)
+                x.rhoa = x.gammaaa = x.gammaab = x.taua = 0;
+            if (x.rhob < min_rho)
+                x.rhob = x.gammabb = x.gammaab = x.taub = 0;
+
+            if (functional.needs_tau())
+                return x;
+
+            const auto min_gamma = [](double rho) {
+                const double g =
+                    xc_kernel_min_gradient * rho *
+                    std::max(0.0, 1 - rho / xc_kernel_normal_density);
+                return g * g;
+            };
+            const double aa = std::max(x.gammaaa, min_gamma(x.rhoa));
+            const double bb = std::max(x.gammabb, min_gamma(x.rhob));
+
+            // The gradients keep the angle between them.  Where one
+            // vanishes, they are taken as parallel, as in a closed shell.
+            if (aa != x.gammaaa || bb != x.gammabb) {
+                const double old = std::sqrt(x.gammaaa) * std::sqrt(x.gammabb);
+                const double cosine =
+                    old > 0 ? std::clamp(x.gammaab / old, -1.0, 1.0) : 1.0;
+                x.gammaab = cosine * std::sqrt(aa) * std::sqrt(bb);
+                x.gammaaa = aa;
+                x.gammabb = bb;
+            }
+
+            return x;
+        }
+
         XCMultiKernelGenerator::XCMultiKernelGenerator(
             std::shared_ptr<const core::System> system,
             std::unique_ptr<core::Grid> grid,
@@ -470,6 +525,8 @@ namespace niedoida {
                     g->grad.push_back(d.grad);
                 g->first.resize(np, spin_resolved ? 3 : 1);
             }
+            if (spin_resolved)
+                g->damping.resize(np, 2);
 
             for (Eigen::Index p = 0; p < np; ++p) {
                 const double w = block.weights[p];
@@ -483,8 +540,13 @@ namespace niedoida {
                 x.taua = a.tau(p);
                 x.taub = b.tau(p);
 
-                const xc::XCFunctionalData f = _xc_functional(x, 2);
+                const bool ground_state =
+                    _perturbation == Perturbation::GROUND_STATE;
+                const xc::XCFunctionalData f = _xc_functional(
+                    ground_state ? x : kernel_variables(_xc_functional, x), 2);
                 const Hessian H = w * hessian(f);
+                const double damping =
+                    ground_state ? 1 : kernel_damping(_xc_functional, x.rhoa);
 
                 const auto store = [&](const auto& h) {
                     for (Eigen::Index i = 0, k = 0; i < nv; ++i)
@@ -493,14 +555,18 @@ namespace niedoida {
                 };
 
                 if (spin_resolved) {
+                    g->damping.row(p)
+                        << std::sqrt(damping),
+                        std::sqrt(kernel_damping(_xc_functional, x.rhob));
                     store(H);
                     if (gga)
                         g->first.row(p)
                             << w * f.de_dgaa, w * f.de_dgab, w * f.de_dgbb;
                 } else {
-                    store((Ja.transpose() * H * J).eval());
+                    store((damping * Ja.transpose() * H * J).eval());
                     if (gga)
-                        g->first(p, 0) = w * (2 * f.de_dgaa + beta * f.de_dgab);
+                        g->first(p, 0) = damping * w *
+                                         (2 * f.de_dgaa + beta * f.de_dgab);
                 }
 
                 g->density_integral += (x.rhoa + x.rhob) * w;
@@ -584,8 +650,14 @@ namespace niedoida {
                     continue;
                 }
 
-                const std::array<Density, 2> d = {density(core::SPIN_ALPHA, k),
-                                                  density(core::SPIN_BETA, k)};
+                std::array<Density, 2> d = {density(core::SPIN_ALPHA, k),
+                                            density(core::SPIN_BETA, k)};
+                for (const int s : {0, 1}) {
+                    const auto damping = g.damping.col(s).asDiagonal();
+                    d[s].rho = damping * d[s].rho;
+                    d[s].grad = damping * d[s].grad;
+                    d[s].tau = damping * d[s].tau;
+                }
 
                 Eigen::MatrixXd x(np, mgga ? 7 : gga ? 5 : 2);
                 x.col(RHOA) = d[0].rho;
@@ -616,6 +688,13 @@ namespace niedoida {
                               g.first.col(1).asDiagonal() * d[t].grad;
                     if (mgga)
                         p.t = y.col(TAUA + s);
+
+                    const auto damping = g.damping.col(s).asDiagonal();
+                    p.v = damping * p.v;
+                    if (gga)
+                        p.u = damping * p.u;
+                    if (mgga)
+                        p.t = damping * p.t;
 
                     integrate(p, potential(std::size_t(s), k));
                 }

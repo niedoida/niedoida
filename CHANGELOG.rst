@@ -198,6 +198,25 @@ noted.
   1e-9 hartree, the gradients within 3e-9 hartree/bohr, of those without the
   cut-off. On the default grid the threshold is about what it was, and the
   excitation energies change by less than 1e-10 hartree.
+* **TDDFT kernel where the density is low.** The second derivatives of GGA and
+  meta-GGA functionals grow without limit where the density and its gradient
+  vanish. In the tail of a molecule with diffuse functions, at densities of
+  1e-10 to 1e-7, a few points of the grid could then change an excitation
+  energy by 0.1 eV and more, so that it depended on the grid: the lowest seven
+  singlets of LiH (aug-cc-pVDZ, B3LYP and BLYP) by up to 0.22 eV between eight
+  grids, those of NaH (def2-SVPD, PBE) by up to 0.37 eV. SCAN and B1B95 gave
+  states with energies that mean nothing. The kernel now leaves out a spin
+  whose density is below 5e-10, with a smooth transition up to 1.5e-9, and for
+  GGA functionals takes the gradient of a spin density to be at least half of
+  that density, a limit that decreases to zero as the density goes to 1e-5. The
+  same energies now agree within 0.03 eV, those of LiH with SCAN within 0.07 eV;
+  M06-L (0.16 eV) is not better than before. What is left is a property of the
+  functionals. TDA and RPA excitation energies with GGA and
+  meta-GGA functionals change, by up to 5e-4 eV for the lowest seven singlets
+  of water, HF, methane and ammonia (B3LYP/aug-cc-pVDZ), 2e-3 eV for ethylene,
+  7e-3 eV for BH and, depending on the functional, 0.06 eV for LiH, whose
+  densities are more diffuse; those with LDA functionals do not. The gradients of the excited states follow; for a state
+  of BH they were 0.08 hartree/bohr off.
 * **Radial mapping of the grid.** ``grid: radial_mapping`` was read, but no
   grid used it: ``koester`` gave the grid of ``logm``, the default, in all
   earlier releases. Every type of grid now takes its radial shells from the

@@ -77,7 +77,6 @@ set (SRCS
     src/integral_engine_factory.cpp
     src/mo_symmetry.cpp
     src/occupations.cpp
-    src/occupations_factory.cpp
     src/orthonormal_basis.cpp
     src/periodic_table.cpp
     src/promolecule.cpp

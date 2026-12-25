@@ -239,12 +239,21 @@ namespace {
         static const ErrorInfo rohf = {
             true,
             "geometry optimization needs an rhf or uhf reference, not rohf"};
+        // the SCF of every step takes its reference orbitals from its own
+        // first diagonalization, so the steps can be in different states
+        static const ErrorInfo maximum_overlap = {
+            true,
+            "geometry optimization is not available with occupations "
+            "maximum_overlap"};
 
         if (id.run_type != niedoida::InputData::RUN_TYPE_GEOMETRY_OPTIMIZATION)
             return 0;
 
         if (id.scf_params.method == niedoida::InputData::SCFParams::METHOD_ROHF)
             return &rohf;
+        if (id.scf_params.occupations ==
+            niedoida::InputData::SCFParams::OCCUPATIONS_MAXIMUM_OVERLAP)
+            return &maximum_overlap;
 
         return 0;
     }

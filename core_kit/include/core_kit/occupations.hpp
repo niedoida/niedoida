@@ -102,15 +102,18 @@ namespace niedoida {
  *
  * This employs maximum overlap method (MOM) described in details in,
  * e.g., [Besley, Gilbert, Gill (2009): J. Chem. Phys. 130, 124308].
+ *
+ * The reference orbitals of a spin are the lowest ones of the first call
+ * for this spin, i.e. of the first diagonalization in the SCF: the occupied
+ * orbitals of the initial guess.  They stay the same in the later calls,
+ * so an object serves one SCF only.
  */
         class MaximumOverlapOccupations: public AufbauOccupations {
         public:
             MaximumOverlapOccupations(
                 unsigned /*no_electrons*/,
                 unsigned /*multiplicity*/,
-                const Eigen::MatrixXd& /*overlap_matrix*/,
-                const Eigen::MatrixXd& /*initial_mocoeffs_alpha*/,
-                const Eigen::MatrixXd& /*initial_mocoeffs_beta*/);
+                const Eigen::MatrixXd& /*overlap_matrix*/);
 
             const Eigen::VectorXd& occupation_numbers(
                 const Eigen::VectorXd& /*epsilons*/,
@@ -119,7 +122,8 @@ namespace niedoida {
 
         private:
             Eigen::MatrixXd m_S;
-            Eigen::MatrixXd m_C0[NO_SPINS];
+            // the reference orbitals, not set before the first call
+            std::optional<Eigen::MatrixXd> m_C0[NO_SPINS];
         };
     }
 }

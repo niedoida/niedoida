@@ -1,0 +1,25 @@
+# Occupations by the maximum overlap; the test also runs other methods,
+# initial guesses and molecules.
+title: water hf
+
+run_type: single_point
+basis_set: 6-31g
+theory: hf
+charge: 0
+multiplicity: 1
+
+scf:
+  method: rhf
+  initial_guess: fragments
+  occupations: maximum_overlap
+  energy_threshold: 1e-9
+  density_threshold: 1e-8
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O  0.0000  0.0000  0.0000
+ - H  0.0000  0.7570  0.5870
+ - H  0.0000 -0.7570  0.5870

@@ -135,12 +135,22 @@ namespace niedoida {
                 m_occ->occupation_numbers(m_epsilons[core::SPIN_ALPHA],
                                           m_C[core::SPIN_ALPHA],
                                           core::SPIN_ALPHA);
+            sort_by_occupation(m_n[core::SPIN_ALPHA],
+                               m_C[core::SPIN_ALPHA],
+                               m_epsilons[core::SPIN_ALPHA],
+                               m_mo_irreps[core::SPIN_ALPHA],
+                               {&m_n[core::SPIN_ALPHA]});
             m_P[core::SPIN_ALPHA] = scf::density_matrix(m_C[core::SPIN_ALPHA],
                                                         m_n[core::SPIN_ALPHA]);
             m_n[core::SPIN_BETA] =
                 m_occ->occupation_numbers(m_epsilons[core::SPIN_BETA],
                                           m_C[core::SPIN_BETA],
                                           core::SPIN_BETA);
+            sort_by_occupation(m_n[core::SPIN_BETA],
+                               m_C[core::SPIN_BETA],
+                               m_epsilons[core::SPIN_BETA],
+                               m_mo_irreps[core::SPIN_BETA],
+                               {&m_n[core::SPIN_BETA]});
             m_P[core::SPIN_BETA] =
                 scf::density_matrix(m_C[core::SPIN_BETA], m_n[core::SPIN_BETA]);
 

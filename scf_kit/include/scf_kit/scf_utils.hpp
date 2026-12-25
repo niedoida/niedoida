@@ -5,6 +5,10 @@
 #ifndef NIEDOIDA_SCF_KIT_SCF_UTILS_HPP
 #define NIEDOIDA_SCF_KIT_SCF_UTILS_HPP
 
+#include <cstddef>
+#include <initializer_list>
+#include <vector>
+
 #include <Eigen/Dense>
 
 #include "core_kit/atom.hpp"
@@ -21,6 +25,24 @@ namespace niedoida {
                                double shift_1,
                                unsigned no_electrons_alpha);
         
+        /**
+         * Sorts the orbitals so that the occupations OCC do not increase;
+         * orbitals of equal occupations keep their order. What is done with
+         * the orbitals after the SCF, and the level shift during it, take the
+         * first ones for the occupied ones, which is not so by energy when
+         * the maximum overlap leaves a level empty below an occupied one.
+         *
+         * @param occ         the occupations to sort by
+         * @param occupations the occupations to sort, with C, epsilons and
+         *                    irreps (may include occ itself)
+         */
+        void sort_by_occupation(
+            const Eigen::VectorXd& occ,
+            Eigen::MatrixXd& C,
+            Eigen::VectorXd& epsilons,
+            std::vector<std::size_t>& irreps,
+            std::initializer_list<Eigen::VectorXd*> occupations);
+
         double nuclear_repulsion(const std::vector<core::Atom*>& atoms);
     }
 }

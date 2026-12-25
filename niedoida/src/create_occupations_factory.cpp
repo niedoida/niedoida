@@ -7,9 +7,7 @@
 namespace niedoida {
     std::shared_ptr<const core::OccupationsFactory> create_occupations_factory(
         const Config& /*config*/,
-        const InputData& input_data,
-        const std::shared_ptr<const core::InitialGuessFactory>
-            initial_guess_factory)
+        const InputData& input_data)
     {
         std::shared_ptr<const core::OccupationsFactory> of;
 
@@ -25,8 +23,7 @@ namespace niedoida {
             break;
 
         case InputData::SCFParams::OCCUPATIONS_MAXIMUM_OVERLAP:
-            of.reset(new core::MaximumOverlapOccupationsFactory(
-                initial_guess_factory));
+            of.reset(new core::MaximumOverlapOccupationsFactory);
             break;
         }
 

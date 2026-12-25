@@ -648,6 +648,19 @@ Other fixes
 * The grids of all the geometries of a geometry optimization or a
   finite-difference calculation were kept in memory to the end of the run;
   at most four are kept now.
+* **Occupations by the maximum overlap.** ``scf: occupations:
+  maximum_overlap`` ended in a segmentation fault before the first SCF
+  iteration, with RHF, UHF and ROHF and with every initial guess, in all
+  earlier releases: it needed the orbitals of an initial guess read from a
+  file, which is not implemented. The orbitals to compare with are now the
+  occupied ones of the first diagonalization of the SCF. The energies agree
+  with PySCF to 1e-8 hartree: for water in its ground state, and for a state
+  of N2 4.58 hartree above it, which is that of the orbitals of the core
+  Hamiltonian. There an occupied orbital is higher in energy than some empty
+  ones; the occupied orbitals come first in the log, and MP2, the excited
+  states, the polarizabilities and the level shift take them for the occupied
+  ones. Geometry optimizations with ``maximum_overlap`` are rejected with a
+  message, as the state could change from one step to the next.
 * TDA with an LDA functional (``slater``, ``svwn``, ``hfvwn``) stopped with
   "std::get: wrong index for variant", and TDA with a functional crashed when
   only triplets were requested (``multiplicity: 2``). Both work now.

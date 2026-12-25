@@ -8,6 +8,7 @@
 #include "io_kit/io_kit.hpp"
 
 #include <boost/algorithm/string.hpp>
+#include <cmath>
 #include <map>
 #include <numeric>
 #include "misc_kit/linear_algebra.hpp"
@@ -54,7 +55,7 @@ namespace niedoida {
 
             Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> degeneracy = Eigen::Matrix<std::size_t, Eigen::Dynamic, 1>::Ones(1);
             for (unsigned i = 0; i < delta.rows(); ++i)
-                if (delta(i) < eps)
+                if (std::abs(delta(i)) < eps)
                     degeneracy(degeneracy.size() - 1) += 1;
                 else {
                     degeneracy.conservativeResize(degeneracy.size() + 1);

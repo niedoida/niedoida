@@ -441,8 +441,8 @@ int main(int argc, char* argv[])
                     create_initial_guess_factory(config, input_data);
 
             std::shared_ptr<const core::OccupationsFactory>
-                occupations_factory = create_occupations_factory(
-                    config, input_data, initial_guess_factory);
+                occupations_factory =
+                    create_occupations_factory(config, input_data);
 
             std::shared_ptr<const scf::ConvergenceAcceleratorFactory>
                 ca_factory =

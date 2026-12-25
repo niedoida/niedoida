@@ -1,22 +1,22 @@
 .. input
 
+.. highlight:: yaml
+
 Input
 =====
 
+Niedoida's input is a text file in the `YAML <https://yaml.org>`_ format. The
+input of a single-point Hartree-Fock calculation for the water molecule in the
+6-31g basis set looks like this::
 
-Niedoida's input is specified in the `yaml <http://yaml.org>`_ format. An
-example of an input file (single-point HF calculations for water molecule in a
-6-31g basis set) is shown below::
-
-   # Results from CCCBDB  
-   #   (<http://srdata.nist.gov/cccbdb/energy3.asp?method=1&basis=9&charge=0>)
+   # Results from CCCBDB (https://cccbdb.nist.gov)
    #       Energy = -75.985359 hartrees
-   #       Nuclear repulsion energy = 9.252764 hartrees 
-   #
+   #       Nuclear repulsion energy = 9.252764 hartrees
 
    title: water molecule
 
    run_type: single_point
+   theory: hf
    basis_set: 6-31g
 
    units:
@@ -28,43 +28,59 @@ example of an input file (single-point HF calculations for water molecule in a
      - H  0.0000  0.7852 -0.4273
      - H  0.0000 -0.7852 -0.4273
 
+Only :yml:item:`atoms` is required; everything else has a default value, given
+in the :doc:`list of keywords <keywords>`. Mind that the default unit of length
+is bohr, not angstrom.
+
 Comments
 --------
 
-Comments may appear anywhere in the input. Comment lines start with ``#`` sign.
-
-
+A comment starts with the ``#`` sign, at the beginning of a line or after a
+space, and extends to the end of the line.
 
 Parameters
 ----------
 
-Parameters control calculations performed by niedoida. By setting them to
+Parameters control the calculations performed by niedoida. By setting them to
 specific values you decide what and how is calculated when the program is run.
-Parameters may be of simple, compound or list type. All parameter definitions
-have the yaml form ``key: value`` (``key`` and ``value`` fields should be
-separated by a colon followed by a space). The order of parameter definitions is
-not significant.
+A parameter has a single value, a list of values, or is a section, i.e. a
+collection of other parameters. All the definitions have the form ``key:
+value``, where the colon has to be followed by a space or the end of the line.
+The order of the definitions is not significant.
 
+Upper and lower case letters are different in the names of the parameters and
+in most of their values. An unknown parameter, e.g. a misspelled one, stops the
+program with an error message. If a parameter is given twice, the first value is
+used, without a warning.
 
 Simple parameters
 ^^^^^^^^^^^^^^^^^
 
-Simple parameter values are numbers or strings.
+The values of simple parameters are numbers, words or free text, and logical
+values, *true* or *false*.
 
 Examples::
 
    title: water molecule
    run_type: single_point
-   basis_set: 6-31g 
+   basis_set: 6-31g
    multiplicity: 1
+   tol_dist: 1e-3
+   symmetry_group: C2v
+
+A text which contains a colon followed by a space, or ``#`` after a space, has to
+be put in quotation marks::
+
+   title: "water: the C2v minimum"
+
+.. _input-sections:
 
 Sections
 ^^^^^^^^
 
-Sections are collections of parameters. Section names should be followed by a colon. Section members
-should be denoted by whitespace indentation (however tab characters are not allowed as indentation). 
-Sections can be nested.
-
+A section is a collection of parameters. Its name is followed by a colon, and
+its members are written below, indented with the same number of spaces. Tab
+characters are not allowed in the indentation. Sections can be nested.
 
 Examples::
 
@@ -76,20 +92,35 @@ Examples::
      method: uhf
 
    properties:
-     population_analyses: 
+     population_analyses:
        mulliken: false
        bader: true
      bond_order_analyses:
        mayer: false
+
+Lists
+^^^^^
+
+The elements of a list are written one per line, each after a dash and a space,
+or in one line, in square brackets and separated by commas.
+
+Examples::
+
+   external_charges:
+     - 2.4  6.0 -1.8  0.8
+     - 1.0 -2.0  1.4  0.6
+
+   external_electric_field: [0.004, 0.0, 0.0]
 
 .. _atoms:
 
 Atom definitions
 ----------------
 
-Atoms are defined in one parameter named ``atoms``, a YAML list with one entry
-per atom: its label (the element symbol) followed by its cartesian coordinates,
-in the length unit of the input, separated by spaces.
+Atoms are defined in one parameter named :yml:item:`atoms`, a list with one
+entry per atom: its label (the element symbol) followed by its cartesian
+coordinates, in the length unit of the input (see :yml:item:`units.length`),
+separated by spaces.
 
 Examples::
 
@@ -100,11 +131,15 @@ Examples::
      - H  0.0000  0.7852 -0.4273
      - H  0.0000 -0.7852 -0.4273
 
- 
+The calculation is carried out for the molecule moved to a standard position and
+orientation, and its coordinates are made exactly symmetric if they are close to
+that; :yml:item:`tol_dist` says how close, and :yml:item:`use_input_coords`
+turns all this off.
+
 More examples
 -------------
 
-1. Unrestricted B3LYP/cc-pVTZ single-point calculations for methylene::
+1. Unrestricted B3LYP/cc-pVTZ single-point calculation for triplet methylene::
 
     run_type: single_point
     basis_set: cc-pvtz
@@ -112,45 +147,42 @@ More examples
     theory: b3lyp
 
     scf:
-      method: uhf 
+      method: uhf
 
     units:
       length: angstrom
-      energy: hartree
 
-    atoms: 
-    - C     0.000000     0.000000 -0.020583
-    - H    -0.828840     0.707900  0.010292
-    - H     0.828840     0.707900  0.010292
+    atoms:
+      - C     0.000000     0.000000    -0.020583
+      - H    -0.828840     0.707900     0.010292
+      - H     0.828840     0.707900     0.010292
 
-2. MP2/cc-pVDZ single-point calculations for benzene utilizing density fitting::
+2. MP2/cc-pVDZ single-point calculation for benzene with density fitting and
+   frozen 1s orbitals of the carbon atoms::
 
     run_type: single_point
     basis_set: cc-pvdz
     posthf_aux_basis_set: cc-pvdz-ri
 
-    units:
-      length: bohr
-      energy: hartree
-
     moller_plesset:
-        order: 2
+      order: 2
+      no_frozen: 6
 
     atoms:
-    -  C               0.0000000000        2.6229244336        0.0000000000
-    -  C               0.0000000000       -2.6229244336        0.0000000000
-    -  C               2.2715093956        1.3114565033        0.0000000000
-    -  C               2.2715093956       -1.3114565033        0.0000000000
-    -  C              -2.2715093956        1.3114565033        0.0000000000
-    -  C              -2.2715093956       -1.3114565033        0.0000000000
-    -  H               0.0000000000        4.6669106833        0.0000000000
-    -  H               0.0000000000       -4.6669106833        0.0000000000
-    -  H               4.0416815230        2.3334040232        0.0000000000
-    -  H               4.0416815230       -2.3334040232        0.0000000000
-    -  H              -4.0416815230        2.3334040232        0.0000000000
-    -  H              -4.0416815230       -2.3334040232        0.0000000000
+      - C     0.0000000000     2.6229244336     0.0000000000
+      - C     0.0000000000    -2.6229244336     0.0000000000
+      - C     2.2715093956     1.3114565033     0.0000000000
+      - C     2.2715093956    -1.3114565033     0.0000000000
+      - C    -2.2715093956     1.3114565033     0.0000000000
+      - C    -2.2715093956    -1.3114565033     0.0000000000
+      - H     0.0000000000     4.6669106833     0.0000000000
+      - H     0.0000000000    -4.6669106833     0.0000000000
+      - H     4.0416815230     2.3334040232     0.0000000000
+      - H     4.0416815230    -2.3334040232     0.0000000000
+      - H    -4.0416815230     2.3334040232     0.0000000000
+      - H    -4.0416815230    -2.3334040232     0.0000000000
 
-3. Water molecule geometry optimization at the HF/cc-pVDZ level::
+3. Geometry optimization of the water molecule at the HF/cc-pVDZ level::
 
     run_type: geometry_optimization
     basis_set: cc-pvdz
@@ -158,9 +190,56 @@ More examples
 
     units:
       length: angstrom
-      energy: hartree
 
-    atoms: 
-    - O 0.0000 0.0000 0.1141
-    - H 0.0000 0.7803 -0.4563
-    - H 0.0000 -0.7803 -0.4563
+    atoms:
+      - O     0.0000     0.0000     0.1141
+      - H     0.0000     0.7803    -0.4563
+      - H     0.0000    -0.7803    -0.4563
+
+4. Energies of the five lowest excited singlets of formaldehyde from TDDFT, with
+   the PBE0 functional::
+
+    run_type: single_point
+    basis_set: def2-svp
+    theory: pbe0
+
+    td:
+      type: rpa
+      multiplicity: 1
+      no_states: 5
+
+    units:
+      length: angstrom
+
+    atoms:
+      - C     0.0000     0.0000    -0.5296
+      - O     0.0000     0.0000     0.6741
+      - H     0.0000     0.9378    -1.1131
+      - H     0.0000    -0.9378    -1.1131
+
+5. The same molecule with a dispersion correction, density fitting of the Coulomb
+   matrix, the dipole moment and the polarizability, and the orbitals written
+   for a visualization program::
+
+    run_type: single_point
+    basis_set: def2-svp
+    aux_basis_set: df-weigend
+    theory: pbe
+    dispersion: d3
+
+    properties:
+      electric:
+        dipole_in_inp_frame: true
+        polarizability: true
+
+    output:
+      molden: true
+
+    units:
+      length: angstrom
+
+    atoms:
+      - C     0.0000     0.0000    -0.5296
+      - O     0.0000     0.0000     0.6741
+      - H     0.0000     0.9378    -1.1131
+      - H     0.0000    -0.9378    -1.1131

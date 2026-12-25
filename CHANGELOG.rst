@@ -600,6 +600,22 @@ New features
 Other fixes
 ~~~~~~~~~~~
 
+* **Molden files.** The file that ``output: molden: true`` writes after a
+  single-point calculation had no orbitals, only an empty ``[MO]`` section.
+  It has them now, and other programs can read it:
+
+  - each contraction is written as a shell of its own. Generally contracted
+    basis sets (cc-pVDZ and the others in the MOLCAS format) were written with
+    shells such as ``sss``, which the format does not have, and PySCF does not
+    read the ``sp`` shells of the Pople basis sets either;
+  - the contractions are normalized, which those of the def2 basis sets are
+    not, and the orbital coefficients refer to the normalized functions;
+  - the doubly occupied orbitals of RHF and ROHF have the occupation number 2;
+  - g functions are marked as spherical (``[9G]``);
+  - when linearly dependent basis functions are left out, the orbitals have
+    the coefficients of all the basis functions, not only of as many as there
+    are orbitals;
+  - the numbers have more digits.
 * **Antimony.** An input with ``Sb`` stopped with *Isotope not found: Sb* unless
   the mass number was given (``121 Sb``), as the table of default isotopes had
   its entry under the symbol of lead. It was the only such element. The energy

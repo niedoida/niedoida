@@ -7,7 +7,6 @@
 #include "io_kit/log.hpp"
 #include "misc_kit/phys_consts.hpp"
 #include <algorithm>
-#include <optional>
 
 namespace niedoida {
     double output_energy_unit(const InputData& input_data)
@@ -37,7 +36,7 @@ namespace niedoida {
     void do_scf(scf::SCF& scf,
                 double energy_unit,
                 unsigned max_no_iterations,
-                std::optional<compat::MoldenFileBuilder> molden_file_builder,
+                compat::MoldenFileBuilder* molden_file_builder,
                 io::Logger::VerbosityLevel verbosity)
     {
         double Ee = 0;
@@ -85,7 +84,8 @@ namespace niedoida {
                         Ee,
                         scf.mo_energies(core::SPIN_ALPHA),
                         scf.mo_coefficients(core::SPIN_ALPHA),
-                        scf.mo_occupations(core::SPIN_ALPHA));
+                        scf.mo_occupations(core::SPIN_ALPHA) +
+                            scf.mo_occupations(core::SPIN_BETA));
                 else
                     molden_file_builder->add_scf_step(
                         Ee,

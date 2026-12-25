@@ -132,7 +132,7 @@ namespace niedoida {
             do_scf(*scf0,
                    ctx->energy_unit,
                    ctx->scf_params.max_no_iterations,
-                   std::nullopt,
+                   nullptr,
                    io::Logger::NORMAL);
 
             io::Log::instance().write(

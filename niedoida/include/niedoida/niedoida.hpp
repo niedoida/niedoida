@@ -7,7 +7,6 @@
 
 #include <array>
 #include <exception>
-#include <optional>
 #include <memory>
 
 #include <Eigen/Dense>
@@ -193,10 +192,12 @@ namespace niedoida {
                             double energy_unit,
                             io::Logger::VerbosityLevel verbosity );
 
+    // Runs the SCF. Its iterations are added to molden_file_builder, unless
+    // that is a null pointer.
     void do_scf( scf::SCF& scf,
                  double energy_unit,
                  unsigned max_no_iterations,
-                 std::optional<compat::MoldenFileBuilder> molden_file_builder,
+                 compat::MoldenFileBuilder* molden_file_builder,
                  io::Logger::VerbosityLevel verbosity = io::Logger::TERSE );
 
 

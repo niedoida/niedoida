@@ -98,8 +98,10 @@ namespace niedoida {
 
 
     struct GeometryOptimizationData {
-        // the X amplitudes of the state followed, at the last geometry
-        Eigen::MatrixXd last_coeffs;
+        // the X amplitudes of the state followed, at the last geometry, in
+        // the AO basis (occupied x virtual) and in the frame of the density
+        // GeometryOptimizationContext::P
+        Eigen::MatrixXd last_x_ao;
         bool rpa;
         unsigned multiplicity;
         unsigned no_frozen;
@@ -155,6 +157,10 @@ namespace niedoida {
         Eigen::MatrixXd P[2];
         InputData::SCFParams scf_params;
         double energy_unit;
+        // the rotation from the coordinates of the optimizer to the frame of
+        // P: none for the initial guess, then the standard frame of the last
+        // geometry
+        Eigen::Matrix3d P_frame = Eigen::Matrix3d::Identity();
     };
 
 

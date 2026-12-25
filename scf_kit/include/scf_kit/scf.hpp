@@ -5,6 +5,9 @@
 #ifndef NIEDOIDA_SCF_KIT_SCF_HPP
 #define NIEDOIDA_SCF_KIT_SCF_HPP
 
+#include <cstddef>
+#include <vector>
+
 #include <Eigen/Dense>
 
 #include "core_kit/spin.hpp"
@@ -102,6 +105,18 @@ namespace niedoida {
              *
              */
             virtual const Eigen::VectorXd& mo_occupations(core::Spin) const = 0;
+
+            /**
+             * @brief The irrep of each molecular orbital of a given spin
+             *
+             * An index of an irrep of H, the abelian subgroup the SCF uses
+             * (core::SymmetryData::character and irrep_label of the
+             * system's scf_symmetry). Each orbital of mo_coefficients
+             * belongs to one irrep, those of a degenerate level too: the
+             * Fock matrix is diagonalized in the blocks of H. All 0 when
+             * the SCF uses no symmetry; empty before the first iteration.
+             */
+            virtual const std::vector<std::size_t>& mo_irreps(core::Spin) const = 0;
         };
     }
 }

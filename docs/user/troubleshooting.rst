@@ -236,7 +236,7 @@ MP2 and coupled clusters
    Check that the SCF gave the ground state. Otherwise the molecule has a strong
    multi-reference character, for which CCSD is not suitable.
 
-``Not enough memory to make integral transformation``
+``MP2 needs a memory_pool of at least ... MB``, ``Not enough memory to make integral transformation``
    Increase :yml:item:`moller_plesset.memory_pool`.
 
 ``no parameters of the d3 dispersion correction for this theory``

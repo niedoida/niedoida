@@ -282,9 +282,9 @@ on another computer:
    * - Hartree-Fock
      - 0.4
    * - MP2 with density fitting
-     - 0.6
+     - 0.5
    * - MP2
-     - 3
+     - 1.2
    * - PBE, PBE0
      - 9--10
    * - ωB97X-V, M06-2X

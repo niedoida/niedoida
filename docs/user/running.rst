@@ -112,6 +112,8 @@ so a slower node makes the others wait.
 The processes share out the Coulomb, exchange and exchange-correlation
 integrals of the self-consistent field, of the excited states and of the
 analytic gradients, and the whole of the coupled-cluster calculation, including
-its largest arrays of integrals (see :yml:section:`coupled_cluster`). The
+its largest arrays of integrals (see :yml:section:`coupled_cluster`). MP2 without
+density fitting is shared out only if it makes several passes, see
+:yml:item:`moller_plesset.memory_pool`, and MP2 with density fitting is not. The
 remaining work, such as the diagonalization of matrices, is repeated by all of
 them.

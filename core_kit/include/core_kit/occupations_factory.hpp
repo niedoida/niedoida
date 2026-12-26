@@ -28,7 +28,7 @@ namespace niedoida {
                 {
                     return Product(
                         new AufbauOccupations(
-                            system->basis_set.real_size(),
+                            system->basis_set.no_orbitals(),
                             system->no_electrons(),
                             system->multiplicity,
                             _threshold));
@@ -48,7 +48,7 @@ namespace niedoida {
                 {
                     return Product(
                         new FermiOccupations(
-                            system->basis_set.real_size(),
+                            system->basis_set.no_orbitals(),
                             system->no_electrons(),
                             system->multiplicity,
                             _smear));

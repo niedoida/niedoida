@@ -963,6 +963,20 @@ Other fixes
   counted now, also in the checks of ``charge`` and ``multiplicity``. A charge
   that leaves more alpha or beta electrons than there are orbitals ends the
   calculation with "termination: abnormal".
+* **SCFs with more electrons than orbitals.** With more alpha or beta electrons
+  than orbitals, e.g. for H\ :sup:`2-` in STO-3G, the occupation numbers were
+  written past the end of an array, and the calculation went on without the
+  electrons left over: it gave H\ :sub:`2`\ :sup:`-` in one orbital the energy
+  of H\ :sub:`2`. It now ends with "termination: abnormal" and says how many
+  electrons do not fit. The orbitals are counted without those that ``scf:
+  threshold_linear_independence`` leaves out. Also:
+
+  - with ``scf: occupations: fermi`` the calculation crashed or read past the
+    end of an array if the electrons of a spin filled all the orbitals or none,
+    as in the hydrogen atom;
+  - the basis set *eht*, which has no functions for the core electrons, gave
+    meaningless energies with a theory other than *eh*. Molecules with any of
+    the elements B-F now stop with a message.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

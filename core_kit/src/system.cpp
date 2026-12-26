@@ -4,8 +4,7 @@
 
 #include "core_kit/system.hpp"
 
-#include <format>
-#include <stdexcept>
+#include "core_kit/occupations.hpp"
 
 namespace niedoida {
 
@@ -49,13 +48,7 @@ namespace niedoida {
 
             const unsigned n = no_electrons(s);
 
-            if (n > occ.size())
-                throw std::runtime_error(
-                    std::format("{} {} electrons do not fit in {} orbitals",
-                                n,
-                                s == SPIN_ALPHA ? "alpha" : "beta",
-                                occ.size()));
-
+            check_electrons_fit(n, s, occ.size());
             occ.head(n).setOnes();
 
             return occ;

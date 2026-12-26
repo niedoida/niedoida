@@ -16,7 +16,7 @@ Copyright © 2005-2026 Jagiellonian University
 
 Niedoida is subject to the terms of the Mozilla Public License, v. 2.0. If a
 copy of the MPL was not distributed with this file, you can obtain one at
-http://mozilla.org/MPL/2.0/.
+https://mozilla.org/MPL/2.0/.
 
 The tables of the Lebedev-Laikov grids with more than 974 points are those of
 getLebedevSphere, copyright © 2010 Robert Parrish, which has a BSD license;
@@ -162,6 +162,16 @@ output files and a ``niedoida.cfg`` pointing at the source tree's basis sets
 are kept. ``tests/niedoida/run_tests.py`` still runs them by hand against any
 binary, e.g. an installed one.
 
+Installing
+~~~~~~~~~~
+
+To install the newly built binaries in the directory given with
+``CMAKE_INSTALL_PREFIX`` execute
+
+.. code-block:: bash
+
+   cmake --install build/Release
+
 Integral engine
 ~~~~~~~~~~~~~~~
 
@@ -220,12 +230,8 @@ With Conan, libxc is built by the recipe in this repository:
 
 A libxc installed otherwise (``libxc-dev`` on Debian/Ubuntu, conda, a custom
 build on ``CMAKE_PREFIX_PATH``) works too: pass ``-DNIEDOIDA_USE_LIBXC=ON``
-to CMake. TDDFT gradients need third derivatives of the functionals, which
-libxc only has when built with them (``-DMAXORDER=3`` or more for libxc 7,
-``-DDISABLE_KXC=OFF`` for older versions; the recipe in this repository builds
-them), and the Debian and Ubuntu packages do not have them. No libxc has those
-of the exchange of HSE06. Everything else needs at most second
-derivatives.
+to CMake. Niedoida needs at most the second derivatives of the functionals,
+which every build of libxc has.
 
 libxc is licensed under the MPL-2.0, like niedoida.
 
@@ -245,12 +251,6 @@ cm-1. BLYP and B3LYP energies are within about 2.5 microhartree of Gaussian
 
 The test ``xc_kit_libxc_test`` (built with ``NIEDOIDA_USE_LIBXC=ON``) checks
 the libxc-backed functionals.
-
-To install the newly built binaries execute
-
-.. code-block:: bash
-
-   cmake --install build/Release
 
 .. installation-end
 

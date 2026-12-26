@@ -1095,7 +1095,10 @@ Build and dependencies
   in it, such as a reference to a keyword that does not exist, fails the check
   (``.github/workflows/manual.yml``). The manual was corrected against the
   program, and has new sections on reading the log, writing the input and
-  adding basis sets.
+  adding basis sets. New chapters are a tutorial, a guide to choosing the
+  method, with tables of what works with what, and troubleshooting. The list
+  of keywords is grouped by subject, with those that have no effect at the end
+  of each section.
 * The built-in functionals are generated as a graph of their
   subexpressions, shared by the energy and all its derivatives. Generating
   each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes at most 2
@@ -1132,6 +1135,8 @@ Known issues
 * The virtual orbital energies keep the level shift of ``scf: shift_1`` and
   ``shift_2`` after the SCF, so MP2, coupled-cluster and excitation energies
   and polarizabilities calculated with a level shift are wrong.
+* The ``.molden`` file of a single-point calculation has no orbitals: its
+  ``[MO]`` section is empty.
 * With MPI, excited states need nodes with processors of the same kind.
   Where OpenBLAS uses different kernels, the orbitals of the processes differ
   by rounding, and the excited-state solver, which magnifies the difference,

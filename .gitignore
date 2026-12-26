@@ -133,5 +133,6 @@ $RECYCLE.BIN/
 CMakeUserPresets.json
 tests/niedoida/__pycache__/
 tests/niedoida/*.log
+tests/niedoida/*.molden
 docs/*/_build/**
 docs/**/__pycache__/**

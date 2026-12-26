@@ -214,6 +214,7 @@ namespace niedoida {
         struct RHFCoupledCluster::Impl {
             Options options;
             boost::mpi::communicator comm;
+            std::shared_ptr<const core::System> system;
             Orbitals orbitals;
 
             cc::MOIntegrals ints;
@@ -285,6 +286,7 @@ namespace niedoida {
         {
             Impl& d = *m_impl;
             d.options = options;
+            d.system = system;
 
             const std::size_t n_occ = system->no_electrons(core::SPIN_ALPHA);
             if (system->no_electrons(core::SPIN_BETA) != n_occ)
@@ -836,8 +838,14 @@ namespace niedoida {
                 // only CCSD needs these; the integrals for (T) take their
                 // place
                 d.ints.vvvv = Tensor();
-                d.triples =
-                    std::make_unique<cc::Triples>(d.comm, d.orbitals, d.ints);
+                const auto levels =
+                    occupied_levels(d.comm, *d.system, d.orbitals);
+                d.triples = std::make_unique<cc::Triples>(
+                    d.comm,
+                    d.orbitals,
+                    levels ? *levels
+                           : single_orbitals(d.orbitals.occupied.total()),
+                    d.ints);
             }
             return d.triples->energy(d.t1, d.t2);
         }

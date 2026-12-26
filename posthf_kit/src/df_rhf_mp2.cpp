@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -32,6 +33,7 @@
 #include "core_kit/symmetry_data.hpp"
 #include "half_transformation.hpp"
 #include "io_kit/log.hpp"
+#include "levels.hpp"
 #include "mp2_pair_energy.hpp"
 #include "orbitals.hpp"
 #include "parallel.hpp"
@@ -111,7 +113,9 @@ namespace niedoida {
                     const AuxiliaryBasis& aux,
                     double threshold);
 
-                double energy(PairType type);
+                // the energy of TYPE that PAIRS stand for
+                double energy(PairType type,
+                              const std::vector<OccupiedPair>& pairs);
 
             private:
                 // The matrix B of an irrep h, first with (ai|K).  Its rows
@@ -270,7 +274,9 @@ namespace niedoida {
                     *m_system->basis_set.schwartz_estimator;
                 const SymmetryOrbitals ao_sos(m_orbitals,
                                               bsi.m_no_contractions);
-                const KetSpace space(bsi, ao_sos, {{&m_orbitals, 0, no_i}});
+                std::vector<std::size_t> all_i(no_i);
+                std::iota(all_i.begin(), all_i.end(), std::size_t(0));
+                const KetSpace space(bsi, ao_sos, {{&m_orbitals, all_i}});
                 std::vector<std::pair<unsigned, unsigned>> kets;
                 for (unsigned Q = 0; Q < bsi.m_no_shells; ++Q)
                     for (unsigned S = Q; S < bsi.m_no_shells; ++S)
@@ -375,21 +381,18 @@ namespace niedoida {
                 m_J.clear();
             }
 
-            double DensityFittedMP2::energy(PairType type)
+            double
+            DensityFittedMP2::energy(PairType type,
+                                     const std::vector<OccupiedPair>& pairs)
             {
                 const io::Log::Section section("pair energies");
                 const Range& virt = m_orbitals.virtuals;
-                std::vector<std::pair<std::size_t, std::size_t>> pairs;
-                for (std::size_t i = 0; i < m_irreps.size(); ++i)
-                    for (std::size_t j = 0; j <= i; ++j)
-                        pairs.emplace_back(i, j);
-
                 std::vector<double> energies(pairs.size(), 0.0);
                 TaskCounter tasks(pairs.size());
                 parallel_workers(no_threads(), [&](std::size_t) {
                     Eigen::MatrixXd K(virt.total(), virt.total()), scratch;
                     for (std::size_t n; tasks.take(n);) {
-                        const auto [i, j] = pairs[n];
+                        const std::size_t i = pairs[n].i, j = pairs[n].j;
                         const std::size_t h = m_irreps[i] ^ m_irreps[j];
                         for (std::size_t ga = 0; ga < virt.no_irreps(); ++ga) {
                             const std::size_t gb = ga ^ h;
@@ -409,7 +412,8 @@ namespace niedoida {
                                 all.middleRows(B.first_row[j], no_b)
                                     .transpose();
                         }
-                        energies[n] = pair_energy(type,
+                        energies[n] = pairs[n].weight *
+                                      pair_energy(type,
                                                   m_orbitals.e_occupied(i) +
                                                       m_orbitals.e_occupied(j),
                                                   i == j,
@@ -476,10 +480,21 @@ namespace niedoida {
             const AuxiliaryBasis aux(aux_basis_set,
                                      aux_symmetry ? &*aux_symmetry : nullptr,
                                      orbitals.irreps);
+            const PairType type =
+                dc ? PairType::DEGENERACY_CORRECTED : PairType::CLOSED_SHELL;
+            const core::AOGroupAction* point_group =
+                orbitals.symmetry ? orbitals.symmetry->full_group() : nullptr;
+            const std::vector<OccupiedPair> pairs = closed_shell_pairs(
+                comm,
+                *system,
+                orbitals,
+                type,
+                point_group &&
+                    point_group->same_shells_on_images(aux_basis_set));
+            log_pairs(pairs);
             m_e2 = DensityFittedMP2(
                        system, quasi_two_e_ie_factory, orbitals, aux, threshold)
-                       .energy(dc ? PairType::DEGENERACY_CORRECTED
-                                  : PairType::CLOSED_SHELL);
+                       .energy(type, pairs);
         }
     }
 }

@@ -19,9 +19,12 @@ class NiedoidaSmokeCaseSymmetryMp2Ethylene(NiedoidaTestCase):
         cls.run_calculations(name)
         cls.run_variant(name, "c1", "symmetry: full", "symmetry: none")
         cls.run_variant(name, "passes", "memory_pool: 100", "memory_pool: 15")
+        # less than the pairs of one orbital take
+        cls.run_variant(name, "split", "memory_pool: 100", "memory_pool: 5")
         cls.run_variant(name, "dc", "  order: 2",
                         "  order: 2\n  degeneracy_corrected: true")
-        cls.logs = [name + suffix + ".log" for suffix in ("", "-c1", "-passes", "-dc")]
+        cls.logs = [name + suffix + ".log"
+                    for suffix in ("", "-c1", "-passes", "-split", "-dc")]
 
     def test_irreps(self):
         log, c1 = self.logs[:2]
@@ -38,9 +41,10 @@ class NiedoidaSmokeCaseSymmetryMp2Ethylene(NiedoidaTestCase):
         self.assertEqual(passes[0], 1)
         self.assertGreater(passes[1], 1)
         self.assertGreater(passes[2], 1)
+        self.assertGreater(passes[3], 6)  # there are 6 orbitals
 
     def test_energies(self):
-        for log, e in zip(self.logs, (E_MP2, E_MP2, E_MP2, E_DCPT2)):
+        for log, e in zip(self.logs, (E_MP2, E_MP2, E_MP2, E_MP2, E_DCPT2)):
             self.assertAlmostEqual(
                 float(self.log_value(log, 'mp2_energy_correction')), e, 8)
             self.assertAlmostEqual(

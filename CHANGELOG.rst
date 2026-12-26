@@ -615,10 +615,47 @@ New features
 Other fixes
 ~~~~~~~~~~~
 
+* **Molden files.** The file that ``output: molden: true`` writes after a
+  single-point calculation had no orbitals, only an empty ``[MO]`` section.
+  It has them now, and other programs can read it:
+
+  - each contraction is written as a shell of its own. Generally contracted
+    basis sets (cc-pVDZ and the others in the MOLCAS format) were written with
+    shells such as ``sss``, which the format does not have, and PySCF does not
+    read the ``sp`` shells of the Pople basis sets either;
+  - the contractions are normalized, which those of the def2 basis sets are
+    not, and the orbital coefficients refer to the normalized functions;
+  - the doubly occupied orbitals of RHF and ROHF have the occupation number 2;
+  - g functions are marked as spherical (``[9G]``);
+  - when linearly dependent basis functions are left out, the orbitals have
+    the coefficients of all the basis functions, not only of as many as there
+    are orbitals;
+  - the numbers have more digits.
 * **Antimony.** An input with ``Sb`` stopped with *Isotope not found: Sb* unless
   the mass number was given (``121 Sb``), as the table of default isotopes had
   its entry under the symbol of lead. It was the only such element. The energy
   of SbH₃ (RHF/3-21G) agrees with PySCF to 1e-8 hartree.
+* **Almost linear molecules.** Molecules a little out of line, such as water
+  with the oxygen atom 0.01 to 0.07 bohr from the line of the hydrogen atoms,
+  stopped with *symmetry detection: the symmetry operations do not permute
+  the atoms*, whatever ``tol_dist`` or ``symmetry_group``, and so did
+  geometry optimizations that passed through such a geometry. A molecule
+  counted as linear if its smallest moment of inertia was below a fixed
+  threshold, which allowed atoms further from the axis than the operations
+  of the linear group do, and the axis was taken from the first two atoms.
+  It is now linear if no atom is further than ``tol_dist`` from its principal
+  axis, and is then made exactly linear; otherwise it gets the symmetry it
+  has when bent, C2v for water. Symmetric molecules bent by less than that
+  are D*h (they were C*v where the bend exceeded about half of
+  ``tol_dist``), and with a large ``tol_dist`` slightly bent molecules no
+  longer get D8, D8h or D6d.
+* **The rotation to the standard orientation** was made of the directions of
+  symmetry elements that are perpendicular only within the accuracy of the
+  coordinates, so for many molecules it was not exactly a rotation: off by
+  2e-4 with coordinates rounded to 1e-4 Å. What is rotated with the
+  molecule, such as external charges and the electric field, was distorted by
+  as much. It is now exact. Molecules given with exactly symmetric
+  coordinates are not affected.
 * **SCF convergence with incremental Fock builds.** An incremental build
   leaves out the terms dP_kl (ij|kl) below the integral threshold, and near
   convergence, where the change of the density matrix dP is small, that is
@@ -860,6 +897,21 @@ Other fixes
   orbitals of each representation in the section ``mp2``.
 * **MP2 without symmetry** is faster, too: naphthalene as above takes 7.9 s
   with conventional and 0.63 s with density-fitted MP2.
+* **Degenerate levels in MP2 and (T).** With the default ``symmetry: full`` the
+  energies of MP2 and of the triples correction are computed for one orbital of
+  a degenerate occupied level instead of all of them. The triples correction
+  takes 26 s instead of 67 s for SF6 (cc-pVTZ), 72 s instead of 196 s for
+  adamantane (cc-pVDZ) and 18 s instead of 32 s for benzene (cc-pVTZ), on 4
+  cores of a Xeon X3460. Conventional MP2 needs up to 2.7 times less memory for
+  the transformed integrals of these molecules, and as many times fewer passes
+  if they do not fit in ``memory_pool``; one pass takes 10 to 15% less time.
+  The energies do not change. The log has the numbers of pairs and triples
+  (``no_pairs``, ``no_distinct_pairs``, ``no_triples``,
+  ``no_distinct_triples``). DCPT2 still uses all pairs.
+* **MP2 passes smaller than one orbital.** The default MP2 method and MP2 with
+  a UHF reference needed a ``memory_pool`` with room for all the pairs of an
+  occupied orbital. If it is smaller, they now split these pairs into several
+  passes.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each
@@ -1073,7 +1125,10 @@ Build and dependencies
   in it, such as a reference to a keyword that does not exist, fails the check
   (``.github/workflows/manual.yml``). The manual was corrected against the
   program, and has new sections on reading the log, writing the input and
-  adding basis sets.
+  adding basis sets. New chapters are a tutorial, a guide to choosing the
+  method, with tables of what works with what, and troubleshooting. The list
+  of keywords is grouped by subject, with those that have no effect at the end
+  of each section.
 * The built-in functionals are generated as a graph of their
   subexpressions, shared by the energy and all its derivatives. Generating
   each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes at most 2
@@ -1110,6 +1165,8 @@ Known issues
 * The virtual orbital energies keep the level shift of ``scf: shift_1`` and
   ``shift_2`` after the SCF, so MP2, coupled-cluster and excitation energies
   and polarizabilities calculated with a level shift are wrong.
+* The ``.molden`` file of a single-point calculation has no orbitals: its
+  ``[MO]`` section is empty.
 * With MPI, excited states need nodes with processors of the same kind.
   Where OpenBLAS uses different kernels, the orbitals of the processes differ
   by rounding, and the excited-state solver, which magnifies the difference,

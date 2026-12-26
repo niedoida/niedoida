@@ -379,8 +379,10 @@ namespace {
                 const std::shared_ptr<const core::SymmetryData> sd =
                     core::SymmetryData::abelian(*system);
                 BOOST_REQUIRE(sd);
+                BOOST_TEST(sd->subgroup().same_shells_on_images(system->basis_set));
                 // with g shells
                 const std::shared_ptr<core::System> other = create_system(m, true);
+                BOOST_TEST(sd->subgroup().same_shells_on_images(other->basis_set));
                 const std::optional<core::BasisSetSymmetry> s =
                     sd->basis_set_symmetry(*system, other->basis_set);
                 BOOST_REQUIRE(s.has_value());
@@ -427,6 +429,7 @@ namespace {
                         {0}, Eigen::VectorXd::Constant(1, 0.1),
                         Eigen::MatrixXd::Constant(1, 1, 1.0));
                     BOOST_TEST(!sd->basis_set_symmetry(*system, other->basis_set).has_value());
+                    BOOST_TEST(!sd->subgroup().same_shells_on_images(other->basis_set));
                 }
             }
         }
@@ -1204,6 +1207,11 @@ namespace {
                         BOOST_TEST(Eigen::MatrixXd(R[g] * R[h] - R[G.product(g, h)])
                                        .cwiseAbs().maxCoeff() < 1e-12);
                 }
+
+                // transform is R C
+                const Eigen::MatrixXd orbitals = random_symmetric(n, rng).leftCols(3);
+                for (std::size_t g = 0; g < order; ++g)
+                    BOOST_TEST((G.transform(g, orbitals) - R[g] * orbitals).cwiseAbs().maxCoeff() < 1e-12);
 
                 // apply is R A R^T, and S and T are invariant
                 const Eigen::MatrixXd A = random_symmetric(n, rng);

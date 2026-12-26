@@ -96,12 +96,6 @@ namespace niedoida {
                                 const std::vector<Range>& shares,
                                 const Tensor& x,
                                 Tensor& y);
-
-            /// Throws std::runtime_error(MESSAGE) in all processes if OK is
-            /// false in any, so that none waits for one that gave up.
-            void require_in_all(const boost::mpi::communicator& comm,
-                                bool ok,
-                                const char* message);
         }
     }
 }

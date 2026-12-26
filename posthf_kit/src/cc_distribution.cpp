@@ -270,14 +270,6 @@ namespace niedoida {
                                 y.data(),
                                 "aibj");
             }
-
-            void require_in_all(const boost::mpi::communicator& comm,
-                                bool ok,
-                                const char* message)
-            {
-                if (!boost::mpi::all_reduce(comm, ok, std::logical_and<bool>()))
-                    throw std::runtime_error(message);
-            }
         }
     }
 }

@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <string>
 
+using namespace niedoida::posthf;
 using namespace niedoida::posthf::cc;
 using namespace cc_test;
 

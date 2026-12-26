@@ -506,17 +506,17 @@ SCF
       With *abelian* or *full* the excited states (:yml:section:`td`) and the
       coupled-perturbed equations of the polarizabilities are solved for each
       irreducible representation of the subgroup separately, with the shell
-      quartets that are distinct under it, and coupled-cluster calculations
-      leave out the integrals and amplitudes that are zero by symmetry. The
-      orbitals keep the symmetry of the subgroup, so a solution of lower
-      symmetry, such as a symmetry-broken UHF state, cannot be reached; use
-      *none* for it. When an orbital level of the point group is partly
-      filled, the orbitals occupied are the components of the level that
-      come first in the blocks. Symmetry is not used, and a note in the
-      output says why, when the molecule is kept in the input frame
+      quartets that are distinct under it, and MP2 and coupled-cluster
+      calculations leave out the integrals and amplitudes that are zero by
+      symmetry. The orbitals keep the symmetry of the subgroup, so a solution
+      of lower symmetry, such as a symmetry-broken UHF state, cannot be
+      reached; use *none* for it. When an orbital level of the point group is
+      partly filled, the orbitals occupied are the components of the level that
+      come first in the blocks. Symmetry is not used, and a note in the output
+      says why, when the molecule is kept in the input frame
       (:yml:item:`use_input_coords`), when external charges or a uniform
-      electric field are present, or when the subgroup has no operation
-      besides the identity (C3, for instance).
+      electric field are present, or when the subgroup has no operation besides
+      the identity (C3, for instance).
 
    .. yml:item:: shift_1:value
 
@@ -699,6 +699,16 @@ Møller-Plesset
    reference is accepted, but the unpaired electrons are then counted as pairs
    and the MP2 energy is wrong.
 
+   If the SCF uses symmetry (:yml:item:`symmetry` of the :yml:section:`scf`
+   section), so do MP2 with density fitting, the default *sec_imp* and MP2
+   with a *uhf* reference: the transformed integrals that are zero by symmetry
+   are neither stored nor computed, and the others are made from the integrals
+   that are distinct under the abelian subgroup. The ``mp2`` section of the
+   log has the subgroup (``symmetry``) and the numbers of correlated orbitals
+   of each of its irreducible representations. With density fitting the
+   auxiliary basis set has to be the same for all the atoms related by
+   symmetry; otherwise symmetry is not used.
+
    .. yml:item:: order:value
 
       The order of the perturbation theory: *0* (default) - no perturbation
@@ -720,11 +730,20 @@ Møller-Plesset
       the standard MP2 one. Default *logical_value* is *false*. Ignored with a
       *uhf* reference.
 
+      Unlike that of MP2, this energy depends on the choice of the orbitals
+      within a degenerate level, by up to about 1e-4 hartree in small
+      molecules. The choice may change with, for instance, the
+      :yml:item:`symmetry` of the SCF.
+
    .. yml:item:: memory_pool:value
 
-      Maximal amount of memory to be used, in the unit set with
+      Maximal amount of memory for the transformed integrals of MP2 without
+      density fitting, in the unit set with
       :yml:item:`storage <units.storage>` (megabytes by default). Default *value*
-      is *256*.
+      is *256*. If they do not fit, *sec_imp* and MP2 with a *uhf* reference
+      make several passes (``no_passes`` in the log), each of which computes
+      the integrals anew. If the smallest possible pass does not fit, the
+      calculation stops and the message gives the memory needed.
 
    .. yml:item:: no_frozen:value
 
@@ -754,9 +773,11 @@ Møller-Plesset
       reference. Valid *name* values are:
 
       * *conventional* - reference, but very slow implementation of conventional MP2
-      * *imp* - quite efficient implementation of conventional MP2
-      * *minmem* - most efficient implementation of conventional MP2
-      * *sec_imp* (default) - slow, but the least memory-demanding implementation of conventional MP2
+      * *imp* - older implementation of conventional MP2, which runs on one core
+      * *minmem* - the same with less memory
+      * *sec_imp* (default) - the fastest one, and the only one that uses
+        symmetry, all the cores, and all the MPI processes if it makes several
+        passes
 
       Ignored with density fitting (:yml:item:`posthf_aux_basis_set`) and
       with a *uhf* reference, which have one implementation each.

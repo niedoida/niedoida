@@ -9,7 +9,8 @@ set (CTEST_PROJECT_NAME "posthf_kit_test")
 add_executable (posthf_kit_test
     src/posthf_kit_test_suite.cpp
     src/cc_distribution_test.cpp
-    src/cc_tensor_test.cpp)
+    src/cc_tensor_test.cpp
+    src/mp2_test.cpp)
 
 add_test (NAME posthf_kit_test COMMAND posthf_kit_test)
 
@@ -24,6 +25,6 @@ if (MPIEXEC_EXECUTABLE)
     set_tests_properties (posthf_kit_mpi_test PROPERTIES ENVIRONMENT "${_env}")
 endif ()
 
-# the coupled-cluster tensors are internal to posthf_kit
+# the code tested is internal to posthf_kit
 target_include_directories (posthf_kit_test PRIVATE ../src)
 target_link_libraries (posthf_kit_test posthf_kit ${BOOST_TEST_LIBRARIES})

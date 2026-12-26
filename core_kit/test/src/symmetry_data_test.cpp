@@ -369,6 +369,69 @@ namespace {
         }
     }
 
+    // The same for another basis set, with the symmetry data of the first one
+    void test_other_basis_set()
+    {
+        for (const Molecule& m : molecules()) {
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const std::shared_ptr<core::System> system = create_system(m);
+                const std::shared_ptr<const core::SymmetryData> sd =
+                    core::SymmetryData::abelian(*system);
+                BOOST_REQUIRE(sd);
+                // with g shells
+                const std::shared_ptr<core::System> other = create_system(m, true);
+                const std::optional<core::BasisSetSymmetry> s =
+                    sd->basis_set_symmetry(*system, other->basis_set);
+                BOOST_REQUIRE(s.has_value());
+                const Eigen::MatrixXd S =
+                    gto::OS1OneElectronIntegralEngineFactory(1e-14).make(other)->overlap_matrix();
+                const std::size_t n = S.rows();
+                BOOST_TEST(n > sd->no_aos());
+
+                // the overlap matrix is invariant
+                for (std::size_t h = 0; h < sd->order(); ++h) {
+                    double max = 0;
+                    for (std::size_t mu = 0; mu < n; ++mu)
+                        for (std::size_t nu = 0; nu < n; ++nu)
+                            max = std::max(max,
+                                           std::abs(s->sign[h][mu] * s->sign[h][nu] *
+                                                        S(s->image[h][mu], s->image[h][nu]) -
+                                                    S(mu, nu)));
+                    BOOST_TEST(max < 1e-12);
+                }
+
+                // the SOs are orthogonal and complete, and the overlap
+                // matrix does not mix the irreps
+                std::size_t no_sos = 0;
+                for (std::size_t g = 0; g < sd->no_irreps(); ++g) {
+                    const Eigen::MatrixXd U = s->so_basis[g].toDense();
+                    no_sos += U.cols();
+                    if (U.cols() == 0)
+                        continue;
+                    BOOST_TEST((U.transpose() * U - Eigen::MatrixXd::Identity(U.cols(), U.cols()))
+                                   .cwiseAbs().maxCoeff() < 1e-14);
+                    for (std::size_t h = 0; h < g; ++h) {
+                        const Eigen::MatrixXd V = s->so_basis[h].toDense();
+                        if (V.cols() == 0)
+                            continue;
+                        BOOST_TEST((U.transpose() * V).cwiseAbs().maxCoeff() < 1e-14);
+                        BOOST_TEST((U.transpose() * S * V).cwiseAbs().maxCoeff() < 1e-11);
+                    }
+                }
+                BOOST_TEST(no_sos == n);
+
+                // atoms related by symmetry with different shells
+                if (m.name == "water") {
+                    other->basis_set.atomic_basis_sets()[1]->add_valence_shell().fill(
+                        {0}, Eigen::VectorXd::Constant(1, 0.1),
+                        Eigen::MatrixXd::Constant(1, 1, 1.0));
+                    BOOST_TEST(!sd->basis_set_symmetry(*system, other->basis_set).has_value());
+                }
+            }
+        }
+    }
+
     void test_blocked_diagonalization()
     {
         std::mt19937 rng(11);
@@ -1420,6 +1483,7 @@ test_suite* test_symmetry_data_suite()
     ts->add(BOOST_TEST_CASE(&test_ao_rotation));
     ts->add(BOOST_TEST_CASE(&test_representation));
     ts->add(BOOST_TEST_CASE(&test_symmetry_orbitals));
+    ts->add(BOOST_TEST_CASE(&test_other_basis_set));
     ts->add(BOOST_TEST_CASE(&test_blocked_diagonalization));
     ts->add(BOOST_TEST_CASE(&test_refusals));
     ts->add(BOOST_TEST_CASE(&test_symmetrize_xc));

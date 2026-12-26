@@ -27,13 +27,22 @@ set (SRCS
     src/cc_triples.hpp
     src/coupled_cluster.cpp
     src/df_rhf_mp2.cpp
+    src/half_transformation.cpp
+    src/half_transformation.hpp
     src/localization.cpp
     # src/lt_ao_mp2_2eintegrals.cpp
     # src/lt_ao_mp2_base.cpp
     # src/lt_ao_mp2_schwartz_prescreening.cpp
     # src/lt_mp2_density_matrix.cpp
     # src/mp2_basis_structure.cpp 
+    src/mp2_imp_2.cpp
+    src/mp2_pair_energy.cpp
+    src/mp2_pair_energy.hpp
     src/naive_mp2.cpp
+    src/orbitals.cpp
+    src/orbitals.hpp
+    src/parallel.cpp
+    src/parallel.hpp
     # src/rhf_ls_lt_ao_mp2.cpp
     # src/rhf_ls_lt_ao_mp2_efield_gradient.cpp
     # src/rhf_lt_ao_mp2.cpp
@@ -43,10 +52,8 @@ set (SRCS
     # src/rhf_lt_cd_df_poisson_mp2.cpp
     # src/rhf_lt_mp2.cpp    
     src/rhf_mp2.cpp              
-    src/rhf_mp2_imp_2.cpp                     
     src/rhf_mp2_imp.cpp                  
-    src/rhf_mp2_minmem.cpp
-    src/uhf_mp2_imp_2.cpp)
+    src/rhf_mp2_minmem.cpp)
 
 add_library (posthf_kit ${SRCS} ${HDRS})
 

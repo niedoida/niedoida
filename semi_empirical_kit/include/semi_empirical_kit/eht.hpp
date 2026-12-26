@@ -17,6 +17,8 @@ namespace niedoida {
 
         const double eht_magic_K = 1.75;
 
+        // in the basis functions of the system, which overlap: its orbitals
+        // are the solutions of H C = S C E
         Eigen::MatrixXd eht_hamiltonian(std::shared_ptr<const core::System>);
     }
 }

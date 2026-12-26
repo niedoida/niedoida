@@ -396,6 +396,13 @@ noted.
   functional for which no parameters are known the correction was silently
   skipped; the calculation now stops with an error. Parameters are known for
   more functionals, and for Hartree-Fock.
+* **Extended Hückel orbitals** (``theory: eh``). The basis functions overlap,
+  but the overlap was left out: the orbitals were the solutions of H C = C E
+  instead of H C = S C E, and they were not orthonormal. For water twice the
+  sum of the energies of the 4 occupied orbitals was -7.94 hartree and is now
+  -5.92 hartree. The energies of water and F2 agree to 1e-6 hartree with those
+  from overlap integrals and a generalized eigenvalue solver outside of
+  niedoida. ``scf: threshold_linear_independence`` is respected, too.
 
 New features
 ~~~~~~~~~~~~
@@ -955,8 +962,7 @@ Other fixes
   of an array, with or without ``molden``. Only the valence electrons are
   counted now, also in the checks of ``charge`` and ``multiplicity``. A charge
   that leaves more alpha or beta electrons than there are orbitals ends the
-  calculation with "termination: abnormal". The orbital energies and
-  coefficients do not change.
+  calculation with "termination: abnormal".
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

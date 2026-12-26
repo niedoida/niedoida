@@ -43,6 +43,11 @@ namespace niedoida {
             return a;
         }
 
+        unsigned BasisSet::no_orbitals() const
+        {
+            return the_basis ? the_basis->cols() : real_size();
+        }
+
         unsigned BasisSet::cartesian_size() const
         {
             unsigned a = 0;

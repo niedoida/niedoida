@@ -368,7 +368,10 @@ int main(int argc, char* argv[])
             Eigen::VectorXd eps;
             Eigen::MatrixXd C;
 
-            la::eig_sym(eps, C, semi_empirical::eht_hamiltonian(system));
+            const scf::LinIndDiagonalizeFockMatrix diagonalize(
+                *system->basis_set.the_basis,
+                system->basis_set.the_basis_blocks);
+            diagonalize(semi_empirical::eht_hamiltonian(system), C, eps);
 
             io::Log::instance().write(io::Logger::TERSE, "mo_energies", eps);
             io::Log::instance().write(io::Logger::TERSE, "mo_coefficients", C);

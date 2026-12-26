@@ -45,7 +45,7 @@ namespace niedoida {
 
         Eigen::VectorXd System::occupations(Spin s) const
         {
-            Eigen::VectorXd occ = Eigen::VectorXd::Zero(basis_set.real_size());
+            Eigen::VectorXd occ = Eigen::VectorXd::Zero(basis_set.no_orbitals());
 
             const unsigned n = no_electrons(s);
 

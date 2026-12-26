@@ -184,7 +184,7 @@ namespace niedoida {
                     os << "Spin=" << (s == 0 ? "Alpha" : "Beta") << '\n';
                     os << std::format("Occup={:e}\n",
                                       m_mo_occups[core::Spin(s)][i]);
-                    for (std::size_t j = 0; j < no_mo; ++j)
+                    for (std::size_t j = 0; j < ao_perm.size(); ++j)
                         os << std::format("{} {:e}\n", j + 1,
                                           m_mo_coeffs[s](ao_perm[j], i));
                 }

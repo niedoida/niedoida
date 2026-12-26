@@ -1,4 +1,4 @@
-# the occupation numbers of the extended Hueckel method, water
+# the orbitals of the extended Hueckel method, water
 title: water molecule
 
 run_type: single_point
@@ -13,6 +13,7 @@ scf:
 
 output:
   molden: true
+  dump_1e_matrices: true
 
 units:
   length: angstrom

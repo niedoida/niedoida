@@ -95,7 +95,7 @@ namespace niedoida {
              * @brief Returns vector of occupation numbers for given spin
              *
              * Throws std::runtime_error if there are more electrons than
-             * basis functions.
+             * orbitals.
              *
              */
             Eigen::VectorXd occupations(Spin) const;

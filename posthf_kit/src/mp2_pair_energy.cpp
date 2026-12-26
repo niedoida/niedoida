@@ -6,6 +6,8 @@
 
 #include <cmath>
 
+#include "io_kit/log.hpp"
+
 namespace niedoida {
     namespace posthf {
 
@@ -75,6 +77,32 @@ namespace niedoida {
                                 type == PairType::DEGENERACY_CORRECTED) &&
                                !i_is_j;
             return twice ? 2 * energy : energy;
+        }
+
+        std::vector<OccupiedPair>
+        closed_shell_pairs(const boost::mpi::communicator& comm,
+                           const core::System& system,
+                           const Orbitals& orbitals,
+                           PairType type,
+                           bool use_levels)
+        {
+            // DCPT2 is not linear in the products of the integrals, so that
+            // its energy depends on the orbitals chosen in a level and
+            // differs from one of them to the other
+            if (use_levels && type != PairType::DEGENERACY_CORRECTED)
+                if (auto levels = occupied_levels(comm, system, orbitals))
+                    return distinct_pairs({*levels});
+            return distinct_pairs({single_orbitals(orbitals.occupied.total())});
+        }
+
+        void log_pairs(const std::vector<OccupiedPair>& pairs)
+        {
+            double no_pairs = 0;
+            for (const OccupiedPair& p : pairs)
+                no_pairs += p.weight;
+            io::Logger& log = io::Log::instance();
+            log.write(io::Logger::NORMAL, "no_pairs", std::size_t(std::lround(no_pairs)));
+            log.write(io::Logger::NORMAL, "no_distinct_pairs", pairs.size());
         }
     }
 }

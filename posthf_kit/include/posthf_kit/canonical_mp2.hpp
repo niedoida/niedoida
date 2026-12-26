@@ -315,7 +315,9 @@ namespace niedoida {
         /// as many as memory_pool (in bytes) allows, and the MPI processes
         /// share the passes. If the SCF used symmetry, only the
         /// transformed integrals that are not zero by symmetry under its
-        /// abelian group are stored, made from the distinct shell pairs.
+        /// abelian group are stored, made from the distinct shell pairs, and
+        /// the pairs of occupied orbitals are those that are distinct under
+        /// the point group, if the SCF used all of it.
         /// threshold is that of the contributions to the transformed
         /// integrals; dc selects the energy expression of DCPT2.
         class RHF_MP2_IMP_2: public MP2 {
@@ -362,7 +364,9 @@ namespace niedoida {
         /// Density-fitted MP2 with a closed-shell reference, in the system's
         /// posthf_aux_basis_set. If the SCF used symmetry, only the fitted
         /// integrals that are not zero by symmetry under its abelian group
-        /// are stored, made from the distinct auxiliary shells. Every MPI
+        /// are stored, made from the distinct auxiliary shells, and the
+        /// energy is that of the pairs of occupied orbitals that are distinct
+        /// under the point group, if the SCF used all of it. Every MPI
         /// process does all of the work.
         class DF_RHF_MP2: public MP2 {
         public:

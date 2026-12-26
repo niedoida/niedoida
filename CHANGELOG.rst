@@ -853,6 +853,21 @@ Other fixes
   orbitals of each representation in the section ``mp2``.
 * **MP2 without symmetry** is faster, too: naphthalene as above takes 7.9 s
   with conventional and 0.63 s with density-fitted MP2.
+* **Degenerate levels in MP2 and (T).** With the default ``symmetry: full`` the
+  energies of MP2 and of the triples correction are computed for one orbital of
+  a degenerate occupied level instead of all of them. The triples correction
+  takes 26 s instead of 67 s for SF6 (cc-pVTZ), 72 s instead of 196 s for
+  adamantane (cc-pVDZ) and 18 s instead of 32 s for benzene (cc-pVTZ), on 4
+  cores of a Xeon X3460. Conventional MP2 needs up to 2.7 times less memory for
+  the transformed integrals of these molecules, and as many times fewer passes
+  if they do not fit in ``memory_pool``; one pass takes 10 to 15% less time.
+  The energies do not change. The log has the numbers of pairs and triples
+  (``no_pairs``, ``no_distinct_pairs``, ``no_triples``,
+  ``no_distinct_triples``). DCPT2 still uses all pairs.
+* **MP2 passes smaller than one orbital.** The default MP2 method and MP2 with
+  a UHF reference needed a ``memory_pool`` with room for all the pairs of an
+  occupied orbital. If it is smaller, they now split these pairs into several
+  passes.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each

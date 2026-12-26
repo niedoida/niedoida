@@ -259,6 +259,28 @@ namespace niedoida {
             return D.block(o, o, k, k);
         }
 
+        bool AOGroupAction::same_shells_on_images(const BasisSet& basis_set) const
+        {
+            const std::vector<AtomicBasisSet*>& abs = basis_set.atomic_basis_sets();
+            for (std::size_t g = 0; g < order(); ++g)
+                for (std::size_t a = 0; a < m_no_atoms; ++a)
+                    if (!same_shells(*abs[a], *abs[atom_image(g, a)]))
+                        return false;
+            return true;
+        }
+
+        Eigen::MatrixXd AOGroupAction::transform(std::size_t g, const Eigen::MatrixXd& C) const
+        {
+            assert(std::size_t(C.rows()) == m_no_aos);
+            Eigen::MatrixXd Y(C.rows(), C.cols());
+            for (Eigen::Index k = 0; k < C.cols(); ++k)
+                for (std::size_t s = 0; s < m_no_shells; ++s)
+                    Y.col(k).segment(m_first_ao[shell_image(g, s)], m_shell_size[s]).noalias() =
+                        shell_block(g, s).lazyProduct(
+                            C.col(k).segment(m_first_ao[s], m_shell_size[s]));
+            return Y;
+        }
+
         Eigen::MatrixXd AOGroupAction::apply(std::size_t g, const Eigen::MatrixXd& A) const
         {
             assert(std::size_t(A.rows()) == m_no_aos);

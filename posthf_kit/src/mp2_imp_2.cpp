@@ -6,7 +6,7 @@
 // of the abelian group the SCF uses.
 //
 // The occupied orbitals i are treated in passes, as many at a time as the
-// memory allows.  In a pass
+// memory allows, or if it does not allow one, some of its pairs ij.  In a pass
 //
 //   (pr|qs) -> (pr|ai)        for the AO pairs pr of a batch
 //           -> (sj|ai)        summed over p; s is a symmetry orbital (SO)
@@ -16,7 +16,8 @@
 // with a product of the irreps of s, j, a and i that is not totally symmetric
 // are zero and left out.  Of the shell pairs PR related by symmetry one is
 // used, with their number as its weight: its images add the same to each of
-// the (sj|ai) that are kept.
+// the (sj|ai) that are kept.  Of the pairs ij only those are used that are
+// distinct under the whole point group (see levels.hpp).
 
 #include "posthf_kit/canonical_mp2.hpp"
 
@@ -40,6 +41,7 @@
 #include "core_kit/symmetric_shell_pairs.hpp"
 #include "half_transformation.hpp"
 #include "io_kit/log.hpp"
+#include "levels.hpp"
 #include "misc_kit/dispatcher.hpp"
 #include "mp2_pair_energy.hpp"
 #include "orbitals.hpp"
@@ -57,15 +59,37 @@ namespace niedoida {
             typedef Eigen::Map<const Eigen::MatrixXd, 0, Eigen::OuterStride<>>
                 ConstStridedMap;
 
-            // The pairs of an occupied orbital i with the first no_j
-            // occupied orbitals j of a kind.  The kinds are the spins, or
-            // one kind if closed-shell, and the orbitals of a kind are
-            // counted irrep by irrep.
+            // The pairs of an occupied orbital i with occupied orbitals j of
+            // a kind, and the factors of their energies.  The kinds are the
+            // spins, or one kind if closed-shell, and the orbitals of a kind
+            // are counted irrep by irrep.
             struct OrbitalPairs {
                 PairType type;
                 std::size_t kind_i, i;
-                std::size_t kind_j, no_j;
+                std::size_t kind_j;
+                std::vector<std::size_t> j;
+                std::vector<double> weight;
             };
+
+            // PAIRS, all with the energy expression SAME_KIND or, if i and j
+            // are of different kinds, OTHER_KIND
+            std::vector<OrbitalPairs>
+            sort_pairs(const std::vector<OccupiedPair>& pairs,
+                       PairType same_kind,
+                       PairType other_kind)
+            {
+                std::vector<OrbitalPairs> x;
+                for (const OccupiedPair& p : pairs) {
+                    const PairType type =
+                        p.kind_i == p.kind_j ? same_kind : other_kind;
+                    if (x.empty() || x.back().kind_i != p.kind_i ||
+                        x.back().i != p.i || x.back().kind_j != p.kind_j)
+                        x.push_back({type, p.kind_i, p.i, p.kind_j, {}, {}});
+                    x.back().j.push_back(p.j);
+                    x.back().weight.push_back(p.weight);
+                }
+                return x;
+            }
 
             class DirectMP2 {
             public:
@@ -104,8 +128,10 @@ namespace niedoida {
                 {
                     return m_irreps[kind][i];
                 }
-                // the number of the integrals (sj|ai) for these pairs
-                std::size_t size(const OrbitalPairs& pairs) const;
+                // the number of the integrals (sj|ai) for i of these pairs
+                // and j
+                std::size_t size(const OrbitalPairs& pairs,
+                                 std::size_t j) const;
 
                 double pass_energy(const std::vector<OrbitalPairs>& pairs);
                 void half_transform(const std::vector<OrbitalPairs>& pairs);
@@ -188,16 +214,15 @@ namespace niedoida {
                 }
             }
 
-            std::size_t DirectMP2::size(const OrbitalPairs& pairs) const
+            std::size_t DirectMP2::size(const OrbitalPairs& pairs,
+                                        std::size_t j) const
             {
                 const Range& virt = m_orbitals[pairs.kind_i].virtuals;
+                const std::size_t h =
+                    irrep(pairs.kind_i, pairs.i) ^ irrep(pairs.kind_j, j);
                 std::size_t n = 0;
-                for (std::size_t j = 0; j < pairs.no_j; ++j) {
-                    const std::size_t h =
-                        irrep(pairs.kind_i, pairs.i) ^ irrep(pairs.kind_j, j);
-                    for (std::size_t gs = 0; gs < m_sos.no_irreps(); ++gs)
-                        n += m_sos.size(gs) * virt.size(gs ^ h);
-                }
+                for (std::size_t gs = 0; gs < m_sos.no_irreps(); ++gs)
+                    n += m_sos.size(gs) * virt.size(gs ^ h);
                 return n;
             }
 
@@ -208,17 +233,34 @@ namespace niedoida {
                 std::vector<std::vector<OrbitalPairs>> passes;
                 std::size_t used = 0, largest = 0;
                 const std::size_t available = m_memory / sizeof(double);
-                for (const OrbitalPairs& x : m_pairs) {
-                    const std::size_t n = size(x);
+                const auto add = [&](const OrbitalPairs& x, std::size_t n) {
                     if (n == 0)
-                        continue;
-                    largest = std::max(largest, n);
+                        return;
                     if (passes.empty() || used + n > available) {
                         passes.emplace_back();
                         used = 0;
                     }
                     passes.back().push_back(x);
                     used += n;
+                };
+                for (const OrbitalPairs& x : m_pairs) {
+                    // the pairs of i stay together if they fit in one pass
+                    OrbitalPairs part{x.type, x.kind_i, x.i, x.kind_j, {}, {}};
+                    std::size_t part_size = 0;
+                    for (std::size_t j = 0; j < x.j.size(); ++j) {
+                        const std::size_t n = size(x, x.j[j]);
+                        largest = std::max(largest, n);
+                        if (part_size + n > available) {
+                            add(part, part_size);
+                            part.j.clear();
+                            part.weight.clear();
+                            part_size = 0;
+                        }
+                        part.j.push_back(x.j[j]);
+                        part.weight.push_back(x.weight[j]);
+                        part_size += n;
+                    }
+                    add(part, part_size);
                 }
                 if (largest > available) {
                     const std::size_t mb =
@@ -263,7 +305,7 @@ namespace niedoida {
                 x.offset.assign(no_irreps, {});
                 for (std::size_t gs = 0; gs < no_irreps; ++gs) {
                     for (const OrbitalPairs& ij : pairs)
-                        for (std::size_t j = 0; j < ij.no_j; ++j) {
+                        for (const std::size_t j : ij.j) {
                             const std::size_t ga = gs ^ irrep(ij.kind_i, ij.i) ^
                                                    irrep(ij.kind_j, j);
                             x.offset[gs].push_back(x.stride[gs]);
@@ -294,16 +336,14 @@ namespace niedoida {
             void
             DirectMP2::half_transform(const std::vector<OrbitalPairs>& pairs)
             {
-                // the i of the pass, which are consecutive
+                // the i of the pass; the pairs with the same i are together
                 std::vector<KetSpace::Kind> kinds;
                 for (std::size_t k = 0; k < m_orbitals.size(); ++k) {
-                    kinds.push_back({&m_orbitals[k], 0, 0});
+                    kinds.push_back({&m_orbitals[k], {}});
                     for (const OrbitalPairs& x : pairs)
-                        if (x.kind_i == k) {
-                            if (kinds[k].last_i == 0)
-                                kinds[k].first_i = x.i;
-                            kinds[k].last_i = x.i + 1;
-                        }
+                        if (x.kind_i == k &&
+                            (kinds[k].i.empty() || kinds[k].i.back() != x.i))
+                            kinds[k].i.push_back(x.i);
                 }
                 const KetSpace space(m_bsi, m_sos, kinds);
 
@@ -312,15 +352,14 @@ namespace niedoida {
                 std::vector<double> max_C(m_bsi.m_no_shells, 0.0);
                 for (std::size_t Q = 0; Q < m_bsi.m_no_shells; ++Q)
                     for (std::size_t k = 0; k < kinds.size(); ++k)
-                        if (kinds[k].no_i() != 0)
+                        for (const std::size_t i : kinds[k].i)
                             max_C[Q] = std::max(
                                 max_C[Q],
                                 m_C_occupied[k]
-                                    .block(
+                                    .col(i)
+                                    .segment(
                                         m_bsi.m_first_contraction_in_shell[Q],
-                                        kinds[k].first_i,
-                                        m_bsi.m_shell_sizes[Q],
-                                        kinds[k].no_i())
+                                        m_bsi.m_shell_sizes[Q])
                                     .cwiseAbs()
                                     .maxCoeff());
                 struct Ket {
@@ -492,8 +531,10 @@ namespace niedoida {
                     terms.end(),
                     [](const Term& x, const Term& y) { return x.s0 < y.s0; });
 
+                // the C(p,j) of each term, for all j of a kind and for those
+                // of some pairs
                 std::vector<Eigen::MatrixXd> C(m_orbitals.size());
-                Eigen::MatrixXd X, Y;
+                Eigen::MatrixXd C_j, X, Y;
                 for (auto begin = terms.begin(); begin != terms.end();) {
                     const std::size_t s0 = begin->s0;
                     const auto end =
@@ -510,6 +551,10 @@ namespace niedoida {
                     }
 
                     std::size_t first_pair = 0;
+                    // where the (pr|ai) of the next i of each kind are
+                    std::vector<std::size_t> next(m_orbitals.size());
+                    for (std::size_t k = 0; k < next.size(); ++k)
+                        next[k] = space.offset(k);
                     const OrbitalPairs* previous = nullptr;
                     for (const OrbitalPairs& ij : pairs) {
                         const KetSpace::Kind& kind = space.kinds()[ij.kind_i];
@@ -518,9 +563,8 @@ namespace niedoida {
                         // X(a,x) = (pr|ai) for the pair pr of term x
                         if (!previous || previous->kind_i != ij.kind_i ||
                             previous->i != ij.i) {
-                            const double* from = half +
-                                                 space.offset(ij.kind_i) +
-                                                 (ij.i - kind.first_i) * no_a;
+                            const double* from = half + next[ij.kind_i];
+                            next[ij.kind_i] += no_a;
                             X.resize(no_a, n);
                             for (std::size_t x = 0; x < n; ++x)
                                 std::copy_n(from +
@@ -529,7 +573,10 @@ namespace niedoida {
                                             X.data() + x * no_a);
                         }
                         previous = &ij;
-                        Y.noalias() = X * C[ij.kind_j].leftCols(ij.no_j);
+                        C_j.resize(n, ij.j.size());
+                        for (std::size_t j = 0; j < ij.j.size(); ++j)
+                            C_j.col(j) = C[ij.kind_j].col(ij.j[j]);
+                        Y.noalias() = X * C_j;
 
                         const std::size_t gi = irrep(ij.kind_i, ij.i);
                         for (const SymmetryOrbitals::Part& s :
@@ -541,9 +588,9 @@ namespace niedoida {
                                 m_integrals.offset[s.irrep].data() + first_pair;
                             const std::lock_guard<std::mutex> lock(
                                 m_mutexes[m_sos.offset(s.irrep) + s.so]);
-                            for (std::size_t j = 0; j < ij.no_j; ++j) {
+                            for (std::size_t j = 0; j < ij.j.size(); ++j) {
                                 const std::size_t ga =
-                                    s.irrep ^ gi ^ irrep(ij.kind_j, j);
+                                    s.irrep ^ gi ^ irrep(ij.kind_j, ij.j[j]);
                                 const std::size_t size = virt.size(ga);
                                 const double* y =
                                     Y.data() + j * no_a + virt.offset(ga);
@@ -552,7 +599,7 @@ namespace niedoida {
                                     z[a] += s.c * y[a];
                             }
                         }
-                        first_pair += ij.no_j;
+                        first_pair += ij.j.size();
                     }
                     begin = end;
                 }
@@ -563,7 +610,7 @@ namespace niedoida {
             {
                 std::vector<std::pair<const OrbitalPairs*, std::size_t>> all;
                 for (const OrbitalPairs& ij : pairs)
-                    for (std::size_t j = 0; j < ij.no_j; ++j)
+                    for (std::size_t j = 0; j < ij.j.size(); ++j)
                         all.emplace_back(&ij, j);
 
                 std::vector<double> energies(all.size(), 0.0);
@@ -572,7 +619,7 @@ namespace niedoida {
                     Eigen::MatrixXd K, scratch;
                     for (std::size_t n; tasks.take(n);) {
                         const OrbitalPairs& ij = *all[n].first;
-                        const std::size_t j = all[n].second;
+                        const std::size_t j = ij.j[all[n].second];
                         const Orbitals& a = m_orbitals[ij.kind_i];
                         const Orbitals& b = m_orbitals[ij.kind_j];
                         const std::size_t h =
@@ -599,6 +646,7 @@ namespace niedoida {
                                 b.C[gb].rightCols(no_b);
                         }
                         energies[n] =
+                            ij.weight[all[n].second] *
                             pair_energy(ij.type,
                                         a.e_occupied(ij.i) + b.e_occupied(j),
                                         &a == &b && ij.i == j,
@@ -647,14 +695,14 @@ namespace niedoida {
 
             const PairType type =
                 dc ? PairType::DEGENERACY_CORRECTED : PairType::CLOSED_SHELL;
-            std::vector<OrbitalPairs> pairs;
-            for (std::size_t i = 0; i < orbitals[0].occupied.total(); ++i)
-                pairs.push_back({type, 0, i, 0, i + 1});
+            const std::vector<OccupiedPair> pairs =
+                closed_shell_pairs(comm, *system, orbitals[0], type);
+            log_pairs(pairs);
 
             m_e2 = DirectMP2(system,
                              two_e_ie_factory,
                              orbitals,
-                             pairs,
+                             sort_pairs(pairs, type, type),
                              memory_pool,
                              threshold,
                              cache_size)
@@ -706,22 +754,33 @@ namespace niedoida {
             log_irreps(orbitals[0], "correlated alpha orbitals by irrep");
             log_irreps(orbitals[1], "correlated beta orbitals by irrep");
 
-            std::vector<OrbitalPairs> pairs;
-            for (std::size_t k = 0; k < 2; ++k)
-                for (std::size_t i = 0; i < orbitals[k].occupied.total(); ++i) {
-                    pairs.push_back({PairType::SAME_SPIN, k, i, k, i});
-                    if (k == 0)
-                        pairs.push_back({PairType::OPPOSITE_SPIN,
-                                         0,
-                                         i,
-                                         1,
-                                         orbitals[1].occupied.total()});
-                }
+            // the energy of a pair of both spins needs the symmetry of both
+            std::vector<std::vector<Level>> levels;
+            for (const Orbitals& x : orbitals)
+                if (auto y = occupied_levels(comm, *system, x))
+                    levels.push_back(std::move(*y));
+            if (levels.size() != orbitals.size()) {
+                levels.clear();
+                for (const Orbitals& x : orbitals)
+                    levels.push_back(single_orbitals(x.occupied.total()));
+            }
+            std::vector<OccupiedPair> pairs = distinct_pairs(levels);
+            // an orbital has no pair with itself in the same spin
+            pairs.erase(std::remove_if(pairs.begin(),
+                                       pairs.end(),
+                                       [](const OccupiedPair& p) {
+                                           return p.kind_i == p.kind_j &&
+                                                  p.i == p.j;
+                                       }),
+                        pairs.end());
+            log_pairs(pairs);
 
             m_e2 = DirectMP2(system,
                              two_e_ie_factory,
                              orbitals,
-                             pairs,
+                             sort_pairs(pairs,
+                                        PairType::SAME_SPIN,
+                                        PairType::OPPOSITE_SPIN),
                              memory_pool,
                              threshold,
                              cache_size)

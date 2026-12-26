@@ -37,6 +37,7 @@ the same order.
 | the shell pairs in orbits and the distinct quartets, for H and G; the choice of the group per build | `core_kit/symmetric_shell_pairs.hpp` (`ReducedShellPairs`), `core::choose_reduction` |
 | the skeleton J and K | `StandardJMatrixGenerator`, `StandardKMatrixGenerator`, `CombinedJKMatrixGenerator` |
 | the initial guess averaged over H | `niedoida::initial_density_matrices` |
+| the degenerate levels of the orbitals, for MP2 and (T) | `posthf_kit/src/levels.hpp` |
 
 `prepare_scf_basis` decides whether the symmetry can be used and says why
 not in the `SCF symmetry` section of the log: the molecule kept in the
@@ -379,6 +380,57 @@ matrix products now, and UHF-MP2 runs on all the cores and computes the
 integrals once instead of three times. With `symmetry: none` naphthalene takes
 7.9, 9.9 and 0.63 s.
 
+### Degenerate levels in MP2 and (T)
+
+The rest of G saves work, too: the energies of MP2 and (T) are computed for one
+orbital of a degenerate occupied level (posthf_kit/src/levels.hpp). Let F(i,j)
+be the energy of a pair, summed over all virtual orbitals. It is a diagonal
+element of a matrix over the products ij that G leaves invariant. Summed over
+the orbitals j of a whole level, it becomes a diagonal element of an invariant
+matrix over the level of i. By Schur's lemma, the symmetric part of this matrix
+is a multiple of the identity if the level belongs to one irrep, so that the
+sum is the same for each of its orbitals. One orbital i, times their number, is
+enough, and this for the more degenerate of the two levels. For a triple it is
+one orbital of the most degenerate of three levels. The orbitals within a level
+may be any orthonormal ones: an SCF in the blocks of H leaves those of the same
+irrep of H undetermined (H_g of I_h has two in the irrep A_g of D2h).
+
+* `occupied_levels` finds the levels from what the elements of G outside H do
+  to the orbitals, D(g) = C^T S R(g) C, not from their energies. If D(g) mixes
+  occupied with virtual orbitals, or orbitals of different energies, or is not
+  orthogonal, the orbitals do not have the symmetry of G, or a level is split
+  between the active and the frozen or deleted ones: then all pairs and triples
+  are used. An SCF that uses G leaves errors of up to 1e-8 (coronene); the limit
+  is 1e-7.
+* A level may be larger than an irrep, when two irreps have the same energy by
+  accident and their orbitals are mixed. One of its orbitals is then not
+  enough. The characters tell: (1/|G|) sum_g [chi(g)^2 + chi(g^2)] / 2 is the
+  number of independent symmetric invariant matrices, which has to be 1.
+* `distinct_pairs` and `distinct_triples` give the pairs and triples to
+  compute, with weights. In a pair, i is the orbital that stands for its level,
+  so that conventional MP2 transforms and stores the (sj|ai) for fewer i and j.
+  They are what fills its passes, so that it needs fewer of them.
+  With a UHF reference the levels of both spins go into one list.
+* DCPT2 uses all pairs. Its energy is not linear in the products of the
+  integrals, so F is not such a matrix.
+
+The time of (T) falls as the number of triples. Seconds on 4 cores of a Xeon
+X3460, with a frozen core, before and after:
+
+| | basis set | G | triples | (T) |
+|---|---|---|---|---|
+| benzene | cc-pVTZ | D6h | 680 → 385 | 32 → 18 |
+| SF6 | cc-pVTZ | Oh | 2600 → 980 | 67 → 26 |
+| adamantane | cc-pVDZ | Td | 4060 → 1509 | 196 → 72 |
+| coronene | 6-31G | D6h | 27720 → 14763 | 406 → 212 |
+
+MP2 gains less. In conventional MP2 the pairs share the AO integrals, which
+take most of the time: 43 → 36 s for coronene (cc-pVDZ, 1485 → 837 pairs),
+5.7 → 5.0 s for SF6 (cc-pVTZ, 300 → 112 pairs). The transformed integrals take
+as many times less memory as there are fewer pairs, so where they need several
+passes, the number of passes falls by this factor. In density-fitted MP2 only
+the pair energies become faster, 0.36 → 0.22 s of 1.5 s for coronene.
+
 ## Not done
 
 * The gradient (`*CoreGradientGenerator`) and the density-fitted J use all
@@ -387,8 +439,12 @@ integrals once instead of three times. With `symmetry: none` naphthalene takes
   grid.
 * The older implementations of MP2 (`conventional`, `imp` and `minmem`) do
   not use symmetry.
-* The energy of (T) is summed over all the orbitals of degenerate levels;
-  one component of each would do.
+* The integrals of MP2 and coupled cluster are computed for one shell pair of
+  each orbit of H, not of G, and CCSD treats all the orbitals of degenerate
+  levels.
+* The pairs and triples that MP2 and (T) compute for one orbital of a
+  degenerate level are not all distinct in the cubic groups: with one orbital
+  x of a T2 level fixed, xy and xz have the same energy.
 * The orbitals keep the blocks of H, and their labels: blocks of the
   irreducible representations of G (degenerate ones included) are not
   done.

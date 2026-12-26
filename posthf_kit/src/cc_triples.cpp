@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "cc_distribution.hpp"
+#include "io_kit/log.hpp"
 
 namespace niedoida {
     namespace posthf {
@@ -95,13 +96,24 @@ namespace niedoida {
 
             Triples::Triples(const boost::mpi::communicator& comm,
                              const Orbitals& orbitals,
+                             const std::vector<Level>& levels,
                              MOIntegrals& ints) :
                 m_comm(comm),
+                m_triples(distinct_triples(levels)),
                 m_occ(orbitals.occupied),
                 m_virt(orbitals.virtuals),
                 m_e_occ(orbitals.e_occupied),
                 m_e_virt(orbitals.e_virtual)
             {
+                const std::size_t no = m_occ.total();
+                io::Logger& log = io::Log::instance();
+                log.write(io::Logger::NORMAL,
+                          "no_triples",
+                          no * (no + 1) * (no + 2) / 6);
+                log.write(io::Logger::NORMAL,
+                          "no_distinct_triples",
+                          m_triples.size());
+
                 const std::size_t no_irreps = m_occ.no_irreps();
                 bool enough_memory = true;
                 try {
@@ -554,14 +566,10 @@ namespace niedoida {
                 // the triples are dealt out to the processes and, in each,
                 // to the threads
                 const std::vector<Occupied> occ = list_occupied(m_occ);
-                std::vector<std::array<std::size_t, 3>> triples;
-                std::size_t n = 0;
-                for (std::size_t i = 0; i < occ.size(); ++i)
-                    for (std::size_t j = 0; j <= i; ++j)
-                        for (std::size_t k = 0; k <= j; ++k)
-                            if (n++ % m_comm.size() ==
-                                std::size_t(m_comm.rank()))
-                                triples.push_back({i, j, k});
+                std::vector<OccupiedTriple> triples;
+                for (std::size_t n = m_comm.rank(); n < m_triples.size();
+                     n += m_comm.size())
+                    triples.push_back(m_triples[n]);
 
                 TaskCounter tasks(triples.size());
                 std::vector<double> energies(no_threads(), 0.0);
@@ -569,13 +577,10 @@ namespace niedoida {
                     Worker worker(*this, t1_ov, t2_oovv);
                     double e = 0;
                     for (std::size_t t; tasks.take(t);) {
-                        const auto& [i, j, k] = triples[t];
-                        // the orderings of i, j and k that differ, out of
-                        // the six the worker adds up
-                        const double weight = i == j && j == k   ? 1.0 / 6
-                                              : i == j || j == k ? 0.5
-                                                                 : 1.0;
-                        e += weight * worker.energy(occ[i], occ[j], occ[k]);
+                        const auto& [i, j, k, weight] = triples[t];
+                        // the worker adds up six orderings of i, j and k
+                        e += weight / 6 *
+                             worker.energy(occ[i], occ[j], occ[k]);
                     }
                     energies[thread] = e;
                 });

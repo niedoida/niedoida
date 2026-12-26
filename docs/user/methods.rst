@@ -292,9 +292,9 @@ on another computer:
    * - PBE0 and 3 excited singlets (TDA)
      - 29
    * - CCSD, frozen core
-     - 2.4
+     - 2.3
    * - CCSD(T), frozen core
-     - 3.4
+     - 3.1
    * - CCSD, frozen core, without symmetry
      - 21
    * - CCSD(T), frozen core, without symmetry

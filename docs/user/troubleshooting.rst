@@ -68,11 +68,8 @@ Symmetry
 --------
 
 ``the symmetry operations do not permute the atoms; try a different tol_dist``
-   Either two atoms are in the same place, or the molecule is almost linear, but not
-   exactly: niedoida fails for triatomic molecules bent by 0.01 to 0.05 bohr. Make
-   the geometry exactly linear or bend it more, or set
-   :yml:item:`use_input_coords` to *true*. A smaller :yml:item:`tol_dist` does not
-   help. An optimization can also run into such a geometry.
+   Most likely two atoms are in the same place. If not, change
+   :yml:item:`tol_dist`.
 
 ``the requested symmetry group D2h is not a subgroup of C2v``
    The molecule does not have the symmetry given in :yml:item:`symmetry_group`. If
@@ -186,7 +183,8 @@ Geometry optimization
 
 The result is planar or linear, or has another symmetry you do not expect
    An optimization keeps the symmetry of the starting geometry. Start from a
-   distorted one, as in step 4 of the :doc:`tutorial`.
+   distorted one, as in step 4 of the :doc:`tutorial`. A distortion smaller than
+   :yml:item:`tol_dist` is removed before the calculation.
 
 Dispersion, MP2, external charges or the field do not change the geometry
    They do not enter the forces, see :yml:section:`geometry_optimization`.

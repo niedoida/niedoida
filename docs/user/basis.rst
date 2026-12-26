@@ -9,7 +9,8 @@ The keyword :yml:item:`basis_set` takes the names of the orbital basis sets
 below, :yml:item:`aux_basis_set` and :yml:item:`posthf_aux_basis_set` those of
 the auxiliary ones. A calculation needs a basis set that covers all the elements
 of the molecule. There are no effective core potentials: all the electrons are
-treated explicitly.
+treated explicitly, except in the extended Hückel method, which has only the
+valence electrons.
 
 Orbital basis sets
 ------------------

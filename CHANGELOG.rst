@@ -947,6 +947,16 @@ Other fixes
   releases are affected, so a program that reads these files and swaps them
   back has to stop doing so. The files of the atomic charges, dipoles and
   quadrupoles were right.
+* **Occupation numbers of extended Hückel calculations** (``theory: eh``). The
+  basis set *eht* has the functions of the valence shells only, but the core
+  electrons were counted, too. The file of ``output: molden`` had 5 alpha and 5
+  beta electrons in the 6 orbitals of water, which has 8 valence electrons, and
+  for F2, with 9 alpha electrons and 8 orbitals, the program wrote past the end
+  of an array, with or without ``molden``. Only the valence electrons are
+  counted now, also in the checks of ``charge`` and ``multiplicity``. A charge
+  that leaves more alpha or beta electrons than there are orbitals ends the
+  calculation with "termination: abnormal". The orbital energies and
+  coefficients do not change.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

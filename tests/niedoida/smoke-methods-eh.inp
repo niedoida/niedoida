@@ -1,0 +1,24 @@
+# the occupation numbers of the extended Hueckel method, water
+title: water molecule
+
+run_type: single_point
+basis_set: eht
+theory: eh
+charge: 0
+multiplicity: 1
+
+# the variants with open shells need it
+scf:
+  method: uhf
+
+output:
+  molden: true
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O 0.0000 0.0000 0.1141
+ - H 0.0000 0.7803 -0.4563
+ - H 0.0000 -0.7803 -0.4563

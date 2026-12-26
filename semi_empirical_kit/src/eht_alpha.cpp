@@ -48,5 +48,11 @@ namespace niedoida {
 
             return alpha;
         }
+
+        unsigned eht_no_core_electrons(unsigned atomic_number)
+        {
+            // the shells of He and Ne, for the elements of eht_alpha
+            return atomic_number > 10 ? 10 : atomic_number > 2 ? 2 : 0;
+        }
     }
 }

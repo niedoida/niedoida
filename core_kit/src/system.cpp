@@ -4,6 +4,9 @@
 
 #include "core_kit/system.hpp"
 
+#include <format>
+#include <stdexcept>
+
 namespace niedoida {
 
     namespace core {
@@ -46,8 +49,14 @@ namespace niedoida {
 
             const unsigned n = no_electrons(s);
 
-            for (unsigned i = 0; i < n; ++i)
-                occ(i) = 1;
+            if (n > occ.size())
+                throw std::runtime_error(
+                    std::format("{} {} electrons do not fit in {} orbitals",
+                                n,
+                                s == SPIN_ALPHA ? "alpha" : "beta",
+                                occ.size()));
+
+            occ.head(n).setOnes();
 
             return occ;
         }

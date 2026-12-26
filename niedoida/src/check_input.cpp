@@ -5,6 +5,7 @@
 #include "niedoida/niedoida.hpp"
 
 #include "io_kit/log.hpp"
+#include "semi_empirical_kit/eht.hpp"
 
 namespace {
     struct ErrorInfo {
@@ -20,16 +21,25 @@ namespace {
         return id.atoms.empty() ? &wrong : 0;
     }
 
+    // the electrons of the neutral molecule that the theory treats
+    unsigned no_electrons(const niedoida::InputData& id)
+    {
+        unsigned n = 0;
+        for (const auto& atom : id.atoms) {
+            const unsigned z = atom.isotope->element->atomic_number;
+            n += z;
+            if (id.theory.is_extended_hueckel())
+                n -= niedoida::semi_empirical::eht_no_core_electrons(z);
+        }
+        return n;
+    }
+
     const ErrorInfo* check_excessive_charge(const niedoida::InputData& id,
                                             const niedoida::Config&)
     {
         static const ErrorInfo wrong = {true, "wrong charge"};
 
-        unsigned n = 0;
-        for (unsigned i = 0; i < id.atoms.size(); ++i)
-            n += id.atoms[i].isotope->element->atomic_number;
-
-        return static_cast<int>(n) > id.charge ? 0 : &wrong;
+        return static_cast<int>(no_electrons(id)) > id.charge ? 0 : &wrong;
     }
 
     const ErrorInfo* check_multiplicity(const niedoida::InputData& id,
@@ -37,10 +47,7 @@ namespace {
     {
         static const ErrorInfo wrong = {true, "wrong multiplicity/charge"};
 
-        unsigned n = -id.charge;
-        for (unsigned i = 0; i < id.atoms.size(); ++i)
-            n += id.atoms[i].isotope->element->atomic_number;
-
+        const unsigned n = no_electrons(id) - id.charge;
         const unsigned u = id.multiplicity - 1;
 
         if (u > n)

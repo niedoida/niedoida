@@ -50,6 +50,12 @@ namespace niedoida {
             unsigned multiplicity;
             Eigen::VectorXd uniform_electric_field;
             BasisSet basis_set;
+
+            /**
+             * The electrons that the calculation leaves out, with the
+             * functions of their shells: those of the cores in the extended
+             * Hueckel method, 0 in the other ones.
+             */
             unsigned no_core_electrons;
     
             std::unique_ptr<BasisSet> aux_basis_set;
@@ -79,13 +85,17 @@ namespace niedoida {
             unsigned no_electrons(Spin) const;
 
             /**
-             * @brief Returns number of electrons in the system.
+             * @brief Returns number of electrons in the system, without
+             * no_core_electrons.
              *
              */
             unsigned no_electrons() const;
 
             /**
              * @brief Returns vector of occupation numbers for given spin
+             *
+             * Throws std::runtime_error if there are more electrons than
+             * basis functions.
              *
              */
             Eigen::VectorXd occupations(Spin) const;

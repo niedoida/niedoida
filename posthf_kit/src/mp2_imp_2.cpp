@@ -240,7 +240,7 @@ namespace niedoida {
                                      misc::STATIC_DISPATCHING_ALGORITHM);
                 while (const misc::Dispatcher::TaskInfo task =
                            dispatcher->get_task())
-                    for (unsigned long pass = task->first; pass < task->second;
+                    for (std::size_t pass = task->first; pass < task->second;
                          ++pass) {
                         io::Log::Section section("pass");
                         log.write(io::Logger::NORMAL, "pass", pass);

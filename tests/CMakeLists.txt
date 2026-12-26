@@ -123,7 +123,7 @@ endforeach ()
 # Each has to have more than one thread: the threads' sums differ from one
 # process to the other by rounding, which the processes must not let grow.
 set (_mpi_tests ${_tests})
-list (FILTER _mpi_tests INCLUDE REGEX "/smoke-(gradient-|methods-ccsd|symmetry-ccsd)[^/]*$")
+list (FILTER _mpi_tests INCLUDE REGEX "/smoke-(gradient-|methods-ccsd|symmetry-(ccsd|u?mp2|rimp2))[^/]*$")
 if (NOT MPIEXEC_EXECUTABLE)
     message (WARNING "mpiexec not found: the MPI regression tests are not registered")
     set (_mpi_tests)

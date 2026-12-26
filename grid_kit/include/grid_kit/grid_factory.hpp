@@ -26,8 +26,7 @@ namespace niedoida {
                 PRUNED_GRID,
                 ANGULAR_S_ADAPTIVE_GRID,
                 ANGULAR_RHO0_ADAPTIVE_GRID,
-                ANGULAR_VXC0_ADAPTIVE_GRID,
-                FULL_RHO0_ADAPTIVE_GRID
+                ANGULAR_VXC0_ADAPTIVE_GRID
             };
 
             enum AngularGridType {

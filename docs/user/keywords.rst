@@ -541,10 +541,10 @@ SCF
       With *abelian* or *full* the excited states (:yml:section:`td`) and the
       coupled-perturbed equations of the polarizabilities are solved for each
       irreducible representation of the subgroup separately, with the shell
-      quartets that are distinct under it, and coupled-cluster calculations
-      leave out the integrals and amplitudes that are zero by symmetry. The
-      orbitals keep the symmetry of the subgroup, so a solution of lower
-      symmetry, such as a symmetry-broken UHF state, cannot be reached; use
+      quartets that are distinct under it, and MP2 and coupled-cluster
+      calculations leave out the integrals and amplitudes that are zero by
+      symmetry. The orbitals keep the symmetry of the subgroup, so a solution of
+      lower symmetry, such as a symmetry-broken UHF state, cannot be reached; use
       *none* for it. When an orbital level of the point group is partly
       filled, the orbitals occupied are the components of the level that
       come first in the blocks. Symmetry is not used, and a note in the
@@ -646,33 +646,17 @@ DFT grid
         functionals also its exchange-correlation energy
       * *angular_vxc0_adaptive* - adaptive angular grid designed to reproduce
         the exchange-correlation potential of the promolecule
-      * *full_rho0_adaptive* - *angular_rho0_adaptive* with the number of radial
-        shells of every atom adapted in the same way
 
-      The *pruned*, *angular_rho0_adaptive*, *angular_vxc0_adaptive* and
-      *full_rho0_adaptive* grids use at most 26 angular points, or 50 with
-      meta-GGA functionals, in the core, within 0.2 bohr of a nucleus (0.1 bohr
-      for the d and f elements), where the density is nearly spherical. Around
-      the core of the d and f elements, up to 3 bohr, they use at least 194 and
-      302 points, unless :yml:item:`max_no_angular_points` is lower: the
-      promolecule is made of spherical atoms and does not show the partly filled
-      d and f shells. A single atom gets the *pruned* grid instead of one
-      adapted to its promolecule. All types leave out the radial shells that no
-      basis function reaches.
-
-      The *full_rho0_adaptive* grid gives every atom the smallest number of
-      radial shells, out of 18 between 7 and 383, with which the integrals of
-      the density and of the exchange-correlation energy of the promolecule
-      over the atom agree within :yml:item:`accuracy` with those with the next
-      smaller and the next larger number, but no more than the other types,
-      see :yml:item:`max_no_radial_points`. With the default *accuracy* and
-      *max_no_radial_points* the atoms need more shells than that, and the grid
-      is that of *angular_rho0_adaptive*, which is made faster. With
-      *max_no_radial_points* of *400* the energies of 16 molecules with
-      elements from H to I (B3LYP, def2-SVP and 3-21G) are within 6e-8 hartree
-      of the limit on average and 2e-7 at most, with twice as many points as
-      by default. *angular_rho0_adaptive* with *max_no_radial_points* of *200*
-      to *250* does as well with as many points.
+      The *pruned*, *angular_rho0_adaptive* and *angular_vxc0_adaptive* grids
+      use at most 26 angular points, or 50 with meta-GGA functionals, in the
+      core, within 0.2 bohr of a nucleus (0.1 bohr for the d and f elements),
+      where the density is nearly spherical. Around the core of the d and f
+      elements, up to 3 bohr, they use at least 194 and 302 points, unless
+      :yml:item:`max_no_angular_points` is lower: the promolecule is made of
+      spherical atoms and does not show the partly filled d and f shells. A
+      single atom gets the *pruned* grid instead of one adapted to its
+      promolecule. All types leave out the radial shells that no basis function
+      reaches.
 
    .. yml:item:: angular:name
 
@@ -856,6 +840,16 @@ Møller-Plesset
    reference is accepted, but the unpaired electrons are then counted as pairs
    and the MP2 energy is wrong.
 
+   If the SCF uses symmetry (:yml:item:`scf.symmetry`), so do MP2 with density
+   fitting, the default *sec_imp* and MP2 with a *uhf* reference: the
+   transformed integrals that are zero by symmetry are neither stored nor
+   computed, and the others are made from the integrals that are distinct under
+   the abelian subgroup. The ``mp2`` section of the log has the subgroup
+   (``symmetry``) and the numbers of correlated orbitals of each of its
+   irreducible representations. With density fitting the auxiliary basis set has
+   to be the same for all the atoms related by symmetry; otherwise symmetry is
+   not used.
+
    .. yml:item:: order:value
 
       The order of the perturbation theory: *0* (default) - no perturbation
@@ -890,13 +884,23 @@ Møller-Plesset
       the standard MP2 one. Default is *false*. Ignored with a
       *uhf* reference.
 
+      Unlike that of MP2, this energy depends on the choice of the orbitals
+      within a degenerate level, by up to about 1e-4 hartree in small
+      molecules. The choice may change with, for instance, the
+      :yml:item:`scf.symmetry`.
+
    .. yml:item:: type:name
 
       Sets the implementation of MP2 without density fitting for an *rhf*
-      reference: *conventional*, *imp*, *minmem* or *sec_imp* (default). They
-      give the same energy. There is seldom a reason to change the default: for
-      benzene with cc-pVDZ it takes half of the time of *imp* and *minmem*, or
-      less.
+      reference. They give the same energy, and there is seldom a reason to
+      change the default. Possible *name* values are:
+
+      * *conventional* - reference, but very slow implementation
+      * *imp* - older implementation, which runs on one core
+      * *minmem* - the same with less memory
+      * *sec_imp* (default) - the fastest one, and the only one that uses
+        symmetry, all the cores, and all the MPI processes if it makes several
+        passes
 
       Ignored with density fitting (:yml:item:`posthf_aux_basis_set`) and
       with a *uhf* reference, which have one implementation each.
@@ -909,8 +913,12 @@ Møller-Plesset
 
    .. yml:item:: memory_pool:value
 
-      Maximum amount of memory to be used, in the unit set with
-      :yml:item:`units.storage` (megabytes by default). Default is *256*.
+      Maximum amount of memory for the transformed integrals of MP2 without
+      density fitting, in the unit set with :yml:item:`units.storage` (megabytes
+      by default). Default is *256*. If they do not fit, *sec_imp* and MP2 with a
+      *uhf* reference make several passes (``no_passes`` in the log), each of
+      which computes the integrals anew. If the smallest possible pass does not
+      fit, the calculation stops and the message gives the memory needed.
 
    .. yml:item:: eps:value
 

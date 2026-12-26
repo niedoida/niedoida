@@ -15,6 +15,7 @@
 
 // Tensors with all elements, to compare those of cc::Tensor with
 namespace cc_test {
+    using namespace niedoida::posthf;
     using namespace niedoida::posthf::cc;
 
     struct Dense {

@@ -122,23 +122,6 @@ namespace niedoida {
                 }
             }
 
-            Range::Range(std::vector<std::size_t> sizes,
-                         std::vector<std::size_t> first) :
-                m_sizes(std::move(sizes)),
-                m_first(std::move(first)),
-                m_offsets(m_sizes.size() + 1, 0)
-            {
-                const std::size_t n = m_sizes.size();
-                if (n == 0 || (n & (n - 1)) != 0)
-                    fail("the number of irreps is not a power of 2");
-                if (m_first.empty())
-                    m_first.assign(n, 0);
-                if (m_first.size() != n)
-                    fail("sizes and first orbitals of a range do not match");
-                std::partial_sum(
-                    m_sizes.begin(), m_sizes.end(), m_offsets.begin() + 1);
-            }
-
             namespace {
                 // For the tuples of orbitals of consecutive indices, in the
                 // order of Layout: the number of the first one with given
@@ -679,7 +662,7 @@ namespace niedoida {
                     double work = 0;
                     for (const Product& p : products)
                         work += p.work();
-                    const std::size_t no_threads = cc::no_threads();
+                    const std::size_t no_threads = posthf::no_threads();
                     if (!parallel || no_threads < 2 ||
                         work < PARALLEL_GEMM_WORK) {
                         for (const Product& p : products)

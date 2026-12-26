@@ -3,7 +3,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // The keyword radial_mapping of the grid section, from the text of an input
-// to the radii of the grid points, for every type of grid.
+// to the radii of the grid points, for every type of grid, and the type that
+// was removed.
 
 #include <boost/test/unit_test.hpp>
 
@@ -180,23 +181,16 @@ namespace {
                                        "pruned",
                                        "angular_s_adaptive",
                                        "angular_rho0_adaptive",
-                                       "angular_vxc0_adaptive",
-                                       "full_rho0_adaptive"}) {
-            // The sizes the radial quadrature can have.  The product grids
-            // give H 0.8 of the points with logm, and drop the first of one
-            // more; full_rho0_adaptive also tries smaller ones, from 7 up.
-            std::vector<std::vector<double>> logm, koester, treutler;
-            logm.push_back(logm_radii(max_no_radial_points * 4 / 5 + 1));
-            logm.back().erase(logm.back().begin());
-            koester.push_back(koester_radii(max_no_radial_points));
-            treutler.push_back(treutler_radii(max_no_radial_points));
-            if (type == "full_rho0_adaptive") {
-                for (std::size_t n : {7, 9, 11, 15, 19, 23, 31, 39, 47}) {
-                    logm.push_back(logm_radii(n));
-                    koester.push_back(koester_radii(n));
-                    treutler.push_back(treutler_radii(n));
-                }
-            }
+                                       "angular_vxc0_adaptive"}) {
+            // H gets 0.8 of the points with logm, which drops the first of
+            // one more
+            std::vector<double> logm =
+                logm_radii(max_no_radial_points * 4 / 5 + 1);
+            logm.erase(logm.begin());
+            const std::vector<double> koester =
+                koester_radii(max_no_radial_points);
+            const std::vector<double> treutler =
+                treutler_radii(max_no_radial_points);
 
             for (const std::string mapping : {"", "logm", "koester", "treutler"}) {
                 const InputData input_data = parse_grid_section(
@@ -211,11 +205,8 @@ namespace {
                         aove_factory)
                         ->make(system);
 
-                auto matches = [&](const std::vector<std::vector<double>>& v) {
-                    return std::any_of(
-                        v.begin(), v.end(), [&](const std::vector<double>& r) {
-                            return on_shells(*grid, *system, r);
-                        });
+                auto matches = [&](const std::vector<double>& radii) {
+                    return on_shells(*grid, *system, radii);
                 };
 
                 BOOST_TEST_CONTEXT("type: " << type
@@ -286,6 +277,21 @@ namespace {
                     return true;
                 });
     }
+
+    // An input with the grid type that was removed stops with a message that
+    // names the type to use instead
+    void test_removed_grid_type()
+    {
+        BOOST_CHECK_EXCEPTION(
+            parse_grid_section("  type: full_rho0_adaptive\n"),
+            std::runtime_error,
+            [](const std::runtime_error& e) {
+                const std::string what = e.what();
+                BOOST_TEST_MESSAGE(what);
+                return what.find("full_rho0_adaptive") != std::string::npos &&
+                       what.find("angular_rho0_adaptive") != std::string::npos;
+            });
+    }
 }
 
 test_suite* test_radial_mapping_keyword_suite()
@@ -295,6 +301,7 @@ test_suite* test_radial_mapping_keyword_suite()
     ts->add(BOOST_TEST_CASE(&test_keyword_selects_mapping));
     ts->add(BOOST_TEST_CASE(&test_default_no_radial_points));
     ts->add(BOOST_TEST_CASE(&test_unknown_mapping));
+    ts->add(BOOST_TEST_CASE(&test_removed_grid_type));
 
     return ts;
 }

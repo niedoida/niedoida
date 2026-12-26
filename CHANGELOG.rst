@@ -92,16 +92,15 @@ noted.
   one) and the forces on the atoms sum to zero. Geometry optimizations end at
   the minimum of the grid energy and, with coarse grids, take fewer steps.
   ``grid: weights_gradient: false`` gives the previous fixed-grid gradient.
-* **Grids other than the default.** The ``angular_s_adaptive``,
-  ``angular_vxc0_adaptive`` and ``full_rho0_adaptive`` grids chose the
-  angular grid of every radial shell from uninitialized memory: the products
-  of basis functions whose integrals they compare were never computed. They
-  now adapt to the overlap matrix, the exchange-correlation energy and the
-  promolecular density, as documented. With ``angular: gauss_legendre`` the
-  points lost basis functions that reach them, and with
-  ``max_no_radial_points`` of 12 or less every hydrogen atom got no grid
-  points at all. Energies with the default grid do not change; those of the
-  regression suite agree to all printed digits.
+* **Grids other than the default.** The ``angular_s_adaptive`` and
+  ``angular_vxc0_adaptive`` grids chose the angular grid of every radial
+  shell from uninitialized memory: the products of basis functions whose
+  integrals they compare were never computed. They now adapt to the overlap
+  matrix and the exchange-correlation energy, as documented. With
+  ``angular: gauss_legendre`` the points lost basis functions that reach
+  them, and with ``max_no_radial_points`` of 12 or less every hydrogen atom
+  got no grid points at all. Energies with the default grid do not change;
+  those of the regression suite agree to all printed digits.
 * **The default grid.** The default (``angular_rho0_adaptive``) grid chose
   the angular grid of each radial shell from a scrambled density: the values
   of the basis functions were copied into the matrix in the wrong order. It
@@ -274,22 +273,15 @@ noted.
 
   Energies with B3LYP, PBE and similar functionals change by 3e-7 hartree or
   less, those with SVWN and other LDA functionals not at all.
-* **The full_rho0_adaptive grid.** This grid, not the default, had rules of its
-  own for the angular grids, which the changes of the default grid above did
-  not reach: they followed the density of the promolecule alone, with no lower
-  bound around the d elements, and took a size on the agreement of two
-  consecutive ones. The number of radial shells was 95 at most, whatever the
-  element. With B3LYP the energies of NiCl2 and CuCl2 were 0.2 to 4.4
-  millihartree off, nearly all of it from the angular grids and 2e-5 hartree
-  from the radial ones; those of TiCl4 were 3e-5, of single O and Cl atoms
-  1.3e-4 and of water with M06 1.2e-5 hartree off. The grid now is the default
-  one but for the number of radial shells of each atom, which follows the
-  density and the exchange-correlation energy of the promolecule, up to the
-  number the default grid has, and the energies are as close to the limit as
-  with the default grid. The molecules get 1.3 to 2.2 times as many points as
-  before. The numbers of radial shells and the angular grids are kept through
-  a run, like the angular grids of the other adaptive types, and the grid no
-  longer writes the course of the adaptation to the standard output.
+* **The full_rho0_adaptive grid has been removed.** An input with
+  ``type: full_rho0_adaptive`` stops with an error; use
+  ``angular_rho0_adaptive``, the default. The type adapted the number of
+  radial shells to the promolecule as well, but had rules of its own for the
+  angular grids: with B3LYP the energies of NiCl2 and CuCl2 were 0.2 to 4.4
+  millihartree off, those of single O and Cl atoms 1.3e-4 hartree. With the
+  angular grids of the default type it was as accurate as that one, but not
+  more accurate for the same number of points, and slower. Results of the
+  other types do not change.
 * **max_no_angular_points above 974.** The Lebedev grids stopped at 974
   points, which any larger value gave without a message. Now a value from 975
   to 5810 gives the grid asked for, rounded up to the next size (see New
@@ -848,6 +840,19 @@ Other fixes
   falls from 6.1 GB to 1.3 GB. The energies do not change. The log has the
   correlated orbitals of each representation. Without symmetry the (T)
   correction takes 17% less time than before.
+* **Symmetry in MP2.** When the SCF uses symmetry, density-fitted MP2, the
+  default conventional MP2 (``type: sec_imp``) and MP2 with a UHF reference
+  leave out the transformed integrals that are zero by symmetry, and compute
+  the others from the shell pairs, or the auxiliary shells, that are distinct
+  under the abelian subgroup. After the SCF, with cc-pVDZ, a frozen core and 4
+  cores of a Xeon X3460, density-fitted MP2 of naphthalene and coronene (D2h)
+  takes 0.11 s instead of 1.07 s and 1.5 s instead of 31 s, conventional MP2
+  1.5 s instead of 9.1 s and 40 s instead of 182 s. MP2 with a UHF reference
+  now runs on all the cores and computes the integrals once instead of three
+  times: 1.9 s instead of 98 s for naphthalene. The log has the correlated
+  orbitals of each representation in the section ``mp2``.
+* **MP2 without symmetry** is faster, too: naphthalene as above takes 7.9 s
+  with conventional and 0.63 s with density-fitted MP2.
 * **Two-electron gradient.** The derivatives of the electron repulsion
   integrals come from new generated kernels that take a contracted shell
   quartet at once: the work that depends on the exponents is done for each
@@ -904,6 +909,15 @@ Other fixes
   code 0. The same holds for the single point at the end of a geometry
   optimization, whose SCF starts again from the initial guess, and for CCSD
   calculations that do not converge.
+* **Accuracy of conventional MP2.** With the default ``eps`` of
+  ``moller_plesset`` the default method and MP2 with a UHF reference left out
+  small contributions one by one, which added up to 1e-7 hartree in
+  naphthalene and 5e-7 hartree in coronene. They now leave out only whole
+  shell quartets, and the energies agree with those of a tighter ``eps``
+  within 1e-8 hartree.
+* **MP2 with too little memory.** If ``memory_pool`` is too small for the
+  smallest pass, the default MP2 method ends with "termination: abnormal" and
+  the memory it needs. It used to abort.
 * **Geometry optimization with density fitting.** Every geometry optimization
   with ``aux_basis_set`` ended in a segmentation fault at the first gradient,
   and RI-MP2 (``posthf_aux_basis_set``) after an optimization in one, too: the

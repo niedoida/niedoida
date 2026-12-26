@@ -214,9 +214,6 @@ namespace {
         std::vector<
             std::pair<std::string, std::shared_ptr<grid::RadialMapping>>>
             mappings{{"koester", std::make_shared<grid::KoesterMapping>()}};
-        for (unsigned z = 1; z <= 18; ++z)
-            mappings.emplace_back("logm, Z = " + std::to_string(z),
-                                  std::make_shared<grid::LogmMapping>(z));
         for (unsigned z = 1; z <= 60; ++z)
             mappings.emplace_back("treutler, Z = " + std::to_string(z),
                                   std::make_shared<grid::TreutlerMapping>(z));
@@ -255,27 +252,6 @@ namespace {
                 BOOST_CHECK_EQUAL(grid::no_radial_shells(z, 75), n[i]);
         BOOST_CHECK_EQUAL(grid::no_radial_shells(8, 1), 1u);
     }
-
-    // full_rho0_adaptive takes the logm mapping from LogmMapping for the
-    // numbers of shells it tries, and its largest radial grid, like the other
-    // types of grid, from logm_radial_grid, which drops the first of n + 1
-    // points
-    void test_logm_mapping_is_that_of_the_radial_grid()
-    {
-        for (unsigned z = 1; z <= 20; ++z) {
-            const misc::Quadrature g = grid::logm_radial_grid(
-                misc::gauss_chebyshev_0_quadrature, 75, z);
-            const misc::Quadrature q =
-                misc::gauss_chebyshev_0_quadrature(0, 1, g.size() + 1);
-            const grid::LogmMapping m(z);
-            BOOST_TEST_CONTEXT("Z = " << z)
-            for (std::size_t i = 0; i < g.size(); ++i) {
-                const auto& [x, w] = q[i + 1];
-                BOOST_CHECK_CLOSE(g[i].first, m.radius(x), 1e-10);
-                BOOST_CHECK_CLOSE(g[i].second, w * m.derivative(x), 1e-10);
-            }
-        }
-    }
 }
 
 test_suite* test_radial_grid_suite()
@@ -288,7 +264,6 @@ test_suite* test_radial_grid_suite()
     ts->add(BOOST_TEST_CASE(&test_treutler_radial_grid_is_that_of_pyscf));
     ts->add(BOOST_TEST_CASE(&test_radial_mapping_derivatives));
     ts->add(BOOST_TEST_CASE(&test_no_radial_shells));
-    ts->add(BOOST_TEST_CASE(&test_logm_mapping_is_that_of_the_radial_grid));
 
     return ts;
 }

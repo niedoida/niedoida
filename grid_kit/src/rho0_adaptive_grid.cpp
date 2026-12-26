@@ -69,6 +69,8 @@ namespace niedoida {
             const std::size_t min_index =
                 std::min(sg.size_index(bounds.min), n);
 
+            const double r2 = r * r;
+
             // the atoms are built concurrently, each by one thread
             Scratch& scratch = _scratch.local();
 
@@ -91,8 +93,13 @@ namespace niedoida {
             if (min_index > 0)
                 start = std::max(start, min_index - 1);
 
-            const auto shell = [&](std::size_t i) {
-                return _shell(a, r, i, pf, sg);
+            // the sphere with angular grid i, partitioned, times r^2
+            auto shell = [&](std::size_t i) {
+                std::shared_ptr<Grid::Block> block =
+                    sg(a, r, i, _accuracy / 1e3);
+                pf(a, block->size, block->coords.data(), block->weights.data());
+                block->weights *= r2;
+                return block;
             };
 
             // The smallest size whose integral agrees within accuracy with
@@ -137,35 +144,6 @@ namespace niedoida {
             }
 
             return index;
-        }
-
-        Rho0AdaptiveGrid::ShellIntegrals
-        Rho0AdaptiveGrid::shell_integrals(std::size_t a,
-                                          double r,
-                                          std::size_t angular_index,
-                                          const PartitionFunction& pf,
-                                          const SphericalGrid& sg) const
-        {
-            const std::shared_ptr<const Grid::Block> block =
-                _shell(a, r, angular_index, pf, sg);
-            const GridIntegralImplementation& integrals =
-                _scratch.local().integrals;
-            return {_density(*block, integrals),
-                    _xc_functional ? _xc_energy(*block, integrals) : 0};
-        }
-
-        std::shared_ptr<core::Grid::Block>
-        Rho0AdaptiveGrid::_shell(std::size_t a,
-                                 double r,
-                                 std::size_t angular_index,
-                                 const PartitionFunction& pf,
-                                 const SphericalGrid& sg) const
-        {
-            const std::shared_ptr<Grid::Block> block =
-                sg(a, r, angular_index, _accuracy / 1e3);
-            pf(a, block->size, block->coords.data(), block->weights.data());
-            block->weights *= r * r;
-            return block;
         }
 
         Eigen::MatrixXd Rho0AdaptiveGrid::_block_density_matrix(

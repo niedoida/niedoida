@@ -19,21 +19,6 @@ namespace niedoida {
             virtual double derivative(double x) const = 0;
         };
 
-        // The mapping of logm_radial_grid: r = alpha atanh^m(x), or
-        // alpha (-ln x)^m for He, Li and Be.
-        class LogmMapping : public RadialMapping {
-        public:
-            explicit LogmMapping(unsigned atomic_number);
-
-            double radius(double x) const override;
-            double derivative(double x) const override;
-
-        private:
-            double _alpha;
-            double _m;
-            bool _hyperbolic;
-        };
-
         // The mapping of M. Krack and A. M. Koester, J. Chem. Phys. 108,
         // 3226 (1998), the same for every element: r = log2(1 / (1 - u)),
         // where u are the points on (0, 1) of the transformed

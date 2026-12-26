@@ -710,6 +710,14 @@ Møller-Plesset
    auxiliary basis set has to be the same for all the atoms related by
    symmetry; otherwise symmetry is not used.
 
+   With *symmetry* *full* and orbitals that have the symmetry of the whole
+   point group, one orbital of each degenerate occupied level is enough for the
+   pairs of this level with those of the same or a lower degeneracy. The log
+   has the number of all pairs of correlated orbitals (``no_pairs``) and that
+   of the pairs computed (``no_distinct_pairs``). They are the same if there
+   are no degenerate levels, if some of the orbitals of a level are frozen or
+   deleted, and with :yml:item:`degeneracy_corrected`.
+
    .. yml:item:: order:value
 
       The order of the perturbation theory: *0* (default) - no perturbation
@@ -743,8 +751,9 @@ Møller-Plesset
       :yml:item:`storage <units.storage>` (megabytes by default). Default *value*
       is *256*. If they do not fit, *sec_imp* and MP2 with a *uhf* reference
       make several passes (``no_passes`` in the log), each of which computes
-      the integrals anew. If the smallest possible pass does not fit, the
-      calculation stops and the message gives the memory needed.
+      the integrals anew. If the smallest possible pass, one pair of occupied
+      orbitals, does not fit, the calculation stops and the message gives the
+      memory needed.
 
    .. yml:item:: no_frozen:value
 
@@ -839,6 +848,13 @@ Coupled cluster
    by up to *n*\ :sup:`2` times in large molecules. The log has the subgroup
    (``symmetry``) and the numbers of correlated orbitals of each
    representation.
+
+   With *symmetry* *full* and orbitals that have the symmetry of the whole
+   point group, the triples correction is computed for one orbital of the most
+   degenerate level of each triple of occupied orbitals only. The log has the
+   number of all triples (``no_triples``) and that of the triples computed
+   (``no_distinct_triples``). They are the same if there are no degenerate
+   levels, or if some of the orbitals of a level are frozen or deleted.
 
    The log's ``coupled cluster`` section gives the MP2 correlation energy
    of the first-order amplitudes (``mp2_energy_correction``, with the same

@@ -6,9 +6,13 @@
 #define NIEDOIDA_POSTHF_KIT_MP2_PAIR_ENERGY_HPP
 
 #include <cstddef>
+#include <vector>
 
 #include <Eigen/Dense>
+#include <boost/mpi/communicator.hpp>
 
+#include "core_kit/system.hpp"
+#include "levels.hpp"
 #include "orbitals.hpp"
 
 namespace niedoida {
@@ -42,6 +46,20 @@ namespace niedoida {
                            const Orbitals& b,
                            const Eigen::MatrixXd& K,
                            Eigen::MatrixXd& scratch);
+
+        /// The pairs of the occupied ones of ORBITALS that are enough for the
+        /// energy of TYPE, one of the closed-shell types: all of them if
+        /// USE_LEVELS is false.  All processes of COMM have to call this.
+        std::vector<OccupiedPair>
+        closed_shell_pairs(const boost::mpi::communicator& comm,
+                           const core::System& system,
+                           const Orbitals& orbitals,
+                           PairType type,
+                           bool use_levels = true);
+
+        /// Logs the number of all pairs and that of PAIRS, which stand for
+        /// them.
+        void log_pairs(const std::vector<OccupiedPair>& pairs);
     }
 }
 

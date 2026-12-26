@@ -21,17 +21,16 @@ namespace niedoida {
     namespace posthf {
 
         /// What the (x|ai) are made for: for each kind of orbitals (the
-        /// spins, or one kind if closed-shell), some consecutive occupied
-        /// orbitals i and all virtual orbitals a.  Shared by the threads.
+        /// spins, or one kind if closed-shell), some occupied orbitals i and
+        /// all virtual orbitals a.  Shared by the threads.
         class KetSpace {
         public:
             struct Kind {
                 const Orbitals* orbitals;
-                /// the occupied orbitals first_i, ..., last_i - 1, counted
-                /// irrep by irrep
-                std::size_t first_i, last_i;
+                /// the occupied orbitals i, counted irrep by irrep
+                std::vector<std::size_t> i;
 
-                std::size_t no_i() const { return last_i - first_i; }
+                std::size_t no_i() const { return i.size(); }
                 std::size_t no_a() const { return orbitals->virtuals.total(); }
             };
 
@@ -45,8 +44,8 @@ namespace niedoida {
             const std::vector<Kind>& kinds() const { return m_kinds; }
 
             /// The number of all (a,i).  They are in the order of the kinds,
-            /// and those of a kind at offset(k) + (i - first_i) * no_a + a,
-            /// with the virtual orbitals counted irrep by irrep.
+            /// and those of a kind at offset(k) + n * no_a + a for its n-th
+            /// i, with the virtual orbitals counted irrep by irrep.
             std::size_t size() const { return m_offsets.back(); }
             std::size_t offset(std::size_t k) const { return m_offsets[k]; }
 

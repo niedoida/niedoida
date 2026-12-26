@@ -50,11 +50,9 @@ namespace niedoida {
             m_C_occupied.resize(no_i, bsi.m_no_contractions);
             std::size_t row = 0;
             for (const Kind& k : m_kinds) {
-                m_C_occupied.middleRows(row, k.no_i()) =
-                    occupied_in_aos(*k.orbitals, sos)
-                        .middleCols(k.first_i, k.no_i())
-                        .transpose();
-                row += k.no_i();
+                const Eigen::MatrixXd C = occupied_in_aos(*k.orbitals, sos);
+                for (const std::size_t i : k.i)
+                    m_C_occupied.row(row++) = C.col(i).transpose();
 
                 const Range& virt = k.orbitals->virtuals;
                 m_C_virtual.emplace_back();

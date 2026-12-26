@@ -10,7 +10,11 @@ add_executable (posthf_kit_test
     src/posthf_kit_test_suite.cpp
     src/cc_distribution_test.cpp
     src/cc_tensor_test.cpp
-    src/mp2_test.cpp)
+    src/levels_test.cpp
+    src/mp2_test.cpp
+    # systems for levels_test
+    ../../core_kit/test/src/core_test_utils.cpp
+    ../../core_kit/test/src/test_systems.cpp)
 
 add_test (NAME posthf_kit_test COMMAND posthf_kit_test)
 
@@ -27,4 +31,4 @@ endif ()
 
 # the code tested is internal to posthf_kit
 target_include_directories (posthf_kit_test PRIVATE ../src)
-target_link_libraries (posthf_kit_test posthf_kit ${BOOST_TEST_LIBRARIES})
+target_link_libraries (posthf_kit_test posthf_kit compat_kit symmetry_kit ${BOOST_TEST_LIBRARIES})

@@ -32,6 +32,14 @@ class NiedoidaSmokeCaseSymmetryCcsdtNh3(NiedoidaTestCase):
         self.assertEqual([int(n) for n in self.log_values(log_fname, 'no_virtual')],
                          [10, 5])
 
+    def test_distinct_triples(self):
+        # one orbital of the E level is enough for a triple
+        for suffix, n in (("", 25), ("-c1", 35)):
+            log_fname = "smoke-symmetry-ccsdt-nh3" + suffix + ".log"
+            self.assertEqual(int(self.log_value(log_fname, 'no_triples')), 35)
+            self.assertEqual(
+                int(self.log_value(log_fname, 'no_distinct_triples')), n)
+
     def test_energies(self):
         for cc in (self.cc, self.cc_c1):
             self.assertAlmostEqual(float(cc['mp2_energy_correction']), E_MP2, 8)

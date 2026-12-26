@@ -101,8 +101,8 @@ BOOST_AUTO_TEST_CASE(half_transformation)
             const SymmetryOrbitals sos = make_sos(n, symmetry, U);
             const Orbitals alpha = make_orbitals(sos, 9, 30, rng);
             const Orbitals beta = make_orbitals(sos, 7, 32, rng);
-            const KetSpace space(bsi, sos, {{&alpha, 2, 8}, {&beta, 0, 3}});
-            BOOST_REQUIRE(space.size() == 6 * 30 + 3 * 32);
+            const KetSpace space(bsi, sos, {{&alpha, {7, 2, 3, 0, 8}}, {&beta, {0, 5}}});
+            BOOST_REQUIRE(space.size() == 5 * 30 + 2 * 32);
 
             // the integrals of 5 functions, 3 of which are transformed;
             // some shell pairs are left out
@@ -147,8 +147,7 @@ BOOST_AUTO_TEST_CASE(half_transformation)
                         const KetSpace::Kind& kind = space.kinds()[k];
                         const Orbitals& x = *kind.orbitals;
                         const Eigen::MatrixXd C_i =
-                            occupied_in_aos(x, sos)
-                                .middleCols(kind.first_i, kind.no_i());
+                            occupied_in_aos(x, sos)(Eigen::all, kind.i);
                         Eigen::MatrixXd C_a(n, x.virtuals.total());
                         for (std::size_t h = 0; h < sos.no_irreps(); ++h)
                             C_a.middleCols(x.virtuals.offset(h), x.virtuals.size(h)) =

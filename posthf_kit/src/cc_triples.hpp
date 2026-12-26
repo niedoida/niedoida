@@ -6,12 +6,14 @@
 #define NIEDOIDA_POSTHF_KIT_CC_TRIPLES_HPP
 
 #include <cstddef>
+#include <vector>
 
 #include <Eigen/Core>
 #include <boost/mpi/communicator.hpp>
 
 #include "cc_integrals.hpp"
 #include "cc_tensor.hpp"
+#include "levels.hpp"
 
 namespace niedoida {
     namespace posthf {
@@ -22,8 +24,10 @@ namespace niedoida {
              * G. W. Trucks, J. A. Pople and M. Head-Gordon, Chem. Phys.
              * Lett. 157, 479 (1989).
              *
-             * It is a sum over the triples of occupied orbitals ijk, which
-             * the processes share.  Of the W_ijk^abc of a triple, only those
+             * It is a sum over the triples of occupied orbitals ijk, of which
+             * those that are distinct under the point group are computed (see
+             * levels.hpp).  The processes share them.  Of the W_ijk^abc of a
+             * triple, only those
              * are computed and stored where the product of the irreps of a,
              * b and c is that of i, j and k.
              */
@@ -31,9 +35,11 @@ namespace niedoida {
             public:
                 /// Every process needs all the integrals with three virtual
                 /// orbitals: they are collected from the INTS.VOVV of the
-                /// processes, which is freed.  All processes have to call it.
+                /// processes, which is freed.  LEVELS are those of the
+                /// occupied orbitals.  All processes have to call it.
                 Triples(const boost::mpi::communicator& comm,
                         const Orbitals& orbitals,
+                        const std::vector<Level>& levels,
                         MOIntegrals& ints);
 
                 /// The correction for the amplitudes T1 [a,i] = t_i^a and
@@ -45,6 +51,7 @@ namespace niedoida {
                 class Worker;
 
                 boost::mpi::communicator m_comm;
+                std::vector<OccupiedTriple> m_triples;
                 Range m_occ, m_virt;
                 Eigen::VectorXd m_e_occ, m_e_virt;
 

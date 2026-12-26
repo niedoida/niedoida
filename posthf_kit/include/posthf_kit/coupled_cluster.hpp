@@ -31,7 +31,8 @@ namespace niedoida {
          * and multiplied by irreps of its abelian group H: the others are
          * zero. For D2h, with 8 irreps, this divides the memory by 8 and
          * the number of operations of the steps that take the most time by
-         * up to 64.
+         * up to 64.  If it used the whole point group, (T) treats one
+         * orbital of the most degenerate level of each triple.
          *
          * The MPI processes share the work and the largest integral blocks:
          * each keeps the (ac|bd) and (kd|ac) of its share of the virtual

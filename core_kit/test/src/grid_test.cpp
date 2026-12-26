@@ -13,7 +13,6 @@
 #include "grid_kit/grid_integral_implementation.hpp"
 #include "grid_kit/grid_kit.hpp"
 #include "grid_kit/grid_utils.hpp"
-#include "grid_kit/r_adaptive_product_grid.hpp"
 #include "grid_kit/rho0_adaptive_grid.hpp"
 #include "gto_kit/gto_utils.hpp"
 #include "gto_kit/gto_value_engine.hpp"
@@ -449,12 +448,12 @@ namespace {
                      Sizes{26, 434, 770, 974}));
         BOOST_CHECK(sizes(simple, gauss_legendre, std::nullopt) == Sizes{1568});
 
-        for (const auto type : {simple,
-                                pruned,
-                                grid::GridFactory::ANGULAR_S_ADAPTIVE_GRID,
-                                grid::GridFactory::ANGULAR_RHO0_ADAPTIVE_GRID,
-                                grid::GridFactory::ANGULAR_VXC0_ADAPTIVE_GRID,
-                                grid::GridFactory::FULL_RHO0_ADAPTIVE_GRID}) {
+        for (const auto type :
+             {simple,
+              pruned,
+              grid::GridFactory::ANGULAR_S_ADAPTIVE_GRID,
+              grid::GridFactory::ANGULAR_RHO0_ADAPTIVE_GRID,
+              grid::GridFactory::ANGULAR_VXC0_ADAPTIVE_GRID}) {
             BOOST_CHECK_THROW(make_grid(atom, type, lebedev, 50, 5811),
                               std::invalid_argument);
             BOOST_CHECK_THROW(make_grid(atom, type, gauss_legendre, 50, 28323),
@@ -1044,147 +1043,10 @@ namespace {
         BOOST_CHECK_GT(no_points(sizes("m06")), 1.03 * no_points(density));
     }
 
-    // full_rho0_adaptive: the angular grids are those of the default grid,
-    // with the same lower bounds, whether an atom takes all the radial shells
-    // it may have or fewer; without a limit that matters the number of shells
-    // is right for the energy; and later geometries keep both.
-    void test_radially_adaptive_grid()
+    // The promolecule of a single atom is spherical and says nothing about the
+    // angular grids: the atom gets the pruned grid.
+    void test_single_atom_grid()
     {
-        const std::shared_ptr<const core::AOValueEngineFactory> aove_factory =
-            std::make_shared<gto::GTOValueEngineFactory>();
-        const xc::XCFunctional functional =
-            xc::find_xc_method("b3lyp")->functional;
-
-        const auto make_layout = [] {
-            return std::make_shared<grid::AngularLayout>();
-        };
-
-        // the grid with up to max_no_shells radial shells (times the factor
-        // of the element), and its layout
-        const auto make_adaptive =
-            [&](std::shared_ptr<const core::System> system,
-                std::size_t max_no_shells,
-                double accuracy,
-                std::shared_ptr<grid::AngularLayout> layout) {
-                auto g = std::make_unique<grid::RAdaptiveProductGrid>(
-                    system,
-                    std::make_unique<grid::SSPartitionFunction>(system),
-                    std::make_unique<grid::LogmRadialGrid>(
-                        misc::gauss_chebyshev_0_quadrature, max_no_shells),
-                    [](unsigned z) {
-                        return std::make_unique<grid::LogmMapping>(z);
-                    },
-                    std::make_unique<grid::LLSphericalGrid>(
-                        system, &gto::gto_shell_range),
-                    aove_factory,
-                    accuracy,
-                    max_no_shells,
-                    974,
-                    functional);
-                g->set_angular_layout(layout);
-                BOOST_REQUIRE(g->no_blocks() > 0);
-                BOOST_REQUIRE(layout->complete);
-                return g;
-            };
-
-        const std::shared_ptr<core::System> h2o2 = create_system_H2O2_3_21G();
-        const std::shared_ptr<core::System> cuh = create_system_CuH();
-        make_promolecule(h2o2);
-        make_promolecule(cuh);
-
-        for (const std::shared_ptr<core::System>& system : {h2o2, cuh}) {
-            const std::size_t no_atoms = system->atoms.size();
-
-            // too few shells to converge: all of them, as in the default grid
-            const auto limited = make_layout();
-            const auto rho0 = make_layout();
-            make_adaptive(system, 75, 1e-8, limited);
-            pruned_shell_sizes<grid::Rho0AdaptiveGrid>(system,
-                                                       rho0,
-                                                       1e-8,
-                                                       std::size_t(75),
-                                                       std::size_t(974),
-                                                       functional);
-            BOOST_CHECK(limited->angular_indices == rho0->angular_indices);
-
-            // more than enough shells
-            const auto adapted = make_layout();
-            auto grid = make_adaptive(system, 340, 1e-7, adapted);
-            const std::size_t no_grid_points = no_points(*grid);
-            const grid::LogmRadialGrid largest(
-                misc::gauss_chebyshev_0_quadrature, 340);
-            for (std::size_t a = 0; a < no_atoms; ++a) {
-                const std::size_t n = adapted->angular_indices[a].size();
-                BOOST_TEST_MESSAGE(system->atoms[a]->label << ": " << n
-                                                           << " shells");
-                BOOST_CHECK_GE(n, 47u);
-                BOOST_CHECK_LT(
-                    n,
-                    largest(*system->basis_set.atomic_basis_sets()[a]).size());
-            }
-
-            // the XC energy of the promolecule
-            const Eigen::MatrixXd P =
-                (system->promolecule->average_density_matrix(
-                     core::SPIN_ALPHA) +
-                 system->promolecule->average_density_matrix(
-                     core::SPIN_BETA)) /
-                2;
-            const auto energy = [&](std::unique_ptr<core::Grid> g) {
-                gto::XCIntegralEngine engine(system,
-                                             std::move(g),
-                                             aove_factory,
-                                             functional,
-                                             0,
-                                             false);
-                engine.set_density_matrix(P, P);
-                return engine.energy();
-            };
-            const double e = energy(std::move(grid));
-            const double error =
-                e - energy(std::make_unique<grid::SimpleGrid>(
-                        system,
-                        std::make_unique<grid::SSPartitionFunction>(system),
-                        std::make_unique<grid::LogmRadialGrid>(
-                            misc::gauss_chebyshev_0_quadrature, 340),
-                        std::make_unique<grid::LLSphericalGrid>(
-                            system, &gto::gto_shell_range),
-                        aove_factory,
-                        974));
-            BOOST_TEST_MESSAGE("error of the XC energy: " << error);
-            BOOST_CHECK_SMALL(error, 1e-6);
-
-            // a later geometry, here the same one, keeps the shells
-            const std::vector<std::vector<std::size_t>> first =
-                adapted->angular_indices;
-            auto again = make_adaptive(system, 340, 1e-7, adapted);
-            BOOST_CHECK(adapted->angular_indices == first);
-            BOOST_CHECK_EQUAL(no_points(*again), no_grid_points);
-            BOOST_CHECK_SMALL(energy(std::move(again)) - e, 1e-11);
-        }
-
-        // the partly filled 3d shell of Cu, which the promolecule does not
-        // show
-        const auto layout = make_layout();
-        const auto grid = make_adaptive(cuh, 340, 1e-7, layout);
-        std::map<long, std::size_t> no_shell_points;
-        for (std::size_t b = 0; b < grid->no_blocks(); ++b) {
-            const std::shared_ptr<const core::Grid::Block> block =
-                grid->get_block(b);
-            if (block->atom != 0)
-                continue;
-            for (std::size_t p = 0; p < block->size; ++p) {
-                const double r = block->coords.col(Eigen::Index(p)).norm();
-                // the partitioning drops points farther out
-                if (r > 0.1 && r < 0.5)
-                    no_shell_points[std::lround(1e8 * r)] += 1;
-            }
-        }
-        BOOST_CHECK(no_shell_points.size() > 5);
-        for (const auto& [r, n] : no_shell_points)
-            BOOST_CHECK_GE(n, 194u);
-
-        // a single atom, whose promolecule is spherical, gets the pruned grid
         std::stringstream basis;
         basis << "BASIS=\"test\" \n"
               << "O     0 \n"
@@ -1199,7 +1061,8 @@ namespace {
         const std::shared_ptr<core::System> atom = create_simple_system(
             {"O"}, {Eigen::VectorXd{{0.0, 0.0, 0.0}}}, {"O1"}, basis);
         make_promolecule(atom);
-        const auto atom_points = [&](grid::GridFactory::GridType type) {
+
+        const auto no_atom_points = [&](grid::GridFactory::GridType type) {
             return no_points(
                 *make_grid(atom,
                            type,
@@ -1207,9 +1070,14 @@ namespace {
                            50,
                            974));
         };
+        const std::size_t pruned =
+            no_atom_points(grid::GridFactory::PRUNED_GRID);
         BOOST_CHECK_EQUAL(
-            atom_points(grid::GridFactory::FULL_RHO0_ADAPTIVE_GRID),
-            atom_points(grid::GridFactory::PRUNED_GRID));
+            no_atom_points(grid::GridFactory::ANGULAR_RHO0_ADAPTIVE_GRID),
+            pruned);
+        BOOST_CHECK_EQUAL(
+            no_atom_points(grid::GridFactory::ANGULAR_VXC0_ADAPTIVE_GRID),
+            pruned);
     }
 
     // The radial shells beyond the range of all basis functions, and those
@@ -1478,7 +1346,7 @@ test_suite* test_grid_suite()
     ts->add(BOOST_TEST_CASE(&test_angular_bounds));
     ts->add(BOOST_TEST_CASE(&test_angular_sizes));
     ts->add(BOOST_TEST_CASE(&test_angular_sizes_by_functional));
-    ts->add(BOOST_TEST_CASE(&test_radially_adaptive_grid));
+    ts->add(BOOST_TEST_CASE(&test_single_atom_grid));
     ts->add(BOOST_TEST_CASE(&test_shells_out_of_range));
     ts->add(BOOST_TEST_CASE(&test_atomic_fragment_grid));
 

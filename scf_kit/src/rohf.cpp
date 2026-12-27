@@ -91,6 +91,11 @@ namespace niedoida {
             return m_occupation_hold.held();
         }
 
+        void ROHF::release_caches()
+        {
+            m_fock_matrix_generator->release_grid_cache();
+        }
+
         bool ROHF::next_iteration()
         {
             const bool converged = do_next_iteration(!m_first_iteration);

@@ -320,7 +320,7 @@ namespace niedoida {
             std::optional<unsigned> max_no_angular_points; // fill-strategy: optional-scalar, yaml-key: "max_no_angular_points"
             unsigned vv10_max_no_radial_points=50; // fill-strategy: optional-scalar, yaml-key: "vv10_max_no_radial_points"
             unsigned vv10_max_no_angular_points=194; // fill-strategy: optional-scalar, yaml-key: "vv10_max_no_angular_points"
-            std::size_t cache_size=64; // fill-strategy: optional-scalar, yaml-key: "cache_size"
+            std::optional<std::size_t> cache_size; // fill-strategy: optional-scalar, yaml-key: "cache_size"
             bool weights_gradient=true; // fill-strategy: optional-scalar, yaml-key: "weights_gradient"
         };
         std::string title="untitled"; // fill-strategy: optional-scalar, yaml-key: "title"

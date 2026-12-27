@@ -46,6 +46,7 @@ namespace niedoida {
 
             void hold_occupations();
             bool occupations_held() const;
+            void release_caches();
 
             bool next_iteration();
 

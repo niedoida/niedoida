@@ -1364,6 +1364,11 @@ namespace niedoida {
             virtual std::vector<la::Tensor3> matrix_core_gradient(
                 const std::vector<unsigned>& atoms ) const = 0;
 
+            // Frees the values of the basis functions kept to integrate
+            // the next density matrix; a matrix made later computes them
+            // again.
+            virtual void release_grid_cache() {}
+
             // Derivatives of the SCF energy with respect to the coordinates
             // of the atoms (atoms.size() x 3, hartree/bohr), nuclear
             // repulsion included, for the converged alpha and beta density
@@ -1460,6 +1465,11 @@ namespace niedoida {
             double energy() const;
             double electronic_energy() const;
             const Eigen::MatrixXd& exchange_matrix_deriv_C( Spin s ) const;
+            void release_grid_cache() override
+            {
+                m_xc_integral_engine->release_cache();
+            }
+
             using FockMatrixGenerator::energy_gradient;
             Eigen::MatrixXd energy_gradient( std::shared_ptr<const System> system,
                                        const Eigen::MatrixXd& P_alpha,
@@ -1608,6 +1618,11 @@ namespace niedoida {
             double energy() const;
             double electronic_energy() const;
             const Eigen::MatrixXd& exchange_matrix_deriv_C( Spin s ) const;
+            void release_grid_cache() override
+            {
+                m_xc_integral_engine->release_cache();
+            }
+
             using FockMatrixGenerator::energy_gradient;
             Eigen::MatrixXd energy_gradient( std::shared_ptr<const System> system,
                                        const Eigen::MatrixXd& P_alpha,

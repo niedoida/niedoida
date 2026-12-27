@@ -797,15 +797,32 @@ DFT grid
 
    .. yml:item:: cache_size:value
 
-      Memory for the values of the basis functions on the grid, in the unit set
-      with :yml:item:`units.storage` (megabytes by default). The values computed
-      in the first SCF cycle are kept while they fit, and the later cycles reuse
-      them; the log gives the fraction reused (``ao_cache_hit_ratio``). Default
-      is *64*, which holds a small part of them for a molecule of a few dozen
-      atoms. All the values of C10H22 with B3LYP/def2-SVP take about 1.7 GB, and
-      with them the grid integration of the SCF takes 26% less time and the
-      whole calculation 14% less; for benzene it is 0.5 GB, 23% and 16%. The
-      grid of VV10 has a cache of its own, of the same size.
+      Limit of the memory for the values of the basis functions on the grid, in
+      the unit set with :yml:item:`units.storage` (megabytes by default). The
+      values computed in the first SCF cycle are kept while they fit, and the
+      later cycles reuse them; the memory is freed after the SCF. The log gives
+      the limit and the memory taken (``ao_cache_limit (MB)`` and
+      ``ao_cache_size (MB)``), and the fraction of the values reused
+      (``ao_cache_hit_ratio``). All the values of benzene with B3LYP/def2-SVP
+      take 0.7 GB, and with them the grid integration of the SCF takes 29% less
+      time and the whole calculation 20% less; for C10H22 it is 2.5 GB, 29% and
+      17%. A part of them saves about the same part of the time.
+
+      Without this keyword the limit is half of the memory that is still
+      available, less a reserve for the matrices and the threads, and at most
+      4 GB. Available is the least of the free memory of the machine and of what
+      the limits of the process (``ulimit``), of its control groups, e.g. those
+      of a container, and of the slurm job (``--mem``) leave. A process that
+      uses only some of the processors, or one of several MPI processes on the
+      machine, counts on the same part of the memory. The limit is found again
+      before every SCF cycle, and if other programs have taken memory in the
+      meantime, some of the values are dropped. Where the available memory is not
+      known, on systems other than Linux and Windows, the limit is 64 MB.
+
+      A given *value* is used as it is, whatever is available; *0* keeps
+      nothing. Give one to limit the memory of the calculation, or to let a large
+      molecule have more than 4 GB. Every MPI process has a cache of this size
+      for its share of the grid, and so has the grid of VV10.
 
    .. yml:item:: vv10_max_no_radial_points:value
 

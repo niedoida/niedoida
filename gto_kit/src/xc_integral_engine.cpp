@@ -9,11 +9,13 @@
 #include "io_kit/logger.hpp"
 
 #include "io_kit/log.hpp"
+#include "misc_kit/available_memory.hpp"
 #include "misc_kit/dispatcher.hpp"
 #include "misc_kit/threadpool.hpp"
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <stdexcept>
 #include "misc_kit/linear_algebra.hpp"
 
@@ -116,7 +118,7 @@ namespace niedoida {
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
             const xc::XCFunctional& xc_functional,
-            std::size_t max_cache_size,
+            std::optional<std::size_t> max_cache_size,
             bool grid_response,
             std::unique_ptr<core::QuasiOneElectronIntegralEngine> non_local) :
             m_system(system),
@@ -137,7 +139,7 @@ namespace niedoida {
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
             std::unique_ptr<PointData> point_data,
-            std::size_t max_cache_size,
+            std::optional<std::size_t> max_cache_size,
             bool grid_response) :
             m_system(system),
             m_bs_info(system->basis_set),
@@ -205,6 +207,7 @@ namespace niedoida {
 
             io::Log::instance().write(
                 io::Logger::NORMAL, "ao_cache_hit_ratio", cache_hit_ratio);
+            log_cache_size();
 
             const std::size_t n = m_system->no_electrons();
             const double d = m_result.density_integral - n;
@@ -266,6 +269,7 @@ namespace niedoida {
 
             io::Log::instance().write(
                 io::Logger::NORMAL, "ao_cache_hit_ratio", cache_hit_ratio);
+            log_cache_size();
 
             const std::size_t n = m_system->no_electrons();
             const double d = m_result.density_integral - n;
@@ -280,10 +284,86 @@ namespace niedoida {
                 io::Logger::NORMAL, "xc_energy", m_result.energy);
         }
 
+        std::size_t XCIntegralEngine::default_cache_limit(
+            std::optional<std::size_t> available,
+            std::size_t held,
+            std::size_t reserve)
+        {
+            if (!available)
+                return std::size_t(64) << 20;
+
+            const std::size_t all = *available + held;
+            return std::min((all - std::min(all, reserve)) / 2,
+                            max_default_cache_limit);
+        }
+
+        bool XCIntegralEngine::Cache::has_room(std::size_t n)
+        {
+            if (by_default && size + n > checked_size) {
+                limit = default_cache_limit(
+                    misc::available_memory(share), size, reserve);
+                checked_size = size + n + (std::size_t(16) << 20);
+            }
+
+            return size + n <= limit;
+        }
+
+        void XCIntegralEngine::Cache::shrink()
+        {
+            limit = default_cache_limit(
+                misc::available_memory(share), size, reserve);
+            if (size <= limit)
+                return;
+
+            while (size > limit) {
+                const auto last = std::prev(data.end());
+                size -= last->second->no_bytes();
+                data.erase(last);
+            }
+            misc::return_free_memory();
+        }
+
+        void XCIntegralEngine::log_cache_size()
+        {
+            if (m_cache.logged_size == m_cache.size)
+                return;
+            m_cache.logged_size = m_cache.size;
+
+            const double mb = 1 << 20;
+            io::Log::instance().write(io::Logger::NORMAL,
+                                      "ao_cache_limit (MB)",
+                                      double(m_cache.limit) / mb);
+            io::Log::instance().write(io::Logger::NORMAL,
+                                      "ao_cache_size (MB)",
+                                      double(m_cache.size) / mb);
+        }
+
+        void XCIntegralEngine::release_cache()
+        {
+            m_cache.data.clear();
+            m_cache.size = 0;
+            m_cache.checked_size = 0;
+            misc::return_free_memory();
+
+            if (m_non_local)
+                m_non_local->release_cache();
+        }
+
         void XCIntegralEngine::run_integrators(
             std::size_t no_blocks,
             const std::function<void(Integrator&)>& work)
         {
+            if (m_cache.by_default) {
+                if (m_cache.share == 0) {
+                    const std::size_t no_threads =
+                        misc::GlobalThreadPool::no_threads();
+                    m_cache.share = misc::share_of_machine(no_threads);
+                    m_cache.reserve = cache_reserve(
+                        m_bs_info.m_no_contractions, no_threads);
+                }
+                m_cache.shrink();
+            }
+
             boost::mpi::communicator comm;
             std::unique_ptr<misc::Dispatcher> d(
                 misc::dispatcher(comm, no_blocks));
@@ -1061,7 +1141,7 @@ namespace niedoida {
 
                 // a block held without the derivatives needed here stays as
                 // it is
-                if (_cache.size + n <= _cache.max_size &&
+                if (_cache.has_room(n) &&
                     _cache.data.insert(std::make_pair(block_idx, data)).second)
                     _cache.size += n;
             }

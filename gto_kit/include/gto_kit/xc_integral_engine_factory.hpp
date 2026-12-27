@@ -24,11 +24,12 @@ namespace niedoida {
                 std::shared_ptr<const grid::GridFactory> grid_factory;
             };
 
+            // cache_size: see XCIntegralEngine; VV10 has a cache of its own
             XCIntegralEngineFactory(
                 std::shared_ptr<const grid::GridFactory> grid_factory,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 const xc::XCFunctional&,
-                std::size_t cache_size,
+                std::optional<std::size_t> cache_size,
                 bool grid_response = true,
                 std::optional<NonLocalCorrelation> vv10 = std::nullopt);
 
@@ -38,7 +39,7 @@ namespace niedoida {
             std::shared_ptr<const grid::GridFactory> _grid_factory;
             std::shared_ptr<const core::AOValueEngineFactory> _ao_value_engine_factory;
             xc::XCFunctional _xc_functional;
-            std::size_t _cache_size;
+            std::optional<std::size_t> _cache_size;
             bool _grid_response;
             std::optional<NonLocalCorrelation> _vv10;
         };

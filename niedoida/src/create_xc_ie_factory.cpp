@@ -12,8 +12,11 @@ namespace niedoida {
                          std::shared_ptr<const core::AOValueEngineFactory>
                              ao_value_engine_factory)
     {
-        const std::size_t ao_cache_size =
-            input_data.grid_params.cache_size * storage_unit_factor(input_data);
+        // without it the engine finds a size
+        std::optional<std::size_t> ao_cache_size =
+            input_data.grid_params.cache_size;
+        if (ao_cache_size)
+            *ao_cache_size *= storage_unit_factor(input_data);
 
         std::optional<gto::XCIntegralEngineFactory::NonLocalCorrelation> vv10;
         if (xc_method.vv10) {

@@ -38,7 +38,7 @@ namespace niedoida {
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
             const xc::VV10Parameters& parameters,
-            std::size_t max_cache_size,
+            std::optional<std::size_t> max_cache_size,
             bool grid_response) :
             XCIntegralEngine(system,
                              std::move(grid),
@@ -140,6 +140,7 @@ namespace niedoida {
 
             update();
 
+            log_cache_size();
             io::Log::instance().write(
                 io::Logger::NORMAL, "number of points", no_points);
             io::Log::instance().write(

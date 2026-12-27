@@ -97,5 +97,8 @@ namespace niedoida {
                         scf.mo_occupations(core::SPIN_BETA));
             }
         }
+
+        // the memory is for what comes after the SCF
+        scf.release_caches();
     }
 }

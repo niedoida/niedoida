@@ -751,9 +751,19 @@ Other fixes
   cache_size`` counted the values of the basis functions at about twice the
   memory they take, in all earlier releases, so that the default of 64 MB
   held 33 MB. It now holds what fits in ``cache_size``, and half the old
-  ``cache_size`` is enough for the same values. With the default, benzene and
-  C10H22 with B3LYP/def2-SVP take 30 MB more memory and the grid integration
-  of the SCF 2% less time. The energies do not change.
+  ``cache_size`` is enough for the same values. The energies do not change.
+* **Default memory for the basis functions on the grid.** The default of
+  ``grid: cache_size`` was 64 MB, which held 11% of the values of benzene and
+  6% of those of C10H22 (B3LYP/def2-SVP). It is now half of the memory still
+  available to the process, at most 4 GB: free memory of the machine and what
+  is left of the limits of the process, of its control groups and of the
+  slurm job, or the share that corresponds to the processors it uses. The
+  limit is found again in every SCF cycle, the memory is freed after the SCF,
+  and the log gives both the limit and the memory taken. All the values take
+  0.7 GB for benzene and 2.5 GB for C10H22, and save 29% of the time of the
+  grid integration of the SCF and 20% and 17% of that of the whole
+  calculation (4 cores of a Xeon X3460). The energies do not change. A given
+  ``cache_size`` keeps its meaning; ``cache_size: 64`` gives the old default.
 * **Two-electron integral cache.** ``cache_size`` and ``aux_cache_size`` of
   ``integration_params`` were taken in bytes, not in the storage units of the
   ``units`` section, so that the default of 64 held 8 integrals instead of

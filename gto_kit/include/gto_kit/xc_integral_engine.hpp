@@ -19,6 +19,7 @@
 #include <map>
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <queue>
 
 #include <deque>
@@ -29,6 +30,10 @@ namespace niedoida {
         class XCIntegralEngine: 
             public core::QuasiOneElectronIntegralEngine {
         public:
+            // The values of the basis functions are kept for the next
+            // density matrix as long as they take no more than
+            // max_cache_size bytes; without it see default_cache_limit().
+            //
             // The energies and matrices of non_local, a VV10IntegralEngine,
             // are added to those of the functional.
             XCIntegralEngine(
@@ -36,7 +41,7 @@ namespace niedoida {
                 std::unique_ptr<core::Grid> grid,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 const xc::XCFunctional& xc_functional,
-                std::size_t max_cache_size,
+                std::optional<std::size_t> max_cache_size,
                 bool grid_response = true,
                 std::unique_ptr<core::QuasiOneElectronIntegralEngine> non_local = nullptr);
 
@@ -65,20 +70,69 @@ namespace niedoida {
             // on the grid; otherwise the grid is fixed in space.
             Eigen::MatrixXd energy_gradient(const std::vector<unsigned>& atoms) ;
             const std::vector<la::Tensor3>& matrix_core_gradient() const;
-             
-            
+
+            void release_cache() override;
+
+            // The default limit of the cache that holds held bytes, when
+            // available bytes can still be taken: half of the two together
+            // less reserve, no more than max_default_cache_limit, and 64 MB
+            // if it is not known what is available.  The cache looks again
+            // as it grows, and before every pass over the grid, when it
+            // gives back what is above the limit.  So k programs that share
+            // the memory end with 1 / (k + 1) of it each, whichever was the
+            // first, and as much is left.
+            static std::size_t
+            default_cache_limit(std::optional<std::size_t> available,
+                                std::size_t held,
+                                std::size_t reserve);
+
+            static constexpr std::size_t max_default_cache_limit =
+                std::size_t(4) << 30;
+
+            // The reserve for a basis set of no_functions.  The cache is
+            // filled in the first cycle of the SCF, when the integrals of
+            // the first Fock matrix are in their own cache and the threads
+            // have their matrices.  To come are 9 cycles of DIIS, 4 matrices
+            // each, and copies: 64 matrices.  Every thread has 16 MB for
+            // the block it works on.
+            static std::size_t cache_reserve(std::size_t no_functions,
+                                             std::size_t no_threads)
+            {
+                return 64 * no_functions * no_functions * sizeof(double) +
+                       (no_threads << 24);
+            }
+
         protected:
             typedef std::map<
                 std::size_t, 
                 std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData> > BlockAODataCache;
 
             struct Cache {
-                Cache(std::size_t n):
-                    max_size(n), size(0), no_hits(0), no_misses(0) {}
+                Cache(std::optional<std::size_t> max_size):
+                    by_default(!max_size),
+                    limit(max_size.value_or(0)),
+                    size(0),
+                    no_hits(0),
+                    no_misses(0) {}
+
+                // Whether a block of n bytes fits; the caller holds mutex.
+                bool has_room(std::size_t n);
+
+                // Finds the default limit and drops the blocks above it.
+                void shrink();
 
                 std::mutex mutex;
 
-                const std::size_t max_size;
+                // whether the limit is the default one, for which
+                // run_integrators() sets the share of the memory of the
+                // machine that falls to this process and the reserve
+                const bool by_default;
+                double share = 0;
+                std::size_t reserve = 0;
+                // the size up to which limit holds
+                std::size_t checked_size = 0;
+
+                std::size_t limit;
                 std::size_t size;
 
                 BlockAODataCache data;
@@ -89,6 +143,8 @@ namespace niedoida {
                 std::atomic<unsigned long> no_misses;
                 unsigned long total_no_hits = 0;
                 unsigned long total_no_misses = 0;
+
+                std::optional<std::size_t> logged_size;
 
                 double hit_ratio() const
                 {
@@ -135,12 +191,15 @@ namespace niedoida {
                 std::unique_ptr<core::Grid> grid,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 std::unique_ptr<PointData> point_data,
-                std::size_t max_cache_size,
+                std::optional<std::size_t> max_cache_size,
                 bool grid_response);
 
             class Integrator;
 
             void make_integrators(const core::AOValueEngineFactory&);
+
+            // writes the limit and the size when they are new
+            void log_cache_size();
 
             // Has all threads run work, which takes the numbers of the blocks
             // from m_queue until it is empty, for those of the no_blocks

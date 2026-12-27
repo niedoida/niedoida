@@ -252,7 +252,7 @@ The program did not have a chance to write why it stopped.
   threads, so with 16 of them it is 10.5 hours. Increase :yml:item:`limits.cpu_time`.
 * The system ran out of memory, or the queue system killed the job, which its own
   messages should say. Decrease the number of processes on a node, not of threads,
-  :yml:item:`integration_params.cache_size` and
+  :yml:item:`integration_params.cache_size`, :yml:item:`grid.cache_size` and
   :yml:item:`moller_plesset.memory_pool`. For coupled clusters use a smaller basis
   set, see :yml:section:`coupled_cluster` for the memory they need.
 * The input has one of the combinations which crash: MP2 with

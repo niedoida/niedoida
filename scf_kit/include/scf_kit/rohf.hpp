@@ -45,6 +45,7 @@ namespace niedoida {
 
             void hold_occupations() override;
             bool occupations_held() const override;
+            void release_caches() override;
 
             bool next_iteration() override;
 

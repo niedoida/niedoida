@@ -97,6 +97,11 @@ namespace niedoida {
                    m_occupation_hold[core::SPIN_BETA].held();
         }
 
+        void UHF::release_caches()
+        {
+            m_fock_matrix_generator->release_grid_cache();
+        }
+
         bool UHF::next_iteration()
         {
             const bool converged = do_next_iteration(!m_first_iteration);

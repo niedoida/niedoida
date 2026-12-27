@@ -310,7 +310,8 @@ What to do when a calculation takes too long:
 * Raise :yml:item:`integration_params.cache_size`, if the log gives an ``integral
   cache hit ratio`` well below 1 and there is free memory. With 4096 MB instead of
   the default 256 MB PBE0 takes 84 s instead of 124 s for decane in *def2-svp*.
-  With functionals raise :yml:item:`grid.cache_size` too.
+  With functionals, if ``ao_cache_hit_ratio`` is low too, give a
+  :yml:item:`grid.cache_size` above the default, which is at most 4 GB.
 * With a functional without exact exchange use density fitting,
   :yml:item:`aux_basis_set` *df-weigend*. It speeds up the Coulomb part, which
   matters in large molecules: for decane in *def2-svp* PBE takes 61 s with it

@@ -3,6 +3,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 set (HDRS
+	include/misc_kit/available_memory.hpp
 	include/misc_kit/linear_algebra.hpp
 	include/misc_kit/blackbox.hpp
 	include/misc_kit/dispatcher.hpp
@@ -14,6 +15,7 @@ set (HDRS
 	include/misc_kit/threadpool.hpp)
 
 set (SRCS
+	src/available_memory.cpp
 	src/linear_algebra.cpp
 	src/davidson_diagonalize.cpp
 	src/davidson_rpa.cpp

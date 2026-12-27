@@ -111,6 +111,14 @@ namespace niedoida {
             virtual bool occupations_held() const = 0;
 
             /**
+             * @brief Frees the memory needed only for further iterations.
+             *
+             * The results stay. For an SCF that is kept after it has
+             * converged; another iteration is possible, but slower.
+             */
+            virtual void release_caches() = 0;
+
+            /**
              * @brief Molecular orbital coefficients for given spin.
              *
              */

@@ -287,7 +287,7 @@
         - { cpp-type: 'std::optional<unsigned>', cpp-name: max_no_angular_points, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: vv10_max_no_radial_points, cpp-init: =50, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: vv10_max_no_angular_points, cpp-init: =194, fill-strategy: optional-scalar}
-        - { cpp-type: 'std::size_t', cpp-name: cache_size, cpp-init: =64, fill-strategy: optional-scalar}
+        - { cpp-type: 'std::optional<std::size_t>', cpp-name: cache_size, fill-strategy: optional-scalar}
         - { cpp-type: bool, cpp-name: weights_gradient, cpp-init: =true, fill-strategy: optional-scalar}
   enums:
     - cpp-name: RunType

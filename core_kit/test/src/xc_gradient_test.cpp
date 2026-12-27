@@ -20,6 +20,7 @@
 #include "test_systems.hpp"
 
 #include <numeric>
+#include <optional>
 #include <sstream>
 
 using namespace boost::unit_test;
@@ -317,6 +318,34 @@ namespace {
         }
     };
 
+    // The default limit of the cache.
+    void test_ao_cache_limit()
+    {
+        const auto limit = &gto::XCIntegralEngine::default_cache_limit;
+        const std::size_t mb = std::size_t(1) << 20;
+
+        BOOST_CHECK_EQUAL(limit(std::nullopt, 0, 0), 64 * mb);
+        BOOST_CHECK_EQUAL(limit(std::nullopt, 50 * mb, 100 * mb), 64 * mb);
+
+        // half of what is there beside the reserve
+        BOOST_CHECK_EQUAL(limit(1000 * mb, 0, 0), 500 * mb);
+        BOOST_CHECK_EQUAL(limit(1000 * mb, 0, 200 * mb), 400 * mb);
+        BOOST_CHECK_EQUAL(limit(100 * mb, 0, 200 * mb), 0);
+        BOOST_CHECK_EQUAL(limit(0, 0, 0), 0);
+        BOOST_CHECK_EQUAL(limit(std::size_t(1) << 40, 0, 0),
+                          gto::XCIntegralEngine::max_default_cache_limit);
+
+        // the limit does not depend on how full the cache is ...
+        BOOST_CHECK_EQUAL(limit(700 * mb, 300 * mb, 200 * mb), 400 * mb);
+
+        // ... unless others take memory: three that grow together end with
+        // a quarter each
+        std::size_t held = 0;
+        while (held + mb <= limit((4000 - 3 * (held / mb)) * mb, held, 0))
+            held += mb;
+        BOOST_CHECK_EQUAL(held, 1000 * mb);
+    }
+
     // The cache of the values of the basis functions counts the memory the
     // blocks take, holds as many as fit into its limit, and does not change
     // the results.
@@ -397,6 +426,35 @@ namespace {
             }
         }
 
+        // the values freed: the results are the same, and without a given
+        // size the cache of a molecule this small holds all of them, or 64 MB
+        {
+            const grid::GridFactory grid_factory(
+                aove_factory,
+                &gto::gto_shell_range,
+                xc::find_xc_method("blyp")->functional,
+                grid::GridFactory::PRUNED_GRID,
+                grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
+                1e-6,
+                50,
+                302);
+            CacheEngine engine(system,
+                               grid_factory.make(system),
+                               aove_factory,
+                               xc::find_xc_method("blyp")->functional,
+                               std::nullopt);
+            engine.set_density_matrix(P, P);
+            const double e = engine.energy();
+            BOOST_CHECK_GT(engine.no_blocks_held(), 0);
+            BOOST_CHECK_EQUAL(engine.size_counted(), engine.size().first);
+
+            engine.release_cache();
+            BOOST_CHECK_EQUAL(engine.no_blocks_held(), 0);
+            BOOST_CHECK_EQUAL(engine.size_counted(), 0);
+            engine.set_density_matrix(P, P);
+            BOOST_CHECK_SMALL(engine.energy() - e, 1e-11);
+        }
+
         // the second derivatives
         const auto grid = grid::GridFactory(
                               aove_factory,
@@ -438,6 +496,7 @@ test_suite* test_xc_gradient_suite()
     ts->add(BOOST_TEST_CASE(&test_xc_gradient_gga));
     ts->add(BOOST_TEST_CASE(&test_xc_gradient_mgga));
     ts->add(BOOST_TEST_CASE(&test_xc_gradient_fixed_grid));
+    ts->add(BOOST_TEST_CASE(&test_ao_cache_limit));
     ts->add(BOOST_TEST_CASE(&test_ao_cache));
     ts->add(BOOST_TEST_CASE(&test_vv10_matrix));
     ts->add(BOOST_TEST_CASE(&test_vv10_gradient));

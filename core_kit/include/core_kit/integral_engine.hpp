@@ -168,6 +168,9 @@ namespace niedoida {
             virtual double energy() const = 0;
             virtual Eigen::MatrixXd energy_gradient(const std::vector<unsigned>& atoms) = 0;
             virtual const std::vector<la::Tensor3>& matrix_core_gradient( ) const = 0;
+
+            // Frees what is kept to make the next matrix faster.
+            virtual void release_cache() {}
         };
 
 /**

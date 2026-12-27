@@ -19,7 +19,7 @@ namespace niedoida {
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
             const xc::XCFunctional& xc_functional,
-            std::size_t cache_size,
+            std::optional<std::size_t> cache_size,
             bool grid_response,
             std::optional<NonLocalCorrelation> vv10) :
             _grid_factory(grid_factory),

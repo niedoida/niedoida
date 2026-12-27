@@ -20,9 +20,11 @@ class NiedoidaSmokeCaseScfCuCl2(NiedoidaTestCase):
         cls.data = {
             cls.NAME: cls.run_calculations(cls.NAME),
             # no symmetry: the two orbitals can also mix, i.e. the hole can
-            # turn about the axis
+            # turn about the axis; the noise decides when the orbitals start
+            # to be held, so this takes 30 to 50 iterations, sometimes more
             cls.NAME + "-nosym": cls.run_variant(
-                cls.NAME, "nosym", "scf:\n", "scf:\n  symmetry: none\n")}
+                cls.NAME, "nosym", "scf:\n",
+                "scf:\n  symmetry: none\n  max_no_iterations: 100\n")}
 
     def test_energy(self):
         for name, data in self.data.items():

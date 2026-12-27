@@ -1690,12 +1690,6 @@ Output
       <https://www.theochem.ru.nl/molden/>`_, which many visualization programs
       read. Default is *false*.
 
-      .. warning::
-
-         At present the file of a single-point calculation has no orbitals: its
-         ``[MO]`` section is empty. :yml:item:`dump_scf_matrices` writes their
-         coefficients.
-
    The keywords below write matrices and other data to text files, named
    ``<input_file>.<suffix>`` after the input file (see :doc:`running`).
    Unless stated otherwise, the files are in the ``arma_ascii`` format of the

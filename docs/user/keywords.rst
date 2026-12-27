@@ -543,7 +543,9 @@ SCF
         (``symmetry:`` in the log). A closed-shell molecule, or an open
         shell without a partly filled degenerate level, keeps the whole
         group in every iteration. In O2+, whose pi* level holds one
-        electron, the densities have only the symmetry of the subgroup. For
+        electron, the densities have only the symmetry of the subgroup. Such
+        a level aside, the SCF finds only solutions with the symmetry of the
+        whole group; use *abelian* for one with that of the subgroup. For
         a molecule whose point group is abelian, *full* is the same as
         *abelian*.
 

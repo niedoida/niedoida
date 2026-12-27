@@ -7,6 +7,7 @@
 #include "core_kit/ao_symmetry.hpp"
 #include "core_kit/basis_set_info.hpp"
 #include "core_kit/system.hpp"
+#include "io_kit/log.hpp"
 
 #include <boost/mpi/collectives.hpp>
 #include <boost/mpi/operations.hpp>
@@ -481,7 +482,7 @@ namespace niedoida {
             // the generators of G beyond H (0 without G)
             std::array<double, 2>
             asymmetries(const SymmetryData& symmetry,
-                        std::initializer_list<const Eigen::MatrixXd*> densities)
+                        const std::vector<const Eigen::MatrixXd*>& densities)
             {
                 std::array<double, 2> max{0, 0};
                 std::vector<const Eigen::MatrixXd*> seen;
@@ -508,6 +509,20 @@ namespace niedoida {
                 return max;
             }
 
+            // the largest over the processes, whose matrices may differ in the
+            // last bits, so that all of them make the same choice
+            std::array<double, 2>
+            asymmetries(const SymmetryData& symmetry,
+                        const std::vector<const Eigen::MatrixXd*>& densities,
+                        const boost::mpi::communicator& comm)
+            {
+                const std::array<double, 2> local = asymmetries(symmetry, densities);
+                std::array<double, 2> max;
+                boost::mpi::all_reduce(comm, local.data(), 2, max.data(),
+                                       boost::mpi::maximum<double>());
+                return max;
+            }
+
             Reduction reduction(const SymmetryData& symmetry,
                                 const std::array<double, 2>& max,
                                 double tol)
@@ -527,13 +542,29 @@ namespace niedoida {
         {
             if (!symmetry)
                 return Reduction::none;
-            // the same choice on every process, whose matrices may differ in
-            // the last bits
-            const std::array<double, 2> local = asymmetries(*symmetry, densities);
-            std::array<double, 2> max;
-            boost::mpi::all_reduce(comm, local.data(), 2, max.data(),
-                                   boost::mpi::maximum<double>());
-            return reduction(*symmetry, max, tol);
+            return reduction(*symmetry, asymmetries(*symmetry, densities, comm), tol);
+        }
+
+        Reduction restore_symmetry(const SymmetryData* symmetry,
+                                   std::initializer_list<Eigen::MatrixXd*> densities,
+                                   const boost::mpi::communicator& comm,
+                                   double tol)
+        {
+            if (!symmetry)
+                return Reduction::none;
+            const std::array<double, 2> max =
+                asymmetries(*symmetry, {densities.begin(), densities.end()}, comm);
+            io::Log::instance().write(io::Logger::VERBOSE,
+                                      "asymmetry of the density",
+                                      std::max(max[0], max[1]),
+                                      "%.1e");
+            const Reduction r = reduction(*symmetry, max, tol);
+            if (const AOGroupAction* group = reduction_group(symmetry, r))
+                for (Eigen::MatrixXd* P : densities) {
+                    const Eigen::MatrixXd S = group->symmetrize(*P);
+                    *P = 0.5 * (S + S.transpose());
+                }
+            return r;
         }
 
         const AOGroupAction* reduction_group(const SymmetryData* symmetry, Reduction r)

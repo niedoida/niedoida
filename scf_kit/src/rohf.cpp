@@ -5,7 +5,9 @@
 #include "scf_kit/rohf.hpp"
 
 #include <algorithm>
+#include "core_kit/symmetry_data.hpp"
 #include "scf_kit/scf_utils.hpp"
+#include <boost/mpi/communicator.hpp>
 #include <optional>
 
 namespace niedoida {
@@ -159,6 +161,11 @@ namespace niedoida {
                 m_occ->occupation_numbers(m_epsilons, m_C, core::SPIN_BETA);
             m_P[core::SPIN_BETA] =
                 scf::density_matrix(m_C, m_n[core::SPIN_BETA]);
+
+            core::restore_symmetry(
+                m_system->scf_symmetry.get(),
+                {&m_P[core::SPIN_ALPHA], &m_P[core::SPIN_BETA]},
+                boost::mpi::communicator());
 
             const Eigen::MatrixXd dP_alpha =
                 m_P[core::SPIN_ALPHA] - m_prev_P[core::SPIN_ALPHA];

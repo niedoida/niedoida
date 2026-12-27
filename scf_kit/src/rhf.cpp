@@ -4,6 +4,8 @@
 
 #include "scf_kit/rhf.hpp"
 #include "scf_kit/scf_utils.hpp"
+#include "core_kit/symmetry_data.hpp"
+#include <boost/mpi/communicator.hpp>
 #include <optional>
 
 namespace niedoida {
@@ -124,6 +126,8 @@ namespace niedoida {
 
             m_n = m_occ->occupation_numbers(m_epsilons, m_C, core::SPIN_ALPHA);
             m_P = scf::density_matrix(m_C, m_n);
+            core::restore_symmetry(m_system->scf_symmetry.get(), {&m_P},
+                                   boost::mpi::communicator());
 
             const Eigen::MatrixXd dP = m_P - m_prev_P;
             const bool incremental = m_incremental_builds.next(

@@ -37,6 +37,7 @@ the same order.
 | the shell pairs in orbits and the distinct quartets, for H and G; the choice of the group per build | `core_kit/symmetric_shell_pairs.hpp` (`ReducedShellPairs`), `core::choose_reduction` |
 | the skeleton J and K | `StandardJMatrixGenerator`, `StandardKMatrixGenerator`, `CombinedJKMatrixGenerator` |
 | the initial guess averaged over H | `niedoida::initial_density_matrices` |
+| the rounding errors of each new density averaged out | `core::restore_symmetry`, called by `scf::RHF`, `UHF` and `ROHF` |
 | the degenerate levels of the orbitals, for MP2 and (T) | `posthf_kit/src/levels.hpp` |
 
 `prepare_scf_basis` decides whether the symmetry can be used and says why
@@ -201,6 +202,22 @@ correlation potential is averaged the same way (`symmetrize_xc`), and the
 initial guess over G: a potential averaged only over H would break G by
 the grid error, about 1e-6, and every build from the second on would
 fall back to H.
+
+The orbitals are made in the blocks of H, and the members of a level of G
+come from different blocks, so the density has the symmetry of G only up to
+the errors of the diagonalizations. These are the rounding errors divided by
+the smallest eigenvalues of the overlap matrix: with diffuse functions, or
+in a large molecule, 1e-10 to 1e-9, enough to fail the test. One build with
+H then makes it worse. The integrals it neglects are not the same for
+quartets that only G relates, so the Fock matrix is off by 1e-10, the
+densities after it by 1e-6 to 1e-5, and the SCF never comes back to G.
+`RHF`, `UHF` and `ROHF` therefore pass each new density to
+`core::restore_symmetry`. It averages the densities of both spins over G if
+they are invariant to 1e-5, else over H, and the errors do not add up: they
+stay below 1e-9 in every iteration. The limit is far from both sides, as a
+density that breaks the symmetry is off by more than 1e-3. With
+`output_verbosity: verbose` the log has the deviation before the average,
+`asymmetry of the density`.
 
 A closed-shell molecule keeps G throughout. An open shell keeps it unless
 a degenerate level is partly filled: in O2+ one pi* orbital (of the

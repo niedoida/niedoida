@@ -600,9 +600,10 @@ New features
   excitation``) that is a state at 3.32 eV made to 99.95% of the double
   excitation. In TDHF and TDDFT (``type: rpa``) the sum of the oscillator
   strengths does not change. The configuration is HOMO,HOMO -> LUMO,LUMO, or
-  that of ``dress_double: [j, b]``. The log gives the weight of the
-  configuration in each state.
-  ``dress_subtraction: true`` removes the effect of the configuration at zero
+  those of ``dress_double``: ``[j, b]`` for j,j -> b,b, ``[i, a, j, b]`` for
+  i -> a, j -> b, which states that are not totally symmetric need, or a list
+  of these. The log gives the weight of the configurations in each state.
+  ``dress_subtraction: true`` removes the effect of the configurations at zero
   frequency, which keeps the energies of TDHF and TDDFT real.
 
 Other fixes

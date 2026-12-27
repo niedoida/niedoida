@@ -270,8 +270,9 @@ excitations i -> a of different irreps Gamma_i x Gamma_a of H:
   own, the products of all of them are computed together, and the roots are
   merged by energy (misc_kit/src/davidson_blocks.hpp). The next root of each
   block is followed until it is certainly above the last one wanted, so no
-  state is missed for want of a starting vector in its irrep. The doubly
-  excited configurations of the dressed methods are of the irrep 0.
+  state is missed for want of a starting vector in its irrep. A doubly
+  excited configuration i -> a, j -> b of the dressed methods is of the irrep
+  Gamma_i x Gamma_a x Gamma_j x Gamma_b (`td::DoubleCouplings::irrep`).
 * CPHF: `CPHF_Hessian::responses` divides the perturbations into their parts in
   the irreps and solves for an orthonormal basis of those of each irrep. The
   dipole in any frame takes three solutions, those of x, y and z of the

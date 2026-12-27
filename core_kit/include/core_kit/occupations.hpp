@@ -27,6 +27,16 @@ namespace niedoida {
                 const Eigen::VectorXd& /*epsilons*/,
                 const Eigen::MatrixXd& /*coeffs*/,
                 Spin /*s*/) = 0;
+
+            /**
+             * @brief Whether the occupation numbers follow the orbital
+             * energies, which must ascend then
+             *
+             * Otherwise they depend on the coefficients or on the order of
+             * the orbitals only. An SCF with a level shift has to pass the
+             * energies without the shift if this is true.
+             */
+            virtual bool follow_energies() const { return false; }
         };
 
 /**
@@ -49,6 +59,8 @@ namespace niedoida {
                 const Eigen::MatrixXd& /*coeffs*/,
                 Spin /*s*/);
 
+            bool follow_energies() const { return m_tresh.has_value(); }
+
         protected:
             std::optional<double> m_tresh;
             Eigen::VectorXd m_occ[NO_SPINS];
@@ -69,6 +81,8 @@ namespace niedoida {
                 const Eigen::VectorXd& /*epsilons*/,
                 const Eigen::MatrixXd& /*coeffs*/,
                 Spin /*s*/);
+
+            bool follow_energies() const { return true; }
 
         private:
             double m_beta;

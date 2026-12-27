@@ -95,12 +95,20 @@ namespace niedoida {
             m_prev_E = m_E;
             m_prev_P = m_P;
 
-            if (!m_first_iteration && m_shift_1)
+            // the Fock matrix without the shift, if the occupation numbers
+            // need the orbital energies without it
+            std::optional<Eigen::MatrixXd> unshifted_F;
+
+            if (!m_first_iteration && m_shift_1) {
+                if (m_occ->follow_energies())
+                    unshifted_F = m_F;
+
                 shift_fock_matrix(m_F,
                                   m_S,
                                   m_C,
                                   *m_shift_1,
                                   m_system->no_electrons(core::SPIN_ALPHA));
+            }
 
             const std::vector<OccupationHold::Occupied> occupied = {
                 {m_prev_P, m_system->no_electrons(core::SPIN_ALPHA)}};
@@ -109,6 +117,10 @@ namespace niedoida {
             m_mo_irreps = m_diagonalize_fock_matrix->mo_blocks();
             if (m_occupation_hold.next(m_S, occupied, m_C, m_epsilons))
                 m_convergence_accelerator->reset();
+
+            if (unshifted_F)
+                sort_by_unshifted_energies(
+                    *unshifted_F, m_C, m_epsilons, m_mo_irreps);
 
             m_n = m_occ->occupation_numbers(m_epsilons, m_C, core::SPIN_ALPHA);
             m_P = scf::density_matrix(m_C, m_n);

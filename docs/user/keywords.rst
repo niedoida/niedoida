@@ -491,6 +491,14 @@ SCF
       way and give another density, which keeps the symmetry of the molecule,
       and another energy (0.3 millihartree lower for CuCl\ :sub:`2`).
 
+      *fermi*, and *aufbau* with a :yml:item:`degeneracy_threshold`, take the
+      occupations from the orbital energies. With a level shift
+      (:yml:item:`shift_1`) these are the energies without the shift, as are
+      those in the output, so the shift does not change the occupations and the
+      energy of a converged state. It then only damps the mixing of the
+      orbitals: it does not keep an orbital occupied when another one gets below
+      it.
+
    .. yml:item:: degeneracy_threshold:value
 
       Used only when :yml:item:`occupations` is set to *aufbau*. The electrons

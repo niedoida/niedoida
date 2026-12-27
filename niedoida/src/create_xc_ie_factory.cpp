@@ -18,6 +18,18 @@ namespace niedoida {
         if (ao_cache_size)
             *ao_cache_size *= storage_unit_factor(input_data);
 
+        // what the caches of the two-electron integrals, those that
+        // create_fm_gen_factory() makes, may take
+        const InputData::IntegrationParams& ip = input_data.integration_params;
+        const bool density_fitting = !input_data.aux_basis_set_name.empty();
+        const core::TwoElectronOperator exchange =
+            exact_exchange_operator(xc_method);
+        std::size_t integral_caches =
+            density_fitting ? ip.aux_cache_size : ip.cache_size;
+        if (!exchange.zero() && (density_fitting || exchange.range_separated()))
+            integral_caches += ip.cache_size;
+        integral_caches *= storage_unit_factor(input_data);
+
         std::optional<gto::XCIntegralEngineFactory::NonLocalCorrelation> vv10;
         if (xc_method.vv10) {
             // a grid of the same kind, with fewer points
@@ -46,6 +58,7 @@ namespace niedoida {
             xc_method.functional,
             ao_cache_size,
             input_data.grid_params.weights_gradient,
-            std::move(vv10));
+            std::move(vv10),
+            integral_caches);
     }
 }

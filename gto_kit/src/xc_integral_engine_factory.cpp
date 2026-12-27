@@ -21,13 +21,15 @@ namespace niedoida {
             const xc::XCFunctional& xc_functional,
             std::optional<std::size_t> cache_size,
             bool grid_response,
-            std::optional<NonLocalCorrelation> vv10) :
+            std::optional<NonLocalCorrelation> vv10,
+            std::size_t other_caches) :
             _grid_factory(grid_factory),
             _ao_value_engine_factory(ao_value_engine_factory),
             _xc_functional(xc_functional),
             _cache_size(cache_size),
             _grid_response(grid_response),
-            _vv10(std::move(vv10))
+            _vv10(std::move(vv10)),
+            _other_caches(other_caches)
         {
         }
 
@@ -45,7 +47,8 @@ namespace niedoida {
                     _ao_value_engine_factory,
                     _vv10->parameters,
                     _cache_size,
-                    _grid_response);
+                    _grid_response,
+                    _other_caches);
             }
 
             return std::unique_ptr<core::QuasiOneElectronIntegralEngine>(
@@ -55,7 +58,8 @@ namespace niedoida {
                                      _xc_functional,
                                      _cache_size,
                                      _grid_response,
-                                     std::move(vv10)));
+                                     std::move(vv10),
+                                     _other_caches));
         }
     }
 }

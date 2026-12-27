@@ -33,6 +33,8 @@ namespace niedoida {
             // The values of the basis functions are kept for the next
             // density matrix as long as they take no more than
             // max_cache_size bytes; without it see default_cache_limit().
+            // other_caches is what the caches of the other integrals may
+            // take, which are not full yet when this one is.
             //
             // The energies and matrices of non_local, a VV10IntegralEngine,
             // are added to those of the functional.
@@ -43,7 +45,8 @@ namespace niedoida {
                 const xc::XCFunctional& xc_functional,
                 std::optional<std::size_t> max_cache_size,
                 bool grid_response = true,
-                std::unique_ptr<core::QuasiOneElectronIntegralEngine> non_local = nullptr);
+                std::unique_ptr<core::QuasiOneElectronIntegralEngine> non_local = nullptr,
+                std::size_t other_caches = 0);
 
             void set_density_matrix(
                 const Eigen::MatrixXd&,
@@ -90,16 +93,18 @@ namespace niedoida {
                 std::size_t(4) << 30;
 
             // The reserve for a basis set of no_functions.  The cache is
-            // filled in the first cycle of the SCF, when the integrals of
-            // the first Fock matrix are in their own cache and the threads
-            // have their matrices.  To come are 9 cycles of DIIS, 4 matrices
+            // filled in the first cycle of the SCF, when the threads have
+            // their matrices.  To come are 9 cycles of DIIS, 4 matrices
             // each, and copies: 64 matrices.  Every thread has 16 MB for
-            // the block it works on.
+            // the block it works on.  The caches of the other integrals go
+            // on growing with the later Fock matrices, how much is not
+            // known: they count in full.
             static std::size_t cache_reserve(std::size_t no_functions,
-                                             std::size_t no_threads)
+                                             std::size_t no_threads,
+                                             std::size_t other_caches)
             {
                 return 64 * no_functions * no_functions * sizeof(double) +
-                       (no_threads << 24);
+                       (no_threads << 24) + other_caches;
             }
 
         protected:
@@ -108,8 +113,9 @@ namespace niedoida {
                 std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData> > BlockAODataCache;
 
             struct Cache {
-                Cache(std::optional<std::size_t> max_size):
+                Cache(std::optional<std::size_t> max_size, std::size_t other_caches):
                     by_default(!max_size),
+                    other_caches(other_caches),
                     limit(max_size.value_or(0)),
                     size(0),
                     no_hits(0),
@@ -127,6 +133,7 @@ namespace niedoida {
                 // run_integrators() sets the share of the memory of the
                 // machine that falls to this process and the reserve
                 const bool by_default;
+                const std::size_t other_caches;
                 double share = 0;
                 std::size_t reserve = 0;
                 // the size up to which limit holds
@@ -192,7 +199,8 @@ namespace niedoida {
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 std::unique_ptr<PointData> point_data,
                 std::optional<std::size_t> max_cache_size,
-                bool grid_response);
+                bool grid_response,
+                std::size_t other_caches);
 
             class Integrator;
 

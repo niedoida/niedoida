@@ -120,7 +120,8 @@ namespace niedoida {
             const xc::XCFunctional& xc_functional,
             std::optional<std::size_t> max_cache_size,
             bool grid_response,
-            std::unique_ptr<core::QuasiOneElectronIntegralEngine> non_local) :
+            std::unique_ptr<core::QuasiOneElectronIntegralEngine> non_local,
+            std::size_t other_caches) :
             m_system(system),
             m_bs_info(system->basis_set),
             m_grid(std::move(grid)),
@@ -128,7 +129,7 @@ namespace niedoida {
             m_polarized(false),
             m_grid_response(grid_response),
             m_non_local(std::move(non_local)),
-            m_cache(max_cache_size)
+            m_cache(max_cache_size, other_caches)
         {
             make_integrators(*ao_value_engine_factory);
         }
@@ -140,14 +141,15 @@ namespace niedoida {
                 ao_value_engine_factory,
             std::unique_ptr<PointData> point_data,
             std::optional<std::size_t> max_cache_size,
-            bool grid_response) :
+            bool grid_response,
+            std::size_t other_caches) :
             m_system(system),
             m_bs_info(system->basis_set),
             m_grid(std::move(grid)),
             m_polarized(false),
             m_grid_response(grid_response),
             m_point_data(std::move(point_data)),
-            m_cache(max_cache_size)
+            m_cache(max_cache_size, other_caches)
         {
             make_integrators(*ao_value_engine_factory);
         }
@@ -359,7 +361,9 @@ namespace niedoida {
                         misc::GlobalThreadPool::no_threads();
                     m_cache.share = misc::share_of_machine(no_threads);
                     m_cache.reserve = cache_reserve(
-                        m_bs_info.m_no_contractions, no_threads);
+                        m_bs_info.m_no_contractions,
+                        no_threads,
+                        m_cache.other_caches);
                 }
                 m_cache.shrink();
             }

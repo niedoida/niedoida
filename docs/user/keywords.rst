@@ -809,15 +809,17 @@ DFT grid
       17%. A part of them saves about the same part of the time.
 
       Without this keyword the limit is half of the memory that is still
-      available, less a reserve for the matrices and the threads, and at most
-      4 GB. Available is the least of the free memory of the machine and of what
-      the limits of the process (``ulimit``), of its control groups, e.g. those
-      of a container, and of the slurm job (``--mem``) leave. A process that
-      uses only some of the processors, or one of several MPI processes on the
-      machine, counts on the same part of the memory. The limit is found again
-      before every SCF cycle, and if other programs have taken memory in the
-      meantime, some of the values are dropped. Where the available memory is not
-      known, on systems other than Linux and Windows, the limit is 64 MB.
+      available, less a reserve for the matrices, the threads and the caches of
+      the two-electron integrals (:yml:item:`integration_params.cache_size` and
+      :yml:item:`aux_cache_size`), and at most 4 GB. Available is the least of
+      the free memory of the machine and of what the limits of the process
+      (``ulimit``), of its control groups, e.g. those of a container, and of the
+      slurm job (``--mem``) leave. A process that uses only some of the
+      processors, or one of several MPI processes on the machine, counts on the
+      same part of the memory. The limit is found again before every SCF cycle,
+      and if other programs have taken memory in the meantime, some of the
+      values are dropped. Where the available memory is not known, on systems
+      other than Linux and Windows, the limit is 64 MB.
 
       A given *value* is used as it is, whatever is available; *0* keeps
       nothing. Give one to limit the memory of the calculation, or to let a large

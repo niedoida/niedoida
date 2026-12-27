@@ -27,7 +27,8 @@ namespace niedoida {
                                    ao_value_engine_factory,
                                const xc::VV10Parameters& parameters,
                                std::optional<std::size_t> max_cache_size,
-                               bool grid_response = true);
+                               bool grid_response = true,
+                               std::size_t other_caches = 0);
 
             void set_density_matrix(const Eigen::MatrixXd&,
                                     const Eigen::MatrixXd&) override;

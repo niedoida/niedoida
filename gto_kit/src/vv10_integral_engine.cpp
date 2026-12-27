@@ -39,13 +39,15 @@ namespace niedoida {
                 ao_value_engine_factory,
             const xc::VV10Parameters& parameters,
             std::optional<std::size_t> max_cache_size,
-            bool grid_response) :
+            bool grid_response,
+            std::size_t other_caches) :
             XCIntegralEngine(system,
                              std::move(grid),
                              ao_value_engine_factory,
                              std::make_unique<PointData>(),
                              max_cache_size,
-                             grid_response),
+                             grid_response,
+                             other_caches),
             m_parameters(parameters)
         {
             const std::size_t no_blocks = m_grid->no_blocks();

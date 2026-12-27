@@ -15,6 +15,7 @@
 #include "gto_kit/os1_integral_engine_factory.hpp"
 #include "gto_kit/vv10_integral_engine.hpp"
 #include "gto_kit/xc_integral_engine.hpp"
+#include "misc_kit/available_memory.hpp"
 #include "xc_kit/xc_methods.hpp"
 
 #include "test_systems.hpp"
@@ -335,6 +336,11 @@ namespace {
         BOOST_CHECK_EQUAL(limit(std::size_t(1) << 40, 0, 0),
                           gto::XCIntegralEngine::max_default_cache_limit);
 
+        // the reserve: matrices, threads and the caches of other integrals
+        BOOST_CHECK_EQUAL(
+            gto::XCIntegralEngine::cache_reserve(1024, 4, 256 * mb),
+            (64 * 8 + 4 * 16 + 256) * mb);
+
         // the limit does not depend on how full the cache is ...
         BOOST_CHECK_EQUAL(limit(700 * mb, 300 * mb, 200 * mb), 400 * mb);
 
@@ -453,6 +459,22 @@ namespace {
             BOOST_CHECK_EQUAL(engine.size_counted(), 0);
             engine.set_density_matrix(P, P);
             BOOST_CHECK_SMALL(engine.energy() - e, 1e-11);
+
+            // nothing is held if other caches may take all the memory, but
+            // for the 64 MB where it is not known how much there is
+            if (misc::available_memory(1)) {
+                CacheEngine last(system,
+                                 grid_factory.make(system),
+                                 aove_factory,
+                                 xc::find_xc_method("blyp")->functional,
+                                 std::nullopt,
+                                 true,
+                                 nullptr,
+                                 std::size_t(1) << 60);
+                last.set_density_matrix(P, P);
+                BOOST_CHECK_EQUAL(last.no_blocks_held(), 0);
+                BOOST_CHECK_SMALL(last.energy() - e, 1e-11);
+            }
         }
 
         // the second derivatives

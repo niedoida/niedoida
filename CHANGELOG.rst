@@ -575,7 +575,9 @@ New features
   iterations instead of 32: its initial guess averaged over C2h alone is
   not invariant under D5d. A closed shell keeps the whole group in every
   iteration; in O2+, whose pi* level holds one electron, the builds from
-  the second on use D2h. The log gives the group as ``reduction group`` in the
+  the second on use D2h. The density is averaged over the group in every
+  iteration, so that rounding errors, large with diffuse functions, do not
+  break its symmetry. The log gives the group as ``reduction group`` in the
   ``SCF symmetry`` section and in each build (``symmetry: D6h``). For a
   molecule with an abelian point group, ``full`` is the same as
   ``abelian``.

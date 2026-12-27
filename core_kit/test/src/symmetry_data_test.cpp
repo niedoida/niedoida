@@ -13,6 +13,8 @@
 //   that each belong to one irrep;
 // - the cases where symmetry must not be used are refused;
 // - core::symmetrize_xc averages only for invariant densities.
+// - core::restore_symmetry removes the rounding errors of a density, not a
+//   broken symmetry.
 // - core::SymmetricShellPairs closes the significant shell pairs under the
 //   group, and its distinct quartets, with their weights, stand for every
 //   quartet of the pairs exactly once.
@@ -579,6 +581,66 @@ namespace {
         BOOST_TEST((W[0] - A).cwiseAbs().maxCoeff() == 0.0);
         core::symmetrize_xc(nullptr, P, P, W);
         BOOST_TEST((W[1] - A).cwiseAbs().maxCoeff() == 0.0);
+    }
+
+    // The rounding errors of a density are averaged out over the largest
+    // group it is invariant under up to them, G or H, after which the test
+    // of the J and K builders finds that group; a density that is not
+    // invariant stays as it is.
+    void test_restore_symmetry()
+    {
+        using core::Reduction;
+        std::mt19937 rng(11);
+        const boost::mpi::communicator comm;
+        // methane: G = Td, H = D2
+        const std::shared_ptr<core::System> system = create_system(molecules()[3]);
+        const std::shared_ptr<const core::SymmetryData> sd =
+            core::SymmetryData::create(*system, core::SymmetryData::Level::full);
+        BOOST_REQUIRE(sd);
+        BOOST_REQUIRE(sd->full_group());
+        const core::AOGroupAction& G = *sd->full_group();
+        const std::size_t n = sd->no_aos();
+        const Eigen::MatrixXd A = random_symmetric(n, rng);
+        const Eigen::MatrixXd P = G.symmetrize(random_symmetric(n, rng));
+        const Eigen::MatrixXd Q = sd->symmetrize(random_symmetric(n, rng));
+        // not even symmetric, as the product of matrices is
+        const double noise = 1e-7;
+        const Eigen::MatrixXd N = noise * Eigen::MatrixXd::Random(n, n);
+        const auto difference = [](const Eigen::MatrixXd& X, const Eigen::MatrixXd& Y) {
+            return (X - Y).cwiseAbs().maxCoeff();
+        };
+
+        // both spins under G
+        Eigen::MatrixXd a = P + N, b = 2 * P - N;
+        BOOST_TEST((core::choose_reduction(sd.get(), {&a, &b}, comm) == Reduction::none));
+        BOOST_TEST((core::restore_symmetry(sd.get(), {&a, &b}, comm) == Reduction::full));
+        BOOST_TEST((core::choose_reduction(sd.get(), {&a, &b}, comm, 1e-14) == Reduction::full));
+        BOOST_TEST(difference(a, P) <= noise);
+        BOOST_TEST(difference(b, 2 * P) <= noise);
+        BOOST_TEST(difference(a, a.transpose()) == 0.0);
+
+        // one of them under H only
+        Eigen::MatrixXd c = P + N, d = Q + N;
+        BOOST_TEST((core::restore_symmetry(sd.get(), {&c, &d}, comm) == Reduction::subgroup));
+        BOOST_TEST((core::choose_reduction(sd.get(), {&c, &d}, comm, 1e-14) == Reduction::subgroup));
+        BOOST_TEST(difference(c, P) <= noise);
+        BOOST_TEST(difference(d, Q) <= noise);
+        BOOST_TEST(G.generator_asymmetry(d) > 1e-3);
+
+        // one of them under neither, and no symmetry at all: unchanged
+        Eigen::MatrixXd e = P + N, f = A;
+        BOOST_TEST((core::restore_symmetry(sd.get(), {&e, &f}, comm) == Reduction::none));
+        BOOST_TEST(difference(e, P + N) == 0.0);
+        BOOST_TEST(difference(f, A) == 0.0);
+        BOOST_TEST((core::restore_symmetry(nullptr, {&e}, comm) == Reduction::none));
+        BOOST_TEST(difference(e, P + N) == 0.0);
+
+        // the abelian level knows H only
+        const std::shared_ptr<const core::SymmetryData> sh = core::SymmetryData::abelian(*system);
+        Eigen::MatrixXd g = P + N;
+        BOOST_TEST((core::restore_symmetry(sh.get(), {&g}, comm) == Reduction::subgroup));
+        BOOST_TEST(sh->asymmetry(g) < 1e-14);
+        BOOST_TEST(difference(g, P) <= noise);
     }
 
     std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory()
@@ -1495,6 +1557,7 @@ test_suite* test_symmetry_data_suite()
     ts->add(BOOST_TEST_CASE(&test_blocked_diagonalization));
     ts->add(BOOST_TEST_CASE(&test_refusals));
     ts->add(BOOST_TEST_CASE(&test_symmetrize_xc));
+    ts->add(BOOST_TEST_CASE(&test_restore_symmetry));
     ts->add(BOOST_TEST_CASE(&test_symmetric_shell_pairs));
     ts->add(BOOST_TEST_CASE(&test_skeleton_jk));
     ts->add(BOOST_TEST_CASE(&test_full_group));

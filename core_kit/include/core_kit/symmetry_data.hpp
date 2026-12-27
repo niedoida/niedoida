@@ -216,6 +216,29 @@ namespace niedoida {
                                    const boost::mpi::communicator& comm,
                                    double tol = 1e-10);
 
+        /**
+         * Removes from the densities of an SCF, those of both spins, the
+         * asymmetry that comes from rounding: replaces them by their averages
+         * over G if they are invariant under it to tol, else over H if they
+         * are under H, and returns the group. tol is relative, as in
+         * choose_reduction.
+         *
+         * The orbitals of a degenerate level come from different blocks of
+         * H, so the density has the symmetry of G only to the errors of the
+         * diagonalizations. These are the rounding errors divided by the
+         * smallest eigenvalues of the overlap matrix, and with diffuse
+         * functions or in a large molecule they exceed the 1e-10 of
+         * choose_reduction. One build with H then makes them worse, because
+         * the integrals it neglects are not the same for quartets related by
+         * G only: the asymmetry goes up to 1e-6 or 1e-5, and the SCF does
+         * not come back to G. A density that does break the symmetry, one
+         * with a partly filled degenerate level, is off by more than 1e-3.
+         */
+        Reduction restore_symmetry(const SymmetryData* symmetry,
+                                   std::initializer_list<Eigen::MatrixXd*> densities,
+                                   const boost::mpi::communicator& comm,
+                                   double tol = 1e-5);
+
         /// The irreps found on this process (SymmetryData::common_irrep), if
         /// none is missing on any process of comm and they are the same on
         /// all of them; nothing otherwise

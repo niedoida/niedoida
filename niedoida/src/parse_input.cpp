@@ -40,6 +40,24 @@ namespace {
             "td: dress_davidson_threshold is deprecated, use "
             "diagonalization_threshold");
     }
+
+    // td: dress_double is a list of double excitations, but one of them can
+    // be given alone, without the outer brackets
+    void complete_dress_double(YAML::Node& root)
+    {
+        if (!root.IsMap() || !root["td"] || !root["td"].IsMap())
+            return;
+
+        YAML::Node td = root["td"];
+        const YAML::Node d = td["dress_double"];
+
+        if (!d || !d.IsSequence() || d.size() == 0 || !d[0].IsScalar())
+            return;
+
+        YAML::Node list(YAML::NodeType::Sequence);
+        list.push_back(YAML::Clone(d));
+        td["dress_double"] = list;
+    }
 }
 
 namespace niedoida {
@@ -52,6 +70,7 @@ namespace niedoida {
         std::ostringstream filler_log_stream;
         YAML::Node root = YAML::Load(is);
         rename_deprecated_td_keys(root);
+        complete_dress_double(root);
         yaml_inputter::Filler filler(root, filler_log_stream);
 
         InputData id;

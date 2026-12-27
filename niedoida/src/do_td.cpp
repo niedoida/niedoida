@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <array>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -101,14 +102,24 @@ namespace {
         return dynamic_cast<const td::LinearDressing*>(&rtd);
     }
 
-    // "j->b,j->b" with the MOs counted from 1
+    // "i->a" with the MOs counted from 1
+    std::string label(const td::DoubleCouplings::Single& s, unsigned no_occ)
+    {
+        return std::to_string(s.first + 1) + "->" +
+               std::to_string(s.second + no_occ + 1);
+    }
+
+    // "i->a,j->b"
     std::string label(const td::DoubleCouplings::Configuration& d,
                       unsigned no_occ)
     {
-        const std::string excitation = std::to_string(d.first + 1) + "->" +
-                                       std::to_string(d.second + no_occ + 1);
+        return label(d.first, no_occ) + "," + label(d.second, no_occ);
+    }
 
-        return excitation + "," + excitation;
+    // the same, with "(T)" for the singlet made of two triplet excitations
+    std::string label(const td::DoubleExcitation& d, unsigned no_occ)
+    {
+        return label(d.configuration, no_occ) + (d.triplet_pair ? "(T)" : "");
     }
 
     // whether an MO, counted from 0, belongs to a degenerate level
@@ -259,18 +270,21 @@ namespace {
             for (unsigned i = 0; i < no_occ; ++i)
                 occ(i) = 2;
 
-            // two electrons in one of several degenerate MOs do not make an
+            // two electrons moved from or to degenerate MOs do not make an
             // irrep
             bool one_irrep = true;
 
             Eigen::Index k_max = 0;
             if (dressed && d.col(n).cwiseAbs().maxCoeff(&k_max) > x_max) {
-                const auto [j, b] =
+                const td::DoubleCouplings::Configuration& double_excitation =
                     dressed->doubles()[std::size_t(k_max)].configuration;
-                occ(Eigen::Index(j)) -= 2;
-                occ(Eigen::Index(b + no_occ)) += 2;
-                one_irrep = !is_degenerate(j, degeneracy) &&
-                            !is_degenerate(b + no_occ, degeneracy);
+                for (const auto& [i, a] :
+                     {double_excitation.first, double_excitation.second}) {
+                    occ(Eigen::Index(i)) -= 1;
+                    occ(Eigen::Index(a + no_occ)) += 1;
+                    one_irrep = one_irrep && !is_degenerate(i, degeneracy) &&
+                                !is_degenerate(a + no_occ, degeneracy);
+                }
             } else {
                 occ(ia_max / eff_no_virt + no_frozen) -= 1;
                 occ(ia_max % eff_no_virt + no_occ) += 1;
@@ -310,8 +324,7 @@ namespace {
                 for (Eigen::Index k = 0; k < d.rows(); ++k)
                     if (std::abs(d(k, n)) > 5e-2) {
                         labels.push_back(label(
-                            dressed->doubles()[std::size_t(k)].configuration,
-                            no_occ));
+                            dressed->doubles()[std::size_t(k)], no_occ));
                         values.push_back(d(k, n));
                     }
 
@@ -891,16 +904,15 @@ namespace niedoida {
             return true;
         };
 
-        // the same, with the doubly excited configuration as one more row of
-        // the matrix; the undressed states if some of them did not converge
-        // and the energy of the configuration depends on them
+        // the same, with the singlets of the doubly excited configurations as
+        // more rows of the matrix; the undressed states if some of them did
+        // not converge and the energies of the configurations depend on them
         auto linear_dress = [&]() -> std::unique_ptr<td::RestrictedTD> {
-            // j -> b, both counted from 0, b from the first virtual MO
-            td::DoubleCouplings::Configuration d(no_occ - 1, 0);
-            if (!tp.dress_double.empty()) {
-                const unsigned j = tp.dress_double[0];
-                const unsigned b = tp.dress_double[1];
+            using Single = td::DoubleCouplings::Single;
+            using Configuration = td::DoubleCouplings::Configuration;
 
+            // j -> b, both counted from 0, b from the first virtual MO
+            const auto single = [&](unsigned j, unsigned b) -> Single {
                 if (j <= no_frozen || j > no_occ || b <= no_occ ||
                     b > no_occ + eff_no_virt)
                     throw std::runtime_error(
@@ -909,11 +921,25 @@ namespace niedoida {
                         " is not an excitation from an active occupied to an "
                         "active virtual orbital");
 
-                d = {j - 1, b - no_occ - 1};
-            }
-            const auto [j, b] = d;
+                return {j - 1, b - no_occ - 1};
+            };
 
-            double energy = 2 * (eps(b + no_occ) - eps(j));
+            std::vector<Configuration> configurations;
+            for (const std::vector<unsigned>& d : tp.dress_double)
+                configurations.emplace_back(
+                    single(d[0], d[1]),
+                    d.size() == 2 ? single(d[0], d[1]) : single(d[2], d[3]));
+            if (configurations.empty()) {
+                const Single homo_lumo(no_occ - 1, 0);
+                configurations.emplace_back(homo_lumo, homo_lumo);
+            }
+
+            // the energies of the single excitations
+            std::map<Single, double> energies;
+            for (const Configuration& d : configurations)
+                for (const Single& s : {d.first, d.second})
+                    energies[s] = eps(s.second + no_occ) - eps(s.first);
+
             Eigen::MatrixXd v_0;
 
             if (tp.dress_double_energies ==
@@ -921,35 +947,58 @@ namespace niedoida {
                 std::unique_ptr<td::RestrictedTD> undressed =
                     solve(td::RestrictedTD::SINGLET);
 
-                // the state of the single excitation can be a missing one
+                // the states of the single excitations can be missing ones
                 if (undressed->energies().size() < no_states)
                     return undressed;
 
                 print_info(*undressed);
 
-                const Eigen::Index jb =
-                    Eigen::Index((j - no_frozen) * eff_no_virt + b);
                 const td::TDKS_RPA* response = full_response(*undressed);
 
-                Eigen::VectorXd weights =
-                    undressed->coefficients().row(jb).cwiseAbs2().transpose();
-                if (response)
-                    weights -= response->y_coefficients()
-                                   .row(jb)
-                                   .cwiseAbs2()
-                                   .transpose();
+                for (auto& [s, energy] : energies) {
+                    const Eigen::Index jb = Eigen::Index(
+                        (s.first - no_frozen) * eff_no_virt + s.second);
 
-                const auto single = td::main_state(weights);
+                    Eigen::VectorXd weights = undressed->coefficients()
+                                                  .row(jb)
+                                                  .cwiseAbs2()
+                                                  .transpose();
+                    if (response)
+                        weights -= response->y_coefficients()
+                                       .row(jb)
+                                       .cwiseAbs2()
+                                       .transpose();
 
-                if (!single)
-                    throw std::runtime_error(
-                        "dress_double_energies excitation: the single "
-                        "excitation of the double excitation " +
-                        label(d, no_occ) +
-                        " is not among the calculated states, increase "
-                        "no_states");
+                    const auto state = td::main_state(weights);
 
-                energy = 2 * undressed->energies()(single->first);
+                    if (!state)
+                        throw std::runtime_error(
+                            "dress_double_energies excitation: the single "
+                            "excitation " +
+                            label(s, no_occ) +
+                            " of a double excitation is not among the "
+                            "calculated states, increase no_states");
+
+                    energy = undressed->energies()(state->first);
+
+                    io::Log::instance().write(io::Logger::NORMAL,
+                                              "single excitation",
+                                              label(s, no_occ));
+                    io::Log::instance().write(io::Logger::NORMAL,
+                                              "state of the single excitation",
+                                              std::size_t(state->first + 1));
+                    io::Log::instance().write(io::Logger::NORMAL,
+                                              "its weight in that state",
+                                              state->second);
+                    if (state->second < 0.8)
+                        io::Log::instance().write(
+                            io::Logger::TERSE,
+                            "warning",
+                            std::string(
+                                "the single excitation is spread over several "
+                                "states, the energy of the double excitation "
+                                "is uncertain"));
+                }
 
                 const Eigen::MatrixXd x = undressed->coefficients(true);
                 if (response) {
@@ -958,49 +1007,7 @@ namespace niedoida {
                     v_0 << x + y, x - y;
                 } else
                     v_0 = x;
-
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "state of the single excitation",
-                                          std::size_t(single->first + 1));
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "its weight in that state",
-                                          single->second);
-                if (single->second < 0.8)
-                    io::Log::instance().write(
-                        io::Logger::TERSE,
-                        "warning",
-                        std::string("the single excitation is spread over "
-                                    "several states, the energy of the double "
-                                    "excitation is uncertain"));
             }
-
-            io::Log::instance().write(io::Logger::NORMAL,
-                                      "dressed with double excitation",
-                                      label(d, no_occ));
-            io::Log::instance().write(
-                io::Logger::NORMAL, "energy of the double excitation", energy);
-
-            if (tp.dress_subtraction) {
-                if (energy <= 0)
-                    throw std::runtime_error(
-                        "dress_subtraction needs a positive energy of the "
-                        "double excitation");
-
-                io::Log::instance().write(
-                    io::Logger::NORMAL,
-                    "subtracted",
-                    std::string("the effect of the double excitation at zero "
-                                "frequency"));
-            }
-
-            if (is_degenerate(j, degeneracy) ||
-                is_degenerate(b + no_occ, degeneracy))
-                io::Log::instance().write(
-                    io::Logger::TERSE,
-                    "warning",
-                    std::string("the double excitation involves one of "
-                                "several degenerate orbitals, the results "
-                                "depend on their choice"));
 
             const td::DoubleCouplings couplings(system,
                                                 C,
@@ -1008,10 +1015,56 @@ namespace niedoida {
                                                 no_deleted,
                                                 two_e_ie_factory,
                                                 tp.integral_threshold,
-                                                {d});
+                                                configurations);
 
-            const td::DoublesBorder border({{d, energy, couplings(d)}},
-                                           tp.dress_subtraction);
+            std::vector<td::DoubleExcitation> doubles;
+            bool degenerate = false;
+
+            for (const Configuration& d : configurations) {
+                const double energy =
+                    energies.at(d.first) + energies.at(d.second);
+
+                io::Log::instance().write(io::Logger::NORMAL,
+                                          "dressed with double excitation",
+                                          label(d, no_occ));
+                io::Log::instance().write(io::Logger::NORMAL,
+                                          "energy of the double excitation",
+                                          energy);
+
+                if (tp.dress_subtraction && energy <= 0)
+                    throw std::runtime_error(
+                        "dress_subtraction needs a positive energy of the "
+                        "double excitation");
+
+                for (const auto& [i, a] : {d.first, d.second})
+                    degenerate = degenerate || is_degenerate(i, degeneracy) ||
+                                 is_degenerate(a + no_occ, degeneracy);
+
+                bool triplet_pair = false;
+                for (const Eigen::VectorXd& h : couplings(d)) {
+                    doubles.push_back(
+                        {d, energy, h, couplings.irrep(d), triplet_pair});
+                    triplet_pair = true;
+                }
+            }
+
+            if (tp.dress_subtraction)
+                io::Log::instance().write(
+                    io::Logger::NORMAL,
+                    "subtracted",
+                    std::string("the effect of the double excitation at zero "
+                                "frequency"));
+
+            if (degenerate)
+                io::Log::instance().write(
+                    io::Logger::TERSE,
+                    "warning",
+                    std::string("a double excitation involves one of several "
+                                "degenerate orbitals, the results depend on "
+                                "their choice unless dress_double has all the "
+                                "combinations of these orbitals"));
+
+            const td::DoublesBorder border(doubles, tp.dress_subtraction);
 
             if (rpa)
                 return std::make_unique<td::TDKS_LinearDressedRPA>(

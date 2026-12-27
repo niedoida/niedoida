@@ -6,6 +6,10 @@
 
 #include "io_kit/log.hpp"
 
+#include <set>
+#include <utility>
+#include <vector>
+
 namespace {
     struct ErrorInfo {
         bool fatal;
@@ -123,7 +127,12 @@ namespace {
         static const ErrorInfo dress_double_size = {
             true,
             "dress_double needs the numbers of two orbitals, "
-            "[occupied, virtual]"};
+            "[occupied, virtual], or of four, "
+            "[occupied, virtual, occupied, virtual], or a list of these"};
+        static const ErrorInfo dress_double_repeated = {
+            true,
+            "dress_double has the same double excitation twice "
+            "(i->a, j->b and i->b, j->a are the same)"};
         static const ErrorInfo dress_subtraction_method = {
             true, "dress_subtraction needs dress_method linear"};
         // excited-state gradients (td_kit/excited_state_gradient) exist
@@ -182,8 +191,19 @@ namespace {
         if (!td.dress_double.empty()) {
             if (!linear_dressing)
                 return &dress_double_method;
-            if (td.dress_double.size() != 2)
-                return &dress_double_size;
+            std::set<std::vector<unsigned>> configurations;
+            for (std::vector<unsigned> d : td.dress_double) {
+                if (d.size() == 2)
+                    d.insert(d.end(), {d[0], d[1]});
+                if (d.size() != 4)
+                    return &dress_double_size;
+                if (d[0] > d[2])
+                    std::swap(d[0], d[2]);
+                if (d[1] > d[3])
+                    std::swap(d[1], d[3]);
+                if (!configurations.insert(d).second)
+                    return &dress_double_repeated;
+            }
         }
 
         if (td.dress_subtraction && !linear_dressing)

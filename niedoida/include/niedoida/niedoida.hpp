@@ -7,7 +7,6 @@
 
 #include <array>
 #include <exception>
-#include <optional>
 #include <memory>
 
 #include <Eigen/Dense>
@@ -161,6 +160,9 @@ namespace niedoida {
         // P: none for the initial guess, then the standard frame of the last
         // geometry
         Eigen::Matrix3d P_frame = Eigen::Matrix3d::Identity();
+        // whether the SCF of P held the occupied orbitals; the next one then
+        // does it from the start
+        bool occupations_held = false;
     };
 
 
@@ -193,10 +195,12 @@ namespace niedoida {
                             double energy_unit,
                             io::Logger::VerbosityLevel verbosity );
 
+    // Runs the SCF. Its iterations are added to molden_file_builder, unless
+    // that is a null pointer.
     void do_scf( scf::SCF& scf,
                  double energy_unit,
                  unsigned max_no_iterations,
-                 std::optional<compat::MoldenFileBuilder> molden_file_builder,
+                 compat::MoldenFileBuilder* molden_file_builder,
                  io::Logger::VerbosityLevel verbosity = io::Logger::TERSE );
 
 

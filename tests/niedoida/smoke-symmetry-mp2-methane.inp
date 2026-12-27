@@ -1,0 +1,31 @@
+# Methane turned out of its standard frame. Of the three orbitals of the T2
+# level one is enough for a pair and two others for a triple.
+title: methane mp2 and ccsd(t) 6-31G* with one orbital of each level
+
+run_type: single_point
+basis_set: 6-31g*
+
+units:
+  length: angstrom
+  energy: hartree
+
+scf:
+  symmetry: full
+  energy_threshold: 1e-10
+  density_threshold: 1e-10
+
+moller_plesset:
+  order: 2
+  eps: 1e-12
+
+coupled_cluster:
+  method: ccsd(t)
+  energy_threshold: 1e-10
+  amplitude_threshold: 1e-8
+
+atoms:
+-  C   0.0000000000   0.0000000000   0.0000000000
+-  H   0.6371993190   0.5201244398   0.7106451963
+-  H  -0.0336069908   0.5578117614  -0.9323548729
+-  H  -1.0039753015  -0.0846726504   0.4079621750
+-  H   0.4003829733  -0.9932635509  -0.1862524984

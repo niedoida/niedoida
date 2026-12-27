@@ -14,7 +14,6 @@ set (HDRS
     include/grid_kit/partition_function.hpp
     include/grid_kit/product_grid.hpp
     include/grid_kit/pruned_grid.hpp
-    include/grid_kit/r_adaptive_product_grid.hpp
     include/grid_kit/radial_grids.hpp
     include/grid_kit/radial_mapping.hpp
     include/grid_kit/rho0_adaptive_grid.hpp
@@ -44,7 +43,6 @@ set (SRCS
     src/overlap.cpp
     src/product_grid.cpp
     src/pruned_grid.cpp
-    src/r_adaptive_product_grid.cpp
     src/radial_mapping.cpp
     src/radial_shells.cpp
     src/rho0_adaptive_grid.cpp

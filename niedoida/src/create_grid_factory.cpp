@@ -52,9 +52,6 @@ namespace niedoida {
         case InputData::ANGULAR_VXC0_ADAPTIVE_GRID:
             grid_type = grid::GridFactory::ANGULAR_VXC0_ADAPTIVE_GRID;
             break;
-        case InputData::FULL_RHO0_ADAPTIVE_GRID:
-            grid_type = grid::GridFactory::FULL_RHO0_ADAPTIVE_GRID;
-            break;
         }
 
         grid::GridFactory::AngularGridType angular_grid_type;

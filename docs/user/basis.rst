@@ -47,10 +47,14 @@ Orbital basis sets
      - H, Li--Ca
    * - *6-311++g(3df,3pd)*
      - H, Li--Ar
-   * - *cc-pvdz*, *cc-pvtz*, *cc-pvqz*
+   * - *cc-pvdz*, *cc-pvtz*
      - H--Ar, Ca--Kr
-   * - *aug-cc-pvdz*, *aug-cc-pvtz*, *aug-cc-pvqz*
+   * - *cc-pvqz*
+     - H--Ar, Ca, Ga--Kr
+   * - *aug-cc-pvdz*, *aug-cc-pvtz*
      - H--Ar, Sc--Kr
+   * - *aug-cc-pvqz*
+     - H--Ar, Ga--Kr
    * - *g94-cc-pvdz*
      - H--Ar, Ca, Ga--Kr; *cc-pvdz* in the format of Gaussian
    * - *g94-cc-pvdz-nopt*
@@ -63,6 +67,21 @@ Orbital basis sets
      - H--Xe; optimized for DFT
    * - *fpga*
      - H--Ne
+
+Geometry optimization needs a basis set without f and higher functions on any
+atom of the molecule:
+
+* for all their elements *sto-2g*, *sto-3g*, *sto-6g*, *3-21g*, *4-31g*, *6-31g*,
+  *6-31+g\**, *6-31++g\*\**, *g94-cc-pvdz*, *g94-cc-pvdz-nopt*, *dzvp-dft-orbital*
+  and those of the *6-311g* family, except *6-311++g(3df,3pd)*,
+* for all but Sc--Zn *6-31g\**, *6-31g\*\**, *cc-pvdz*, *aug-cc-pvdz*, *def2-svp* and
+  *def2-svpd*.
+
+*def2-tzvp* and the larger *def2* triple-zeta sets have f functions on B--Ne,
+Al--Ar and Sc--Kr, and *cc-pvtz* on all the elements from Li on.
+
+*cc-pvqz* and *aug-cc-pvqz* have h functions on the elements Sc--Zn, which
+niedoida does not support, so they cannot be used for them.
 
 Auxiliary basis sets
 --------------------

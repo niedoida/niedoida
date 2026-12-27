@@ -110,7 +110,9 @@ namespace niedoida {
          * coordinates (see scaled()).
          */
         struct SymmetryTolerances {
-            // distances between atoms and lengths of position vectors
+            // distances between atoms and lengths of position vectors; a
+            // molecule is linear if no atom is further than this from its
+            // principal axis
             double dist;
             // |(b - a) x (c - a)| below which atoms a, b, c are taken as
             // collinear (length^2)
@@ -120,8 +122,6 @@ namespace niedoida {
             // differences of principal moments of the nuclear-charge
             // weighted inertia tensor taken as degenerate (length^2)
             double inertia;
-            // smallest principal moment of a linear molecule (length^2)
-            double linear;
 
             /**
              * The tolerances that SymmetryInfo has always used with a
@@ -129,10 +129,9 @@ namespace niedoida {
              * directions alike.
              */
             static SymmetryTolerances uniform(double tol_dist,
-                                              double tol_eigenvectors = 1e-1,
-                                              double tol_linear = 1e-2)
+                                              double tol_eigenvectors = 1e-1)
             {
-                return {tol_dist, tol_dist, tol_dist, tol_eigenvectors, tol_linear};
+                return {tol_dist, tol_dist, tol_dist, tol_eigenvectors};
             }
 
             /**
@@ -142,7 +141,7 @@ namespace niedoida {
             SymmetryTolerances scaled(double length_factor) const
             {
                 const double f2 = length_factor * length_factor;
-                return {dist * length_factor, area * f2, direction, inertia * f2, linear * f2};
+                return {dist * length_factor, area * f2, direction, inertia * f2};
             }
         };
 

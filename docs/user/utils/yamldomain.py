@@ -12,7 +12,7 @@
     it, and so on to the top level, so that inside ``td`` ``:yml:item:`type```
     is ``td.type``.  Elsewhere the last part of the name is enough if there is
     only one keyword of that name; otherwise the full name has to be given.
-    Only the last part is displayed.
+    A full name is displayed as in a one-line input, ``scf: method``.
 
     :copyright: Copyright 2007-2011 by the Sphinx team, see AUTHORS.
     :license: BSD, see LICENSE for details.
@@ -108,7 +108,7 @@ class YAMLXRefRole(XRefRole):
     def process_link(self, env, refnode, has_explicit_title, title, target):
         refnode['yml:sections'] = list(env.ref_context.get('yml:sections', []))
         if not has_explicit_title:
-            title = title.rpartition('.')[2]
+            title = title.replace('.', ': ')
         return title, target
 
 

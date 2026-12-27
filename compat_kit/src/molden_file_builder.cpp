@@ -7,12 +7,37 @@
 #include "core_kit/core_utils.hpp"
 
 #include <algorithm>
-#include <iostream>
-
+#include <cmath>
 #include <format>
+#include <ostream>
 
 namespace niedoida {
     namespace compat {
+        namespace {
+            // The self-overlap of a contraction, whose coefficients refer to
+            // normalized primitives
+            double self_overlap(unsigned l,
+                                const Eigen::VectorXd& exps,
+                                const Eigen::VectorXd& coeffs)
+            {
+                double s = 0;
+                for (Eigen::Index i = 0; i < exps.size(); ++i)
+                    for (Eigen::Index j = 0; j < exps.size(); ++j)
+                        s += coeffs(i) * coeffs(j) *
+                             std::pow(2 * std::sqrt(exps(i) * exps(j)) /
+                                          (exps(i) + exps(j)),
+                                      l + 1.5);
+                return s;
+            }
+
+            // A basis function of the file: its index in the basis set, and
+            // its norm there (in the file it is normalized)
+            struct AO {
+                std::size_t index;
+                double norm;
+            };
+        }
+
         MoldenFileBuilder::MoldenFileBuilder(
             std::shared_ptr<const core::System> system) :
             m_system(system)
@@ -73,7 +98,8 @@ namespace niedoida {
             add_scf_step(energy,
                          mo_energies,
                          mo_coeffs,
-                         m_system->occupations(core::SPIN_ALPHA));
+                         m_system->occupations(core::SPIN_ALPHA) +
+                             m_system->occupations(core::SPIN_BETA));
         }
 
         void MoldenFileBuilder::write(std::ostream& os)
@@ -89,36 +115,56 @@ namespace niedoida {
 
                 os << atom.label << ' ' << a + 1 << ' '
                    << atom.isotope->element->atomic_number << ' '
-                   << std::format("{:e} {:e} {:e}\n", atom.coords[0], atom.coords[1],
-                                  atom.coords[2]);
+                   << std::format("{:.10e} {:.10e} {:.10e}\n", atom.coords[0],
+                                  atom.coords[1], atom.coords[2]);
             }
 
             os << "[GTO]\n";
+
+            // Each contraction is a shell of its own: the format has no
+            // generally contracted shells, and not all programs read its sp
+            // shells. The contractions are normalized, as programs that read
+            // the file take them to be or make them. The rows of the MO
+            // coefficients are ordered and scaled to match, in AOS.
+            std::vector<AO> aos;
+            std::size_t ao_index = 0;
+            unsigned l_max = 0;
 
             for (std::size_t a = 0; a < no_atoms; ++a) {
                 os << a + 1 << ' ' << 0 << '\n';
 
                 const core::AtomicBasisSet& abs =
                     *m_system->basis_set.atomic_basis_sets()[a];
-                const std::size_t no_shells = abs.valence_shells().size();
 
-                for (std::size_t s = 0; s < no_shells; ++s) {
-                    const core::Shell& shell = *abs.valence_shells()[s];
-                    const std::size_t n = shell.naive_size();
-                    const std::size_t no_primitives =
-                        shell.primitive_exps().size();
+                for (const core::Shell* shell : abs.valence_shells()) {
+                    const Eigen::VectorXd& exps = shell->primitive_exps();
+                    l_max = std::max(l_max, shell->l_max());
 
-                    for (std::size_t i = 0; i < n; ++i)
-                        os << core::l_to_shell_symbol(shell.l()[i]);
+                    for (std::size_t i = 0; i < shell->naive_size(); ++i) {
+                        const unsigned l = shell->l()[i];
+                        const Eigen::VectorXd coeffs =
+                            shell->contraction_coeffs().row(i);
+                        const double norm =
+                            std::sqrt(self_overlap(l, exps, coeffs));
 
-                    os << ' ' << no_primitives << " 1.00\n";
+                        os << core::l_to_shell_symbol(l) << ' ' << exps.size()
+                           << " 1.00\n";
+                        for (Eigen::Index j = 0; j < exps.size(); ++j)
+                            os << std::format("{:18.10e} {:18.10e}\n",
+                                              exps(j),
+                                              coeffs(j) / norm);
 
-                    for (std::size_t j = 0; j < no_primitives; ++j) {
-                        os << std::format("{:14.8f}", shell.primitive_exps()[j]);
-                        for (std::size_t i = 0; i < n; ++i)
-                            os << std::format("{: 14.8f}",
-                                               shell.contraction_coeffs()(i, j));
-                        os << '\n';
+                        if (l < 2) // s; px, py, pz
+                            for (unsigned m = 0; m < 2 * l + 1; ++m)
+                                aos.push_back({ao_index + m, norm});
+                        else { // m = 0, +1, -1, +2, -2, ...
+                            aos.push_back({ao_index + l, norm});
+                            for (unsigned m = 1; m <= l; ++m) {
+                                aos.push_back({ao_index + l + m, norm});
+                                aos.push_back({ao_index + l - m, norm});
+                            }
+                        }
+                        ao_index += 2 * l + 1;
                     }
                 }
                 os << '\n';
@@ -129,49 +175,14 @@ namespace niedoida {
             os << "scf-first 1 THROUGH " << m_scf_energies.size() << '\n';
 
             for (double e : m_scf_energies)
-                os << e << '\n';
+                os << std::format("{:.10f}\n", e);
 
+            // spherical d and f functions; g functions have their own keyword
             os << "[5D]\n";
+            if (l_max >= 4)
+                os << "[9G]\n";
 
             os << "[MO]\n";
-
-            // generate permutation of atomic orbitals obeying molden
-            // convension for d, f, g etc functions, e.g.:
-            // d0, d+1, d-1, d+2, d-2
-            std::vector<unsigned> ao_perm;
-            unsigned ao_index = 0;
-            for (std::vector<core::AtomicBasisSet*>::const_iterator abs =
-                     m_system->basis_set.atomic_basis_sets().begin();
-                 abs != m_system->basis_set.atomic_basis_sets().end();
-                 ++abs)
-                for (std::vector<core::Shell*>::const_iterator shell =
-                         (*abs)->valence_shells().begin();
-                     shell != (*abs)->valence_shells().end();
-                     ++shell)
-                    for (std::vector<unsigned>::const_iterator l =
-                             (*shell)->l().begin();
-                         l != (*shell)->l().end();
-                         ++l) {
-                        switch (*l) {
-                        case 0: // s
-                            ao_perm.push_back(ao_index);
-                            break;
-                        case 1:                              // p
-                            ao_perm.push_back(ao_index);     // px
-                            ao_perm.push_back(ao_index + 1); // py
-                            ao_perm.push_back(ao_index + 2); // pz
-                            break;
-                        default:                              // d, f, g ...
-                            ao_perm.push_back(ao_index + *l); // Y_{l,0}
-                            for (unsigned m = 1; m <= *l; ++m) {
-                                ao_perm.push_back(ao_index + *l +
-                                                  m); // Y_{l,+m}
-                                ao_perm.push_back(ao_index + *l -
-                                                  m); // Y_{l,-m}
-                            }
-                        }
-                        ao_index += 2 * (*l) + 1;
-                    }
 
             const std::size_t no_mo = m_mo_energies[0].size();
 
@@ -180,13 +191,15 @@ namespace niedoida {
             for (int s = 0; s < (m_has_two_mo_sets ? 2 : 1); ++s) {
                 for (std::size_t i = 0; i < no_mo; ++i) {
                     os << "Sym=A\n";
-                    os << "Ene=" << m_mo_energies[s][i] << '\n';
+                    os << std::format("Ene={:.10f}\n", m_mo_energies[s][i]);
                     os << "Spin=" << (s == 0 ? "Alpha" : "Beta") << '\n';
                     os << std::format("Occup={:e}\n",
                                       m_mo_occups[core::Spin(s)][i]);
-                    for (std::size_t j = 0; j < no_mo; ++j)
-                        os << std::format("{} {:e}\n", j + 1,
-                                          m_mo_coeffs[s](ao_perm[j], i));
+                    // more than no_mo with linearly dependent functions
+                    for (std::size_t j = 0; j < aos.size(); ++j)
+                        os << std::format("{} {:.10e}\n", j + 1,
+                                          m_mo_coeffs[s](aos[j].index, i) *
+                                              aos[j].norm);
                 }
             }
         }

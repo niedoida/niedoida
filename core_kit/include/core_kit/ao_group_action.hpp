@@ -16,6 +16,7 @@ namespace niedoida {
     namespace core {
 
         class AtomicBasisSet;
+        class BasisSet;
         class System;
 
         /// whether two atomic basis sets have the same shells (angular
@@ -105,6 +106,10 @@ namespace niedoida {
             Eigen::Ref<const Eigen::MatrixXd> shell_block(std::size_t g,
                                                           std::size_t s) const;
 
+            /// R(g) C: the images under g of the orbitals that are the
+            /// columns of C
+            Eigen::MatrixXd transform(std::size_t g, const Eigen::MatrixXd& C) const;
+
             /// R(g) A R(g)^T for a square matrix in the AO basis
             Eigen::MatrixXd apply(std::size_t g, const Eigen::MatrixXd& A) const;
 
@@ -123,6 +128,11 @@ namespace niedoida {
 
             /// whether asymmetry(A) <= tol * max(1, max |A|)
             bool is_invariant(const Eigen::MatrixXd& A, double tol = 1e-10) const;
+
+            /// whether the atoms that the elements relate have the same
+            /// shells in another basis set of the system on all of its
+            /// atoms, too, such as an auxiliary one
+            bool same_shells_on_images(const BasisSet& basis_set) const;
 
             const AOGroupAction* subgroup() const { return m_subgroup.get(); }
 

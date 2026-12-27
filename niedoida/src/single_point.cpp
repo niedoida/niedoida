@@ -10,7 +10,6 @@
 #include "io_kit/log.hpp"
 #include "misc_kit/phys_consts.hpp"
 #include <fstream>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include "misc_kit/linear_algebra.hpp"
@@ -67,8 +66,7 @@ namespace niedoida {
             do_scf(*scf,
                    energy_unit,
                    input_data.scf_params.max_no_iterations,
-                   std::optional<compat::MoldenFileBuilder>(
-                       molden_file_builder));
+                   &molden_file_builder);
 
             io::Log::instance().write(
                 io::Logger::TERSE, "scf converged", scf->is_converged());

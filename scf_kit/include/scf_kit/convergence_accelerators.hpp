@@ -17,6 +17,9 @@ namespace niedoida {
         public:
             virtual ~ConvergenceAccelerator() = default;
 
+            /// Forgets the previous iterations.
+            virtual void reset() {}
+
             virtual std::pair<Eigen::MatrixXd,
                               Eigen::MatrixXd>
                 apply(
@@ -45,6 +48,8 @@ namespace niedoida {
         class DIIS: public ConvergenceAccelerator {
         public:
             DIIS(double threshold);
+
+            void reset() override;
 
             std::pair<Eigen::MatrixXd,
                       Eigen::MatrixXd >

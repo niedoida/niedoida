@@ -762,10 +762,10 @@ Other fixes
   processors the process uses. The limit is found again in every SCF cycle,
   the memory is freed after the SCF, and the log gives both the limit and the
   memory taken. All the values take 0.7 GB for benzene and 2.5 GB for C10H22,
-  and save 29% of the time of the grid integration of the SCF and 20% and 17%
-  of that of the whole calculation (4 cores of a Xeon X3460). The energies do
-  not change. A given ``cache_size`` keeps its meaning; ``cache_size: 64``
-  gives the old default.
+  and save a quarter to a third of the time of the grid integration of the SCF
+  and 14 to 20% of that of the whole calculation. The energies do not change.
+  A given ``cache_size`` keeps its meaning; ``cache_size: 64`` gives the old
+  default.
 * **Two-electron integral cache.** ``cache_size`` and ``aux_cache_size`` of
   ``integration_params`` were taken in bytes, not in the storage units of the
   ``units`` section, so that the default of 64 held 8 integrals instead of

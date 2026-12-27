@@ -804,9 +804,10 @@ DFT grid
       the limit and the memory taken (``ao_cache_limit (MB)`` and
       ``ao_cache_size (MB)``), and the fraction of the values reused
       (``ao_cache_hit_ratio``). All the values of benzene with B3LYP/def2-SVP
-      take 0.7 GB, and with them the grid integration of the SCF takes 29% less
-      time and the whole calculation 20% less; for C10H22 it is 2.5 GB, 29% and
-      17%. A part of them saves about the same part of the time.
+      take 0.7 GB and those of C10H22 2.5 GB. With them the grid integration of
+      the SCF takes a quarter to a third less time and the whole calculation 14
+      to 20% less, depending on the machine. A part of them saves about the same
+      part of the time.
 
       Without this keyword the limit is half of the memory that is still
       available, less a reserve for the matrices, the threads and the caches of

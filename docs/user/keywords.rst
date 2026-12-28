@@ -603,6 +603,11 @@ Integrals
       :yml:item:`scf.energy_threshold` and :yml:item:`scf.density_threshold`;
       otherwise niedoida stops with an error. Default is *1e-12*.
 
+      In basis sets with diffuse functions, which are nearly linearly
+      dependent, the terms left out can keep the density matrix from
+      converging, above all to a small :yml:item:`scf.density_threshold`. Set
+      *1e-14* then, see :ref:`scf-convergence`.
+
    .. yml:item:: cache_size:value
 
       Memory for two-electron integrals, in the unit set with

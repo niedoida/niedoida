@@ -94,9 +94,20 @@ most common cause. Then look at ``E`` and ``dPMax`` in the iterations.
 If they decrease steadily, only too slowly, increase
 :yml:item:`scf.max_no_iterations`.
 
-If they jump up and down, the reason is usually a small gap between the occupied and
-the virtual orbitals, as in molecules of transition metals: the orbitals which are
-filled change from one iteration to the next. After 12 such iterations niedoida
+If ``E`` no longer changes, but ``dPMax`` stays between about 1e-6 and 1e-5, as may
+happen in basis sets with diffuse functions, the two-electron integrals which are
+left out are the reason. Leave out fewer of them::
+
+   integration_params:
+     threshold: 1e-14
+
+With this setting and :yml:item:`scf.density_threshold` of *1e-8*, HF/aug-cc-pVDZ for
+adamantane converges in 22 iterations; with the default, *1e-12*, 100 are not enough.
+A still smaller value, *1e-16*, does not help more.
+
+If ``E`` and ``dPMax`` jump up and down, the reason is usually a small gap between the
+occupied and the virtual orbitals, as in molecules of transition metals: the orbitals
+which are filled change from one iteration to the next. After 12 such iterations niedoida
 holds the occupied orbitals, see :yml:item:`scf.occupations`, and writes ``occupations:
 held by a level shift`` in the log. Try, in this order:
 

@@ -120,16 +120,20 @@ namespace niedoida {
             return n;
         }
 
+        void VV10IntegralEngine::set_closed_shell_density(
+            const Eigen::MatrixXd& P_alpha, const Eigen::MatrixXd& P_beta)
+        {
+            m_P[core::SPIN_ALPHA] = 0.5 * (P_alpha + P_beta);
+            m_polarized = false;
+        }
+
         void
         VV10IntegralEngine::set_density_matrix(const Eigen::MatrixXd& P_alpha,
                                                const Eigen::MatrixXd& P_beta)
         {
             io::Log::Section section("vv10");
 
-            // the closed-shell density matrix of the same total density
-            m_P[core::SPIN_ALPHA] = 0.5 * (P_alpha + P_beta);
-            m_polarized = false;
-
+            set_closed_shell_density(P_alpha, P_beta);
             for (Integrator& w : m_integrators)
                 w.reset(m_P, m_polarized);
 
@@ -147,11 +151,19 @@ namespace niedoida {
         }
 
         Eigen::MatrixXd
-        VV10IntegralEngine::energy_gradient(const std::vector<unsigned>& atoms)
+        VV10IntegralEngine::energy_gradient(const Eigen::MatrixXd& P_alpha,
+                                            const Eigen::MatrixXd& P_beta,
+                                            const std::vector<unsigned>& atoms)
         {
+            io::Log::Section section("vv10");
+
+            set_closed_shell_density(P_alpha, P_beta);
+            for (Integrator& w : m_integrators)
+                w.reset_for_gradient(m_P, m_polarized);
+
             evaluate_points(true);
 
-            return XCIntegralEngine::energy_gradient(atoms);
+            return integrate_energy_gradient(atoms);
         }
 
         void

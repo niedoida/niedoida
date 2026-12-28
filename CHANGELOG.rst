@@ -769,6 +769,16 @@ Other fixes
   ``cache_size`` is enough for the same values. With the default, benzene and
   C10H22 with B3LYP/def2-SVP take 30 MB more memory and the grid integration
   of the SCF 2% less time. The energies do not change.
+* **DFT gradients take one pass over the grid instead of two.** Every gradient
+  with a functional, in all steps of a geometry optimization, first integrated
+  the exchange-correlation matrices again, which nothing used, and kept values
+  of the basis functions up to ``grid: cache_size`` that were of no use to the
+  gradient. With VV10 the double sum over the points was done twice, too. The
+  part of a step after the SCF takes 19% less time for benzene, 13% for C10H22
+  and 10% for C20H42 (B3LYP/def2-SVP), and 28% less for benzene with ωB97X-V;
+  the whole step takes 3 to 7% less time, and with B3LYP the calculation 60
+  to 70 MB less memory. Excited-state gradients gain the same number of
+  seconds. The energies and gradients do not change.
 * **Two-electron integral cache.** ``cache_size`` and ``aux_cache_size`` of
   ``integration_params`` were taken in bytes, not in the storage units of the
   ``units`` section, so that the default of 64 held 8 integrals instead of

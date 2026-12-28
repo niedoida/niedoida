@@ -103,7 +103,8 @@ With Open MPI, on 4 nodes of 8 cores:
 
 Without ``--bind-to none`` Open MPI may keep all the threads of a process on
 one core. The processes have to see the input file, ``niedoida.cfg`` and the
-basis sets under the same paths. Only the first one writes the log.
+basis sets under the same paths. Only the first one writes the log, unless
+another one fails: that one adds the reason and stops them all.
 Use nodes with processors of the same kind for excited states: the solver can
 hang or fail when the processes round differently.
 In a coupled-cluster calculation each process gets an equal share of the work,

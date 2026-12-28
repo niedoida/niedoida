@@ -288,13 +288,9 @@ namespace niedoida {
                             m_queue.blocks.push(b);
                     }
 
-                    for (Integrator& w : m_integrators) {
-                        misc::ThreadPool::Task t(
-                            std::bind(&Integrator::run, &w));
-                        misc::GlobalThreadPool::instance().schedule(t);
-                    }
-
-                    misc::GlobalThreadPool::instance().wait();
+                    misc::GlobalThreadPool::instance().run(
+                        m_integrators.size(),
+                        [&](std::size_t i) { m_integrators[i].run(); });
                 }
             }
 

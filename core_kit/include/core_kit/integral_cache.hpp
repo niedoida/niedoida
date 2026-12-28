@@ -38,7 +38,8 @@ namespace niedoida {
                 std::size_t max_size,
                 const TwoElectronOperator& op = {});
 
-            /// writes the hit ratio to the log
+            /// Writes the hit ratio to the log.  All the processes have to
+            /// destroy it together, except when an exception does.
             ~IntegralCache();
 
             /// The same as engine.calc(requests), but takes the integrals it

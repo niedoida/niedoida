@@ -700,12 +700,9 @@ namespace niedoida {
 
             if (tasks.size() == 1)
                 run(tasks.front());
-            else {
-                misc::ThreadPool& pool = misc::GlobalThreadPool::instance();
-                for (Task& task : tasks)
-                    pool.schedule([&run, &task]() { run(task); });
-                pool.wait();
-            }
+            else
+                misc::GlobalThreadPool::instance().run(
+                    tasks.size(), [&](std::size_t t) { run(tasks[t]); });
 
             std::vector<Eigen::MatrixXd> of_tasks;
             for (const Task& task : tasks)

@@ -103,9 +103,8 @@ namespace niedoida {
                 m_J_matrix_generator->two_electron_energy_gradient(
                     system, P_alpha, P_beta, 0, atoms);
 
-            m_xc_integral_engine->set_density_matrix(P_alpha, P_beta);
-
-            g += m_xc_integral_engine->energy_gradient(atoms).transpose();
+            g += m_xc_integral_engine->energy_gradient(P_alpha, P_beta, atoms)
+                     .transpose();
 
             return g;
         }

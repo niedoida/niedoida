@@ -1104,6 +1104,18 @@ Other fixes
   lowest densities; they are now finite for reduced gradients up to 1e12.
   No calculation uses them yet. The exchange-correlation energies of the
   hydrogen-like densities of H and He change by less than 1e-13 hartree.
+* **Calculations that run out of memory.** Under a limit on the address
+  space (``ulimit -v``) they could hang for ever, in a queue until the time
+  limit of the job. OpenBLAS maps a buffer of 128 MB for each thread, and
+  tries again without end if it cannot; if a thread could not be started,
+  the program waited for ever for the threads it had already started; and
+  with MPI, the processes that had not failed waited for the one that had.
+  An allocation that failed in a thread ended the program without a word in
+  the log. Now the buffers of OpenBLAS are reserved at the start, and such a
+  calculation ends with ``termination: abnormal``, a reason, such as
+  ``memory ran out: std::bad_alloc``, and exit code 1. With MPI, a process
+  that fails while the others go on writes the reason to the log and stops
+  them all. Results do not change.
 
 Build and dependencies
 ~~~~~~~~~~~~~~~~~~~~~~

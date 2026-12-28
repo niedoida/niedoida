@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 
 #include <signal.h>
 
@@ -27,6 +28,7 @@
 #include "gto_kit/gto_value_engine.hpp"
 #include "gto_kit/os1_integral_engine.hpp"
 #include "io_kit/io_kit.hpp"
+#include "misc_kit/blas_buffers.hpp"
 #include "misc_kit/phys_consts.hpp"
 #include "misc_kit/threadpool.hpp"
 #include "scf_kit/scf_kit.hpp"
@@ -34,6 +36,7 @@
 #include "xc_kit/xc_library.hpp"
 
 #include "niedoida/config.hpp"
+#include "niedoida/failure_handler.hpp"
 #include "niedoida/input_data.hpp"
 #include "niedoida/parse_input.hpp"
 #include "misc_kit/linear_algebra.hpp"
@@ -69,6 +72,7 @@ int main(int argc, char* argv[])
 
     mpi::environment env(argc, argv);
     mpi::communicator world;
+    FailureHandler failure_handler(world);
 
     try {
         po::options_description od("Allowed options");
@@ -96,9 +100,16 @@ int main(int argc, char* argv[])
             fs::path log_path(fs::path(inp_path).replace_extension(".log"));
 
             inp_file.reset(new std::ifstream(inp_path));
-            log_file.reset(world.rank() == 0
-                               ? new std::ofstream(log_path)
-                               : new std::ostream(new io::NullBuffer));
+            if (world.rank() == 0) {
+                // Emptied, and then written at its end only: another process
+                // that fails adds the reason to it, see FailureHandler.
+                std::ofstream{log_path};
+                log_file.reset(new std::ofstream(log_path, std::ios::app));
+            } else
+                log_file.reset(new std::ostream(new io::NullBuffer));
+
+            failure_handler.set_log(
+                world.rank() == 0 ? log_file.get() : nullptr, log_path);
         }
 
         io::Log::reset(world.rank() == 0
@@ -164,6 +175,8 @@ int main(int argc, char* argv[])
             io::Log::instance().write(
                 io::Logger::NORMAL, "total number of threads", no_threads);
         }
+
+        misc::reserve_blas_buffers(misc::GlobalThreadPool::no_threads());
 
 #ifndef _WIN32
         {
@@ -493,15 +506,12 @@ int main(int argc, char* argv[])
         io::Log::instance().write(io::Logger::TERSE, "termination", "normal");
 
         io::Log::reset(nullptr);
-    } catch (const std::exception& e) {
-        io::Log::instance().write(io::Logger::TERSE, "termination", "abnormal");
-        io::Log::instance().write(io::Logger::TERSE, "reason", e.what());
-        io::Log::reset(nullptr);
+        // std::bad_alloc is left to failure_handler, see there
+    } catch (const std::runtime_error& e) {
+        failure_handler.fail(e.what());
         return 1;
-    } catch (...) {
-        io::Log::instance().write(io::Logger::TERSE, "termination", "abnormal");
-        io::Log::instance().write(io::Logger::TERSE, "reason", "unknown");
-        io::Log::reset(nullptr);
-        throw;
+    } catch (const std::logic_error& e) {
+        failure_handler.fail(e.what());
+        return 1;
     }
 }

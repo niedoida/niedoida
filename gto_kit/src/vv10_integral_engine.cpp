@@ -97,10 +97,8 @@ namespace niedoida {
                 std::atomic<std::size_t> next = task_info->first;
 
                 // the threads write to different columns of values
-                for (std::size_t i = 0;
-                     i < misc::GlobalThreadPool::no_threads();
-                     ++i)
-                    misc::GlobalThreadPool::instance().schedule([&] {
+                misc::GlobalThreadPool::instance().run(
+                    misc::GlobalThreadPool::no_threads(), [&](std::size_t) {
                         for (;;) {
                             const std::size_t c = next++;
                             if (c >= task_info->second)
@@ -111,8 +109,6 @@ namespace niedoida {
                                           values);
                         }
                     });
-
-                misc::GlobalThreadPool::instance().wait();
             }
 
             sum_over_processes(comm, values);

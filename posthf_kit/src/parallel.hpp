@@ -10,9 +10,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
-#include <exception>
 #include <memory>
-#include <mutex>
 #include <utility>
 
 #include <boost/mpi/communicator.hpp>
@@ -50,29 +48,15 @@ namespace niedoida {
 
         /// Runs F(0), ..., F(NO_WORKERS - 1) at the same time on the
         /// global thread pool and waits for all of them.  Rethrows the
-        /// first exception.
+        /// first exception.  A single one runs in the calling thread.
         template <typename F> void parallel_workers(std::size_t no_workers, F f)
         {
             if (no_workers == 1) {
                 f(std::size_t(0));
                 return;
             }
-            std::mutex mutex;
-            std::exception_ptr error;
-            misc::ThreadPool& pool = misc::GlobalThreadPool::instance();
-            for (std::size_t t = 0; t < no_workers; ++t)
-                pool.schedule([&f, &mutex, &error, t]() {
-                    try {
-                        f(t);
-                    } catch (...) {
-                        std::lock_guard<std::mutex> lock(mutex);
-                        if (!error)
-                            error = std::current_exception();
-                    }
-                });
-            pool.wait();
-            if (error)
-                std::rethrow_exception(error);
+            misc::GlobalThreadPool::instance().run(
+                no_workers, [&f](std::size_t t) { f(t); });
         }
 
         /// Runs F(begin, end) on equal chunks of [0, N), one for each

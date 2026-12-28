@@ -15,7 +15,6 @@
 #include <cassert>
 #include <cmath>
 #include <stdexcept>
-#include <thread>
 
 namespace niedoida {
     namespace core {
@@ -351,13 +350,8 @@ namespace niedoida {
             };
             if (no_threads == 1)
                 work(0);
-            else {
-                std::vector<std::thread> threads;
-                for (std::size_t t = 0; t < no_threads; ++t)
-                    threads.emplace_back(work, t);
-                for (std::thread& t : threads)
-                    t.join();
-            }
+            else
+                misc::GlobalThreadPool::instance().run(no_threads, work);
             Eigen::MatrixXd B = S;
             for (const Eigen::MatrixXd& p : partial)
                 B += p;

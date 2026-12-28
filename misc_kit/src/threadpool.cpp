@@ -4,83 +4,110 @@
 
 #include "misc_kit/threadpool.hpp"
 
+#include <stdexcept>
+#include <string>
+#include <system_error>
+#include <utility>
+
 namespace niedoida {
     namespace misc {
 
-        ThreadPool::ThreadPool(std::size_t no_threads) : _shutdown(false)
+        ThreadPool::ThreadPool(std::size_t no_threads)
         {
-            for (std::size_t n = 0; n < no_threads; ++n)
-                _threads.emplace_back(std::bind(&ThreadPool::_tf, this));
+            _threads.reserve(no_threads);
+
+            try {
+                for (std::size_t n = 0; n < no_threads; ++n)
+                    _threads.emplace_back(
+                        &ThreadPool::_run_tasks, this, std::get_terminate());
+            } catch (const std::system_error& e) {
+                // the destructor of a running std::thread ends the program
+                _join();
+                throw std::system_error(
+                    e.code(),
+                    "cannot start thread " +
+                        std::to_string(_threads.size() + 1) + " of " +
+                        std::to_string(no_threads) +
+                        ", too little memory or too many processes");
+            } catch (...) {
+                _join();
+                throw;
+            }
         }
 
-        ThreadPool::~ThreadPool()
+        ThreadPool::~ThreadPool() { _join(); }
+
+        void ThreadPool::_join()
         {
             {
-                std::unique_lock<std::mutex> lock(_state_mutex);
+                std::lock_guard<std::mutex> lock(_mutex);
                 _shutdown = true;
             }
 
-            _state_change.notify_all();
+            _work_to_do.notify_all();
 
             for (std::thread& t : _threads)
                 t.join();
         }
 
-        void ThreadPool::schedule(Task task)
+        void ThreadPool::run(std::size_t no_tasks,
+                             const std::function<void(std::size_t)>& task)
         {
-            std::unique_lock<std::mutex> lock(_state_mutex);
+            std::unique_lock<std::mutex> lock(_mutex);
 
-            _tasks.push(task);
+            _task = &task;
+            _no_tasks = no_tasks;
+            _next_task = 0;
 
-            _state_change.notify_all();
+            _work_to_do.notify_all();
+
+            _work_done.wait(lock, [this] {
+                return _next_task == _no_tasks && _no_running == 0;
+            });
+
+            if (_error)
+                std::rethrow_exception(std::exchange(_error, nullptr));
         }
 
-        void ThreadPool::wait()
+        void ThreadPool::_run_tasks(std::terminate_handler on_terminate)
         {
-            for (;;) {
-                {
-                    std::unique_lock<std::mutex> lock(_state_mutex);
+            // with Visual C++ each thread has its own
+            std::set_terminate(on_terminate);
 
-                    if (_tasks.empty() && _busy.empty())
-                        break;
-
-                    _state_change.wait(lock);
-                }
-            }
-        }
-
-        void ThreadPool::_tf()
-        {
-            Task task;
+            std::unique_lock<std::mutex> lock(_mutex);
 
             for (;;) {
-                {
-                    std::unique_lock<std::mutex> lock(_state_mutex);
+                _work_to_do.wait(lock, [this] {
+                    return _shutdown || _next_task != _no_tasks;
+                });
 
-                    if (_shutdown && _tasks.empty())
-                        return;
+                if (_next_task == _no_tasks)
+                    return;
 
-                    if (_tasks.empty())
-                        _state_change.wait(lock);
+                const std::size_t n = _next_task++;
+                ++_no_running;
 
-                    if (_tasks.empty())
-                        continue;
+                lock.unlock();
 
-                    task = _tasks.front();
-                    _tasks.pop();
-
-                    _busy.insert(std::this_thread::get_id());
+                std::exception_ptr error;
+                try {
+                    (*_task)(n);
+                } catch (const std::runtime_error&) {
+                    error = std::current_exception();
+                } catch (const std::logic_error&) {
+                    error = std::current_exception();
                 }
 
-                task();
+                lock.lock();
 
-                {
-                    std::unique_lock<std::mutex> lock(_state_mutex);
-
-                    _busy.erase(std::this_thread::get_id());
+                if (error) {
+                    if (!_error)
+                        _error = std::move(error);
+                    _next_task = _no_tasks;
                 }
 
-                _state_change.notify_all();
+                if (--_no_running == 0 && _next_task == _no_tasks)
+                    _work_done.notify_one();
             }
         }
 

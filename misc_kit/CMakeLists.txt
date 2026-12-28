@@ -5,6 +5,7 @@
 set (HDRS
 	include/misc_kit/linear_algebra.hpp
 	include/misc_kit/blackbox.hpp
+	include/misc_kit/blas_buffers.hpp
 	include/misc_kit/dispatcher.hpp
 	include/misc_kit/gmres.hpp
 	include/misc_kit/misc_utils.hpp
@@ -15,6 +16,7 @@ set (HDRS
 
 set (SRCS
 	src/linear_algebra.cpp
+	src/blas_buffers.cpp
 	src/davidson_diagonalize.cpp
 	src/davidson_rpa.cpp
 	src/boys.cpp
@@ -37,5 +39,30 @@ add_library (misc_kit ${SRCS} ${HDRS})
 
 target_include_directories (misc_kit PUBLIC include)
 target_link_libraries (misc_kit io_kit)
+
+# blas_buffers.cpp calls two functions of OpenBLAS that are not in its headers;
+# shared libraries may not export them.  Conan's targets have their libraries
+# only in the configuration they were made for.
+include (CheckCXXSourceCompiles)
+if (CMAKE_BUILD_TYPE)
+	set (CMAKE_TRY_COMPILE_CONFIGURATION ${CMAKE_BUILD_TYPE})
+else ()
+	set (CMAKE_TRY_COMPILE_CONFIGURATION Release)
+endif ()
+set (CMAKE_REQUIRED_LIBRARIES OpenBLAS::OpenBLAS)
+check_cxx_source_compiles ("
+extern \"C\" { void* blas_memory_alloc (int); void blas_memory_free (void*); }
+int main () { blas_memory_free (blas_memory_alloc (0)); }
+" NIEDOIDA_OPENBLAS_BUFFERS)
+unset (CMAKE_REQUIRED_LIBRARIES)
+unset (CMAKE_TRY_COMPILE_CONFIGURATION)
+if (NIEDOIDA_OPENBLAS_BUFFERS)
+	set_source_files_properties (src/blas_buffers.cpp PROPERTIES
+		COMPILE_DEFINITIONS NIEDOIDA_HAS_OPENBLAS_BUFFERS)
+else ()
+	message (WARNING
+		"This OpenBLAS does not let niedoida allocate its buffers: "
+		"a calculation that runs out of address space may hang.")
+endif ()
 enable_testing ()
 add_subdirectory (test)

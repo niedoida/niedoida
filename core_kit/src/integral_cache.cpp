@@ -8,6 +8,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <mutex>
 #include <shared_mutex>
@@ -100,6 +101,11 @@ namespace niedoida {
 
             void write_statistics() const
             {
+                // The other processes, which may know nothing about the
+                // exception, would not come to all_reduce.
+                if (std::uncaught_exceptions() > 0)
+                    return;
+
                 const boost::mpi::communicator comm;
                 const unsigned long hits = boost::mpi::all_reduce(
                     comm, no_hits(), std::plus<unsigned long>());

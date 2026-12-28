@@ -350,12 +350,8 @@ namespace niedoida {
             };
             if (no_threads == 1)
                 work(0);
-            else {
-                // Not the global pool: with it, for a reason not known, a
-                // Hartree-Fock calculation of a second takes 5 % longer.
-                misc::ThreadPool pool(no_threads);
-                pool.run(no_threads, work);
-            }
+            else
+                misc::GlobalThreadPool::instance().run(no_threads, work);
             Eigen::MatrixXd B = S;
             for (const Eigen::MatrixXd& p : partial)
                 B += p;

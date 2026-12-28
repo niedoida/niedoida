@@ -6,9 +6,10 @@
 #define NIEDOIDA_FAILURE_HANDLER_HPP
 
 #include <atomic>
+#include <exception>
 #include <filesystem>
+#include <iosfwd>
 #include <memory>
-#include <string>
 #include <thread>
 
 #include <boost/mpi/communicator.hpp>
@@ -36,9 +37,12 @@ namespace niedoida {
         FailureHandler(const FailureHandler&) = delete;
         FailureHandler& operator=(const FailureHandler&) = delete;
 
-        /// The log of process 0; without it the log is the standard output.
-        void set_log_path(const std::filesystem::path& path)
+        /// The log of process 0: the stream there, a null pointer in the
+        /// others, and the path of the file. Without it the log is the
+        /// standard output.
+        void set_log(std::ostream* log, const std::filesystem::path& path)
         {
+            m_log = log;
             m_log_path = path;
         }
 
@@ -46,7 +50,10 @@ namespace niedoida {
         /// processes fail, as they do with a wrong input. If some of them do
         /// not, they wait for this one somewhere in the calculation, and
         /// would do so for ever: then it ends them and does not return.
-        void fail(const std::string& reason);
+        ///
+        /// Needs no memory to write the reason, of which the first 1000
+        /// characters or so are written.
+        void fail(const char* reason);
 
     private:
         [[noreturn]] static void on_terminate();
@@ -57,10 +64,12 @@ namespace niedoida {
         // used for nothing else, so that nothing the other processes are
         // doing can be mistaken for their failure
         const boost::mpi::communicator m_comm;
+        std::ostream* m_log;
         std::filesystem::path m_log_path;
 
-        // freed to have some memory to write the reason with
-        std::unique_ptr<char[]> m_reserve;
+        // Freed for what MPI allocates, one after the other: the threads
+        // that go on with their work may take what is free.
+        std::unique_ptr<char[]> m_reserve[2];
 
         const std::terminate_handler m_previous;
         std::atomic<std::thread::id> m_terminating;

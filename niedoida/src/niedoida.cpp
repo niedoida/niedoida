@@ -98,12 +98,18 @@ int main(int argc, char* argv[])
         if (vm.count("input-file")) {
             fs::path inp_path(vm["input-file"].as<std::string>());
             fs::path log_path(fs::path(inp_path).replace_extension(".log"));
-            failure_handler.set_log_path(log_path);
 
             inp_file.reset(new std::ifstream(inp_path));
-            log_file.reset(world.rank() == 0
-                               ? new std::ofstream(log_path)
-                               : new std::ostream(new io::NullBuffer));
+            if (world.rank() == 0) {
+                // Emptied, and then written at its end only: another process
+                // that fails adds the reason to it, see FailureHandler.
+                std::ofstream{log_path};
+                log_file.reset(new std::ofstream(log_path, std::ios::app));
+            } else
+                log_file.reset(new std::ostream(new io::NullBuffer));
+
+            failure_handler.set_log(
+                world.rank() == 0 ? log_file.get() : nullptr, log_path);
         }
 
         io::Log::reset(world.rank() == 0

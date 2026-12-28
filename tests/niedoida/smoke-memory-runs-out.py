@@ -20,7 +20,8 @@ class NiedoidaSmokeCaseMemoryRunsOut(NiedoidaTestCase):
 
     # MB; the buffers of OpenBLAS take 128 MB for each of the threads
     NO_THREADS = 2 if NiedoidaTestCase.LAUNCHER else 4
-    LIMITS = range(500, 1500, 200 if NiedoidaTestCase.LAUNCHER else 50)
+    LIMITS = ([500, 550, 600, 650, 1300] if NiedoidaTestCase.LAUNCHER
+              else range(500, 1500, 50))
 
     # the rank as Open MPI and MPICH give it
     LIMITED = ('test "${OMPI_COMM_WORLD_RANK:-${PMI_RANK:-1}}" = 1 && '

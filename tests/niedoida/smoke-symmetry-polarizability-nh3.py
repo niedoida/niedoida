@@ -47,19 +47,27 @@ class NiedoidaSmokeCaseSymmetryPolarizabilityNh3(NiedoidaTestCase):
                 self.assertAlmostEqual(x, y, 4)
 
     def test_builds(self):
-        # the J and K of all the responses are built with Cs, and there are
-        # no more equations to solve than without symmetry
+        # The equations of the three perturbations are solved together, and
+        # the J and K of all the responses are built with Cs. The equations
+        # of an irrep are smaller than those without symmetry, so that not
+        # many more responses are needed.
         def builds(log_fname):
             with open(log_fname) as f:
                 text = f.read()
             text = text[text.index("begin cphf linearResponse"):]
+            values = [[line.split(":")[1].strip() for line in text.splitlines()
+                       if line.startswith(key + ":")]
+                      for key in ("solver - response densities", "symmetry")]
             return (text.count("begin cphf linearResponse"),
-                    {line.split(":")[1].strip() for line in text.splitlines()
-                     if line.startswith("symmetry:")})
+                    [int(x) for x in values[0]], set(values[1]))
 
-        self.assertEqual(builds("smoke-symmetry-polarizability-nh3.log"), (3, {"Cs"}))
-        self.assertEqual(builds("smoke-symmetry-polarizability-nh3-c1.log")[0], 3)
-        self.assertEqual(builds("smoke-symmetry-polarizability-nh3-uhf.log"), (3, {"Cs"}))
+        for suffix in ("", "-uhf"):
+            name = "smoke-symmetry-polarizability-nh3" + suffix
+            no_solvers, no_responses, groups = builds(name + ".log")
+            no_solvers_c1, no_responses_c1, groups_c1 = builds(name + "-c1.log")
+            self.assertEqual((no_solvers, no_solvers_c1), (1, 1))
+            self.assertEqual((groups, groups_c1), ({"Cs"}, set()))
+            self.assertLessEqual(no_responses[0], no_responses_c1[0] + 3)
 
 
 if __name__ == '__main__':

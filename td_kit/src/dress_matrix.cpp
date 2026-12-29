@@ -28,6 +28,12 @@ namespace niedoida {
             return 1 / (1 + d * d);
         }
 
+        double Dress_matrix::double_amplitude(const Eigen::VectorXd& c) const
+        {
+            return m_couplings.dot(c) / m_denominator *
+                   std::sqrt(singles_weight(c));
+        }
+
         void Dress_matrix::set_denominator(double new_denominator)
         {
             m_denominator = new_denominator;

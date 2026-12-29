@@ -19,7 +19,7 @@ namespace niedoida {
          * Full linear response (Casida's equations, the random phase
          * approximation) for a closed-shell restricted reference: TDDFT
          * with an XC kernel and a fraction c_x of exact exchange, TDHF
-         * (RTDHF) without a kernel and with c_x = 1.
+         * without a kernel and with c_x = 1.
          *
          * coefficients() are the X amplitudes and y_coefficients() the Y
          * amplitudes, normalized to X^T X - Y^T Y = 1; the transition
@@ -78,27 +78,6 @@ namespace niedoida {
 
         private:
             Eigen::MatrixXd m_y_coefficients;
-        };
-
-        /**
-         * Time-dependent Hartree-Fock (RPA) for a closed-shell RHF
-         * reference.
-         */
-        class RTDHF: public TDKS_RPA {
-        public:
-            RTDHF(
-                Multiplicity multiplicity,
-                std::shared_ptr<const core::System> system,
-                const Eigen::MatrixXd C,
-                const Eigen::VectorXd eps,
-                std::shared_ptr<const core::TwoElectronIntegralEngineFactory>,
-                unsigned no_frozen,
-                unsigned no_deleted,
-                unsigned no_states,
-                unsigned no_roots,
-                unsigned no_iterations,
-                double diagonalization_threshold,
-                double integral_threshold);
         };
 
         inline Eigen::MatrixXd TDKS_RPA::y_coefficients(bool all) const

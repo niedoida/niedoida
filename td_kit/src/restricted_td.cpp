@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
-#include "td_kit/cis.hpp"
+#include "td_kit/restricted_td.hpp"
 
 #include "gto_kit/os1_integral_engine.hpp"
 #include "td_kit/excitation_irreps.hpp"

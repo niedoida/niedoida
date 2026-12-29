@@ -1508,7 +1508,7 @@ namespace {
 
                 BOOST_TEST_CONTEXT("a density invariant under G")
                     check_gradient_symmetry(
-                        *system, G, core::GradientSymmetry(*system, {&P, &P}, {&none, &none}),
+                        *system, G, core::GradientSymmetry(*system, {&P, &P}, {{&none, &none}}),
                         all, rng);
                 BOOST_TEST_CONTEXT("one spin invariant under H only")
                     check_gradient_symmetry(
@@ -1516,11 +1516,15 @@ namespace {
                 // up to its sign
                 BOOST_TEST_CONTEXT("a transition density")
                     check_gradient_symmetry(
-                        *system, G, core::GradientSymmetry(*system, {&P}, {&Y, &none}), sub, rng);
+                        *system, G, core::GradientSymmetry(*system, {&P}, {{&Y, &none}}), sub, rng);
                 // the sign has to be that of both
                 BOOST_TEST_CONTEXT("two transition densities of different irreps")
                     check_gradient_symmetry(
-                        *system, G, core::GradientSymmetry(*system, {&P}, {&X, &Y}), kernel, rng);
+                        *system, G, core::GradientSymmetry(*system, {&P}, {{&X, &Y}}), kernel, rng);
+                // unless they are of different states
+                BOOST_TEST_CONTEXT("transition densities of two states")
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P}, {{&X}, {&Y}}), sub, rng);
                 BOOST_TEST_CONTEXT("no symmetry")
                 {
                     const Eigen::MatrixXd D = random_symmetric(n, rng);

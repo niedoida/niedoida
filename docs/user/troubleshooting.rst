@@ -233,6 +233,27 @@ The states are not those of a publication or of another program
 MP2 and coupled clusters
 ------------------------
 
+``the energy of the dressed state depends on the choice of the degenerate orbitals ...``
+   In an optimization with doubly excited configurations: use
+   :yml:item:`dress_method` *linear*, and give in :yml:item:`dress_double` all the
+   configurations that differ only by the choice of these orbitals, e.g.
+   *[[7, 9], [8, 9], [7, 9, 8, 9]]* if 7 and 8 are degenerate.
+
+``the excited state is below the reference ...`` (a warning)
+   The excitation energy is negative. Either the state lies below the closed-shell
+   determinant, e.g. in a bond which breaks, or the SCF of the optimization has
+   followed a solution that is not the ground state any more: compare its energy with
+   that of a single-point calculation at the last geometry. In both cases the
+   geometry is not to be trusted.
+
+``the dressed state is not among the calculated states``
+   Increase :yml:item:`td.no_states`.
+
+``orbital ... of a double excitation differs much from that at the last geometry`` (a warning)
+   Two orbitals mix or cross, and the configuration may no longer be the one you
+   chose. Look at the orbitals at the last geometry, and start again from it with
+   other :yml:item:`dress_double`.
+
 ``coupled cluster needs a ... reference``, ``coupled cluster is available only for single-point calculations``
    It works only for the closed-shell Hartree-Fock reference (*theory* *hf*,
    *scf* *method* *rhf*), without :yml:item:`aux_basis_set`.

@@ -160,10 +160,13 @@ namespace {
             true,
             "excited-state geometry optimization needs no_frozen and "
             "no_deleted 0"};
-        static const ErrorInfo td_optimization_dress = {
-            true,
-            "excited-state geometry optimization is not available with "
-            "dressing"};
+        // the other states of the matrix are not consistent with their
+        // own energies
+        static const ErrorInfo td_optimization_state = {
+            false,
+            "state_of_interest has no effect: with max_no_dressing_iterations "
+            "the geometry of the dressed state is optimized, chosen with "
+            "dress_state"};
         // it takes the orbitals for those of the exact Coulomb matrix
         static const ErrorInfo td_optimization_density_fitting = {
             true,
@@ -238,8 +241,9 @@ namespace {
                 return &td_optimization_density_fitting;
             if (td.no_frozen != 0 || td.no_deleted != 0)
                 return &td_optimization_window;
-            if (dressing)
-                return &td_optimization_dress;
+            if (iterative_dressing && (td.multiplicity & 1) &&
+                td.state_of_interest != 0)
+                return &td_optimization_state;
         }
 
         if (has_non_local_correlation(id))

@@ -15,7 +15,9 @@
 //    TDKS_LinearDressedRPA does, against the dense RPA matrix, and the sum
 //    rule of the oscillator strengths;
 //  - that subtraction keeps the bordered matrix positive definite and leaves
-//    the static response alone.
+//    the static response alone;
+//  - the derivatives of its quadratic form, for the gradient, against finite
+//    differences.
 //
 // and the couplings of the configurations with the single excitations
 // (DoubleCouplings) against one another, for water: rotations among the
@@ -310,6 +312,53 @@ namespace {
             (m.inverse().topLeftCorner(n, n) - s.inverse()).norm(), 1e-9);
     }
 
+    // against central differences, with and without the subtraction
+    void test_derivatives()
+    {
+        std::srand(20261228);
+
+        const Eigen::Index n = 7;
+        const Eigen::MatrixXd a = create_a(n);
+        const auto doubles = create_doubles(n, {0.42, 0.6, 1.1});
+        const Eigen::Index m = Eigen::Index(doubles.size());
+        const Eigen::VectorXd b = Eigen::VectorXd::Random(n + m);
+
+        for (const bool subtraction : {false, true}) {
+            const auto value = [&](const std::vector<td::DoubleExcitation>& d) {
+                const td::DoublesBorder border(d, subtraction);
+                return b.dot(Eigen::VectorXd(
+                    border.product(a * border.singles_part(b), b)));
+            };
+
+            const td::DoublesBorder::Derivatives derivatives =
+                td::DoublesBorder(doubles, subtraction).derivatives(b);
+            BOOST_REQUIRE_EQUAL(derivatives.couplings.rows(), n);
+            BOOST_REQUIRE_EQUAL(derivatives.couplings.cols(), m);
+            BOOST_REQUIRE_EQUAL(derivatives.energies.size(), m);
+
+            const double step = 1e-4;
+
+            for (Eigen::Index k = 0; k < m; ++k) {
+                auto plus = doubles, minus = doubles;
+                plus[std::size_t(k)].energy += step;
+                minus[std::size_t(k)].energy -= step;
+                BOOST_CHECK_SMALL((value(plus) - value(minus)) / (2 * step) -
+                                      derivatives.energies(k),
+                                  1e-8);
+
+                for (Eigen::Index q = 0; q < n; ++q) {
+                    plus = minus = doubles;
+                    plus[std::size_t(k)].couplings(q) += step;
+                    minus[std::size_t(k)].couplings(q) -= step;
+                    BOOST_CHECK_SMALL(
+                        (value(plus) - value(minus)) / (2 * step) -
+                            derivatives.couplings(q, k),
+                        1e-8);
+                }
+            }
+        }
+    }
+
     void test_couplings()
     {
         using Configuration = td::DoubleCouplings::Configuration;
@@ -439,6 +488,7 @@ test_suite* test_double_excitations_suite()
     suite->add(BOOST_TEST_CASE(&test_frequency_dependent_matrix));
     suite->add(BOOST_TEST_CASE(&test_rpa));
     suite->add(BOOST_TEST_CASE(&test_subtraction));
+    suite->add(BOOST_TEST_CASE(&test_derivatives));
     suite->add(BOOST_TEST_CASE(&test_couplings));
     suite->add(BOOST_TEST_CASE(&test_main_state));
 

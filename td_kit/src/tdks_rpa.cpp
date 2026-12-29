@@ -180,36 +180,5 @@ namespace niedoida {
                     no_deleted,
                     (m_coefficients + m_y_coefficients).leftCols(no_states));
         }
-
-        RTDHF::RTDHF(
-            Multiplicity multiplicity,
-            std::shared_ptr<const core::System> system,
-            const Eigen::MatrixXd mo_coeffs,
-            const Eigen::VectorXd eps,
-            std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
-                ie_factory,
-            unsigned no_frozen,
-            unsigned no_deleted,
-            unsigned no_states,
-            unsigned no_roots,
-            unsigned no_iterations,
-            double diagonalization_threshold,
-            double integral_threshold) :
-            TDKS_RPA(multiplicity,
-                     system,
-                     mo_coeffs,
-                     eps,
-                     ie_factory,
-                     no_frozen,
-                     no_deleted,
-                     no_states,
-                     no_roots,
-                     no_iterations,
-                     diagonalization_threshold,
-                     integral_threshold,
-                     nullptr,
-                     1.0)
-        {
-        }
     }
 }

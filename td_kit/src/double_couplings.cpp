@@ -100,15 +100,10 @@ namespace niedoida {
         }
 
         // The matrix elements between the singlets and |k -> c> of one spin
-        // follow from the Slater-Condon rules. That of |k_alpha -> c_alpha>
-        // and |i_alpha -> a_alpha, j_beta -> b_beta> is
-        //
-        //     x(ia,jb) = delta_ki (ca|jb) - delta_ca (ki|jb)
-        //                + delta_ki delta_ca F_jb,
-        //
-        // where F is the Fock matrix of the Hartree-Fock theory made of the
-        // ground-state orbitals. F_jb vanishes for the Hartree-Fock
-        // orbitals, but not for the Kohn-Sham ones.
+        // follow from the Slater-Condon rules. x(ia,jb) of
+        // DoubleCouplings::Term is that of |k_alpha -> c_alpha> and
+        // |i_alpha -> a_alpha, j_beta -> b_beta>. F_jb vanishes for the
+        // Hartree-Fock orbitals, but not for the Kohn-Sham ones.
         Eigen::VectorXd DoubleCouplings::half(const Single& s1,
                                               const Single& s2) const
         {
@@ -158,23 +153,43 @@ namespace niedoida {
         //     y(ia,jb)                                if i = j or a = b,
         //     [2 y(ia,jb) - y(ib,ja)] / sqrt(2)       for two singlets,
         //     sqrt(3/2) y(ib,ja)                      for two triplets.
+        std::vector<std::vector<DoubleCouplings::Term>>
+        DoubleCouplings::expansion(const Configuration& d)
+        {
+            const auto [s1, s2] = d;
+
+            if (s1 == s2)
+                return {{{std::sqrt(2.0), s1, s1}}};
+
+            if (!has_two_singlets(d))
+                return {{{1, s1, s2}, {1, s2, s1}}};
+
+            const auto [x1, x2] = exchanged(d);
+            const double c1 = std::sqrt(2.0);
+            const double c2 = -std::sqrt(0.5);
+            const double c3 = std::sqrt(1.5);
+
+            return {{{c1, s1, s2}, {c1, s2, s1}, {c2, x1, x2}, {c2, x2, x1}},
+                    {{c3, x1, x2}, {c3, x2, x1}}};
+        }
+
         std::vector<Eigen::VectorXd>
         DoubleCouplings::operator()(const Configuration& d) const
         {
-            const auto y = [this](const Configuration& e) {
-                return Eigen::VectorXd(half(e.first, e.second) +
-                                       half(e.second, e.first));
-            };
+            std::map<Configuration, Eigen::VectorXd> x;
+            std::vector<Eigen::VectorXd> h;
 
-            if (d.first == d.second)
-                return {std::sqrt(2.0) * half(d.first, d.second)};
+            for (const std::vector<Term>& singlet : expansion(d)) {
+                h.push_back(Eigen::VectorXd::Zero(
+                    la::idx((m_no_occ - m_no_frozen) * m_no_virt)));
+                for (const auto& [coefficient, s1, s2] : singlet) {
+                    if (!x.contains({s1, s2}))
+                        x[{s1, s2}] = half(s1, s2);
+                    h.back() += coefficient * x[{s1, s2}];
+                }
+            }
 
-            const Eigen::VectorXd y_d = y(d);
-            if (!has_two_singlets(d))
-                return {y_d};
-
-            const Eigen::VectorXd y_x = y(exchanged(d));
-            return {(2 * y_d - y_x) / std::sqrt(2.0), std::sqrt(1.5) * y_x};
+            return h;
         }
 
         std::size_t DoubleCouplings::irrep(const Configuration& d) const

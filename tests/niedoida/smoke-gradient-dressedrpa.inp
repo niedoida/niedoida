@@ -1,0 +1,37 @@
+# gradient of a state mixed with two doubly excited configurations: step 0 of
+# a geometry optimization of stretched formaldehyde
+title: formaldehyde tdhf dressed state gradient
+
+run_type: geometry_optimization
+basis_set: 6-31g
+theory: hf
+
+geometry_optimization:
+  max_no_steps: 1
+
+scf:
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+td:
+  type: rpa
+  multiplicity: 1
+  no_states: 8
+  no_roots: 16
+  state_of_interest: 1
+  diagonalization_threshold: 1e-7
+  no_iterations: 100
+  dress_method: linear
+  dress_double: [[8, 9], [8, 9, 7, 9]]
+  dress_double_energies: excitation
+  dress_subtraction: true
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C  0.0000  0.0200  0.0000
+ - O  0.0500  0.0000  1.5000
+ - H  0.0800  0.9400 -0.5700
+ - H  0.0300 -0.9200 -0.6200

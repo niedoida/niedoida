@@ -23,8 +23,9 @@ namespace niedoida {
             // to their largest elements; see GradientSymmetry
             double change(const AOGroupAction& group,
                           std::size_t g,
-                          std::initializer_list<const Eigen::MatrixXd*> densities,
-                          std::initializer_list<const Eigen::MatrixXd*> transition_densities)
+                          const std::vector<const Eigen::MatrixXd*>& densities,
+                          const std::vector<std::vector<const Eigen::MatrixXd*>>&
+                              transition_densities)
             {
                 double result = 0;
                 for (const Eigen::MatrixXd* P : densities) {
@@ -37,25 +38,29 @@ namespace niedoida {
                             (group.apply(g, *P) - *P).cwiseAbs().maxCoeff() / largest);
                 }
 
-                // the images, and the sign they share
-                std::vector<const Eigen::MatrixXd*> X;
-                std::vector<Eigen::MatrixXd> gX;
-                double overlap = 0;
-                double largest = 0;
-                for (const Eigen::MatrixXd* x : transition_densities) {
-                    if (x->size() == 0)
-                        continue;
-                    X.push_back(x);
-                    gX.push_back(group.apply(g, *x));
-                    overlap += gX.back().cwiseProduct(*x).sum();
-                    largest = std::max(largest, x->cwiseAbs().maxCoeff());
+                for (const std::vector<const Eigen::MatrixXd*>& state :
+                     transition_densities) {
+                    // the images, and the sign they share
+                    std::vector<const Eigen::MatrixXd*> X;
+                    std::vector<Eigen::MatrixXd> gX;
+                    double overlap = 0;
+                    double largest = 0;
+                    for (const Eigen::MatrixXd* x : state) {
+                        if (x->size() == 0)
+                            continue;
+                        X.push_back(x);
+                        gX.push_back(group.apply(g, *x));
+                        overlap += gX.back().cwiseProduct(*x).sum();
+                        largest = std::max(largest, x->cwiseAbs().maxCoeff());
+                    }
+                    const double sign = overlap < 0 ? -1 : 1;
+                    if (largest > 0)
+                        for (std::size_t i = 0; i < X.size(); ++i)
+                            result = std::max(
+                                result,
+                                (gX[i] - sign * *X[i]).cwiseAbs().maxCoeff() /
+                                    largest);
                 }
-                const double sign = overlap < 0 ? -1 : 1;
-                if (largest > 0)
-                    for (std::size_t i = 0; i < X.size(); ++i)
-                        result = std::max(
-                            result,
-                            (gX[i] - sign * *X[i]).cwiseAbs().maxCoeff() / largest);
 
                 return result;
             }
@@ -63,8 +68,8 @@ namespace niedoida {
 
         GradientSymmetry::GradientSymmetry(
             const System& system,
-            std::initializer_list<const Eigen::MatrixXd*> densities,
-            std::initializer_list<const Eigen::MatrixXd*> transition_densities,
+            const std::vector<const Eigen::MatrixXd*>& densities,
+            const std::vector<std::vector<const Eigen::MatrixXd*>>& transition_densities,
             double tol) :
             m_no_atoms(system.atoms.size())
         {

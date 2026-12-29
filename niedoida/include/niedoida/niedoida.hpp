@@ -27,6 +27,7 @@
 #include "td_kit/xc_kernel_generator.hpp"
 
 #include "config.hpp"
+#include "excited_state_follower.hpp"
 #include "input_data.hpp"
 
 
@@ -96,25 +97,6 @@ namespace niedoida {
     };
 
 
-    struct GeometryOptimizationData {
-        // the X amplitudes of the state followed, at the last geometry, in
-        // the AO basis (occupied x virtual) and in the frame of the density
-        // GeometryOptimizationContext::P
-        Eigen::MatrixXd last_x_ao;
-        bool rpa;
-        unsigned multiplicity;
-        unsigned no_frozen;
-        unsigned no_deleted;
-        unsigned state_of_interest;
-        unsigned no_roots;
-        unsigned no_states;
-        unsigned no_iterations;
-        double diagonalization_threshold;
-        double integral_threshold;
-    };
-
-
-
     void do_td( const InputData& input_data,
                 std::shared_ptr<const core::System> system,
                 std::unique_ptr<scf::SCF> scf,
@@ -145,7 +127,9 @@ namespace niedoida {
     
     struct GeometryOptimizationContext {
         GeometryOptimizationType gType;
-        GeometryOptimizationData* gData;
+        // the excited state whose energy is minimized; null for the ground
+        // state
+        ExcitedStateFollower* excited_state;
         std::shared_ptr<const core::FockMatrixGeneratorFactory> fmg_factory;
         std::shared_ptr<const core::OneElectronIntegralEngineFactory> one_e_ie_factory;
         std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory;

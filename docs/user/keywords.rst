@@ -1141,10 +1141,22 @@ Excited states
       the overlap of its excitation amplitudes with those of the previous
       step. Default is *0*.
 
+      With :yml:item:`dress_method` *linear* the states are those with the
+      doubly excited configurations, whose amplitudes enter the overlap too. The
+      configurations are followed by the overlap of their orbitals with those
+      of the previous step, so the numbers in :yml:item:`dress_double` are
+      those of the starting geometry; the log has a warning if an orbital
+      changes much in one step. With :yml:item:`max_no_dressing_iterations` the
+      optimized state is the dressed one, *value* has no effect, and
+      :yml:item:`dress_state` and :yml:item:`dress_delta_energy` choose the state
+      and its configuration at the starting geometry only; the states calculated
+      at the final geometry are those of :yml:item:`dress_method` *linear* with
+      this configuration, and the optimized one is among them.
+
       The analytic gradient of the excited state comes from the Lagrangian of
       Furche and Ahlrichs :cite:`furche2002:td_gradients`, with the relaxed
       density from a Z-vector equation. It needs an *rhf* reference,
-      :yml:item:`no_frozen` and :yml:item:`no_deleted` *0* and no dressing; with
+      :yml:item:`no_frozen` and :yml:item:`no_deleted` *0*; with
       DFT, only singlet states can be optimized. The exchange-correlation terms
       are integrated point by point on the grid; the third derivatives of the
       functional they need are central differences of its second derivatives in
@@ -1256,7 +1268,8 @@ Excited states
       depend on the choice of the orbitals; the log has a warning then. They do
       not if :yml:item:`dress_double` has all the configurations that differ
       only by the choice of the degenerate orbitals, and *orbital* is their
-      :yml:item:`dress_double_energies`.
+      :yml:item:`dress_double_energies`. A geometry optimization stops if
+      the energy depends on this choice, since it has no gradient then.
 
    .. yml:item:: max_no_dressing_iterations:value
 

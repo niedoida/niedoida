@@ -105,7 +105,7 @@ namespace niedoida {
      * Coulomb matrix. With dP_s the change of the density matrix of the
      * spin s, and J and K the Coulomb and exchange matrices,
      *
-     *   dF_s = J[dP_alpha + dP_beta] - exact_exchange K[dP_s] + xc_s[dP].
+     *   dF_s = J[dP_alpha + dP_beta] - exact_exchange K[dP_s] + dV_s[dP].
      *
      * The default is Hartree-Fock.
      */
@@ -113,11 +113,13 @@ namespace niedoida {
       double exact_exchange = 1;
 
       // The changes of the exchange-correlation potentials with many changes
-      // of the density matrices at a time: dP[s] has a slice, a symmetric
-      // matrix, for each, and so has the result. Both have the alpha spin
-      // only for a closed shell. None for Hartree-Fock.
+      // of the density matrices at a time, dP_s = C_o X_s C_v^T +
+      // C_v X_s^T C_o^T with C_o and C_v the occupied and the virtual MOs of
+      // the spin s: X[s] has a slice, X_s, for each, and the result its
+      // C_o^T dV_s C_v. Both have the alpha spin only for a closed shell.
+      // None for Hartree-Fock.
       std::function<std::vector<la::Tensor3>(
-          const std::vector<la::Tensor3>& dP)> xc;
+          const std::vector<la::Tensor3>& X)> xc;
     };
 
 

@@ -17,6 +17,7 @@
 #include "grid_kit/grid_integral_implementation.hpp"
 #include "core_kit/system.hpp"
 #include "core_kit/grid.hpp"
+#include "td_kit/transition_densities.hpp"
 #include "xc_kit/xc_functional.hpp"
 
 #include <condition_variable>
@@ -141,6 +142,30 @@ namespace niedoida {
             Eigen::Map<const Eigen::MatrixXd> response_potential(std::size_t, core::Spin) const;
 
             /*
+             * The same for perturbation densities between occupied and
+             * virtual orbitals,
+             *
+             *   dP_s = C_o,s X_s C_v,s^T + C_v,s X_s^T C_o,s^T,
+             *
+             * and only the matrix elements of the potentials between these
+             * orbitals, C_o,s^T dV_s C_v,s: orbitals and X have an element
+             * for the alpha spin and, for spin-resolved perturbations, one
+             * for beta, and so has the result; X[s] and the result are
+             * n_o x n_v x (number of perturbations).
+             *
+             * Faster than set_density_matrix in most cases, above all when each
+             * perturbation belongs to an irrep of the symmetry of the SCF,
+             * see TransitionDensities; the elements in other irreps are then
+             * zero.
+             */
+            std::vector<la::Tensor3> response(
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const std::vector<OrbitalSpaces>& orbitals,
+                const std::vector<la::Tensor3>& X,
+                Perturbation perturbation);
+
+            /*
              * The exchange-correlation terms of the gradient of the
              * excitation energy of a closed-shell singlet state, for a
              * closed-shell ground state with the total density matrix D.
@@ -188,8 +213,20 @@ namespace niedoida {
                                                 const std::vector<unsigned>& atoms) const;
 
         protected:
+            // keeps what is known of the ground state if it is the same
+            void set_ground_state(const Eigen::MatrixXd& P_alpha,
+                                  const Eigen::MatrixXd& P_beta,
+                                  Perturbation perturbation);
+            // zero potentials of the perturbation densities m_fake_P
+            void reset_potentials();
             void update();
             void reduce();
+            void reduce_statistics();
+            void log_statistics() const;
+            // Gives the integrators the matrices of m_transitions, for the
+            // blocks where these are faster; does nothing after the first
+            // call for the same densities.
+            void prepare_matrices();
 
             typedef std::map<std::size_t, 
                              std::shared_ptr<const BlockAOData> 
@@ -242,10 +279,15 @@ namespace niedoida {
             Cache m_cache;
             Queue m_queue;
 
-            std::size_t m_no_matrices;
-
             la::Tensor3 m_P;
             std::vector<la::Tensor3> m_fake_P;
+
+            // the perturbation densities of response(), null in
+            // set_density_matrix()
+            std::unique_ptr<const TransitionDensities> m_transitions;
+            // whether m_fake_P and the potentials of m_result are used, too
+            std::mutex m_matrices_mutex;
+            bool m_matrices_ready = false;
 
             // What the potentials need of the ground state at the points of
             // a block (a row per point): 1, 7 or 10 numbers per point for a
@@ -303,6 +345,7 @@ namespace niedoida {
             class Integrator: private GridIntegralImplementation {
             public:
                 Integrator(
+                    XCMultiKernelGenerator& generator,
                     std::shared_ptr<const core::System> system, 
                     const core::Grid& grid,
                     xc::XCFunctional xc_functional,
@@ -315,6 +358,7 @@ namespace niedoida {
                     Queue& queue,
                     Result& result):
                     grid::GridIntegralImplementation(system, std::move(ao_value_engine)),
+                    _generator(generator),
                     _grid(grid),
                     _xc_functional(xc_functional),
                     _block_data(m_bs_info.m_no_contractions),
@@ -328,23 +372,44 @@ namespace niedoida {
 
                 void reset(Perturbation perturbation);
                 void run();
-                
+
+                // of the transition densities, none if this integrator had
+                // no blocks
+                const TransitionDensityIntegrator* transitions() const
+                {
+                    return _transitions.get();
+                }
+
             private:
                 void update_block(std::size_t b);
+
+                // the potentials of a perturbation from its densities, those
+                // of each spin with a density of its own (which are changed),
+                // at the points of the block from first_point on
+                void potentials(const BlockGroundState& ground_state,
+                                Eigen::Index first_point,
+                                PointDensity* density,
+                                PointPotential* potential) const;
+
+                // with the perturbation densities in _block_data
+                void integrate_matrices(const BlockAOData& data,
+                                        const BlockGroundState& ground_state);
+                // with the transition densities
+                void integrate_transitions(
+                    const BlockAOData& data,
+                    const BlockGroundState& ground_state);
 
                 // from the density matrix in _block_data
                 std::unique_ptr<const BlockGroundState> make_ground_state(
                     const core::Grid::Block& block,
                     const BlockAOData& data) const;
 
-                void integrate_block(
-                    const BlockAOData& data,
-                    const BlockGroundState& ground_state);
-
                 std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData> get_block_data(
                     std::size_t block_idx,
                     std::shared_ptr<const core::Grid::Block> block);
 
+                XCMultiKernelGenerator& _generator;
+                std::unique_ptr<TransitionDensityIntegrator> _transitions;
                 const core::Grid& _grid;
                 xc::XCFunctional _xc_functional;
                 BlockData _block_data;
@@ -359,7 +424,6 @@ namespace niedoida {
                 Perturbation _perturbation;
                 std::size_t _no_spins; // with a density of their own
                 unsigned _cycle;
-                std::size_t _no_matrices;
             };
 
             std::deque<Integrator> m_integrators;

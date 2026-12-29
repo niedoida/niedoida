@@ -982,6 +982,20 @@ Other fixes
   13.2 s instead of 14.7 s. The polarizabilities change by up to 1e-4 au,
   which was the error of the former solver; that of the new one is about
   1e-8 au.
+* **Response of the exchange-correlation potential from orbitals.** The
+  excited states (TDA, TDDFT, dressed and unrestricted) and the
+  coupled-perturbed equations integrate the kernel of the functional with the
+  occupied orbitals and the response of each of them, instead of with density
+  matrices in atomic orbitals, and when the SCF uses symmetry, with the
+  symmetry orbitals of the irreducible representations that can contribute.
+  Whole calculations for benzene with 6-31G*, SCF included, on 4 cores of a
+  Xeon Silver 4310: 12 singlets and 12 triplets with TD-B3LYP take 15.1 s
+  instead of 38.1 s, 6 and 6 with TDA and TPSS 14.1 s instead of 39.5 s, and
+  the 10N matrix with PBE0 12.5 s instead of 32.8 s. Without symmetry the gain
+  is smaller, 43.6 s instead of 62.0 s for TD-B3LYP. In long molecules such as
+  decane, where each part of the grid has few basis functions but all the
+  occupied orbitals, both ways cost about the same, the cheaper one is taken
+  for each part, and the time hardly changes. The energies do not change.
 * **Symmetry in coupled cluster.** When the SCF uses symmetry, the integrals
   and amplitudes of CCSD and CCSD(T) are stored and multiplied by irreducible
   representations of its abelian subgroup, without those that are zero by

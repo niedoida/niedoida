@@ -10,6 +10,8 @@
 #include "compat_kit/g94_basis_set_builder.hpp"
 #include "compat_kit/molcas_basis_set_builder.hpp"
 
+#include "semi_empirical_kit/eht.hpp"
+
 #include <fstream>
 
 namespace {
@@ -210,6 +212,11 @@ namespace niedoida {
         // and set up global info
         system->charge = input_data.charge;
         system->multiplicity = input_data.multiplicity;
+        if (input_data.theory.is_extended_hueckel())
+            for (const core::Atom* atom : system->atoms)
+                system->no_core_electrons +=
+                    semi_empirical::eht_no_core_electrons(
+                        atom->isotope->element->atomic_number);
         // the field is given in the input frame, like the external charges
         system->uniform_electric_field =
             system->symmetry_info->rotation_to_std_frame() *

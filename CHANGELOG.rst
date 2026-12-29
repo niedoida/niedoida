@@ -408,6 +408,25 @@ noted.
   state; the energies agree with PySCF. Calculations without a shift, or with
   whole occupation numbers (``aufbau`` without a ``degeneracy_threshold``,
   the default, and ``maximum_overlap``), do not change.
+* **Extended Hückel orbitals** (``theory: eh``). The basis functions overlap,
+  but the overlap was left out: the orbitals were the solutions of H C = C E
+  instead of H C = S C E, and they were not orthonormal. For water twice the
+  sum of the energies of the 4 occupied orbitals was -7.94 hartree and is now
+  -5.92 hartree. The energies of water and F2 agree to 1e-6 hartree with those
+  from overlap integrals and a generalized eigenvalue solver outside of
+  niedoida. ``scf: threshold_linear_independence`` is respected, too.
+* **Excited states and MP2 with linearly dependent basis functions.** When
+  ``scf: threshold_linear_independence`` left combinations of basis functions
+  out, the virtual orbitals were counted as if it had not, and memory past the
+  end of the orbitals was used as further ones. Excited states of an RHF
+  reference were wrong, including the lowest ones, and there were too many of
+  them; MP2 with ``type: conventional``, ``imp`` or ``minmem`` gave infinite
+  energies or "nan". For a rectangle of 4 hydrogen atoms (HF/6-31G) with 7
+  orbitals left of 8, the lowest singlet was at 0.225 instead of 0.211 hartree,
+  under a state at -0.357 hartree that does not exist. All of them now agree to
+  1e-6 hartree with a program written for the test. The default type of MP2,
+  density-fitted MP2 and coupled cluster, and excited states of a UHF reference
+  do not change, nor do calculations in which nothing is left out.
 
 New features
 ~~~~~~~~~~~~
@@ -1024,6 +1043,29 @@ Other fixes
   releases are affected, so a program that reads these files and swaps them
   back has to stop doing so. The files of the atomic charges, dipoles and
   quadrupoles were right.
+* **Occupation numbers of extended Hückel calculations** (``theory: eh``). The
+  basis set *eht* has the functions of the valence shells only, but the core
+  electrons were counted, too. The file of ``output: molden`` had 5 alpha and 5
+  beta electrons in the 6 orbitals of water, which has 8 valence electrons, and
+  for F2, with 9 alpha electrons and 8 orbitals, the program wrote past the end
+  of an array, with or without ``molden``. Only the valence electrons are
+  counted now, also in the checks of ``charge`` and ``multiplicity``. A charge
+  that leaves more alpha or beta electrons than there are orbitals ends the
+  calculation with "termination: abnormal".
+* **SCFs with more electrons than orbitals.** With more alpha or beta electrons
+  than orbitals, e.g. for H\ :sup:`2-` in STO-3G, the occupation numbers were
+  written past the end of an array, and the calculation went on without the
+  electrons left over: it gave H\ :sub:`2`\ :sup:`-` in one orbital the energy
+  of H\ :sub:`2`. It now ends with "termination: abnormal" and says how many
+  electrons do not fit. The orbitals are counted without those that ``scf:
+  threshold_linear_independence`` leaves out. Also:
+
+  - with ``scf: occupations: fermi`` the calculation crashed or read past the
+    end of an array if the electrons of a spin filled all the orbitals or none,
+    as in the hydrogen atom;
+  - the basis set *eht*, which has no functions for the core electrons, gave
+    meaningless energies with a theory other than *eh*. Molecules with any of
+    the elements B-F now stop with a message.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

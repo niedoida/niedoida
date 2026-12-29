@@ -23,6 +23,7 @@ namespace niedoida {
                                            //maximum overlap occ.)
 
             return std::unique_ptr<Occupations>(new MaximumOverlapOccupations(
+                system->basis_set.no_orbitals(),
                 system->no_electrons(),
                 system->multiplicity,
                 *system->basis_set.overlap_matrix,

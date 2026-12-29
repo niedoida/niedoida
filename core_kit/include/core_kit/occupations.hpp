@@ -15,6 +15,14 @@ namespace niedoida {
     namespace core {
 
 /**
+ * @brief Throws std::runtime_error if the electrons of a spin do not fit in
+ * the orbitals
+ */
+        void check_electrons_fit(unsigned /*no_electrons*/,
+                                 Spin,
+                                 std::size_t /*no_orbitals*/);
+
+/**
  * @brief Abstract based class for occupation numbers generator
  */
         class Occupations {
@@ -49,7 +57,7 @@ namespace niedoida {
  */
         class AufbauOccupations: public Occupations {
         public:
-            AufbauOccupations(unsigned /*no_basis_functions*/,
+            AufbauOccupations(unsigned /*no_orbitals*/,
                               unsigned /*no_electrons*/,
                               unsigned /*multiplicity*/,
                               std::optional<double> /*tresh*/);
@@ -72,7 +80,7 @@ namespace niedoida {
  */
         class FermiOccupations: public Occupations {
         public:
-            FermiOccupations(unsigned /*no_basis_functions*/,
+            FermiOccupations(unsigned /*no_orbitals*/,
                              unsigned /*no_electrons*/,
                              unsigned /*multiplicity*/,
                              double /*smear*/);
@@ -120,6 +128,7 @@ namespace niedoida {
         class MaximumOverlapOccupations: public AufbauOccupations {
         public:
             MaximumOverlapOccupations(
+                unsigned /*no_orbitals*/,
                 unsigned /*no_electrons*/,
                 unsigned /*multiplicity*/,
                 const Eigen::MatrixXd& /*overlap_matrix*/,

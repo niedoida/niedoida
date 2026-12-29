@@ -677,7 +677,7 @@ namespace niedoida {
         const unsigned no_deleted = tp.no_deleted;
 
         const unsigned no_occ = system->no_electrons(core::SPIN_ALPHA);
-        const unsigned no_virt = system->basis_set.real_size() - no_occ;
+        const unsigned no_virt = system->basis_set.no_orbitals() - no_occ;
 
         const unsigned eff_no_occ = no_occ - no_frozen;
         const unsigned eff_no_virt = no_virt - no_deleted;

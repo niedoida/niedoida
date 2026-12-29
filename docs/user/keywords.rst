@@ -473,6 +473,7 @@ SCF
         :yml:item:`smear`
       * *maximum_overlap* - the orbitals that overlap most with the occupied
         orbitals of the initial guess are filled
+        :cite:`besley2009:maximum_overlap_method`
 
       With a functional the energy of an orbital rises when it is filled. If
       the electrons fill only a part of a degenerate or nearly degenerate
@@ -498,6 +499,22 @@ SCF
       energy of a converged state. It then only damps the mixing of the
       orbitals: it does not keep an orbital occupied when another one gets below
       it.
+
+      *maximum_overlap* compares the orbitals of every iteration with those of
+      the initial guess, i.e. of the first diagonalization of the SCF, the
+      lowest of them occupied. The SCF then does not jump from one
+      configuration to another, but it converges to that of the initial guess
+      even if its energy is far above that of the ground state. This happens
+      easily with the :yml:item:`initial_guess` *core_hamiltonian*, which
+      orders the orbitals of many molecules (N2, for instance) in another way
+      than the SCF does. An occupied orbital may then be higher in energy than
+      an empty one; the log gives the occupied orbitals first and then the
+      empty ones. Such a state may not converge with a level shift
+      (:yml:item:`shift_1`).
+
+      Geometry optimizations are rejected with *maximum_overlap*: the SCF of
+      every step would compare with orbitals of its own, so the configuration
+      could change from one step to the next.
 
    .. yml:item:: degeneracy_threshold:value
 
@@ -1412,7 +1429,8 @@ Geometry optimization
 
    The analytic gradient needs an RHF or a UHF reference (with DFT, RKS or
    UKS); an ROHF reference, whose energy in the Longuet-Higgins and Pople
-   approximation is not stationary in all orbital rotations, is rejected.
+   approximation is not stationary in all orbital rotations, is rejected. So
+   is :yml:item:`scf.occupations` *maximum_overlap*.
    Basis sets with f or higher functions, such as *cc-pvtz*, stop the
    optimization with an error; :ref:`basis-sets` lists those without them.
 

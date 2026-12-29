@@ -125,6 +125,7 @@ namespace niedoida {
                     *unshifted_F, m_C, m_epsilons, m_mo_irreps);
 
             m_n = m_occ->occupation_numbers(m_epsilons, m_C, core::SPIN_ALPHA);
+            sort_by_occupation(m_n, m_C, m_epsilons, m_mo_irreps, {&m_n});
             m_P = scf::density_matrix(m_C, m_n);
             core::restore_symmetry(m_system->scf_symmetry.get(), {&m_P},
                                    boost::mpi::communicator());

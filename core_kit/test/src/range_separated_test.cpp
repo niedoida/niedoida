@@ -252,33 +252,48 @@ namespace {
             core::PseudoFockMultiMatrixGenerator g(
                 system, ie_factory(), threshold, op);
 
-            // not symmetric, as the transition density matrices
-            for (unsigned cycle = 0; cycle < 3; ++cycle) {
-                const bool closed_shell = cycle == 2;
-                std::vector<la::Tensor3> P(2);
-                std::vector<Eigen::MatrixXd> p[2];
-                for (int s = 0; s < 2; ++s) {
-                    P[s].resize(la::idx(n), la::idx(n), 2);
+            // not symmetric, as the transition density matrices, or a
+            // symmetric and an antisymmetric one, which have a code of
+            // their own
+            for (const bool parities : {false, true})
+                for (unsigned cycle = 0; cycle < 3; ++cycle) {
+                    const bool closed_shell = cycle == 2;
+                    std::vector<la::Tensor3> P(2);
+                    std::vector<Eigen::MatrixXd> p[2];
+                    for (int s = 0; s < 2; ++s) {
+                        P[s].resize(la::idx(n), la::idx(n), 2);
+                        for (unsigned m = 0; m < 2; ++m) {
+                            Eigen::MatrixXd D = random_matrix(
+                                n,
+                                10 * cycle + 2 * m + (closed_shell ? 0 : s),
+                                false);
+                            if (parities) {
+                                const Eigen::MatrixXd T = D.transpose();
+                                D += (m == 0 ? 1 : -1) * T;
+                            }
+                            p[s].push_back(D);
+                            la::slice(P[s], m) = D;
+                        }
+                    }
+                    g.set_density_matrix(P);
+
                     for (unsigned m = 0; m < 2; ++m) {
-                        p[s].push_back(random_matrix(
-                            n, 10 * cycle + 2 * m + (closed_shell ? 0 : s), false));
-                        la::slice(P[s], m) = p[s][m];
+                        if (parities && m == 1)
+                            BOOST_CHECK_SMALL(
+                                g.coulomb_matrix(m).cwiseAbs().maxCoeff(),
+                                1e-10);
+                        else
+                            check_close(g.coulomb_matrix(m),
+                                        coulomb.J(p[0][m] + p[1][m]),
+                                        1e-10,
+                                        "pseudo-Fock J");
+                        for (int s = 0; s < 2; ++s)
+                            check_close(g.exchange_matrix(m, core::Spin(s)),
+                                        -integrals.K(p[s][m]),
+                                        1e-10,
+                                        "pseudo-Fock K");
                     }
                 }
-                g.set_density_matrix(P);
-
-                for (unsigned m = 0; m < 2; ++m) {
-                    check_close(g.coulomb_matrix(m),
-                                coulomb.J(p[0][m] + p[1][m]),
-                                1e-10,
-                                "pseudo-Fock J");
-                    for (int s = 0; s < 2; ++s)
-                        check_close(g.exchange_matrix(m, core::Spin(s)),
-                                    -integrals.K(p[s][m]),
-                                    1e-10,
-                                    "pseudo-Fock K");
-                }
-            }
         }
     }
 

@@ -934,6 +934,14 @@ Other fixes
   polarizability of naphthalene 6.6 s instead of 81 s. With B3LYP, where most
   of the time is the exchange-correlation kernel on the grid, which symmetry
   does not reduce, 8 states of naphthalene take 258 s instead of 420 s.
+* **Many response densities at a time.** The Coulomb and exchange matrices of
+  many densities, which the excited states and now also the coupled-perturbed
+  equations need, are built with the elements of all the densities next to
+  each other in memory, and with 6 instead of 16 updates per integral for
+  symmetric densities (10 otherwise). The calculation of 12 CIS states of
+  benzene (6-31G*), SCF included, takes 3.9 s instead of 16.4 s, that with
+  TD-B3LYP 141 s instead of 175 s (4 cores of a Xeon X3460). The results do
+  not change.
 * **Symmetry in coupled cluster.** When the SCF uses symmetry, the integrals
   and amplitudes of CCSD and CCSD(T) are stored and multiplied by irreducible
   representations of its abelian subgroup, without those that are zero by

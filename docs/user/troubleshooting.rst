@@ -126,8 +126,9 @@ held by a level shift`` in the log. Try, in this order:
    use it for all the molecules which you compare.
 
 Three examples, PBE/3-21G calculations in which the filled orbitals change, show that
-none of the other settings suits all the molecules. The numbers are those of the
-iterations until convergence, and a dash means that 200 were not enough:
+the other settings may help one molecule and not another. The numbers are those of the
+iterations until convergence, and a dash means that 200 were not enough. They depend on
+rounding errors, the large ones the most, so expect somewhat different ones:
 
 .. list-table::
    :header-rows: 1
@@ -140,14 +141,14 @@ iterations until convergence, and a dash means that 200 were not enough:
      - NiCl\ :sub:`2`, triplet
    * - *max_no_iterations: 200* only
      - 29
-     - 59
+     - 58
      - 46
    * - *shift_1: 0.2*
-     - 163
+     - 191
      - --
      - 29
    * - *shift_1: 0.5*
-     - --
+     - 193
      - 50
      - 40
    * - *symmetry: none*
@@ -157,16 +158,16 @@ iterations until convergence, and a dash means that 200 were not enough:
    * - *initial_guess: core_hamiltonian*
      - --
      - --
-     - 42
+     - 44
    * - *theory: pbe0* instead of *pbe*
      - 12
-     - 13
+     - 12
      - 12
 
 A converged SCF is not always the ground state. In NiCl\ :sub:`2` the energy without
-symmetry is lower by 0.012 hartree than with it, and in FeCO the energy with
-*shift_1: 0.2* is higher by 0.106 hartree than without the shift. For open shells and
-for transition metals compare a few calculations: with and without symmetry, from
+symmetry is lower by 0.012 hartree than with it, and in FeCO the energy with either
+level shift is higher by 0.106 hartree than without one. For open shells and for
+transition metals compare a few calculations: with and without symmetry, from
 both initial guesses, and with other multiplicities.
 
 :yml:item:`scf.occupations` *fermi* makes all three converge in 12 to 31 iterations, but
@@ -224,15 +225,6 @@ Excited states
    In an optimization of an excited state: increase :yml:item:`td.no_iterations` and
    ask for more states with :yml:item:`td.no_states`.
 
-The states are not those of a publication or of another program
-   Check that *rpa* is not compared with *tda*, that the basis set has diffuse
-   functions if the states need them, and that both programs use the same functional:
-   *b3lyp* is that of Gaussian, *b3lyp5* that of some other programs. Compare the
-   orbitals in the composition of the states, and not their numbers.
-
-MP2 and coupled clusters
-------------------------
-
 ``the energy of the dressed state depends on the choice of the degenerate orbitals ...``
    In an optimization with doubly excited configurations: use
    :yml:item:`dress_method` *linear*, and give in :yml:item:`dress_double` all the
@@ -253,6 +245,15 @@ MP2 and coupled clusters
    Two orbitals mix or cross, and the configuration may no longer be the one you
    chose. Look at the orbitals at the last geometry, and start again from it with
    other :yml:item:`dress_double`.
+
+The states are not those of a publication or of another program
+   Check that *rpa* is not compared with *tda*, that the basis set has diffuse
+   functions if the states need them, and that both programs use the same functional:
+   *b3lyp* is that of Gaussian, *b3lyp5* that of some other programs. Compare the
+   orbitals in the composition of the states, and not their numbers.
+
+MP2 and coupled clusters
+------------------------
 
 ``coupled cluster needs a ... reference``, ``coupled cluster is available only for single-point calculations``
    It works only for the closed-shell Hartree-Fock reference (*theory* *hf*,

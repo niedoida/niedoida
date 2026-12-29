@@ -453,7 +453,9 @@ SCF
          coupled-cluster energies, excitation energies and polarizabilities
          are wrong with a level shift: *0.5* moves the lowest singlets of water
          up by 13.6 eV. Use it only for the SCF energy and what is calculated
-         from the density, and for optimizations of the ground state.
+         from the density, and for optimizations of the ground state. The
+         energies do not keep the shift if :yml:item:`occupations` is *fermi*, or
+         *aufbau* with a :yml:item:`degeneracy_threshold`.
 
    .. yml:item:: shift_2:value
 
@@ -1235,9 +1237,9 @@ Excited states
         with all the single excitations. One diagonalization gives all the
         states, each consistent with its own energy, and one state more for
         each configuration, or two if its four orbitals are different. The state
-        on which the iterations converge is one of them. The configuration is that of two electrons moved from the highest
-        occupied to the lowest unoccupied orbital, or those of
-        :yml:item:`dress_double`.
+        on which the iterations converge is one of them. The configuration is
+        that of two electrons moved from the highest occupied to the lowest
+        unoccupied orbital, or those of :yml:item:`dress_double`.
 
         In full linear response, TDDFT or TDHF (*type* *rpa*), :math:`A` is
         extended in the same way and :math:`B` is not, as in second RPA. This

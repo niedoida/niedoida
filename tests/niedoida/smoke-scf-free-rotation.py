@@ -13,7 +13,8 @@ class NiedoidaSmokeCaseScfFreeRotation(NiedoidaTestCase):
     NAME = "smoke-scf-free-rotation"
     ATOMS = (" - O  0  0  0\n"
              " - H  0.2592434042  0.5184868084  0.7777302126\n")
-    # with symmetry, which keeps the hole in one of the two orbitals
+    CUCL2 = " - Cu  0  0  0\n - Cl  0  0  2.05\n - Cl  0  0 -2.05\n"
+    # r2SCAN with symmetry, which keeps the hole in one of the two orbitals
     CUCL2_ENERGY = -2560.390852
 
     @classmethod
@@ -23,7 +24,9 @@ class NiedoidaSmokeCaseScfFreeRotation(NiedoidaTestCase):
         cls.oh_sym = cls.run_variant(cls.NAME, "sym", no_symmetry, "")
         cls.f = cls.run_variant(cls.NAME, "f", cls.ATOMS, " - F  0  0  0\n")
         cls.f_sym = cls.run_variant(cls.NAME + "-f", "sym", no_symmetry, "")
-        cls.cucl2 = cls.run_calculations(cls.NAME + "-cucl2")
+        cls.run_variant(cls.NAME, "r2scan", "theory: pbe", "theory: r2scan")
+        cls.cucl2 = cls.run_variant(
+            cls.NAME + "-r2scan", "cucl2", cls.ATOMS, cls.CUCL2)
 
     @staticmethod
     def energy(data):

@@ -47,7 +47,10 @@ namespace niedoida {
 
         class DIIS: public ConvergenceAccelerator {
         public:
-            DIIS(double threshold);
+            /// The orbitals are combinations of the columns of BASIS, which
+            /// are orthonormal, or of all the basis functions without it.
+            explicit DIIS(double threshold,
+                          const Eigen::MatrixXd& basis = Eigen::MatrixXd());
 
             void reset() override;
 
@@ -63,6 +66,11 @@ namespace niedoida {
                     double E);
 
         private:
+            // F P S - S P F, in the basis if there is one
+            Eigen::VectorXd error_vector(const Eigen::MatrixXd& S,
+                                         const Eigen::MatrixXd& F,
+                                         const Eigen::MatrixXd& P) const;
+
             // forgets the i-th of the stored iterations
             void remove(std::size_t i);
 
@@ -71,6 +79,8 @@ namespace niedoida {
             void remove_dependent();
 
             double threshold_;
+            // empty unless it has fewer columns than there are functions
+            Eigen::MatrixXd basis_;
             bool real_diis_enabled_;
             std::vector<Eigen::VectorXd> err_vecs_alpha;
             std::vector<Eigen::VectorXd> err_vecs_beta;

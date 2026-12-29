@@ -1089,6 +1089,15 @@ Other fixes
   - the basis set *eht*, which has no functions for the core electrons, gave
     meaningless energies with a theory other than *eh*. Molecules with any of
     the elements B-F now stop with a message.
+* **DIIS with linearly dependent basis functions.** SCFs in which ``scf:
+  threshold_linear_independence`` left combinations of basis functions out
+  converged slowly or not at all, unless the threshold was small: the error
+  that DIIS minimizes contained the coupling of the orbitals with these
+  combinations, which does not vanish. It is now that of the functions left.
+  Water in 6-31G with a threshold of 0.1 now converges in 10 iterations, where
+  100 were not enough. Benzene in aug-cc-pVDZ with a threshold of 1e-3 needs 10
+  iterations instead of 20, and 11 with ``density_threshold: 1e-8``, where 60
+  were not enough. SCFs in which nothing is left out do not change.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the

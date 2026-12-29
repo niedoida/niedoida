@@ -7,6 +7,7 @@
 
 #include "scf_kit/convergence_accelerators.hpp"
 #include "core_kit/factory.hpp"
+#include "core_kit/system.hpp"
 
 namespace niedoida {
     namespace scf {
@@ -29,9 +30,10 @@ namespace niedoida {
             DIISFactory(double threshold):
                 _threshold(threshold) {}
 
-            Product make(std::shared_ptr<const core::System>) const
+            Product make(std::shared_ptr<const core::System> system) const
             {
-                return Product(new DIIS(_threshold));
+                return Product(
+                    new DIIS(_threshold, *system->basis_set.the_basis));
             }
 
         private:

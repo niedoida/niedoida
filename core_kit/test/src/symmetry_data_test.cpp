@@ -1103,16 +1103,14 @@ namespace {
     }
 
     // the irreps of G of the matrices s x^T, s y^T and s z^T of the s and p
-    // functions, sums over all atoms: those of x, y and z. The labels of
-    // methane are not compared: in the character table of Td the numbers 1
-    // and 2 of the labels are interchanged.
+    // functions, sums over all atoms: those of x, y and z
     void test_matrix_symmetry()
     {
         const std::map<std::string, std::array<std::string, 3>> expected = {
             {"water", {"B1", "B2", "A1"}},
             {"ammonia", {"E", "E", "A1"}},
             {"BF3", {"E'", "E'", "A2\""}},
-            {"methane", {"", "", ""}},
+            {"methane", {"T2", "T2", "T2"}},
             {"ethylene", {"B3u", "B2u", "B1u"}},
             {"benzene", {"E1u", "E1u", "A2u"}}};
         for (const Molecule& m : molecules()) {
@@ -1140,8 +1138,7 @@ namespace {
                     const std::size_t irrep = symmetry.irrep({T[i]});
                     BOOST_REQUIRE(irrep != std::size_t(-1));
                     vector_irreps.insert(irrep);
-                    if (m.name != "methane")
-                        BOOST_TEST(fsg.real_character_labels()[irrep] == expected.at(m.name)[i]);
+                    BOOST_TEST(fsg.real_character_labels()[irrep] == expected.at(m.name)[i]);
                 }
                 // together they are the representation of the vectors
                 for (std::size_t c = 0; c < fsg.conjugacy_classes().size(); ++c) {

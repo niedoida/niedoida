@@ -12,11 +12,14 @@
 #include <Eigen/Geometry>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <numbers>
 #include <random>
 #include <set>
@@ -517,7 +520,8 @@ BOOST_AUTO_TEST_SUITE_END()
 BOOST_AUTO_TEST_SUITE(symmetry_groups)
 
 // every predefined finite group: one identity, a complete character table,
-// a label for every irreducible representation
+// a label for every irreducible representation, the totally symmetric one
+// first (core::state_symmetry relies on it)
 BOOST_AUTO_TEST_CASE(group_tables)
 {
     for (auto i = SymmetryGroups::instance().begin(); i != SymmetryGroups::instance().end(); ++i) {
@@ -552,6 +556,10 @@ BOOST_AUTO_TEST_CASE(group_tables)
             BOOST_CHECK_MESSAGE(!s.empty(), g.name() << ": empty irrep label");
             l += " " + s;
         }
+        BOOST_CHECK_MESSAGE(
+            (g.real_character_table().row(0).array() - 1).abs().maxCoeff() < 1e-8,
+            g.name() << ": the first irrep, " << labels.front()
+                     << ", is not the totally symmetric one");
         BOOST_CHECK_MESSAGE(std::set<std::string>(labels.begin(), labels.end()).size() ==
                                 labels.size(),
                             g.name() << ": repeated irrep labels:" << l);
@@ -683,6 +691,74 @@ BOOST_AUTO_TEST_CASE(mulliken_labels)
         BOOST_CHECK_EQUAL(character(g, "B1", sigma(pi / 2 + pi / (2 * n))), -1);
         BOOST_CHECK_EQUAL(character(g, "B2", sigma(pi / 2 + pi / (2 * n))), 1);
     }
+}
+
+// The labels in the cubic and icosahedral groups of the irreducible
+// representations of 1, of (x, y, z), of the rotations about x, y and z, of
+// (xy, yz, zx) and of xyz, as in the last columns of the character tables.
+BOOST_AUTO_TEST_CASE(labels_of_functions)
+{
+    using Character = std::function<double(const Eigen::Matrix3d&)>;
+
+    const auto label = [](const FiniteSymmetryGroup& g, const Character& chi) {
+        for (Eigen::Index r = 0; r < g.real_character_table().rows(); ++r) {
+            double d = 0;
+            for (std::size_t c = 0; c < g.conjugacy_classes().size(); ++c)
+                for (unsigned e : g.conjugacy_classes()[c])
+                    d = std::max(d, std::abs(g.real_character_table()(r, c) -
+                                             chi(g.elements()[e])));
+            if (d < 1e-8)
+                return g.real_character_labels()[r];
+        }
+        return std::string("none");
+    };
+
+    const Character one = [](const Eigen::Matrix3d&) { return 1.; };
+    const Character vector = [](const Eigen::Matrix3d& g) { return g.trace(); };
+    const Character rotations = [](const Eigen::Matrix3d& g) {
+        return g.determinant() * g.trace();
+    };
+    // these for the cubic groups, whose elements permute the axes and
+    // change their signs
+    const Character products = [](const Eigen::Matrix3d& g) {
+        double chi = 0;
+        for (int i = 0; i < 3; ++i) {
+            const int j = (i + 1) % 3;
+            chi += g(i, i) * g(j, j) + g(i, j) * g(j, i);
+        }
+        return chi;
+    };
+    const Character xyz = [](const Eigen::Matrix3d& g) {
+        return g.colwise().sum().prod();
+    };
+
+    const std::map<std::string, std::array<std::string, 5>> cubic = {
+        {"T", {"A", "T", "T", "T", "A"}},
+        {"Th", {"Ag", "Tu", "Tg", "Tg", "Au"}},
+        {"Td", {"A1", "T2", "T1", "T2", "A1"}},
+        {"O", {"A1", "T1", "T1", "T2", "A2"}},
+        {"Oh", {"A1g", "T1u", "T1g", "T2g", "A2u"}}};
+    for (const auto& [name, expected] : cubic)
+        BOOST_TEST_CONTEXT(name)
+        {
+            const FiniteSymmetryGroup& g = finite_group(name);
+            BOOST_CHECK_EQUAL(label(g, one), expected[0]);
+            BOOST_CHECK_EQUAL(label(g, vector), expected[1]);
+            BOOST_CHECK_EQUAL(label(g, rotations), expected[2]);
+            BOOST_CHECK_EQUAL(label(g, products), expected[3]);
+            BOOST_CHECK_EQUAL(label(g, xyz), expected[4]);
+        }
+
+    const std::map<std::string, std::array<std::string, 3>> icosahedral = {
+        {"I", {"A", "T1", "T1"}}, {"Ih", {"Ag", "T1u", "T1g"}}};
+    for (const auto& [name, expected] : icosahedral)
+        BOOST_TEST_CONTEXT(name)
+        {
+            const FiniteSymmetryGroup& g = finite_group(name);
+            BOOST_CHECK_EQUAL(label(g, one), expected[0]);
+            BOOST_CHECK_EQUAL(label(g, vector), expected[1]);
+            BOOST_CHECK_EQUAL(label(g, rotations), expected[2]);
+        }
 }
 
 // A planar C2v molecule lies in the yz plane (Mulliken), so that the

@@ -322,6 +322,7 @@ namespace {
     Eigen::MatrixXd sort_character_table(const Eigen::MatrixXd& character_table,
                                    unsigned ecc,
                                    unsigned pacc,
+                                   std::optional<unsigned> c4cc,
                                    std::optional<unsigned> icc,
                                    std::optional<unsigned> c2hcc,
                                    std::optional<unsigned> shcc,
@@ -333,7 +334,7 @@ namespace {
 
         std::sort(t.begin(),
                   t.end(),
-                  [&ecc, &pacc, &icc, &shcc, &c2hcc, &svcc](
+                  [&ecc, &pacc, &c4cc, &icc, &shcc, &c2hcc, &svcc](
                       const Eigen::RowVectorXd& a, const Eigen::RowVectorXd& b) -> bool {
                       std::vector<unsigned> used_indices;
                       Eigen::Matrix<long long, 1, Eigen::Dynamic> x(a.cols());
@@ -380,6 +381,8 @@ namespace {
                           used_indices.push_back(pacc);
                           return false;
                       }
+                      if (c4cc && x(*c4cc) != y(*c4cc))
+                          return x(*c4cc) > y(*c4cc);
                       if (shcc) {
                           if (x(*shcc) > y(*shcc)) {
                               used_indices.push_back(*shcc);
@@ -523,6 +526,7 @@ namespace niedoida {
 
             std::optional<unsigned> cubic_c3idx;
             std::optional<unsigned> cubic_c5idx;
+            std::optional<unsigned> c4idx; // C_4, or S_4 if there is none
 
             for (unsigned i = 0; i < _elements.size(); ++i) {
                 const SymmetryOperationInfo e(_elements[i]);
@@ -593,6 +597,9 @@ namespace niedoida {
                     e.fold().denominator() == 5 &&
                     std::abs(e.direction().cwiseProduct(z).sum()) < 0.6)
                     cubic_c5idx = i;
+
+                if (e.fold().denominator() == 4 && (!c4idx || e.is_proper()))
+                    c4idx = i;
             }
 
             unsigned paidx;
@@ -614,6 +621,10 @@ namespace niedoida {
             std::optional<unsigned> c2hcc;
             std::optional<unsigned> shcc;
             std::optional<unsigned> svcc;
+            // In O, Oh and Td the characters under the principal axis, C3,
+            // do not tell A1 from A2 or T1 from T2: A1 and T1 are those
+            // with the positive character under C4 (O, Oh) or S4 (Td).
+            std::optional<unsigned> c4cc;
             unsigned pacc;
 
             for (unsigned i = 0; i < _conjugacy_classes.size(); ++i) {
@@ -629,6 +640,11 @@ namespace niedoida {
                 if (it != cc.end())
                     pacc = i;
 
+                if (cubic_c3idx && !cubic_c5idx && c4idx) {
+                    it = std::find(cc.begin(), cc.end(), *c4idx);
+                    if (it != cc.end())
+                        c4cc = i;
+                }
                 if (iidx) {
                     it = std::find(cc.begin(), cc.end(), *iidx);
                     if (it != cc.end())
@@ -652,7 +668,7 @@ namespace niedoida {
             }
 
             _real_character_table = sort_character_table(
-                _real_character_table, ecc, pacc, icc, shcc, c2hcc, svcc);
+                _real_character_table, ecc, pacc, c4cc, icc, shcc, c2hcc, svcc);
 
             for (unsigned i = 0; i < _real_character_table.rows(); ++i) {
                 switch (static_cast<int>(

@@ -21,6 +21,20 @@ class NiedoidaSmokeCaseSymmetryFullRhfSf6(NiedoidaTestCase):
         self.assertIsNone(
             self.log_value("smoke-symmetry-full-rhf-sf6-c1.log", "reduction group"))
 
+    def test_orbital_labels(self):
+        # the core orbitals, 4a1g 3t1u 2eg made of the 2s orbitals of F, and
+        # the well-known 5a1g 4t1u 1t2g 3eg 1t2u 5t1u 1t1g
+        levels = [("A1g", 1), ("T1u", 3), ("Eg", 2), ("A1g", 1), ("A1g", 1),
+                  ("T1u", 3), ("A1g", 1), ("T1u", 3), ("Eg", 2), ("A1g", 1),
+                  ("T1u", 3), ("T2g", 3), ("Eg", 2), ("T2u", 3), ("T1u", 3),
+                  ("T1g", 3)]
+        occupied = [label for label, n in levels for _ in range(n)]
+        self.assertEqual(len(occupied), 35)
+        self.assertEqual(self.data.mosyms[0][:35], occupied)
+        self.assertEqual(
+            self.log_value("smoke-symmetry-full-rhf-sf6.log",
+                           "ground state symmetry"), "A1g")
+
     def test_converged(self):
         for log in ("smoke-symmetry-full-rhf-sf6.log",
                     "smoke-symmetry-full-rhf-sf6-c1.log"):

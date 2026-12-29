@@ -25,6 +25,7 @@ test_suite * test_HF_hessian_suite();
 test_suite * test_range_separated_suite();
 test_suite * test_atomic_fragment_suite();
 test_suite * test_occupation_hold_suite();
+test_suite * test_free_rotations_suite();
 test_suite * test_integral_cache_suite();
 test_suite * test_density_fitting_suite();
 test_suite * test_symmetry_data_suite();
@@ -61,6 +62,7 @@ init_unit_test_suite( int argc, char * argv[] ) {
     framework::master_test_suite().add( test_range_separated_suite() );
     framework::master_test_suite().add( test_atomic_fragment_suite() );
     framework::master_test_suite().add( test_occupation_hold_suite() );
+    framework::master_test_suite().add( test_free_rotations_suite() );
     framework::master_test_suite().add( test_integral_cache_suite() );
     framework::master_test_suite().add( test_density_fitting_suite() );
     framework::master_test_suite().add( test_symmetry_data_suite() );

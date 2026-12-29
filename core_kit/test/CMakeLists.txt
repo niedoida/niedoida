@@ -38,6 +38,7 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/grid_test.cpp
     src/atomic_fragment_test.cpp
     src/occupation_hold_test.cpp
+    src/free_rotations_test.cpp
     src/integral_cache_test.cpp
     src/density_fitting_test.cpp
     src/symmetry_data_test.cpp

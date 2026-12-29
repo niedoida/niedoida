@@ -390,6 +390,17 @@ noted.
   known for one between two degenerate levels, such as the HOMO -> LUMO
   states of benzene (``?symmetry`` in the log).
 
+* **Polarizabilities with functionals.** The coupled-perturbed equations of
+  ``polarizability``, ``atom_atom_10N_mulliken`` and ``atom_atom_10N_lowdin``
+  were those of Hartree-Fock with every functional: with the whole exact
+  exchange and without the kernel of the functional. The results were wrong in
+  all earlier releases, often by a factor of two or more, and for radicals even
+  negative; the xx element of ammonia with PBE0/6-31G* was 17.73 au instead of
+  8.54. The equations now have the exact exchange and the kernel of the
+  functional, for RKS and UKS, and agree with finite fields and with PySCF to
+  3e-4 au. Hartree-Fock and the sum over states do not change. With an ROHF
+  reference of an open shell the equations were not valid, whatever the
+  theory, and now stop with an error; use UHF or ``only_sos``.
 * **D3 dispersion correction.** ``total_energy`` left out the correction:
   the log gave ``dispersion_energy`` and the uncorrected total. It is now the
   sum of the two, as is ``total_mp2_energy`` of a double hybrid. With a

@@ -505,26 +505,31 @@ namespace {
                     s.difference_density(3.7)};
 
                 const auto kernel = s.kernel_generator();
-                kernel->set_density_matrix(Pa, Pb, perturbations(da, db),
-                                           Perturbation::SPIN_RESOLVED);
 
-                for (std::size_t k = 0; k < da.size(); ++k) {
-                    const auto plus = s.potentials(Pa + h * da[k],
-                                                   Pb + h * db[k]);
-                    const auto minus = s.potentials(Pa - h * da[k],
-                                                    Pb - h * db[k]);
+                for (const auto perturbation :
+                     {Perturbation::SPIN_RESOLVED,
+                      Perturbation::GROUND_STATE_SPIN_RESOLVED}) {
+                    kernel->set_density_matrix(Pa, Pb, perturbations(da, db),
+                                               perturbation);
 
-                    for (const core::Spin spin :
-                         {core::SPIN_ALPHA, core::SPIN_BETA})
-                        check(f.name + ", " + std::to_string(no_occ) +
-                                  " alpha and " + std::to_string(no_beta) +
-                                  " beta electrons, perturbation " +
-                                  std::to_string(k) +
-                                  (spin == core::SPIN_ALPHA ? ", dV_alpha"
-                                                            : ", dV_beta"),
-                              kernel->response_potential(k, spin),
-                              (plus[spin] - minus[spin]) / (2 * h),
-                              f.tolerance);
+                    for (std::size_t k = 0; k < da.size(); ++k) {
+                        const auto plus = s.potentials(Pa + h * da[k],
+                                                       Pb + h * db[k]);
+                        const auto minus = s.potentials(Pa - h * da[k],
+                                                        Pb - h * db[k]);
+
+                        for (const core::Spin spin :
+                             {core::SPIN_ALPHA, core::SPIN_BETA})
+                            check(f.name + ", " + std::to_string(no_occ) +
+                                      " alpha and " + std::to_string(no_beta) +
+                                      " beta electrons, perturbation " +
+                                      std::to_string(k) +
+                                      (spin == core::SPIN_ALPHA ? ", dV_alpha"
+                                                                : ", dV_beta"),
+                                  kernel->response_potential(k, spin),
+                                  (plus[spin] - minus[spin]) / (2 * h),
+                                  f.tolerance);
+                    }
                 }
             }
         }
@@ -552,7 +557,8 @@ namespace {
                 for (Eigen::Index k = 0; k < d[0].dimension(2); ++k) {
                     r.push_back(kernel.response_potential(std::size_t(k),
                                                           core::SPIN_ALPHA));
-                    if (perturbation == Perturbation::SPIN_RESOLVED)
+                    if (td::XCMultiKernelGenerator::is_spin_resolved(
+                            perturbation))
                         r.push_back(kernel.response_potential(
                             std::size_t(k), core::SPIN_BETA));
                 }
@@ -568,11 +574,14 @@ namespace {
             const Perturbation triplet = Perturbation::TRIPLET;
             const Perturbation resolved = Perturbation::SPIN_RESOLVED;
             const Perturbation ground = Perturbation::GROUND_STATE;
+            const Perturbation ground_resolved =
+                Perturbation::GROUND_STATE_SPIN_RESOLVED;
             const std::vector<Call> calls = {
                 {P5, P5, singlet},  {P5, P5, singlet},  {P5, P5, triplet},
                 {P4, P4, triplet},  {P4, P4, singlet},  {P4, P4, resolved},
                 {P5, P4, resolved}, {P5, P4, resolved}, {P4, P5, resolved},
                 {P5, P5, resolved}, {P5, P5, triplet},  {P5, P5, ground},
+                {P5, P4, ground_resolved}, {P5, P4, resolved},
                 {P5, P5, singlet}};
 
             const auto kept = s.kernel_generator();

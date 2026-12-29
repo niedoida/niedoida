@@ -50,6 +50,25 @@ namespace niedoida {
             typedef std::pair<std::size_t, std::size_t> Single;
             typedef std::pair<Single, Single> Configuration;
 
+            // coefficient times the matrix elements x(first, second), where
+            //
+            //     x(ia,jb)_kc = delta_ki (ca|jb) - delta_ca (ki|jb)
+            //                   + delta_ki delta_ca F_jb
+            //
+            // are those of |k_alpha -> c_alpha> with |i_alpha -> a_alpha,
+            // j_beta -> b_beta>, and F is the Fock matrix of the Hartree-Fock
+            // theory made of the ground-state orbitals
+            struct Term {
+                double coefficient;
+                Single first;
+                Single second;
+            };
+
+            // the couplings of each of the singlets of the configuration as a
+            // sum of such terms
+            static std::vector<std::vector<Term>>
+            expansion(const Configuration& d);
+
             DoubleCouplings(
                 std::shared_ptr<const core::System> system,
                 const Eigen::MatrixXd& mo_coeffs,
@@ -156,6 +175,16 @@ namespace niedoida {
 
             Eigen::VectorXd diagonal(const Eigen::VectorXd& s_diagonal) const;
 
+            // those of b^T M b, where M is the bordered matrix, with respect
+            // to the couplings (as they are, a column for each configuration)
+            // and to the energies
+            struct Derivatives {
+                Eigen::MatrixXd couplings;
+                Eigen::VectorXd energies;
+            };
+
+            Derivatives derivatives(const Eigen::VectorXd& b) const;
+
             // the irreps of the rows of the bordered matrix from those of
             // S, see excitation_irreps
             std::vector<std::size_t>
@@ -190,6 +219,12 @@ namespace niedoida {
                 return m_amplitudes;
             }
 
+            // the Y amplitudes, zero for CIS and TDA
+            const Eigen::MatrixXd& double_y_amplitudes() const
+            {
+                return m_y_amplitudes;
+            }
+
             // their weights, X^2 - Y^2; those of the configurations and of
             // the single excitations add up to 1 in each state, but either
             // can be negative if Y is not 0
@@ -206,12 +241,14 @@ namespace niedoida {
                                        const Eigen::MatrixXd& y)
             {
                 m_amplitudes = x;
+                m_y_amplitudes = y;
                 m_weights = x.cwiseAbs2() - y.cwiseAbs2();
             }
 
         private:
             std::vector<DoubleExcitation> m_doubles;
             Eigen::MatrixXd m_amplitudes;
+            Eigen::MatrixXd m_y_amplitudes;
             Eigen::MatrixXd m_weights;
         };
     }

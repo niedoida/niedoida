@@ -228,6 +228,7 @@ namespace niedoida {
                     m_dress_matrix.emplace(h, omega - d.second);
                     m_H_dd = d.second;
                     m_omega = omega;
+                    m_single = d.first;
                     m_state = tddft_coeffs.col(n);
 
                     const std::string excitation =

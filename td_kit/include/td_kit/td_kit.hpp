@@ -5,7 +5,6 @@
 #ifndef TD_KIT_HPP
 #define TD_KIT_HPP
 
-#include "td_kit/cis.hpp"
 #include "td_kit/tdks_tda.hpp"
 #include "td_kit/unrestricted_td.hpp"
 #include "td_kit/tdks_rpa.hpp"

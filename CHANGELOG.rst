@@ -638,6 +638,15 @@ New features
   of these. The log gives the weight of the configurations in each state.
   ``dress_subtraction: true`` removes the effect of the configurations at zero
   frequency, which keeps the energies of TDHF and TDDFT real.
+* **Geometry optimization with doubly excited configurations**: excited-state
+  optimizations work with both dressing methods, in CIS, TDA, TDHF and TDDFT.
+  The gradient is analytic, and includes the change of the couplings and of the
+  energies of the configurations with the orbitals. The state and the orbitals
+  of its configurations are followed by their overlaps with those of the
+  previous step. With ``max_no_dressing_iterations`` the optimized state is
+  the dressed one, whatever ``state_of_interest``. The log of any
+  excited-state optimization has a warning when the excitation energy is
+  negative.
 
 Other fixes
 ~~~~~~~~~~~
@@ -752,7 +761,7 @@ Other fixes
   before the SCF instead of crashing or giving wrong results: an ROHF
   reference, dressing with ``type: rpa`` or a UHF reference, and
   excited-state geometry optimizations the gradient does not cover (a UHF
-  reference, frozen or deleted orbitals, dressing, and DFT triplets).
+  reference, frozen or deleted orbitals, and DFT triplets).
 * **Excited-state gradients of molecules from about the size of benzene.**
   They could stop with "td gradient: the Z-vector equations did not
   converge", with HF and with DFT: the residual stalled at the noise of the

@@ -3,9 +3,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 set (HDRS
-    include/td_kit/cis.hpp
     include/td_kit/double_excitations.hpp
-    include/td_kit/dressed_cis.hpp
     include/td_kit/dress.hpp
     include/td_kit/excited_state_gradient.hpp
     include/td_kit/mo_integral.hpp
@@ -25,13 +23,11 @@ set (HDRS
     include/td_kit/xc_kernel_generator.hpp)
 
 set (SRCS
-    src/cis.cpp
     src/double_couplings.cpp
     src/double_excitations.cpp
     src/dress.cpp
     src/excited_state_gradient.cpp
     src/dress_matrix.cpp
-    src/dressed_cis.cpp
     src/mo_integral.cpp
     src/nto.cpp
     src/excitation_irreps.cpp

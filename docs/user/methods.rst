@@ -258,7 +258,7 @@ What depends on the reference:
 Moreover:
 
 * Geometry optimization of an excited state does not work with
-  :yml:item:`aux_basis_set`, frozen or deleted orbitals and dressing.
+  :yml:item:`aux_basis_set` and with frozen or deleted orbitals.
 * Coupled clusters do not work with :yml:item:`aux_basis_set`, and only in
   single-point calculations.
 * MP2 on the orbitals of a functional other than a double hybrid is not rejected,

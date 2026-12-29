@@ -1,0 +1,29 @@
+# geometry optimization of the state on which the iterations of the dressing
+# converge: BH, PBE0/6-31G
+title: BH iteratively dressed state optimization
+
+run_type: geometry_optimization
+basis_set: 6-31g
+theory: pbe0
+
+scf:
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+td:
+  type: tda
+  multiplicity: 1
+  no_states: 6
+  no_roots: 14
+  no_iterations: 100
+  diagonalization_threshold: 1e-7
+  max_no_dressing_iterations: 60
+  dress_delta_energy: 0.4
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - B  0.0000  0.0000  0.0000
+ - H  0.0000  0.0000  1.3000

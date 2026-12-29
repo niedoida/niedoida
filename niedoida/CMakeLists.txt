@@ -3,7 +3,9 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 set (HDRS
+    include/niedoida/closed_shell_td.hpp
     include/niedoida/config.hpp
+    include/niedoida/excited_state_follower.hpp
     include/niedoida/failure_handler.hpp
     include/niedoida/geometry_minimizer.hpp
     include/niedoida/input_data_fill_functions.hpp
@@ -17,6 +19,7 @@ set (HDRS
 set (SRCS
     src/parse_input.cpp
     src/check_input.cpp
+    src/closed_shell_td.cpp
     src/config.cpp
     src/create_convergence_accelerator_factory.cpp
     src/create_fm_gen_factory.cpp
@@ -46,6 +49,7 @@ set (SRCS
     src/update_symmetry_info.cpp
     src/update_coords.cpp
     src/evaluate_gradient.cpp
+    src/excited_state_follower.cpp
     src/failure_handler.cpp
     src/deep_copy.cpp
     src/geometry_optimization.cpp

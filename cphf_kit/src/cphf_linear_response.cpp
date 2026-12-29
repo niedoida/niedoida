@@ -68,7 +68,8 @@ namespace {
             Eigen::VectorXd eps_beta,
             unsigned n_occ_alpha,
             unsigned n_occ_beta,
-            std::unique_ptr<niedoida::core::HFFockMatrixGenerator> fmg);
+            std::unique_ptr<niedoida::core::HFFockMatrixGenerator> fmg,
+            niedoida::cphf::TwoElectronResponse response);
         Eigen::MatrixXd C_alpha;
         Eigen::MatrixXd C_beta;
         Eigen::VectorXd eps_alpha;
@@ -76,6 +77,7 @@ namespace {
         unsigned n_occ_alpha;
         unsigned n_occ_beta;
         std::unique_ptr<niedoida::core::HFFockMatrixGenerator> fmg;
+        niedoida::cphf::TwoElectronResponse response;
     };
 
     cphf_context_UHF::cphf_context_UHF(
@@ -85,14 +87,16 @@ namespace {
         Eigen::VectorXd eps_beta,
         unsigned n_occ_alpha,
         unsigned n_occ_beta,
-        std::unique_ptr<niedoida::core::HFFockMatrixGenerator> fmg) :
+        std::unique_ptr<niedoida::core::HFFockMatrixGenerator> fmg,
+        niedoida::cphf::TwoElectronResponse response) :
         C_alpha(C_alpha),
         C_beta(C_beta),
         eps_alpha(eps_alpha),
         eps_beta(eps_beta),
         n_occ_alpha(n_occ_alpha),
         n_occ_beta(n_occ_beta),
-        fmg(std::move(fmg))
+        fmg(std::move(fmg)),
+        response(std::move(response))
     {
     }
 
@@ -101,23 +105,27 @@ namespace {
             Eigen::MatrixXd C,
             Eigen::VectorXd eps,
             unsigned n_occ,
-            std::unique_ptr<niedoida::core::FockMatrixGenerator> fmg);
+            std::unique_ptr<niedoida::core::FockMatrixGenerator> fmg,
+            niedoida::cphf::TwoElectronResponse response);
 
         Eigen::MatrixXd C;
         Eigen::VectorXd eps;
         unsigned n_occ;
         std::unique_ptr<niedoida::core::FockMatrixGenerator> fmg;
+        niedoida::cphf::TwoElectronResponse response;
     };
 
     cphf_context_RHF::cphf_context_RHF(
         Eigen::MatrixXd C,
         Eigen::VectorXd eps,
         unsigned n_occ,
-        std::unique_ptr<niedoida::core::FockMatrixGenerator> fmg) :
+        std::unique_ptr<niedoida::core::FockMatrixGenerator> fmg,
+        niedoida::cphf::TwoElectronResponse response) :
         C(C),
         eps(eps),
         n_occ(n_occ),
-        fmg(std::move(fmg))
+        fmg(std::move(fmg)),
+        response(std::move(response))
     {
     }
 
@@ -230,11 +238,20 @@ namespace {
                            C_beta.middleCols(n_occ_beta, (n - 1) - n_occ_beta + 1).transpose();
         P_beta = P_beta + P_beta.transpose().eval();
         fmg.set_density_matrix(P_alpha, P_beta);
+        const niedoida::cphf::TwoElectronResponse& response = ctx->response;
         const Eigen::MatrixXd matJ = fmg.coulomb_matrix();
-        const Eigen::MatrixXd matK_alpha =
+        // -K, and the changes of the exchange-correlation potentials
+        Eigen::MatrixXd matK_alpha =
+            response.exact_exchange *
             fmg.exchange_matrix(niedoida::core::SPIN_ALPHA);
-        const Eigen::MatrixXd matK_beta =
+        Eigen::MatrixXd matK_beta =
+            response.exact_exchange *
             fmg.exchange_matrix(niedoida::core::SPIN_BETA);
+        if (response.xc) {
+            const auto dV = response.xc(P_alpha, P_beta);
+            matK_alpha += dV[niedoida::core::SPIN_ALPHA];
+            matK_beta += dV[niedoida::core::SPIN_BETA];
+        }
         AX_alpha += C_alpha.middleCols(0, (n_occ_alpha - 1) + 1).transpose() *
                     (2 * matJ + 2 * matK_alpha) *
                     C_alpha.middleCols(n_occ_alpha, (n - 1) - n_occ_alpha + 1);
@@ -268,8 +285,12 @@ namespace {
         fakeP = fakeP + fakeP.transpose().eval();
         fmg.set_density_matrix_for_CPHF(P, P, fakeP, fakeP);
         const Eigen::MatrixXd matJ = fmg.coulomb_matrix();
-        const Eigen::MatrixXd matK =
+        // -K, and the change of the exchange-correlation potential
+        Eigen::MatrixXd matK =
+            ctx->response.exact_exchange *
             fmg.exchange_matrix_deriv_C(niedoida::core::SPIN_ALPHA);
+        if (ctx->response.xc)
+            matK += ctx->response.xc(fakeP, fakeP)[niedoida::core::SPIN_ALPHA];
         AX += C.middleCols(0, (n_occ - 1) + 1).transpose() * (2 * matJ + 2 * matK) *
               C.middleCols(n_occ, (n - 1) - n_occ + 1);
         Ax = mat_to_vec(AX);
@@ -382,7 +403,8 @@ namespace niedoida {
             const Eigen::MatrixXd& mo_coeffs_alpha,
             const Eigen::MatrixXd& mo_coeffs_beta,
             const Eigen::VectorXd& mo_energies_alpha,
-            const Eigen::VectorXd& mo_energies_beta) :
+            const Eigen::VectorXd& mo_energies_beta,
+            const TwoElectronResponse& response) :
             N(mo_energies_alpha.size()),
             Nocc_alpha(system->no_electrons(core::SPIN_ALPHA)),
             Nocc_beta(system->no_electrons(core::SPIN_BETA)),
@@ -411,7 +433,8 @@ namespace niedoida {
                                 1e-11,
                                 10 * 16 * 1024 * 1024,
                                 std::unique_ptr<core::ShellQuartetPetiteList>(
-                                    new core::NoSymmetryPetiteList())))))))
+                                    new core::NoSymmetryPetiteList()))))),
+                response))
 
         {
         }
@@ -493,7 +516,8 @@ namespace niedoida {
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
                 ie_factory,
             const Eigen::MatrixXd& mo_coeffs,
-            const Eigen::VectorXd& mo_energies) :
+            const Eigen::VectorXd& mo_energies,
+            const TwoElectronResponse& response) :
             N(mo_energies.size()),
             Nocc(system->no_electrons(core::SPIN_ALPHA)),
             Nvirt(mo_energies.size() - Nocc),
@@ -516,7 +540,8 @@ namespace niedoida {
                                 1e-11,
                                 10 * 16 * 1024 * 1024,
                                 std::unique_ptr<core::ShellQuartetPetiteList>(
-                                    new core::NoSymmetryPetiteList())))))))
+                                    new core::NoSymmetryPetiteList()))))),
+                response))
         {
         }
 
@@ -540,7 +565,8 @@ namespace niedoida {
                 new cphf_context_RHF(matFreeC,
                                      vecFreeEorb,
                                      Nocc,
-                                     fm_gen_factory->make(system)))
+                                     fm_gen_factory->make(system),
+                                     TwoElectronResponse()))
         {
         }
 
@@ -603,7 +629,8 @@ namespace niedoida {
             std::shared_ptr<const core::System> system,
             const scf::SCF& free_scf,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
-                ie_factory)
+                ie_factory,
+            const TwoElectronResponse& response)
         {
             if (free_scf.is_restricted())
                 return std::shared_ptr<CPHF_linearResponse>(
@@ -611,7 +638,8 @@ namespace niedoida {
                         system,
                         ie_factory,
                         free_scf.mo_coefficients(core::SPIN_ALPHA),
-                        free_scf.mo_energies(core::SPIN_ALPHA)));
+                        free_scf.mo_energies(core::SPIN_ALPHA),
+                        response));
             else
                 return std::shared_ptr<CPHF_linearResponse>(
                     new CPHF_linearResponse_UHF(
@@ -620,7 +648,8 @@ namespace niedoida {
                         free_scf.mo_coefficients(core::SPIN_ALPHA),
                         free_scf.mo_coefficients(core::SPIN_BETA),
                         free_scf.mo_energies(core::SPIN_ALPHA),
-                        free_scf.mo_energies(core::SPIN_BETA)));
+                        free_scf.mo_energies(core::SPIN_BETA),
+                        response));
         }
 
         // ###############################################################################################

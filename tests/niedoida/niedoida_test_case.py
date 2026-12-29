@@ -105,6 +105,23 @@ class NiedoidaTestCase(unittest.TestCase):
                     if line.startswith(key + ':')]
 
     @staticmethod
+    def last_log_vector(log_fname, key):
+        """The elements of the last vector KEY of the niedoida log LOG_FNAME.
+        A vector is written as "KEY: size, elements in a line", then lines
+        with the numbers of the elements, each followed by one with their
+        values."""
+        with open(log_fname) as f:
+            lines = f.read().splitlines()
+        start = max(i for i, line in enumerate(lines)
+                    if line.startswith(key + ':'))
+        size = int(lines[start].split(':')[1].split(',')[0])
+        values = []
+        for line in lines[start + 2::2]:
+            values += [float(x) for x in line.split()]
+            if len(values) >= size:
+                return values
+
+    @staticmethod
     def excitation_energies_ev(data):
         """cclib's excitation energies (cm-1) in eV"""
         return [utils.convertor(x, 'wavenumber', 'eV')

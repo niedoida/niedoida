@@ -7,7 +7,6 @@
 
 #include <array>
 #include <exception>
-#include <optional>
 #include <memory>
 
 #include <Eigen/Dense>
@@ -28,6 +27,7 @@
 #include "td_kit/xc_kernel_generator.hpp"
 
 #include "config.hpp"
+#include "excited_state_follower.hpp"
 #include "input_data.hpp"
 
 
@@ -96,25 +96,6 @@ namespace niedoida {
     };
 
 
-    struct GeometryOptimizationData {
-        // the X amplitudes of the state followed, at the last geometry, in
-        // the AO basis (occupied x virtual) and in the frame of the density
-        // GeometryOptimizationContext::P
-        Eigen::MatrixXd last_x_ao;
-        bool rpa;
-        unsigned multiplicity;
-        unsigned no_frozen;
-        unsigned no_deleted;
-        unsigned state_of_interest;
-        unsigned no_roots;
-        unsigned no_states;
-        unsigned no_iterations;
-        double diagonalization_threshold;
-        double integral_threshold;
-    };
-
-
-
     void do_td( const InputData& input_data,
                 std::shared_ptr<const core::System> system,
                 std::unique_ptr<scf::SCF> scf,
@@ -145,7 +126,9 @@ namespace niedoida {
     
     struct GeometryOptimizationContext {
         GeometryOptimizationType gType;
-        GeometryOptimizationData* gData;
+        // the excited state whose energy is minimized; null for the ground
+        // state
+        ExcitedStateFollower* excited_state;
         std::shared_ptr<const core::FockMatrixGeneratorFactory> fmg_factory;
         std::shared_ptr<const core::OneElectronIntegralEngineFactory> one_e_ie_factory;
         std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory;
@@ -160,6 +143,9 @@ namespace niedoida {
         // P: none for the initial guess, then the standard frame of the last
         // geometry
         Eigen::Matrix3d P_frame = Eigen::Matrix3d::Identity();
+        // whether the SCF of P held the occupied orbitals; the next one then
+        // does it from the start
+        bool occupations_held = false;
     };
 
 
@@ -192,10 +178,12 @@ namespace niedoida {
                             double energy_unit,
                             io::Logger::VerbosityLevel verbosity );
 
+    // Runs the SCF. Its iterations are added to molden_file_builder, unless
+    // that is a null pointer.
     void do_scf( scf::SCF& scf,
                  double energy_unit,
                  unsigned max_no_iterations,
-                 std::optional<compat::MoldenFileBuilder> molden_file_builder,
+                 compat::MoldenFileBuilder* molden_file_builder,
                  io::Logger::VerbosityLevel verbosity = io::Logger::TERSE );
 
 
@@ -228,6 +216,8 @@ namespace niedoida {
                           const InputData& input_data,
                           const std::shared_ptr<const core::System> system,
                           const std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
+                          std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
+                          std::shared_ptr<const grid::GridFactory> grid_factory,
                           const scf::SCF& scf );
 
     Eigen::MatrixXd orthonormalize_basis( const Eigen::MatrixXd&, double threshold );

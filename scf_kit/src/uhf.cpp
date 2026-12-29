@@ -6,7 +6,9 @@
 
 #include <algorithm>
 
+#include "core_kit/symmetry_data.hpp"
 #include "scf_kit/scf_utils.hpp"
+#include <boost/mpi/communicator.hpp>
 #include <optional>
 
 namespace niedoida {
@@ -22,8 +24,11 @@ namespace niedoida {
             std::optional<double> shift_1,
             std::optional<double> shift_2,
             double energy_threshold,
-            double density_threshold) :
+            double density_threshold,
+            bool hold_occupations) :
             m_incremental_builds(incremental, density_threshold),
+            m_occupation_hold{OccupationHold(hold_occupations),
+                              OccupationHold(hold_occupations)},
             m_S(*(s->basis_set.overlap_matrix)),
             m_B(*(s->basis_set.the_basis)),
             m_h(*(s->basis_set.kinetic_matrix) +
@@ -82,6 +87,18 @@ namespace niedoida {
             }
         }
 
+        void UHF::hold_occupations()
+        {
+            for (OccupationHold& hold : m_occupation_hold)
+                hold.hold();
+        }
+
+        bool UHF::occupations_held() const
+        {
+            return m_occupation_hold[core::SPIN_ALPHA].held() ||
+                   m_occupation_hold[core::SPIN_BETA].held();
+        }
+
         bool UHF::next_iteration()
         {
             const bool converged = do_next_iteration(!m_first_iteration);
@@ -103,7 +120,18 @@ namespace niedoida {
             m_prev_P[core::SPIN_ALPHA] = m_P[core::SPIN_ALPHA];
             m_prev_P[core::SPIN_BETA] = m_P[core::SPIN_BETA];
 
+            // the Fock matrices without the shifts, if the occupation
+            // numbers need the orbital energies without them
+            std::optional<Eigen::MatrixXd> unshifted_F[2];
+
             if (!m_first_iteration) {
+                if (m_occ->follow_energies()) {
+                    if (m_shift_1)
+                        unshifted_F[core::SPIN_ALPHA] = m_F[core::SPIN_ALPHA];
+                    if (m_shift_2)
+                        unshifted_F[core::SPIN_BETA] = m_F[core::SPIN_BETA];
+                }
+
                 if (m_shift_1)
                     shift_fock_matrix(m_F[core::SPIN_ALPHA],
                                       m_S,
@@ -119,17 +147,21 @@ namespace niedoida {
                                       m_system->no_electrons(core::SPIN_BETA));
             }
 
-            (*m_diagonalize_fock_matrix)(m_F[core::SPIN_ALPHA],
-                                         m_C[core::SPIN_ALPHA],
-                                         m_epsilons[core::SPIN_ALPHA]);
-            m_mo_irreps[core::SPIN_ALPHA] =
-                m_diagonalize_fock_matrix->mo_blocks();
+            for (const core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+                const std::vector<OccupationHold::Occupied> occupied = {
+                    {m_prev_P[s], m_system->no_electrons(s)}};
+                m_occupation_hold[s].shift(m_F[s], m_S, occupied);
+                (*m_diagonalize_fock_matrix)(m_F[s], m_C[s], m_epsilons[s]);
+                m_mo_irreps[s] = m_diagonalize_fock_matrix->mo_blocks();
+                if (m_occupation_hold[s].next(
+                        m_S, occupied, m_C[s], m_epsilons[s]))
+                    m_convergence_accelerator->reset();
+            }
 
-            (*m_diagonalize_fock_matrix)(m_F[core::SPIN_BETA],
-                                         m_C[core::SPIN_BETA],
-                                         m_epsilons[core::SPIN_BETA]);
-            m_mo_irreps[core::SPIN_BETA] =
-                m_diagonalize_fock_matrix->mo_blocks();
+            for (int s = core::SPIN_ALPHA; s <= core::SPIN_BETA; ++s)
+                if (unshifted_F[s])
+                    sort_by_unshifted_energies(
+                        *unshifted_F[s], m_C[s], m_epsilons[s], m_mo_irreps[s]);
 
             m_n[core::SPIN_ALPHA] =
                 m_occ->occupation_numbers(m_epsilons[core::SPIN_ALPHA],
@@ -153,6 +185,11 @@ namespace niedoida {
                                {&m_n[core::SPIN_BETA]});
             m_P[core::SPIN_BETA] =
                 scf::density_matrix(m_C[core::SPIN_BETA], m_n[core::SPIN_BETA]);
+
+            core::restore_symmetry(
+                m_system->scf_symmetry.get(),
+                {&m_P[core::SPIN_ALPHA], &m_P[core::SPIN_BETA]},
+                boost::mpi::communicator());
 
             const Eigen::MatrixXd dP_alpha =
                 m_P[core::SPIN_ALPHA] - m_prev_P[core::SPIN_ALPHA];

@@ -299,11 +299,9 @@ namespace niedoida {
                         m_queue.blocks.push(b);
                 }
 
-                for (Integrator& w : m_integrators)
-                    misc::GlobalThreadPool::instance().schedule(
-                        [&work, &w] { work(w); });
-
-                misc::GlobalThreadPool::instance().wait();
+                misc::GlobalThreadPool::instance().run(
+                    m_integrators.size(),
+                    [&](std::size_t i) { work(m_integrators[i]); });
             }
         }
 
@@ -470,6 +468,7 @@ namespace niedoida {
             _P = P;
             _polarized = polarized;
             _cycle += 1;
+            _fill_cache = _cycle == 1;
         }
 
         void
@@ -477,10 +476,16 @@ namespace niedoida {
                                             const Eigen::MatrixXd* const P_for_CPHF,
                                             bool polarized)
         {
-            _P = P;
             _P_for_CPHF = P_for_CPHF;
+            reset(P, polarized);
+        }
+
+        void XCIntegralEngine::Integrator::reset_for_gradient(
+            const Eigen::MatrixXd* const P, bool polarized)
+        {
+            _P = P;
             _polarized = polarized;
-            _cycle += 1;
+            _fill_cache = false;
         }
 
         void XCIntegralEngine::Integrator::run()
@@ -1001,8 +1006,9 @@ namespace niedoida {
             const double threshold =
                 grid::xc_ao_threshold(block->no_atom_points);
 
-            // fast path for all cycles except the first one
-            if (_cycle > 1) {
+            // fast path for all cycles except the first one, and for the
+            // gradient
+            if (!_fill_cache) {
                 // retrieve or create block AO data, cache if possible
                 BlockAODataCache::const_iterator i =
                     _cache.data.find(block_idx);
@@ -1453,7 +1459,7 @@ namespace niedoida {
             const Eigen::Vector3d& dr)
         {
             // all atoms of the system; set up by
-            // XCIntegralEngine::energy_gradient before the integrators run
+            // integrate_energy_gradient() before the integrators run
             const Eigen::Index no_atoms = _result.energy_gradient.cols();
 
             Eigen::MatrixXd de = Eigen::MatrixXd::Zero(3, no_atoms);
@@ -1478,7 +1484,29 @@ namespace niedoida {
         }
 
         Eigen::MatrixXd
-        XCIntegralEngine::energy_gradient(const std::vector<unsigned>& atoms)
+        XCIntegralEngine::energy_gradient(const Eigen::MatrixXd& P_alpha,
+                                          const Eigen::MatrixXd& P_beta,
+                                          const std::vector<unsigned>& atoms)
+        {
+            io::Log::Section section("grid integration");
+
+            m_P[core::SPIN_ALPHA] = P_alpha;
+            m_P[core::SPIN_BETA] = P_beta;
+            m_polarized = la::norm_inf(P_alpha - P_beta) != 0;
+
+            for (Integrator& w : m_integrators)
+                w.reset_for_gradient(m_P, m_polarized);
+
+            Eigen::MatrixXd gradient = integrate_energy_gradient(atoms);
+
+            if (m_non_local)
+                gradient += m_non_local->energy_gradient(P_alpha, P_beta, atoms);
+
+            return gradient;
+        }
+
+        Eigen::MatrixXd XCIntegralEngine::integrate_energy_gradient(
+            const std::vector<unsigned>& atoms)
         {
             const std::size_t no_atoms = m_system->atoms.size();
 
@@ -1501,9 +1529,6 @@ namespace niedoida {
             Eigen::MatrixXd gradient(3, atoms.size());
             for (std::size_t a = 0; a < atoms.size(); ++a)
                 gradient.col(a) = m_result.energy_gradient.col(atoms[a]);
-
-            if (m_non_local)
-                gradient += m_non_local->energy_gradient(atoms);
 
             return gradient;
         }

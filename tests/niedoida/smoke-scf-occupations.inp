@@ -1,0 +1,20 @@
+# electrons that fit in the orbitals, or do not: the hydrogen atom has one
+title: hydrogen atom
+
+run_type: single_point
+theory: hf
+
+units:
+  length: angstrom
+  energy: hartree
+
+basis_set: sto-3g
+charge: 0
+multiplicity: 2
+
+scf:
+  method: uhf
+  occupations: aufbau
+
+atoms:
+ - H 0 0 0

@@ -11,10 +11,8 @@
 #include "symmetry_kit/symmetry_utils.hpp"
 
 #include <algorithm>
-#include <atomic>
 #include <bit>
 #include <cassert>
-#include <exception>
 #include <limits>
 #include <mutex>
 #include <utility>
@@ -366,37 +364,7 @@ namespace niedoida {
                     block->no_atom_points = no_points;
             };
 
-            // Each task builds whole atoms, one after another; an exception
-            // in a task stops the others and is rethrown here.
-            {
-                std::atomic<std::size_t> next_atom(0);
-                std::mutex error_mutex;
-                std::exception_ptr error;
-
-                const std::size_t no_tasks =
-                    std::min(n, misc::GlobalThreadPool::no_threads());
-
-                misc::ThreadPool& pool = misc::GlobalThreadPool::instance();
-
-                for (std::size_t t = 0; t < no_tasks; ++t)
-                    pool.schedule([&]() {
-                        try {
-                            for (std::size_t a = next_atom++; a < n;
-                                 a = next_atom++)
-                                build_atom(a);
-                        } catch (...) {
-                            next_atom = n;
-                            std::lock_guard<std::mutex> lock(error_mutex);
-                            if (!error)
-                                error = std::current_exception();
-                        }
-                    });
-
-                pool.wait();
-
-                if (error)
-                    std::rethrow_exception(error);
-            }
+            misc::GlobalThreadPool::instance().run(n, build_atom);
 
             for (std::size_t a = 0; a < n; ++a) {
                 std::size_t no_points = 0;

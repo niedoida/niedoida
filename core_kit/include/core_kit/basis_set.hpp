@@ -120,6 +120,13 @@ namespace niedoida {
             unsigned real_size() const;
             unsigned cartesian_size() const;
 
+            /**
+             * The number of the orbitals made of the functions: that of the
+             * columns of the_basis, which leaves out linearly dependent
+             * combinations, or of the functions if it is not set.
+             */
+            unsigned no_orbitals() const;
+
             std::unique_ptr<Eigen::MatrixXd> the_basis;
             // the sizes of the blocks of columns of the_basis that the Fock
             // matrix does not couple (one per irrep when the SCF uses

@@ -1,0 +1,31 @@
+# a rectangle of 4 hydrogen atoms: the 8 basis functions make 7 orbitals, as
+# the smallest eigenvalue of their overlap matrix is 0.057
+title: h4
+
+run_type: single_point
+theory: hf
+
+units:
+  length: angstrom
+  energy: hartree
+
+basis_set: 6-31g
+
+scf:
+  # DIIS does not converge with a threshold this large
+  convergence_accelerator: none
+  max_no_iterations: 100
+  energy_threshold: 1e-9
+  density_threshold: 1e-7
+  threshold_linear_independence: 0.1
+
+td:
+  type: tda
+  multiplicity: 3
+  no_states: 10
+
+atoms:
+ - H 0 0 0
+ - H 0 0 0.9
+ - H 0 1.3 0
+ - H 0 1.3 0.9

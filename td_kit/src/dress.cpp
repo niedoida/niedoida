@@ -166,9 +166,10 @@ namespace niedoida {
                    energies,
                    double_energies);
 
+            // j -> b twice
             std::vector<DoubleCouplings::Configuration> configurations;
             for (const Double& d : H_dd_vector)
-                configurations.push_back(d.first);
+                configurations.emplace_back(d.first, d.first);
 
             const DoubleCouplings couplings(system,
                                             mo_coeffs,
@@ -180,7 +181,7 @@ namespace niedoida {
 
             std::vector<Eigen::VectorXd> h_vector;
             for (const DoubleCouplings::Configuration& d : configurations)
-                h_vector.push_back(couplings(d));
+                h_vector.push_back(couplings(d).front());
 
             // A state couples with a double excitation D if |<state|H|D>| is
             // above this. Without the threshold the numerical noise would
@@ -227,6 +228,7 @@ namespace niedoida {
                     m_dress_matrix.emplace(h, omega - d.second);
                     m_H_dd = d.second;
                     m_omega = omega;
+                    m_single = d.first;
                     m_state = tddft_coeffs.col(n);
 
                     const std::string excitation =

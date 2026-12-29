@@ -10,7 +10,6 @@
 #include "io_kit/log.hpp"
 #include "misc_kit/phys_consts.hpp"
 #include <fstream>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include "misc_kit/linear_algebra.hpp"
@@ -67,8 +66,7 @@ namespace niedoida {
             do_scf(*scf,
                    energy_unit,
                    input_data.scf_params.max_no_iterations,
-                   std::optional<compat::MoldenFileBuilder>(
-                       molden_file_builder));
+                   &molden_file_builder);
 
             io::Log::instance().write(
                 io::Logger::TERSE, "scf converged", scf->is_converged());
@@ -313,7 +311,13 @@ namespace niedoida {
             input_data.properties.electric.atom_atom_10N_mulliken ||
             input_data.properties.electric.atom_atom_10N_lowdin ||
             input_data.extra_output.mesh_london)
-            do_el_stat_prop(config, input_data, system, two_e_ie_factory, *scf);
+            do_el_stat_prop(config,
+                            input_data,
+                            system,
+                            two_e_ie_factory,
+                            ao_value_engine_factory,
+                            grid_factory,
+                            *scf);
 
         if (input_data.td_params.type != InputData::TDParams::TD_NONE)
             do_td(input_data,

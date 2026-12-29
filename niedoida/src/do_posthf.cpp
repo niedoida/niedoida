@@ -29,8 +29,6 @@ namespace niedoida {
                 posthf_quasi_two_e_ie_factory,
                 scf.mo_energies(core::SPIN_ALPHA),
                 scf.mo_coefficients(core::SPIN_ALPHA),
-                input_data.moller_plesset_params.memory_pool *
-                    storage_unit_factor(input_data),
                 input_data.moller_plesset_params.no_frozen,
                 input_data.moller_plesset_params.no_deleted,
                 input_data.moller_plesset_params.eps,
@@ -120,14 +118,16 @@ namespace niedoida {
                 C_ab[core::SPIN_BETA] = scf.mo_coefficients(core::SPIN_BETA);
                 mp2.reset(new posthf::UHF_MP2_IMP_2(
                     system,
-                    std::move(two_e_ints),
+                    two_e_ie_factory,
                     e_ab,
                     C_ab,
                     input_data.moller_plesset_params.memory_pool *
                         storage_unit_factor(input_data),
                     no_frozen_ab,
                     no_deleted_ab,
-                    input_data.moller_plesset_params.eps));
+                    input_data.moller_plesset_params.eps,
+                    input_data.integration_params.cache_size *
+                        storage_unit_factor(input_data)));
             }
         }
 

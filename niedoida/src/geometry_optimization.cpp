@@ -5,6 +5,7 @@
 #include "niedoida/niedoida.hpp"
 #include "niedoida/geometry_minimizer.hpp"
 
+#include <algorithm>
 #include <exception>
 #include <stdexcept>
 #include <string>
@@ -69,9 +70,9 @@ namespace niedoida {
 
         GeometryOptimizationContext ctx;
 
-        // evaluate_gradient reads and updates it through ctx.gData during
-        // the minimization, so it must outlive the branches that set up ctx
-        GeometryOptimizationData gOptData;
+        // evaluate_gradient reads and updates it through ctx during the
+        // minimization, so it must outlive the branches that set up ctx
+        ExcitedStateFollower excited_state(input_data.td_params);
 
         const double energy_unit = output_energy_unit(input_data);
 
@@ -79,7 +80,7 @@ namespace niedoida {
 
             ctx = {
                 NonTimeDependent,
-                &gOptData,
+                nullptr,
                 fmg_factory,
                 one_e_ie_factory,
                 two_e_ie_factory,
@@ -94,19 +95,6 @@ namespace niedoida {
 
         } else {
 
-            gOptData = {
-                Eigen::MatrixXd(0, 0),
-                input_data.td_params.type == InputData::TDParams::RPA,
-                input_data.td_params.multiplicity,
-                input_data.td_params.no_frozen,
-                input_data.td_params.no_deleted,
-                input_data.td_params.state_of_interest,
-                input_data.td_params.no_roots,
-                input_data.td_params.no_states,
-                input_data.td_params.no_iterations,
-                input_data.td_params.diagonalization_threshold,
-                input_data.td_params.integral_threshold};
-
             std::shared_ptr<td::XCMultiKernelGeneratorFactory> xcmkg_factory;
 
             if (input_data.theory.method().functional)
@@ -118,7 +106,7 @@ namespace niedoida {
                     input_data.grid_params.weights_gradient));
 
             ctx = {TimeDependent,
-                   &gOptData,
+                   &excited_state,
                    fmg_factory,
                    one_e_ie_factory,
                    two_e_ie_factory,
@@ -282,7 +270,40 @@ namespace niedoida {
             new core::SchwartzEstimator(*new_system,
                                         *two_e_ie_factory->make(new_system)));
 
-        single_point(input_data,
+        // The states with the doubly excited configurations which have been
+        // followed: their orbitals can have other numbers than at the first
+        // geometry. After an optimization with dress_method iterative too:
+        // its iterations could converge to another state here, with another
+        // configuration.
+        InputData final_input_data = input_data;
+        if (!excited_state.configurations().empty()) {
+            InputData::TDParams& td_params = final_input_data.td_params;
+            const unsigned no_occ = new_system->no_electrons(core::SPIN_ALPHA);
+
+            td_params.dress_double.clear();
+            for (const auto& [ia, jb] : excited_state.configurations())
+                td_params.dress_double.push_back(
+                    {unsigned(ia.first) + 1,
+                     unsigned(ia.second) + no_occ + 1,
+                     unsigned(jb.first) + 1,
+                     unsigned(jb.second) + no_occ + 1});
+
+            if (td_params.dress_method ==
+                InputData::TDParams::ITERATIVE_DRESSING) {
+                td_params.dress_method = InputData::TDParams::LINEAR_DRESSING;
+
+                const unsigned no_virt =
+                    new_system->basis_set.real_size() - no_occ;
+                td_params.no_states =
+                    std::max(td_params.no_states,
+                             std::min(excited_state.state() + 1,
+                                      no_occ * no_virt));
+                td_params.no_roots =
+                    std::max(td_params.no_roots, td_params.no_states);
+            }
+        }
+
+        single_point(final_input_data,
                      config,
                      comm,
                      new_system,

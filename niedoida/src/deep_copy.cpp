@@ -68,6 +68,7 @@ namespace niedoida {
         new_system->promolecule = old_system.promolecule;
         new_system->multiplicity = old_system.multiplicity;
         new_system->charge = old_system.charge;
+        new_system->no_core_electrons = old_system.no_core_electrons;
 
         return new_system;
     }

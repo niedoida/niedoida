@@ -38,7 +38,7 @@ namespace niedoida {
             assert(!ground_state || multiplicity == RestrictedTD::SINGLET);
 
             const std::size_t no_occ = system->no_electrons(core::SPIN_ALPHA);
-            const std::size_t no_virt = system->basis_set.real_size() - no_occ;
+            const std::size_t no_virt = std::size_t(mo_coeffs.cols()) - no_occ;
 
             assert(no_frozen <= no_occ);
             assert(no_deleted <= no_virt);

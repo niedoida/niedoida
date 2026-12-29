@@ -182,13 +182,9 @@ namespace niedoida {
                         m_batch.sq = sqic.get(task_info->first);
                     }
 
-                    for (WorkHorse& w : m_workhorses) {
-                        misc::ThreadPool::Task t(
-                            std::bind(&WorkHorse::run, &w));
-                        misc::GlobalThreadPool::instance().schedule(t);
-                    }
-
-                    misc::GlobalThreadPool::instance().wait();
+                    misc::GlobalThreadPool::instance().run(
+                        m_workhorses.size(),
+                        [&](std::size_t i) { m_workhorses[i].run(); });
 
                     {
                         std::unique_lock<std::mutex> queue_lock(m_batch.mutex);

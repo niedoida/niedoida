@@ -21,7 +21,17 @@
 namespace niedoida {
     namespace core {
 
+        class BasisSet;
         class System;
+
+        /// The diagonal elements h of the point group acting on the functions
+        /// of a basis set, R(h) e_mu = sign[h][mu] e_image[h][mu], and the
+        /// SOs of each irrep (see SymmetryData), the columns of so_basis
+        struct BasisSetSymmetry {
+            std::vector<std::vector<std::size_t>> image;
+            std::vector<std::vector<int>> sign;
+            std::vector<Eigen::SparseMatrix<double>> so_basis;
+        };
 
         /**
          * @ingroup core_kit
@@ -92,7 +102,7 @@ namespace niedoida {
             std::size_t element(std::size_t h) const { return m_elements[h]; }
 
             std::size_t no_atoms() const { return m_atom_image.front().size(); }
-            std::size_t no_aos() const { return m_ao_image.front().size(); }
+            std::size_t no_aos() const { return m_aos.image.front().size(); }
 
             std::size_t atom_image(std::size_t h, std::size_t a) const
             {
@@ -100,11 +110,11 @@ namespace niedoida {
             }
             std::size_t ao_image(std::size_t h, std::size_t mu) const
             {
-                return m_ao_image[h][mu];
+                return m_aos.image[h][mu];
             }
             int ao_sign(std::size_t h, std::size_t mu) const
             {
-                return m_ao_sign[h][mu];
+                return m_aos.sign[h][mu];
             }
 
             // R(h) A R(h)^T for a square matrix in the AO basis
@@ -154,8 +164,14 @@ namespace niedoida {
             // the SOs of the irrep, as the columns of an AO x SO matrix
             const Eigen::SparseMatrix<double>& so_basis(std::size_t irrep) const
             {
-                return m_so_basis[irrep];
+                return m_aos.so_basis[irrep];
             }
+
+            /// The same for another basis set of the system on all of its
+            /// atoms, such as an auxiliary one; nothing if atoms related by
+            /// symmetry carry different shells in it
+            std::optional<BasisSetSymmetry>
+            basis_set_symmetry(const System& system, const BasisSet& basis_set) const;
 
             /// H acting on the AOs
             const AOGroupAction& subgroup() const { return *m_subgroup; }
@@ -176,12 +192,10 @@ namespace niedoida {
             std::vector<std::size_t> m_elements;
             std::vector<Eigen::Vector3i> m_signs;
             std::vector<std::vector<std::size_t>> m_atom_image;
-            std::vector<std::vector<std::size_t>> m_ao_image;
-            std::vector<std::vector<int>> m_ao_sign;
             Eigen::MatrixXi m_characters;
             Eigen::Matrix<std::size_t, Eigen::Dynamic, Eigen::Dynamic> m_irrep_products;
             std::vector<std::string> m_irrep_labels;
-            std::vector<Eigen::SparseMatrix<double>> m_so_basis;
+            BasisSetSymmetry m_aos;
             std::shared_ptr<const AOGroupAction> m_subgroup;
             std::shared_ptr<const AOGroupAction> m_full_group;
             std::string m_why_no_full_group;
@@ -201,6 +215,29 @@ namespace niedoida {
                                    std::initializer_list<const Eigen::MatrixXd*> densities,
                                    const boost::mpi::communicator& comm,
                                    double tol = 1e-10);
+
+        /**
+         * Removes from the densities of an SCF, those of both spins, the
+         * asymmetry that comes from rounding: replaces them by their averages
+         * over G if they are invariant under it to tol, else over H if they
+         * are under H, and returns the group. tol is relative, as in
+         * choose_reduction.
+         *
+         * The orbitals of a degenerate level come from different blocks of
+         * H, so the density has the symmetry of G only to the errors of the
+         * diagonalizations. These are the rounding errors divided by the
+         * smallest eigenvalues of the overlap matrix, and with diffuse
+         * functions or in a large molecule they exceed the 1e-10 of
+         * choose_reduction. One build with H then makes them worse, because
+         * the integrals it neglects are not the same for quartets related by
+         * G only: the asymmetry goes up to 1e-6 or 1e-5, and the SCF does
+         * not come back to G. A density that does break the symmetry, one
+         * with a partly filled degenerate level, is off by more than 1e-3.
+         */
+        Reduction restore_symmetry(const SymmetryData* symmetry,
+                                   std::initializer_list<Eigen::MatrixXd*> densities,
+                                   const boost::mpi::communicator& comm,
+                                   double tol = 1e-5);
 
         /// The irreps found on this process (SymmetryData::common_irrep), if
         /// none is missing on any process of comm and they are the same on

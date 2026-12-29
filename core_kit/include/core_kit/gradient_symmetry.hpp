@@ -8,7 +8,6 @@
 #include <Eigen/Dense>
 
 #include <cstddef>
-#include <initializer_list>
 #include <vector>
 
 namespace niedoida {
@@ -44,10 +43,10 @@ namespace niedoida {
         public:
             /**
              * densities: matrices in the AO basis that an operation has to
-             * leave unchanged. transition_densities: matrices in the AO
-             * basis (of one excited state) that it may also turn all into
-             * their negatives, which leaves the density of the state
-             * unchanged. Unchanged means to tol relative to the largest
+             * leave unchanged. transition_densities: groups of matrices in
+             * the AO basis, each of one excited state, and it may also turn
+             * all the matrices of a group into their negatives, which leaves
+             * the density of the state unchanged. Unchanged means to tol relative to the largest
              * element, on every process. Empty matrices are skipped.
              *
              * An operation that is a symmetry of the state changes them by
@@ -58,8 +57,8 @@ namespace niedoida {
              * not accuracy.
              */
             GradientSymmetry(const System& system,
-                             std::initializer_list<const Eigen::MatrixXd*> densities,
-                             std::initializer_list<const Eigen::MatrixXd*>
+                             const std::vector<const Eigen::MatrixXd*>& densities,
+                             const std::vector<std::vector<const Eigen::MatrixXd*>>&
                                  transition_densities = {},
                              double tol = 1e-3);
 

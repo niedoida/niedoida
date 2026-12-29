@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
-#include "td_kit/cis.hpp"
+#include "td_kit/restricted_td.hpp"
 
 #include "gto_kit/os1_integral_engine.hpp"
 #include "td_kit/excitation_irreps.hpp"
@@ -19,7 +19,7 @@ namespace niedoida {
             m_no_frozen(no_frozen),
             m_no_deleted(no_deleted),
             m_no_occ(system->no_electrons(core::SPIN_ALPHA)),
-            m_no_virt(system->basis_set.real_size() - m_no_occ),
+            m_no_virt(unsigned(mo_coeffs.cols()) - m_no_occ),
             m_n((m_no_occ - no_frozen) * (m_no_virt - no_deleted)),
             m_irreps(excitation_irreps(
                 *system,

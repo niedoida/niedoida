@@ -13,6 +13,7 @@
 #include "scf_kit/diagonalize_fock_matrix.hpp"
 #include "scf_kit/convergence_accelerators.hpp"
 #include "scf_kit/incremental_builds.hpp"
+#include "scf_kit/occupation_hold.hpp"
 #include "core_kit/system.hpp"
 #include "core_kit/occupations.hpp"
 #include "core_kit/fock_matrix_generator.hpp"
@@ -34,13 +35,17 @@ namespace niedoida {
                 std::unique_ptr<ConvergenceAccelerator> convergence_accelerator,
                 bool incremental,
                 std::optional<double> shift_1, std::optional<double> shift_2,
-                double energy_threshold = 1e-2, double density_threshold = 1e-2);
+                double energy_threshold = 1e-2, double density_threshold = 1e-2,
+                bool hold_occupations = false);
 
             bool is_restricted() const { return false; }
 
             void set_initial_density_matrix(
                 const Eigen::MatrixXd&,
                 const Eigen::MatrixXd&);
+
+            void hold_occupations();
+            bool occupations_held() const;
 
             bool next_iteration();
 
@@ -60,6 +65,7 @@ namespace niedoida {
             bool do_next_iteration(bool allow_incremental);
 
             IncrementalBuilds m_incremental_builds;
+            OccupationHold m_occupation_hold[2];
             // whether the last build of the Fock matrix was incremental
             bool m_last_build_incremental = false;
 

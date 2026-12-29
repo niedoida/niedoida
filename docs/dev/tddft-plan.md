@@ -419,7 +419,7 @@ is shared. Dressed TDA stays TDA-only.
   the overlap of the X amplitudes with the previous step, and adds the
   excitation gradient to the ground-state gradient. `check_input` allows
   TD geometry optimization with an RHF reference, `no_frozen` and
-  `no_deleted` 0, no dressing, and with DFT singlets only.
+  `no_deleted` 0, and with DFT singlets only. Dressing: see below.
 - Validation (water and HOF/6-31G, step 0 of an optimization, against
   PySCF 2.15 `td.nuc_grad_method()` and central finite differences of the
   niedoida energies, step 1e-4 bohr):
@@ -443,12 +443,52 @@ is shared. Dressed TDA stays TDA-only.
   reads niedoida's `status: converged` since grzegorzmazur/cclib
   df04fc47).
 - Not covered: unrestricted references, frozen or deleted orbitals,
-  dressed methods, DFT triplets (they need the spin-flip kernel's third
+  DFT triplets (they need the spin-flip kernel's third
   derivatives) and the grid-weight derivatives of the excitation part.
   The ground-state DFT gradient has had them since niedoida/niedoida
   PR 59, merged into tddft on 2026-12-20 (`grid: weights_gradient`,
   default true), so the total excited-state DFT gradient now mixes a
   ground state with grid response and an excitation part without.
+
+**Gradients of dressed states** (December 2026).
+- Every dressed state is an eigenvector of a bordered matrix
+  ((S, H), (H^T, E)), with S = A or A ± B, also the one on which the
+  iterations of `dress_method: iterative` converge, and its energy is
+  stationary in the normalized amplitudes (X, Y, and those of the
+  configurations). With these fixed,
+
+      d omega = d(XY part) + sum_D V^D . d h_D + sum_D w_D d E_D,
+
+  where h_D are the couplings, V^D and w_D come from
+  `DoublesBorder::derivatives` (which includes the subtraction). With
+  E_D from orbital energies the last term is a set of weights of
+  eps_p; with E_D from excitation energies it adds the undressed states of
+  the single excitations, each with its weight. So
+  `excitation_energy_gradient` takes a weighted sum of states, couplings and
+  orbital energies (`ExcitationEnergyTerms`), with one Z-vector equation.
+- The couplings use the Hartree-Fock Fock matrix of the orbitals, whatever
+  the functional.
+- h_D and eps_p depend on particular orbitals, not only on the occupied and
+  the virtual spaces, so the Lagrangian also needs multipliers of F_pq = 0
+  within each of them, (N_pq - N_qp) / (eps_p - eps_q) up to a factor. For
+  degenerate p and q the numerator is zero if the energy does not depend on
+  their choice. If it is not, there is no gradient, and the calculation stops.
+- `ExcitedStateFollower` follows the state (overlap of all the amplitudes)
+  and the orbitals of the configurations (overlap of the orbitals). At the
+  first geometry with `iterative` it runs the iterations and takes the state
+  they find. The undressed state is not enough to choose it: for FOOH (PBE)
+  the most similar bordered state was another one at one of five geometries
+  0.008 bohr apart.
+- Validation, 4-point finite differences along two random directions
+  (6-31G; HNO, H2CO, stretched H2CO, FOOH, NH3, BH; HF, PBE, PBE0, B3LYP,
+  CAM-B3LYP; TDA and RPA, both kinds of E_D, subtraction, configurations of
+  three and four different orbitals; weights of the configurations up to 1;
+  fixed grid): within 8e-7 hartree/bohr, except near the avoided crossing of
+  FOOH, where the error of the finite differences falls from 3.3e-5 to 4e-7
+  as the step goes from 0.008 to 0.002 bohr. Degenerate states have no such
+  derivative and are off, with opposite signs in the two components.
+- Smoke tests: smoke-gradient-dressedtda, -dressedrpa, -dressediterative,
+  -opt-dressedrpa, -opt-dressediterative.
 
 ### Phase 6 — Performance (M, optional)
 - DF-J (and, for hybrids, DF-K) in the response builder. The SCF already has

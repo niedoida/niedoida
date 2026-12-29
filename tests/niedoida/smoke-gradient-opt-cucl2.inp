@@ -1,0 +1,20 @@
+# linear CuCl2 with PBE, whose occupied orbitals the aufbau rule swaps in every
+# iteration, see smoke-scf-cucl2
+title: CuCl2, PBE, optimization
+
+run_type: geometry_optimization
+basis_set: 3-21g
+theory: pbe
+multiplicity: 2
+
+scf:
+  method: uhf
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - Cu  0  0  0
+ - Cl  0  0  2.135
+ - Cl  0  0 -2.135

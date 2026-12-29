@@ -9,7 +9,7 @@ To perform calculations, run
 
    niedoida [-n <number_of_threads>] <input_file>.inp
 
-The input is described in the next chapters. The results are written to
+The input is described in :doc:`input`. The results are written to
 ``<input_file>.log`` in the directory of the input file; if there is such a file
 already, it is overwritten. Without an input file niedoida reads the input from
 the standard input and writes the log to the standard output.
@@ -33,7 +33,7 @@ Logical values are printed as 1 (true) and 0 (false). The line with the name of
 a vector or a matrix gives its dimensions and, after a comma, the number of
 columns printed side by side; the longer ones are printed in parts.
 
-This is a part of the log of the calculation for water from the next chapter,
+This is a part of the log of the calculation for water from :doc:`input`,
 without the timings and the memory:
 
 .. code-block:: none
@@ -103,7 +103,8 @@ With Open MPI, on 4 nodes of 8 cores:
 
 Without ``--bind-to none`` Open MPI may keep all the threads of a process on
 one core. The processes have to see the input file, ``niedoida.cfg`` and the
-basis sets under the same paths. Only the first one writes the log.
+basis sets under the same paths. Only the first one writes the log, unless
+another one fails: that one adds the reason and stops them all.
 Use nodes with processors of the same kind for excited states: the solver can
 hang or fail when the processes round differently.
 In a coupled-cluster calculation each process gets an equal share of the work,
@@ -112,6 +113,8 @@ so a slower node makes the others wait.
 The processes share out the Coulomb, exchange and exchange-correlation
 integrals of the self-consistent field, of the excited states and of the
 analytic gradients, and the whole of the coupled-cluster calculation, including
-its largest arrays of integrals (see :yml:section:`coupled_cluster`). The
+its largest arrays of integrals (see :yml:section:`coupled_cluster`). MP2 without
+density fitting is shared out only if it makes several passes, see
+:yml:item:`moller_plesset.memory_pool`, and MP2 with density fitting is not. The
 remaining work, such as the diagonalization of matrices, is repeated by all of
 them.

@@ -1,0 +1,28 @@
+title: ethylene density-fitted mp2 cc-pVDZ by irrep of D2h, 2 frozen and 3 deleted orbitals
+
+run_type: single_point
+basis_set: cc-pvdz
+posthf_aux_basis_set: cc-pvdz-ri
+
+units:
+  length: angstrom
+  energy: hartree
+
+scf:
+  symmetry: full
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+moller_plesset:
+  order: 2
+  no_frozen: 2
+  no_deleted: 3
+  eps: 1e-12
+
+atoms:
+-  C   0.0000000   0.0000000   0.6695000
+-  C   0.0000000   0.0000000  -0.6695000
+-  H   0.0000000   0.9289000   1.2321000
+-  H   0.0000000  -0.9289000   1.2321000
+-  H   0.0000000   0.9289000  -1.2321000
+-  H   0.0000000  -0.9289000  -1.2321000

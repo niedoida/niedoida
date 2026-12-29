@@ -16,7 +16,6 @@ namespace niedoida {
             std::vector<std::size_t>& irreps,
             std::initializer_list<Eigen::VectorXd*> occupations)
         {
-            // fewer than the occupations when the basis is linearly dependent
             const Eigen::Index n = C.cols();
 
             std::vector<Eigen::Index> order(n);
@@ -31,7 +30,7 @@ namespace niedoida {
             C = C(Eigen::all, order).eval();
             epsilons = epsilons(order).eval();
             for (Eigen::VectorXd* o : occupations)
-                o->head(n) = (*o)(order).eval();
+                *o = (*o)(order).eval();
 
             const std::vector<std::size_t> old_irreps = irreps;
             for (Eigen::Index i = 0; i < n; ++i)

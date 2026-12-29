@@ -1,0 +1,29 @@
+# The polarizability of ammonia, PBE0/6-31G*, turned out of its standard frame.
+# The coupled-perturbed Kohn-Sham equations have a part of the exact exchange
+# and the kernel of the functional. The test runs other functionals, and NH2,
+# from the same input.
+title: dft polarizability
+
+run_type: single_point
+basis_set: 6-31g*
+theory: pbe0
+multiplicity: 1
+
+scf:
+  method: rhf
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+properties:
+  electric:
+    polarizability: true
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - N  0.2460080808 -0.3009414141  0.4800464646
+ - H  0.1317161616  0.0165171717  1.4387929293
+ - H -0.1009695343  0.4477848437 -0.1132939987
+ - H  1.2471503424 -0.3577989851  0.3141586451

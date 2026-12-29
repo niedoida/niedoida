@@ -54,7 +54,7 @@ master_doc = 'index'
 
 # General information about the project.
 project = u'niedoida'
-copyright = u'2016-2026, Jagiellonian University'
+copyright = u'2005-2026, Jagiellonian University'
 author = u'Anna Styrcz'
 
 # The version info for the project you're documenting, acts as replacement for

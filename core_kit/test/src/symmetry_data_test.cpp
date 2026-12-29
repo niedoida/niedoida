@@ -13,6 +13,8 @@
 //   that each belong to one irrep;
 // - the cases where symmetry must not be used are refused;
 // - core::symmetrize_xc averages only for invariant densities.
+// - core::restore_symmetry removes the rounding errors of a density, not a
+//   broken symmetry.
 // - core::SymmetricShellPairs closes the significant shell pairs under the
 //   group, and its distinct quartets, with their weights, stand for every
 //   quartet of the pairs exactly once.
@@ -369,6 +371,72 @@ namespace {
         }
     }
 
+    // The same for another basis set, with the symmetry data of the first one
+    void test_other_basis_set()
+    {
+        for (const Molecule& m : molecules()) {
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                const std::shared_ptr<core::System> system = create_system(m);
+                const std::shared_ptr<const core::SymmetryData> sd =
+                    core::SymmetryData::abelian(*system);
+                BOOST_REQUIRE(sd);
+                BOOST_TEST(sd->subgroup().same_shells_on_images(system->basis_set));
+                // with g shells
+                const std::shared_ptr<core::System> other = create_system(m, true);
+                BOOST_TEST(sd->subgroup().same_shells_on_images(other->basis_set));
+                const std::optional<core::BasisSetSymmetry> s =
+                    sd->basis_set_symmetry(*system, other->basis_set);
+                BOOST_REQUIRE(s.has_value());
+                const Eigen::MatrixXd S =
+                    gto::OS1OneElectronIntegralEngineFactory(1e-14).make(other)->overlap_matrix();
+                const std::size_t n = S.rows();
+                BOOST_TEST(n > sd->no_aos());
+
+                // the overlap matrix is invariant
+                for (std::size_t h = 0; h < sd->order(); ++h) {
+                    double max = 0;
+                    for (std::size_t mu = 0; mu < n; ++mu)
+                        for (std::size_t nu = 0; nu < n; ++nu)
+                            max = std::max(max,
+                                           std::abs(s->sign[h][mu] * s->sign[h][nu] *
+                                                        S(s->image[h][mu], s->image[h][nu]) -
+                                                    S(mu, nu)));
+                    BOOST_TEST(max < 1e-12);
+                }
+
+                // the SOs are orthogonal and complete, and the overlap
+                // matrix does not mix the irreps
+                std::size_t no_sos = 0;
+                for (std::size_t g = 0; g < sd->no_irreps(); ++g) {
+                    const Eigen::MatrixXd U = s->so_basis[g].toDense();
+                    no_sos += U.cols();
+                    if (U.cols() == 0)
+                        continue;
+                    BOOST_TEST((U.transpose() * U - Eigen::MatrixXd::Identity(U.cols(), U.cols()))
+                                   .cwiseAbs().maxCoeff() < 1e-14);
+                    for (std::size_t h = 0; h < g; ++h) {
+                        const Eigen::MatrixXd V = s->so_basis[h].toDense();
+                        if (V.cols() == 0)
+                            continue;
+                        BOOST_TEST((U.transpose() * V).cwiseAbs().maxCoeff() < 1e-14);
+                        BOOST_TEST((U.transpose() * S * V).cwiseAbs().maxCoeff() < 1e-11);
+                    }
+                }
+                BOOST_TEST(no_sos == n);
+
+                // atoms related by symmetry with different shells
+                if (m.name == "water") {
+                    other->basis_set.atomic_basis_sets()[1]->add_valence_shell().fill(
+                        {0}, Eigen::VectorXd::Constant(1, 0.1),
+                        Eigen::MatrixXd::Constant(1, 1, 1.0));
+                    BOOST_TEST(!sd->basis_set_symmetry(*system, other->basis_set).has_value());
+                    BOOST_TEST(!sd->subgroup().same_shells_on_images(other->basis_set));
+                }
+            }
+        }
+    }
+
     void test_blocked_diagonalization()
     {
         std::mt19937 rng(11);
@@ -513,6 +581,66 @@ namespace {
         BOOST_TEST((W[0] - A).cwiseAbs().maxCoeff() == 0.0);
         core::symmetrize_xc(nullptr, P, P, W);
         BOOST_TEST((W[1] - A).cwiseAbs().maxCoeff() == 0.0);
+    }
+
+    // The rounding errors of a density are averaged out over the largest
+    // group it is invariant under up to them, G or H, after which the test
+    // of the J and K builders finds that group; a density that is not
+    // invariant stays as it is.
+    void test_restore_symmetry()
+    {
+        using core::Reduction;
+        std::mt19937 rng(11);
+        const boost::mpi::communicator comm;
+        // methane: G = Td, H = D2
+        const std::shared_ptr<core::System> system = create_system(molecules()[3]);
+        const std::shared_ptr<const core::SymmetryData> sd =
+            core::SymmetryData::create(*system, core::SymmetryData::Level::full);
+        BOOST_REQUIRE(sd);
+        BOOST_REQUIRE(sd->full_group());
+        const core::AOGroupAction& G = *sd->full_group();
+        const std::size_t n = sd->no_aos();
+        const Eigen::MatrixXd A = random_symmetric(n, rng);
+        const Eigen::MatrixXd P = G.symmetrize(random_symmetric(n, rng));
+        const Eigen::MatrixXd Q = sd->symmetrize(random_symmetric(n, rng));
+        // not even symmetric, as the product of matrices is
+        const double noise = 1e-7;
+        const Eigen::MatrixXd N = noise * Eigen::MatrixXd::Random(n, n);
+        const auto difference = [](const Eigen::MatrixXd& X, const Eigen::MatrixXd& Y) {
+            return (X - Y).cwiseAbs().maxCoeff();
+        };
+
+        // both spins under G
+        Eigen::MatrixXd a = P + N, b = 2 * P - N;
+        BOOST_TEST((core::choose_reduction(sd.get(), {&a, &b}, comm) == Reduction::none));
+        BOOST_TEST((core::restore_symmetry(sd.get(), {&a, &b}, comm) == Reduction::full));
+        BOOST_TEST((core::choose_reduction(sd.get(), {&a, &b}, comm, 1e-14) == Reduction::full));
+        BOOST_TEST(difference(a, P) <= noise);
+        BOOST_TEST(difference(b, 2 * P) <= noise);
+        BOOST_TEST(difference(a, a.transpose()) == 0.0);
+
+        // one of them under H only
+        Eigen::MatrixXd c = P + N, d = Q + N;
+        BOOST_TEST((core::restore_symmetry(sd.get(), {&c, &d}, comm) == Reduction::subgroup));
+        BOOST_TEST((core::choose_reduction(sd.get(), {&c, &d}, comm, 1e-14) == Reduction::subgroup));
+        BOOST_TEST(difference(c, P) <= noise);
+        BOOST_TEST(difference(d, Q) <= noise);
+        BOOST_TEST(G.generator_asymmetry(d) > 1e-3);
+
+        // one of them under neither, and no symmetry at all: unchanged
+        Eigen::MatrixXd e = P + N, f = A;
+        BOOST_TEST((core::restore_symmetry(sd.get(), {&e, &f}, comm) == Reduction::none));
+        BOOST_TEST(difference(e, P + N) == 0.0);
+        BOOST_TEST(difference(f, A) == 0.0);
+        BOOST_TEST((core::restore_symmetry(nullptr, {&e}, comm) == Reduction::none));
+        BOOST_TEST(difference(e, P + N) == 0.0);
+
+        // the abelian level knows H only
+        const std::shared_ptr<const core::SymmetryData> sh = core::SymmetryData::abelian(*system);
+        Eigen::MatrixXd g = P + N;
+        BOOST_TEST((core::restore_symmetry(sh.get(), {&g}, comm) == Reduction::subgroup));
+        BOOST_TEST(sh->asymmetry(g) < 1e-14);
+        BOOST_TEST(difference(g, P) <= noise);
     }
 
     std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory()
@@ -975,16 +1103,14 @@ namespace {
     }
 
     // the irreps of G of the matrices s x^T, s y^T and s z^T of the s and p
-    // functions, sums over all atoms: those of x, y and z. The labels of
-    // methane are not compared: in the character table of Td the numbers 1
-    // and 2 of the labels are interchanged.
+    // functions, sums over all atoms: those of x, y and z
     void test_matrix_symmetry()
     {
         const std::map<std::string, std::array<std::string, 3>> expected = {
             {"water", {"B1", "B2", "A1"}},
             {"ammonia", {"E", "E", "A1"}},
             {"BF3", {"E'", "E'", "A2\""}},
-            {"methane", {"", "", ""}},
+            {"methane", {"T2", "T2", "T2"}},
             {"ethylene", {"B3u", "B2u", "B1u"}},
             {"benzene", {"E1u", "E1u", "A2u"}}};
         for (const Molecule& m : molecules()) {
@@ -1012,8 +1138,7 @@ namespace {
                     const std::size_t irrep = symmetry.irrep({T[i]});
                     BOOST_REQUIRE(irrep != std::size_t(-1));
                     vector_irreps.insert(irrep);
-                    if (m.name != "methane")
-                        BOOST_TEST(fsg.real_character_labels()[irrep] == expected.at(m.name)[i]);
+                    BOOST_TEST(fsg.real_character_labels()[irrep] == expected.at(m.name)[i]);
                 }
                 // together they are the representation of the vectors
                 for (std::size_t c = 0; c < fsg.conjugacy_classes().size(); ++c) {
@@ -1141,6 +1266,11 @@ namespace {
                         BOOST_TEST(Eigen::MatrixXd(R[g] * R[h] - R[G.product(g, h)])
                                        .cwiseAbs().maxCoeff() < 1e-12);
                 }
+
+                // transform is R C
+                const Eigen::MatrixXd orbitals = random_symmetric(n, rng).leftCols(3);
+                for (std::size_t g = 0; g < order; ++g)
+                    BOOST_TEST((G.transform(g, orbitals) - R[g] * orbitals).cwiseAbs().maxCoeff() < 1e-12);
 
                 // apply is R A R^T, and S and T are invariant
                 const Eigen::MatrixXd A = random_symmetric(n, rng);
@@ -1375,7 +1505,7 @@ namespace {
 
                 BOOST_TEST_CONTEXT("a density invariant under G")
                     check_gradient_symmetry(
-                        *system, G, core::GradientSymmetry(*system, {&P, &P}, {&none, &none}),
+                        *system, G, core::GradientSymmetry(*system, {&P, &P}, {{&none, &none}}),
                         all, rng);
                 BOOST_TEST_CONTEXT("one spin invariant under H only")
                     check_gradient_symmetry(
@@ -1383,11 +1513,15 @@ namespace {
                 // up to its sign
                 BOOST_TEST_CONTEXT("a transition density")
                     check_gradient_symmetry(
-                        *system, G, core::GradientSymmetry(*system, {&P}, {&Y, &none}), sub, rng);
+                        *system, G, core::GradientSymmetry(*system, {&P}, {{&Y, &none}}), sub, rng);
                 // the sign has to be that of both
                 BOOST_TEST_CONTEXT("two transition densities of different irreps")
                     check_gradient_symmetry(
-                        *system, G, core::GradientSymmetry(*system, {&P}, {&X, &Y}), kernel, rng);
+                        *system, G, core::GradientSymmetry(*system, {&P}, {{&X, &Y}}), kernel, rng);
+                // unless they are of different states
+                BOOST_TEST_CONTEXT("transition densities of two states")
+                    check_gradient_symmetry(
+                        *system, G, core::GradientSymmetry(*system, {&P}, {{&X}, {&Y}}), sub, rng);
                 BOOST_TEST_CONTEXT("no symmetry")
                 {
                     const Eigen::MatrixXd D = random_symmetric(n, rng);
@@ -1420,9 +1554,11 @@ test_suite* test_symmetry_data_suite()
     ts->add(BOOST_TEST_CASE(&test_ao_rotation));
     ts->add(BOOST_TEST_CASE(&test_representation));
     ts->add(BOOST_TEST_CASE(&test_symmetry_orbitals));
+    ts->add(BOOST_TEST_CASE(&test_other_basis_set));
     ts->add(BOOST_TEST_CASE(&test_blocked_diagonalization));
     ts->add(BOOST_TEST_CASE(&test_refusals));
     ts->add(BOOST_TEST_CASE(&test_symmetrize_xc));
+    ts->add(BOOST_TEST_CASE(&test_restore_symmetry));
     ts->add(BOOST_TEST_CASE(&test_symmetric_shell_pairs));
     ts->add(BOOST_TEST_CASE(&test_skeleton_jk));
     ts->add(BOOST_TEST_CASE(&test_full_group));

@@ -7,6 +7,7 @@
 #include "core_kit/ao_symmetry.hpp"
 #include "core_kit/basis_set_info.hpp"
 #include "core_kit/system.hpp"
+#include "io_kit/log.hpp"
 
 #include <boost/mpi/collectives.hpp>
 #include <boost/mpi/operations.hpp>
@@ -63,6 +64,97 @@ namespace niedoida {
                     throw std::logic_error("diagonal_group_name: not a group");
                 }
             }
+        }
+
+        std::optional<BasisSetSymmetry>
+        SymmetryData::basis_set_symmetry(const System& system, const BasisSet& basis_set) const
+        {
+            const std::vector<Eigen::MatrixXd>& elements =
+                system.symmetry_info->finite_symmetry_group().elements();
+            const std::vector<AtomicBasisSet*>& abs = basis_set.atomic_basis_sets();
+            const std::size_t order = this->order();
+            const std::size_t no_atoms = this->no_atoms();
+            for (std::size_t h = 0; h < order; ++h)
+                for (std::size_t a = 0; a < no_atoms; ++a)
+                    if (!same_shells(*abs[a], *abs[m_atom_image[h][a]]))
+                        return std::nullopt;
+
+            // the images and signs
+            BasisSetSymmetry s;
+            const BasisSetInfo bsi(basis_set);
+            const std::size_t no_aos = bsi.m_no_contractions;
+            s.image.assign(order, std::vector<std::size_t>(no_aos));
+            s.sign.assign(order, std::vector<int>(no_aos));
+            for (std::size_t h = 0; h < order; ++h) {
+                const Eigen::MatrixXd& g = elements[m_elements[h]];
+                for (std::size_t a = 0; a < no_atoms; ++a) {
+                    const Eigen::MatrixXd D = atomic_ao_rotation(*abs[a], g);
+                    const std::size_t first_a = bsi.m_first_contraction_in_atom[a];
+                    const std::size_t first_b =
+                        bsi.m_first_contraction_in_atom[m_atom_image[h][a]];
+                    for (Eigen::Index i = 0; i < D.rows(); ++i) {
+                        if ((D.col(i).cwiseAbs().sum() - std::abs(D(i, i))) > 1e-8 ||
+                            std::abs(std::abs(D(i, i)) - 1) > 1e-8)
+                            throw std::logic_error(
+                                "SymmetryData: a diagonal element does not act "
+                                "on the AOs as a signed permutation");
+                        s.image[h][first_a + i] = first_b + i;
+                        s.sign[h][first_a + i] = D(i, i) > 0 ? 1 : -1;
+                    }
+                }
+            }
+
+            // the SOs: the AOs of the first atom of each orbit of atoms,
+            // projected onto each irrep
+            std::vector<std::vector<Eigen::Triplet<double>>> entries(order);
+            std::vector<std::size_t> no_sos(order, 0);
+            std::vector<bool> done(no_atoms, false);
+            std::vector<double> c(no_aos, 0.0);
+            for (std::size_t a = 0; a < no_atoms; ++a) {
+                if (done[a])
+                    continue;
+                for (std::size_t h = 0; h < order; ++h)
+                    done[m_atom_image[h][a]] = true;
+                const std::size_t first_a = bsi.m_first_contraction_in_atom[a];
+                for (std::size_t i = 0; i < bsi.m_no_contractions_in_atom[a]; ++i) {
+                    const std::size_t mu = first_a + i;
+                    for (std::size_t g = 0; g < order; ++g) {
+                        for (std::size_t h = 0; h < order; ++h)
+                            c[s.image[h][mu]] += m_characters(g, h) * s.sign[h][mu];
+                        double norm2 = 0;
+                        for (std::size_t h = 0; h < order; ++h) {
+                            const std::size_t nu = s.image[h][mu];
+                            norm2 += c[nu] * c[nu];
+                            // count each image once
+                            const double x = c[nu];
+                            c[nu] = 0;
+                            if (x != 0)
+                                entries[g].emplace_back(nu, no_sos[g], x);
+                        }
+                        if (norm2 == 0)
+                            continue;
+                        const double scale = 1 / std::sqrt(norm2);
+                        for (auto it = entries[g].rbegin();
+                             it != entries[g].rend() && it->col() == Eigen::Index(no_sos[g]);
+                             ++it)
+                            *it = Eigen::Triplet<double>(it->row(), it->col(),
+                                                         it->value() * scale);
+                        no_sos[g] += 1;
+                    }
+                }
+            }
+
+            std::size_t total = 0;
+            for (std::size_t g = 0; g < order; ++g) {
+                Eigen::SparseMatrix<double> U(no_aos, no_sos[g]);
+                U.setFromTriplets(entries[g].begin(), entries[g].end());
+                U.makeCompressed();
+                s.so_basis.push_back(std::move(U));
+                total += no_sos[g];
+            }
+            if (total != no_aos)
+                throw std::logic_error("SymmetryData: the SOs do not span the AOs");
+            return s;
         }
 
         std::shared_ptr<const SymmetryData>
@@ -141,30 +233,6 @@ namespace niedoida {
                                       "different basis sets");
                 }
 
-            // the AO images and signs
-            const BasisSetInfo bsi(system.basis_set);
-            const std::size_t no_aos = bsi.m_no_contractions;
-            d->m_ao_image.assign(order, std::vector<std::size_t>(no_aos));
-            d->m_ao_sign.assign(order, std::vector<int>(no_aos));
-            for (std::size_t h = 0; h < order; ++h) {
-                const Eigen::MatrixXd& g = elements[d->m_elements[h]];
-                for (std::size_t a = 0; a < no_atoms; ++a) {
-                    const Eigen::MatrixXd D = atomic_ao_rotation(*abs[a], g);
-                    const std::size_t first_a = bsi.m_first_contraction_in_atom[a];
-                    const std::size_t first_b =
-                        bsi.m_first_contraction_in_atom[d->m_atom_image[h][a]];
-                    for (Eigen::Index i = 0; i < D.rows(); ++i) {
-                        if ((D.col(i).cwiseAbs().sum() - std::abs(D(i, i))) > 1e-8 ||
-                            std::abs(std::abs(D(i, i)) - 1) > 1e-8)
-                            throw std::logic_error(
-                                "SymmetryData: a diagonal element does not act "
-                                "on the AOs as a signed permutation");
-                        d->m_ao_image[h][first_a + i] = first_b + i;
-                        d->m_ao_sign[h][first_a + i] = D(i, i) > 0 ? 1 : -1;
-                    }
-                }
-            }
-
             // the irreps: the distinct parities of x^a y^b z^c on H
             static const char* const labels[] = {"1", "x", "y", "z", "xy", "xz", "yz", "xyz"};
             static const int powers[][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1},
@@ -199,57 +267,7 @@ namespace niedoida {
                         characters.begin();
                 }
 
-            // the SOs: the AOs of the first atom of each orbit of atoms,
-            // projected onto each irrep
-            std::vector<std::vector<Eigen::Triplet<double>>> entries(order);
-            std::vector<std::size_t> no_sos(order, 0);
-            std::vector<bool> done(no_atoms, false);
-            std::vector<double> c(no_aos, 0.0);
-            for (std::size_t a = 0; a < no_atoms; ++a) {
-                if (done[a])
-                    continue;
-                for (std::size_t h = 0; h < order; ++h)
-                    done[d->m_atom_image[h][a]] = true;
-                const std::size_t first_a = bsi.m_first_contraction_in_atom[a];
-                for (std::size_t i = 0; i < bsi.m_no_contractions_in_atom[a]; ++i) {
-                    const std::size_t mu = first_a + i;
-                    for (std::size_t g = 0; g < order; ++g) {
-                        for (std::size_t h = 0; h < order; ++h)
-                            c[d->m_ao_image[h][mu]] +=
-                                d->m_characters(g, h) * d->m_ao_sign[h][mu];
-                        double norm2 = 0;
-                        for (std::size_t h = 0; h < order; ++h) {
-                            const std::size_t nu = d->m_ao_image[h][mu];
-                            norm2 += c[nu] * c[nu];
-                            // count each image once
-                            const double x = c[nu];
-                            c[nu] = 0;
-                            if (x != 0)
-                                entries[g].emplace_back(nu, no_sos[g], x);
-                        }
-                        if (norm2 == 0)
-                            continue;
-                        const double scale = 1 / std::sqrt(norm2);
-                        for (auto it = entries[g].rbegin();
-                             it != entries[g].rend() && it->col() == Eigen::Index(no_sos[g]);
-                             ++it)
-                            *it = Eigen::Triplet<double>(it->row(), it->col(),
-                                                         it->value() * scale);
-                        no_sos[g] += 1;
-                    }
-                }
-            }
-
-            std::size_t total = 0;
-            for (std::size_t g = 0; g < order; ++g) {
-                Eigen::SparseMatrix<double> U(no_aos, no_sos[g]);
-                U.setFromTriplets(entries[g].begin(), entries[g].end());
-                U.makeCompressed();
-                d->m_so_basis.push_back(std::move(U));
-                total += no_sos[g];
-            }
-            if (total != no_aos)
-                throw std::logic_error("SymmetryData: the SOs do not span the AOs");
+            d->m_aos = *d->basis_set_symmetry(system, system.basis_set);
 
             d->m_subgroup =
                 std::make_shared<AOGroupAction>(system, d->m_elements, d->m_group_name);
@@ -282,8 +300,8 @@ namespace niedoida {
         {
             assert(std::size_t(A.rows()) == no_aos());
             assert(std::size_t(A.cols()) == no_aos());
-            const std::vector<std::size_t>& img = m_ao_image[h];
-            const std::vector<int>& s = m_ao_sign[h];
+            const std::vector<std::size_t>& img = m_aos.image[h];
+            const std::vector<int>& s = m_aos.sign[h];
             const std::size_t n = no_aos();
             Eigen::MatrixXd B(n, n);
             for (std::size_t nu = 0; nu < n; ++nu)
@@ -307,8 +325,8 @@ namespace niedoida {
             const std::size_t n = no_aos();
             double max = 0;
             for (std::size_t h = 1; h < order(); ++h) {
-                const std::vector<std::size_t>& img = m_ao_image[h];
-                const std::vector<int>& s = m_ao_sign[h];
+                const std::vector<std::size_t>& img = m_aos.image[h];
+                const std::vector<int>& s = m_aos.sign[h];
                 for (std::size_t nu = 0; nu < n; ++nu)
                     for (std::size_t mu = 0; mu < n; ++mu)
                         max = std::max(max, std::abs(s[mu] * s[nu] * A(mu, nu) -
@@ -331,8 +349,8 @@ namespace niedoida {
             const std::size_t n = no_aos();
             Eigen::MatrixXd B = A;
             for (std::size_t h = 1; h < order(); ++h) {
-                const std::vector<std::size_t>& img = m_ao_image[h];
-                const std::vector<int>& s = m_ao_sign[h];
+                const std::vector<std::size_t>& img = m_aos.image[h];
+                const std::vector<int>& s = m_aos.sign[h];
                 for (std::size_t nu = 0; nu < n; ++nu) {
                     // h is its own inverse
                     const double* a = A.col(img[nu]).data();
@@ -374,8 +392,8 @@ namespace niedoida {
             Eigen::RowVectorXi chi = Eigen::RowVectorXi::Ones(order());
             for (std::size_t h = 1; h < order(); ++h) {
                 const double image =
-                    m_ao_sign[h][row] * m_ao_sign[h][col] *
-                    (*largest)(m_ao_image[h][row], m_ao_image[h][col]);
+                    m_aos.sign[h][row] * m_aos.sign[h][col] *
+                    (*largest)(m_aos.image[h][row], m_aos.image[h][col]);
                 chi(h) = (image > 0) == ((*largest)(row, col) > 0) ? 1 : -1;
             }
             std::size_t irrep = 0;
@@ -390,8 +408,8 @@ namespace niedoida {
                     continue;
                 assert(std::size_t(A->rows()) == n && std::size_t(A->cols()) == n);
                 for (std::size_t h = 1; h < order(); ++h) {
-                    const std::vector<std::size_t>& img = m_ao_image[h];
-                    const std::vector<int>& s = m_ao_sign[h];
+                    const std::vector<std::size_t>& img = m_aos.image[h];
+                    const std::vector<int>& s = m_aos.sign[h];
                     for (std::size_t nu = 0; nu < n; ++nu) {
                         const int chi_nu = chi(h) * s[nu];
                         for (std::size_t mu = 0; mu < n; ++mu)
@@ -415,8 +433,8 @@ namespace niedoida {
                 const double max = C.col(i).cwiseAbs().maxCoeff(&row);
                 Eigen::RowVectorXi chi = Eigen::RowVectorXi::Ones(order());
                 for (std::size_t h = 1; h < order(); ++h) {
-                    const std::vector<std::size_t>& img = m_ao_image[h];
-                    const std::vector<int>& s = m_ao_sign[h];
+                    const std::vector<std::size_t>& img = m_aos.image[h];
+                    const std::vector<int>& s = m_aos.sign[h];
                     chi(h) = (s[row] * C(img[row], i) > 0) == (C(row, i) > 0) ? 1 : -1;
                     for (std::size_t mu = 0; mu < no_aos(); ++mu)
                         if (std::abs(chi(h) * s[mu] * C(img[mu], i) - C(mu, i)) >
@@ -464,7 +482,7 @@ namespace niedoida {
             // the generators of G beyond H (0 without G)
             std::array<double, 2>
             asymmetries(const SymmetryData& symmetry,
-                        std::initializer_list<const Eigen::MatrixXd*> densities)
+                        const std::vector<const Eigen::MatrixXd*>& densities)
             {
                 std::array<double, 2> max{0, 0};
                 std::vector<const Eigen::MatrixXd*> seen;
@@ -491,6 +509,20 @@ namespace niedoida {
                 return max;
             }
 
+            // the largest over the processes, whose matrices may differ in the
+            // last bits, so that all of them make the same choice
+            std::array<double, 2>
+            asymmetries(const SymmetryData& symmetry,
+                        const std::vector<const Eigen::MatrixXd*>& densities,
+                        const boost::mpi::communicator& comm)
+            {
+                const std::array<double, 2> local = asymmetries(symmetry, densities);
+                std::array<double, 2> max;
+                boost::mpi::all_reduce(comm, local.data(), 2, max.data(),
+                                       boost::mpi::maximum<double>());
+                return max;
+            }
+
             Reduction reduction(const SymmetryData& symmetry,
                                 const std::array<double, 2>& max,
                                 double tol)
@@ -510,13 +542,29 @@ namespace niedoida {
         {
             if (!symmetry)
                 return Reduction::none;
-            // the same choice on every process, whose matrices may differ in
-            // the last bits
-            const std::array<double, 2> local = asymmetries(*symmetry, densities);
-            std::array<double, 2> max;
-            boost::mpi::all_reduce(comm, local.data(), 2, max.data(),
-                                   boost::mpi::maximum<double>());
-            return reduction(*symmetry, max, tol);
+            return reduction(*symmetry, asymmetries(*symmetry, densities, comm), tol);
+        }
+
+        Reduction restore_symmetry(const SymmetryData* symmetry,
+                                   std::initializer_list<Eigen::MatrixXd*> densities,
+                                   const boost::mpi::communicator& comm,
+                                   double tol)
+        {
+            if (!symmetry)
+                return Reduction::none;
+            const std::array<double, 2> max =
+                asymmetries(*symmetry, {densities.begin(), densities.end()}, comm);
+            io::Log::instance().write(io::Logger::VERBOSE,
+                                      "asymmetry of the density",
+                                      std::max(max[0], max[1]),
+                                      "%.1e");
+            const Reduction r = reduction(*symmetry, max, tol);
+            if (const AOGroupAction* group = reduction_group(symmetry, r))
+                for (Eigen::MatrixXd* P : densities) {
+                    const Eigen::MatrixXd S = group->symmetrize(*P);
+                    *P = 0.5 * (S + S.transpose());
+                }
+            return r;
         }
 
         const AOGroupAction* reduction_group(const SymmetryData* symmetry, Reduction r)

@@ -4,6 +4,8 @@
 
 #include "scf_kit/rhf.hpp"
 #include "scf_kit/scf_utils.hpp"
+#include "core_kit/symmetry_data.hpp"
+#include <boost/mpi/communicator.hpp>
 #include <optional>
 
 namespace niedoida {
@@ -18,8 +20,10 @@ namespace niedoida {
             bool incremental,
             std::optional<double> shift_1,
             double energy_threshold,
-            double density_threshold) :
+            double density_threshold,
+            bool hold_occupations) :
             m_incremental_builds(incremental, density_threshold),
+            m_occupation_hold(hold_occupations),
             m_S(*(s->basis_set.overlap_matrix)),
             m_B(*(s->basis_set.the_basis)),
             m_h(*(s->basis_set.kinetic_matrix) +
@@ -64,6 +68,16 @@ namespace niedoida {
             m_F = m_h + m_g;
         }
 
+        void RHF::hold_occupations()
+        {
+            m_occupation_hold.hold();
+        }
+
+        bool RHF::occupations_held() const
+        {
+            return m_occupation_hold.held();
+        }
+
         bool RHF::next_iteration()
         {
             const bool converged = do_next_iteration(!m_first_iteration);
@@ -83,19 +97,38 @@ namespace niedoida {
             m_prev_E = m_E;
             m_prev_P = m_P;
 
-            if (!m_first_iteration && m_shift_1)
+            // the Fock matrix without the shift, if the occupation numbers
+            // need the orbital energies without it
+            std::optional<Eigen::MatrixXd> unshifted_F;
+
+            if (!m_first_iteration && m_shift_1) {
+                if (m_occ->follow_energies())
+                    unshifted_F = m_F;
+
                 shift_fock_matrix(m_F,
                                   m_S,
                                   m_C,
                                   *m_shift_1,
                                   m_system->no_electrons(core::SPIN_ALPHA));
+            }
 
+            const std::vector<OccupationHold::Occupied> occupied = {
+                {m_prev_P, m_system->no_electrons(core::SPIN_ALPHA)}};
+            m_occupation_hold.shift(m_F, m_S, occupied);
             (*m_diagonalize_fock_matrix)(m_F, m_C, m_epsilons);
             m_mo_irreps = m_diagonalize_fock_matrix->mo_blocks();
+            if (m_occupation_hold.next(m_S, occupied, m_C, m_epsilons))
+                m_convergence_accelerator->reset();
+
+            if (unshifted_F)
+                sort_by_unshifted_energies(
+                    *unshifted_F, m_C, m_epsilons, m_mo_irreps);
 
             m_n = m_occ->occupation_numbers(m_epsilons, m_C, core::SPIN_ALPHA);
             sort_by_occupation(m_n, m_C, m_epsilons, m_mo_irreps, {&m_n});
             m_P = scf::density_matrix(m_C, m_n);
+            core::restore_symmetry(m_system->scf_symmetry.get(), {&m_P},
+                                   boost::mpi::communicator());
 
             const Eigen::MatrixXd dP = m_P - m_prev_P;
             const bool incremental = m_incremental_builds.next(

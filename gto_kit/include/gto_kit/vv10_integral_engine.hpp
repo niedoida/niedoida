@@ -33,7 +33,9 @@ namespace niedoida {
                                     const Eigen::MatrixXd&) override;
 
             Eigen::MatrixXd
-            energy_gradient(const std::vector<unsigned>& atoms) override;
+            energy_gradient(const Eigen::MatrixXd& P_alpha,
+                            const Eigen::MatrixXd& P_beta,
+                            const std::vector<unsigned>& atoms) override;
 
             // the response of the potential is not available: these throw
             // std::logic_error
@@ -46,6 +48,11 @@ namespace niedoida {
                 const std::vector<unsigned>& atoms) override;
 
         private:
+            // the closed-shell density matrix of the same total density, to
+            // m_P
+            void set_closed_shell_density(const Eigen::MatrixXd& P_alpha,
+                                          const Eigen::MatrixXd& P_beta);
+
             // The values of VV10 at the points of the grid, for the density
             // matrix set, in m_point_data; returns the number of the points
             // with a density.  Collective.

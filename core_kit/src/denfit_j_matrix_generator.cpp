@@ -351,14 +351,9 @@ namespace niedoida {
                         m_W_batch.sp = spic.get(task_info->first);
                     }
 
-                    for (W_WorkHorse& w : W_workhorses) {
-                        niedoida::misc::ThreadPool::Task t(
-                            std::bind(&W_WorkHorse::run, &w));
-                        niedoida::misc::GlobalThreadPool::instance().schedule(
-                            t);
-                    }
-
-                    niedoida::misc::GlobalThreadPool::instance().wait();
+                    misc::GlobalThreadPool::instance().run(
+                        W_workhorses.size(),
+                        [&](std::size_t i) { W_workhorses[i].run(); });
 
                     {
                         std::unique_lock<std::mutex> queue_lock(
@@ -484,14 +479,9 @@ namespace niedoida {
                         m_c_batch.sa = saic.get(task_info->first);
                     }
 
-                    for (c_WorkHorse& w : c_workhorses) {
-                        niedoida::misc::ThreadPool::Task t(
-                            std::bind(&c_WorkHorse::run, &w));
-                        niedoida::misc::GlobalThreadPool::instance().schedule(
-                            t);
-                    }
-
-                    niedoida::misc::GlobalThreadPool::instance().wait();
+                    misc::GlobalThreadPool::instance().run(
+                        c_workhorses.size(),
+                        [&](std::size_t i) { c_workhorses[i].run(); });
 
                     {
                         std::unique_lock<std::mutex> queue_lock(
@@ -748,14 +738,9 @@ namespace niedoida {
                         m_d_batch.sa = saic.get(task_info->first);
                     }
 
-                    for (d_WorkHorse& w : d_workhorses) {
-                        niedoida::misc::ThreadPool::Task t(
-                            std::bind(&d_WorkHorse::run, &w));
-                        niedoida::misc::GlobalThreadPool::instance().schedule(
-                            t);
-                    }
-
-                    niedoida::misc::GlobalThreadPool::instance().wait();
+                    misc::GlobalThreadPool::instance().run(
+                        d_workhorses.size(),
+                        [&](std::size_t i) { d_workhorses[i].run(); });
 
                     {
                         std::unique_lock<std::mutex> queue_lock(

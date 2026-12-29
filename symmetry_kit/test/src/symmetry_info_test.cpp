@@ -12,11 +12,14 @@
 #include <Eigen/Geometry>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <numbers>
 #include <random>
 #include <set>
@@ -517,7 +520,8 @@ BOOST_AUTO_TEST_SUITE_END()
 BOOST_AUTO_TEST_SUITE(symmetry_groups)
 
 // every predefined finite group: one identity, a complete character table,
-// a label for every irreducible representation
+// a label for every irreducible representation, the totally symmetric one
+// first (core::state_symmetry relies on it)
 BOOST_AUTO_TEST_CASE(group_tables)
 {
     for (auto i = SymmetryGroups::instance().begin(); i != SymmetryGroups::instance().end(); ++i) {
@@ -552,6 +556,10 @@ BOOST_AUTO_TEST_CASE(group_tables)
             BOOST_CHECK_MESSAGE(!s.empty(), g.name() << ": empty irrep label");
             l += " " + s;
         }
+        BOOST_CHECK_MESSAGE(
+            (g.real_character_table().row(0).array() - 1).abs().maxCoeff() < 1e-8,
+            g.name() << ": the first irrep, " << labels.front()
+                     << ", is not the totally symmetric one");
         BOOST_CHECK_MESSAGE(std::set<std::string>(labels.begin(), labels.end()).size() ==
                                 labels.size(),
                             g.name() << ": repeated irrep labels:" << l);
@@ -683,6 +691,74 @@ BOOST_AUTO_TEST_CASE(mulliken_labels)
         BOOST_CHECK_EQUAL(character(g, "B1", sigma(pi / 2 + pi / (2 * n))), -1);
         BOOST_CHECK_EQUAL(character(g, "B2", sigma(pi / 2 + pi / (2 * n))), 1);
     }
+}
+
+// The labels in the cubic and icosahedral groups of the irreducible
+// representations of 1, of (x, y, z), of the rotations about x, y and z, of
+// (xy, yz, zx) and of xyz, as in the last columns of the character tables.
+BOOST_AUTO_TEST_CASE(labels_of_functions)
+{
+    using Character = std::function<double(const Eigen::Matrix3d&)>;
+
+    const auto label = [](const FiniteSymmetryGroup& g, const Character& chi) {
+        for (Eigen::Index r = 0; r < g.real_character_table().rows(); ++r) {
+            double d = 0;
+            for (std::size_t c = 0; c < g.conjugacy_classes().size(); ++c)
+                for (unsigned e : g.conjugacy_classes()[c])
+                    d = std::max(d, std::abs(g.real_character_table()(r, c) -
+                                             chi(g.elements()[e])));
+            if (d < 1e-8)
+                return g.real_character_labels()[r];
+        }
+        return std::string("none");
+    };
+
+    const Character one = [](const Eigen::Matrix3d&) { return 1.; };
+    const Character vector = [](const Eigen::Matrix3d& g) { return g.trace(); };
+    const Character rotations = [](const Eigen::Matrix3d& g) {
+        return g.determinant() * g.trace();
+    };
+    // these for the cubic groups, whose elements permute the axes and
+    // change their signs
+    const Character products = [](const Eigen::Matrix3d& g) {
+        double chi = 0;
+        for (int i = 0; i < 3; ++i) {
+            const int j = (i + 1) % 3;
+            chi += g(i, i) * g(j, j) + g(i, j) * g(j, i);
+        }
+        return chi;
+    };
+    const Character xyz = [](const Eigen::Matrix3d& g) {
+        return g.colwise().sum().prod();
+    };
+
+    const std::map<std::string, std::array<std::string, 5>> cubic = {
+        {"T", {"A", "T", "T", "T", "A"}},
+        {"Th", {"Ag", "Tu", "Tg", "Tg", "Au"}},
+        {"Td", {"A1", "T2", "T1", "T2", "A1"}},
+        {"O", {"A1", "T1", "T1", "T2", "A2"}},
+        {"Oh", {"A1g", "T1u", "T1g", "T2g", "A2u"}}};
+    for (const auto& [name, expected] : cubic)
+        BOOST_TEST_CONTEXT(name)
+        {
+            const FiniteSymmetryGroup& g = finite_group(name);
+            BOOST_CHECK_EQUAL(label(g, one), expected[0]);
+            BOOST_CHECK_EQUAL(label(g, vector), expected[1]);
+            BOOST_CHECK_EQUAL(label(g, rotations), expected[2]);
+            BOOST_CHECK_EQUAL(label(g, products), expected[3]);
+            BOOST_CHECK_EQUAL(label(g, xyz), expected[4]);
+        }
+
+    const std::map<std::string, std::array<std::string, 3>> icosahedral = {
+        {"I", {"A", "T1", "T1"}}, {"Ih", {"Ag", "T1u", "T1g"}}};
+    for (const auto& [name, expected] : icosahedral)
+        BOOST_TEST_CONTEXT(name)
+        {
+            const FiniteSymmetryGroup& g = finite_group(name);
+            BOOST_CHECK_EQUAL(label(g, one), expected[0]);
+            BOOST_CHECK_EQUAL(label(g, vector), expected[1]);
+            BOOST_CHECK_EQUAL(label(g, rotations), expected[2]);
+        }
 }
 
 // A planar C2v molecule lies in the yz plane (Mulliken), so that the
@@ -1266,6 +1342,204 @@ BOOST_AUTO_TEST_CASE(survey_of_subgroups)
         }
     }
     BOOST_TEST_MESSAGE("lowered " << n_lowered << ", refused " << n_refused);
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+
+// Molecules on the border between linear and bent: linear if no atom is
+// further than tol_dist from the axis, else with the symmetry they have
+BOOST_AUTO_TEST_SUITE(almost_linear)
+
+namespace {
+    using lowered_symmetry::check_info;
+
+    // displacements of the atoms from a line, from none to clearly bent, bohr
+    const std::vector<double> bends = {0,     1e-6, 1e-5, 1e-4, 5e-4, 1e-3,  2e-3, 3e-3, 4e-3,
+                                       5e-3,  6e-3, 7e-3, 8e-3, 0.01, 0.015, 0.02, 0.03, 0.04,
+                                       0.05,  0.06, 0.07, 0.08, 0.1,  0.12,  0.15, 0.2,  0.3, 0.5};
+
+    // the default tol_dist, one that made no difference, one that did
+    const std::vector<double> tolerances = {5e-3, 1e-4, 0.1};
+
+    struct Chain {
+        std::string label;
+        std::vector<unsigned> q;
+        std::vector<double> z;    // along the line
+        std::vector<double> bend; // off it, times the deviation
+        std::string linear, bent;
+    };
+
+    // the first atom of some is off the line, or in the middle of the
+    // molecule: no pair of atoms gives the direction of the axis
+    const std::vector<Chain> chains = {
+        {"HOH", {1, 8, 1}, {-2.2267, 0, 2.2267}, {0, 1, 0}, "D*h", "C2v"},
+        {"OHH", {8, 1, 1}, {0, 2.2267, -2.2267}, {1, 0, 0}, "D*h", "C2v"},
+        {"HHO", {1, 1, 8}, {2.2267, -2.2267, 0}, {0, 0, 1}, "D*h", "C2v"},
+        {"OCO", {8, 6, 8}, {-2.2, 0, 2.2}, {0, 1, 0}, "D*h", "C2v"},
+        {"COO", {6, 8, 8}, {0, 2.2, -2.2}, {1, 0, 0}, "D*h", "C2v"},
+        {"H3", {1, 1, 1}, {0, 1.8, -1.8}, {1, 0, 0}, "D*h", "C2v"},
+        {"HgCl2", {80, 17, 17}, {0, 4.3, -4.3}, {1, 0, 0}, "D*h", "C2v"},
+        {"HCN", {1, 6, 7}, {-2, 0, 2.2}, {0, 1, 0}, "C*v", "Cs"},
+        {"cis HCCH", {1, 6, 6, 1}, {-3.1, -1.1, 1.1, 3.1}, {1, 0, 0, 1}, "D*h", "C2v"},
+        {"trans HCCH", {1, 6, 6, 1}, {-3.1, -1.1, 1.1, 3.1}, {1, 0, 0, -1}, "D*h", "C2h"},
+        {"trans CCHH", {6, 6, 1, 1}, {-1.1, 1.1, -3.1, 3.1}, {0, 0, 1, -1}, "D*h", "C2h"},
+        {"C4H2", {6, 6, 6, 6, 1, 1}, {-1.3, 1.3, -3.6, 3.6, -5.6, 5.6}, {0, 0, 0.3, 0.3, 1, 1},
+         "D*h", "C2v"},
+        {"HC3N", {1, 6, 6, 6, 7}, {-4, -2, 0.3, 2.9, 5.1}, {1, 0.2, 0, 0, 0}, "C*v", "Cs"},
+    };
+
+    Eigen::MatrixXd coordinates(const Chain& c, double deviation)
+    {
+        Eigen::MatrixXd x(3, c.q.size());
+        for (std::size_t a = 0; a < c.q.size(); ++a)
+            x.col(a) = Eigen::Vector3d(deviation * c.bend[a], 0, c.z[a]);
+        return x;
+    }
+
+    // as given, along x, along -z, and two at random
+    std::vector<Eigen::Matrix3d> orientations(std::mt19937& gen)
+    {
+        const auto turn = [](double angle, const Eigen::Vector3d& u) {
+            return Eigen::Matrix3d(Eigen::AngleAxisd(angle, u).toRotationMatrix());
+        };
+        const double pi = std::numbers::pi;
+        return {Eigen::Matrix3d::Identity(), turn(pi / 2, Eigen::Vector3d::UnitY()),
+                turn(pi, Eigen::Vector3d::UnitY()), random_rotation(gen), random_rotation(gen)};
+    }
+
+    /**
+     * The largest distance of an atom from the best axis, the line through
+     * the centre of the nuclear charges about which the sum of q d^2 is the
+     * smallest, for atoms in the xz plane.
+     */
+    double off_axis(const Eigen::MatrixXd& coords, const std::vector<unsigned>& q)
+    {
+        Eigen::Vector2d centre(0, 0);
+        double sum_q = 0;
+        for (std::size_t a = 0; a < q.size(); ++a) {
+            centre += q[a] * Eigen::Vector2d(coords(0, a), coords(2, a));
+            sum_q += q[a];
+        }
+        centre /= sum_q;
+        double xx = 0, xz = 0, zz = 0;
+        for (std::size_t a = 0; a < q.size(); ++a) {
+            const Eigen::Vector2d r = Eigen::Vector2d(coords(0, a), coords(2, a)) - centre;
+            xx += q[a] * r(0) * r(0);
+            xz += q[a] * r(0) * r(1);
+            zz += q[a] * r(1) * r(1);
+        }
+        const double angle = 0.5 * std::atan2(2 * xz, zz - xx); // from z
+        double d = 0;
+        for (std::size_t a = 0; a < q.size(); ++a) {
+            const Eigen::Vector2d r = Eigen::Vector2d(coords(0, a), coords(2, a)) - centre;
+            d = std::max(d, std::abs(r(0) * std::cos(angle) - r(1) * std::sin(angle)));
+        }
+        return d;
+    }
+}
+
+// the group, and symmetrized coordinates close to the input, for any
+// deviation from the line; both kinds of frame, the second one as in the
+// steps of a geometry optimization
+BOOST_AUTO_TEST_CASE(any_deviation)
+{
+    std::mt19937 gen(20261225);
+    std::size_t n_linear = 0, n_bent = 0;
+    for (const Chain& c : chains)
+        for (const double tol : tolerances)
+            for (const double deviation : bends) {
+                const Eigen::MatrixXd x0 = coordinates(c, deviation);
+                const double d = off_axis(x0, c.q);
+                if (std::abs(d - tol) < 1e-6 * tol) // on the border, up to rounding
+                    continue;
+                const bool linear = d < tol;
+                ++(linear ? n_linear : n_bent);
+                for (const Eigen::Matrix3d& R : orientations(gen))
+                    for (const auto frame :
+                         {SymmetryInfo::CONVENTIONAL_FRAME, SymmetryInfo::NEAREST_FRAME}) {
+                        const std::string context = c.label + " bent by " +
+                                                    std::to_string(deviation) + ", tol_dist " +
+                                                    std::to_string(tol);
+                        Eigen::MatrixXd x = R * x0;
+                        x.colwise() += Eigen::Vector3d(0.3, -1.2, 0.7);
+                        try {
+                            const SymmetryInfo si(
+                                x, c.q, SymmetryTolerances::uniform(tol), nullptr, frame);
+                            BOOST_CHECK_MESSAGE(si.symmetry_group().name() ==
+                                                    (linear ? c.linear : c.bent),
+                                                context << ": found "
+                                                        << si.symmetry_group().name());
+                            BOOST_CHECK_EQUAL(si.symmetry_type() == SymmetryInfo::LINEAR_SYMMETRY,
+                                              linear);
+                            // a linear molecule is made exactly linear, a
+                            // bent one was symmetric already
+                            check_info(si, x, c.q, context, linear ? 1.5 * tol + 1e-8 : 1e-8);
+                            if (linear)
+                                BOOST_CHECK_SMALL(
+                                    si.symmetrized_coords().leftCols(2).cwiseAbs().maxCoeff(),
+                                    1e-10);
+                        } catch (const std::exception& e) {
+                            BOOST_ERROR(context << ": " << e.what());
+                        }
+                    }
+            }
+    BOOST_TEST_MESSAGE(n_linear << " linear, " << n_bent << " bent");
+}
+
+// symmetry_group: the subgroups that the molecule has whether it is linear
+// or not; the deviation from the line is kept, as all of them allow it
+BOOST_AUTO_TEST_CASE(requested_group)
+{
+    std::mt19937 gen(8);
+    for (const Chain& c : chains)
+        for (const double tol : tolerances)
+            for (const double deviation : bends)
+                for (const std::string& group : {c.bent, std::string("Cs"), std::string("C1")}) {
+                    const std::string context = c.label + " bent by " + std::to_string(deviation) +
+                                                " in " + group + ", tol_dist " +
+                                                std::to_string(tol);
+                    const Eigen::MatrixXd x = random_rotation(gen) * coordinates(c, deviation);
+                    try {
+                        const SymmetryInfo si(x, c.q, SymmetryTolerances::uniform(tol),
+                                              SymmetryGroups::instance().get(group));
+                        BOOST_CHECK_EQUAL(si.symmetry_group().name(), group);
+                        check_info(si, x, c.q, context, 1.5 * tol + 1e-8);
+                    } catch (const std::exception& e) {
+                        BOOST_ERROR(context << ": " << e.what());
+                    }
+                }
+}
+
+// atoms displaced at random, by 0.03 to 30 tolerances, as in the steps of
+// an optimization: any group is right that the coordinates have within the
+// tolerance, but only a linear molecule has rotations by less than 180
+// degrees about its axis
+BOOST_AUTO_TEST_CASE(random_displacements)
+{
+    std::mt19937 gen(1225);
+    std::uniform_real_distribution<double> u(-1, 1);
+    for (const Chain& c : chains)
+        for (int trial = 0; trial < 300; ++trial) {
+            const double tol = std::pow(10, -2.5 + 1.5 * u(gen)); // 1e-4 to 0.1
+            const double size = tol * std::pow(10, 1.5 * u(gen));
+            Eigen::MatrixXd x = coordinates(c, trial % 3 ? size : 0);
+            const double noise = trial % 3 == 1 ? 0.5 * tol * std::abs(u(gen)) : size;
+            for (Eigen::Index i = 0; i < x.size(); ++i)
+                x(i) += noise * u(gen);
+            x = random_rotation(gen) * x;
+
+            const std::string context = c.label + ", trial " + std::to_string(trial);
+            try {
+                const SymmetryInfo si(x, c.q, SymmetryTolerances::uniform(tol));
+                check_info(si, x, c.q, context, 2 * tol);
+                if (si.symmetry_type() == SymmetryInfo::NON_LINEAR_SYMMETRY)
+                    BOOST_CHECK_MESSAGE(si.finite_symmetry_group().rank() <= 4,
+                                        context << ": " << si.symmetry_group().name()
+                                                << " but not linear");
+            } catch (const std::exception& e) {
+                BOOST_ERROR(context << ": " << e.what());
+            }
+        }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

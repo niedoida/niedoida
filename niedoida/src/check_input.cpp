@@ -5,6 +5,11 @@
 #include "niedoida/niedoida.hpp"
 
 #include "io_kit/log.hpp"
+#include "semi_empirical_kit/eht.hpp"
+
+#include <set>
+#include <utility>
+#include <vector>
 
 namespace {
     struct ErrorInfo {
@@ -20,16 +25,25 @@ namespace {
         return id.atoms.empty() ? &wrong : 0;
     }
 
+    // the electrons of the neutral molecule that the theory treats
+    unsigned no_electrons(const niedoida::InputData& id)
+    {
+        unsigned n = 0;
+        for (const auto& atom : id.atoms) {
+            const unsigned z = atom.isotope->element->atomic_number;
+            n += z;
+            if (id.theory.is_extended_hueckel())
+                n -= niedoida::semi_empirical::eht_no_core_electrons(z);
+        }
+        return n;
+    }
+
     const ErrorInfo* check_excessive_charge(const niedoida::InputData& id,
                                             const niedoida::Config&)
     {
         static const ErrorInfo wrong = {true, "wrong charge"};
 
-        unsigned n = 0;
-        for (unsigned i = 0; i < id.atoms.size(); ++i)
-            n += id.atoms[i].isotope->element->atomic_number;
-
-        return static_cast<int>(n) > id.charge ? 0 : &wrong;
+        return static_cast<int>(no_electrons(id)) > id.charge ? 0 : &wrong;
     }
 
     const ErrorInfo* check_multiplicity(const niedoida::InputData& id,
@@ -37,10 +51,7 @@ namespace {
     {
         static const ErrorInfo wrong = {true, "wrong multiplicity/charge"};
 
-        unsigned n = -id.charge;
-        for (unsigned i = 0; i < id.atoms.size(); ++i)
-            n += id.atoms[i].isotope->element->atomic_number;
-
+        const unsigned n = no_electrons(id) - id.charge;
         const unsigned u = id.multiplicity - 1;
 
         if (u > n)
@@ -123,7 +134,12 @@ namespace {
         static const ErrorInfo dress_double_size = {
             true,
             "dress_double needs the numbers of two orbitals, "
-            "[occupied, virtual]"};
+            "[occupied, virtual], or of four, "
+            "[occupied, virtual, occupied, virtual], or a list of these"};
+        static const ErrorInfo dress_double_repeated = {
+            true,
+            "dress_double has the same double excitation twice "
+            "(i->a, j->b and i->b, j->a are the same)"};
         static const ErrorInfo dress_subtraction_method = {
             true, "dress_subtraction needs dress_method linear"};
         // excited-state gradients (td_kit/excited_state_gradient) exist
@@ -151,10 +167,13 @@ namespace {
             true,
             "excited-state geometry optimization needs no_frozen and "
             "no_deleted 0"};
-        static const ErrorInfo td_optimization_dress = {
-            true,
-            "excited-state geometry optimization is not available with "
-            "dressing"};
+        // the other states of the matrix are not consistent with their
+        // own energies
+        static const ErrorInfo td_optimization_state = {
+            false,
+            "state_of_interest has no effect: with max_no_dressing_iterations "
+            "the geometry of the dressed state is optimized, chosen with "
+            "dress_state"};
         // it takes the orbitals for those of the exact Coulomb matrix
         static const ErrorInfo td_optimization_density_fitting = {
             true,
@@ -182,8 +201,19 @@ namespace {
         if (!td.dress_double.empty()) {
             if (!linear_dressing)
                 return &dress_double_method;
-            if (td.dress_double.size() != 2)
-                return &dress_double_size;
+            std::set<std::vector<unsigned>> configurations;
+            for (std::vector<unsigned> d : td.dress_double) {
+                if (d.size() == 2)
+                    d.insert(d.end(), {d[0], d[1]});
+                if (d.size() != 4)
+                    return &dress_double_size;
+                if (d[0] > d[2])
+                    std::swap(d[0], d[2]);
+                if (d[1] > d[3])
+                    std::swap(d[1], d[3]);
+                if (!configurations.insert(d).second)
+                    return &dress_double_repeated;
+            }
         }
 
         if (td.dress_subtraction && !linear_dressing)
@@ -218,8 +248,9 @@ namespace {
                 return &td_optimization_density_fitting;
             if (td.no_frozen != 0 || td.no_deleted != 0)
                 return &td_optimization_window;
-            if (dressing)
-                return &td_optimization_dress;
+            if (iterative_dressing && (td.multiplicity & 1) &&
+                td.state_of_interest != 0)
+                return &td_optimization_state;
         }
 
         if (has_non_local_correlation(id))
@@ -275,6 +306,14 @@ namespace {
             true,
             "polarizabilities and atom_atom_10N with non-local correlation "
             "(vv10) are available only in the sos approximation (only_sos)"};
+        // its energy is not stationary with respect to the orbitals, see
+        // check_geometry_optimization, and the equations are those of a
+        // closed shell
+        static const ErrorInfo rohf = {
+            true,
+            "polarizabilities and atom_atom_10N of open shells need a uhf "
+            "reference, with rohf they are available only in the sos "
+            "approximation (only_sos)"};
 
         const auto& p = id.properties.electric;
 
@@ -290,6 +329,10 @@ namespace {
             return &range_separated;
         if (has_non_local_correlation(id))
             return &vv10;
+        if (id.scf_params.method ==
+                niedoida::InputData::SCFParams::METHOD_ROHF &&
+            id.multiplicity != 1)
+            return &rohf;
 
         return 0;
     }

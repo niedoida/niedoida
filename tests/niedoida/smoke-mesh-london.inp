@@ -1,0 +1,21 @@
+# the files of output: mesh_london, for water in the yz plane
+title: water hf mesh_london
+
+basis_set: 6-31g
+theory: hf
+
+scf:
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+output:
+  mesh_london: true
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O 0.0000 0.0000 0.1141
+ - H 0.0000 0.7803 -0.4563
+ - H 0.0000 -0.7803 -0.4563

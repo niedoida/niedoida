@@ -448,12 +448,12 @@ namespace {
                      Sizes{26, 434, 770, 974}));
         BOOST_CHECK(sizes(simple, gauss_legendre, std::nullopt) == Sizes{1568});
 
-        for (const auto type : {simple,
-                                pruned,
-                                grid::GridFactory::ANGULAR_S_ADAPTIVE_GRID,
-                                grid::GridFactory::ANGULAR_RHO0_ADAPTIVE_GRID,
-                                grid::GridFactory::ANGULAR_VXC0_ADAPTIVE_GRID,
-                                grid::GridFactory::FULL_RHO0_ADAPTIVE_GRID}) {
+        for (const auto type :
+             {simple,
+              pruned,
+              grid::GridFactory::ANGULAR_S_ADAPTIVE_GRID,
+              grid::GridFactory::ANGULAR_RHO0_ADAPTIVE_GRID,
+              grid::GridFactory::ANGULAR_VXC0_ADAPTIVE_GRID}) {
             BOOST_CHECK_THROW(make_grid(atom, type, lebedev, 50, 5811),
                               std::invalid_argument);
             BOOST_CHECK_THROW(make_grid(atom, type, gauss_legendre, 50, 28323),
@@ -1043,6 +1043,43 @@ namespace {
         BOOST_CHECK_GT(no_points(sizes("m06")), 1.03 * no_points(density));
     }
 
+    // The promolecule of a single atom is spherical and says nothing about the
+    // angular grids: the atom gets the pruned grid.
+    void test_single_atom_grid()
+    {
+        std::stringstream basis;
+        basis << "BASIS=\"test\" \n"
+              << "O     0 \n"
+              << "S   2   1.00 \n"
+              << "     48.0000000              0.4000000  \n"
+              << "      9.0000000              0.7000000  \n"
+              << "S   1   1.00 \n"
+              << "      0.8000000              1.0000000  \n"
+              << "P   1   1.00 \n"
+              << "      1.1000000              1.0000000  \n"
+              << "****\n";
+        const std::shared_ptr<core::System> atom = create_simple_system(
+            {"O"}, {Eigen::VectorXd{{0.0, 0.0, 0.0}}}, {"O1"}, basis);
+        make_promolecule(atom);
+
+        const auto no_atom_points = [&](grid::GridFactory::GridType type) {
+            return no_points(
+                *make_grid(atom,
+                           type,
+                           grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID,
+                           50,
+                           974));
+        };
+        const std::size_t pruned =
+            no_atom_points(grid::GridFactory::PRUNED_GRID);
+        BOOST_CHECK_EQUAL(
+            no_atom_points(grid::GridFactory::ANGULAR_RHO0_ADAPTIVE_GRID),
+            pruned);
+        BOOST_CHECK_EQUAL(
+            no_atom_points(grid::GridFactory::ANGULAR_VXC0_ADAPTIVE_GRID),
+            pruned);
+    }
+
     // The radial shells beyond the range of all basis functions, and those
     // so close to the nucleus that their weight is negligible, get no
     // angular grid, and only they do.  When a basis function reaches one of
@@ -1244,7 +1281,7 @@ namespace {
                                          true);
             engine.set_density_matrix(P, P);
             if (g)
-                *g = engine.energy_gradient(atoms);
+                *g = engine.energy_gradient(P, P, atoms);
             return engine.energy();
         };
 
@@ -1309,6 +1346,7 @@ test_suite* test_grid_suite()
     ts->add(BOOST_TEST_CASE(&test_angular_bounds));
     ts->add(BOOST_TEST_CASE(&test_angular_sizes));
     ts->add(BOOST_TEST_CASE(&test_angular_sizes_by_functional));
+    ts->add(BOOST_TEST_CASE(&test_single_atom_grid));
     ts->add(BOOST_TEST_CASE(&test_shells_out_of_range));
     ts->add(BOOST_TEST_CASE(&test_atomic_fragment_grid));
 

@@ -32,6 +32,14 @@ namespace niedoida {
         {
         }
 
+        void DIIS::reset()
+        {
+            err_vecs_alpha.clear();
+            fock_matrices_alpha.clear();
+            err_vecs_beta.clear();
+            fock_matrices_beta.clear();
+        }
+
         void DIIS::remove(std::size_t i)
         {
             err_vecs_alpha.erase(err_vecs_alpha.begin() + i);

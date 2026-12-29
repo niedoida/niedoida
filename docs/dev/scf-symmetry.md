@@ -37,6 +37,8 @@ the same order.
 | the shell pairs in orbits and the distinct quartets, for H and G; the choice of the group per build | `core_kit/symmetric_shell_pairs.hpp` (`ReducedShellPairs`), `core::choose_reduction` |
 | the skeleton J and K | `StandardJMatrixGenerator`, `StandardKMatrixGenerator`, `CombinedJKMatrixGenerator` |
 | the initial guess averaged over H | `niedoida::initial_density_matrices` |
+| the rounding errors of each new density averaged out | `core::restore_symmetry`, called by `scf::RHF`, `UHF` and `ROHF` |
+| the degenerate levels of the orbitals, for MP2 and (T) | `posthf_kit/src/levels.hpp` |
 
 `prepare_scf_basis` decides whether the symmetry can be used and says why
 not in the `SCF symmetry` section of the log: the molecule kept in the
@@ -201,6 +203,22 @@ initial guess over G: a potential averaged only over H would break G by
 the grid error, about 1e-6, and every build from the second on would
 fall back to H.
 
+The orbitals are made in the blocks of H, and the members of a level of G
+come from different blocks, so the density has the symmetry of G only up to
+the errors of the diagonalizations. These are the rounding errors divided by
+the smallest eigenvalues of the overlap matrix: with diffuse functions, or
+in a large molecule, 1e-10 to 1e-9, enough to fail the test. One build with
+H then makes it worse. The integrals it neglects are not the same for
+quartets that only G relates, so the Fock matrix is off by 1e-10, the
+densities after it by 1e-6 to 1e-5, and the SCF never comes back to G.
+`RHF`, `UHF` and `ROHF` therefore pass each new density to
+`core::restore_symmetry`. It averages the densities of both spins over G if
+they are invariant to 1e-5, else over H, and the errors do not add up: they
+stay below 1e-9 in every iteration. The limit is far from both sides, as a
+density that breaks the symmetry is off by more than 1e-3. With
+`output_verbosity: verbose` the log has the deviation before the average,
+`asymmetry of the density`.
+
 A closed-shell molecule keeps G throughout. An open shell keeps it unless
 a degenerate level is partly filled: in O2+ one pi* orbital (of the
 blocks of H) is occupied, the alpha density is invariant under D2h only,
@@ -269,12 +287,14 @@ excitations i -> a of different irreps Gamma_i x Gamma_a of H:
   own, the products of all of them are computed together, and the roots are
   merged by energy (misc_kit/src/davidson_blocks.hpp). The next root of each
   block is followed until it is certainly above the last one wanted, so no
-  state is missed for want of a starting vector in its irrep. The doubly
-  excited configurations of the dressed methods are of the irrep 0.
+  state is missed for want of a starting vector in its irrep. A doubly
+  excited configuration i -> a, j -> b of the dressed methods is of the irrep
+  Gamma_i x Gamma_a x Gamma_j x Gamma_b (`td::DoubleCouplings::irrep`).
 * CPHF: `CPHF_Hessian::responses` divides the perturbations into their parts in
   the irreps and solves for an orthonormal basis of those of each irrep. The
   dipole in any frame takes three solutions, those of x, y and z of the
   standard frame, or combinations within an irrep.
+* Coupled cluster: see below.
 * The label of an excited state is the irrep of G of its transition density
   (`core::MatrixSymmetry`), also for a component of a degenerate state.
 
@@ -292,12 +312,157 @@ by 90 degrees from one step of an optimization to the next.
 `core::ao_rotation` turns them; `evaluate_gradient` uses it for the density
 and the excited state that it takes from the last step.
 
+### Coupled cluster
+
+`posthf::RHFCoupledCluster` stores and computes only the integrals (pq|rs)
+and amplitudes whose irreps of H have a totally symmetric product, as the
+direct product decomposition of Stanton, Gauss, Watts and Bartlett, J. Chem.
+Phys. 94, 4334 (1991), does. The code is in posthf_kit/src:
+
+* `make_orbitals` sorts the correlated orbitals by irrep, and numbers the
+  irreps so that the product of g and h is `g ^ h`. Without symmetry, or if
+  an orbital has parts in several irreps, there is one irrep, and the same
+  code works on dense tensors.
+* `Range` gives the orbitals of an index by irrep, `cc::Layout` the place
+  of the elements: a tensor is one matrix for each irrep, with the pairs (or
+  whatever the indices before the `split` are) with this product as its rows
+  and the others as its columns. `cc::einsum` makes one matrix product for
+  each irrep of the summed indices, so the equations look the same as without
+  symmetry. Operands that are not stored as the product needs them are copied
+  first, irrep by irrep; the equations avoid it for the tensors with three or
+  more virtual orbitals.
+* `cc::transform_integrals` computes the (pq|rs) for one shell pair pq of
+  each orbit of H, and transforms rs in blocks, by way of the symmetry
+  orbitals. In the second half the (pq|tu) of the pairs pq computed, times
+  the size of the orbit, are added to the blocks in the symmetry orbitals
+  that the irrep of tu allows; the others would cancel out over the orbit.
+* `cc::Triples` keeps, for a triple ijk, the W_ijk^abc whose abc have the
+  irrep of ijk, 1/|H| of them, in blocks by the irreps of a and b.
+* With MPI the virtual orbitals of each irrep are shared out, so that the
+  processes have equal parts of every block.
+
+Each product runs over 1/|H| of the elements of both operands, of the result
+too: the (ac|bd) tau_ij^cd and the (T) correction take up to |H|^2 = 64 times
+fewer operations with D2h, and the memory is divided by 8. The blocks are
+small, and copying and adding them takes a larger part of the time, so the
+gain is less than that for small molecules. Seconds on 4 cores of a Xeon
+Silver 4310, cc-pVDZ with a frozen core, before and after:
+
+| | integrals | CCSD | (T) | memory of the process |
+|---|---|---|---|---|
+| benzene | 1.7 → 0.6 | 5.8 → 1.0 | 11.2 → 0.5 | 1.25 → 0.57 GB |
+| naphthalene | 9.7 → 2.1 | 88.2 → 4.5 | 195 → 6.7 | 6.1 → 1.3 GB |
+
+### MP2
+
+`posthf::RHF_MP2_IMP_2` (the default `sec_imp`), `posthf::UHF_MP2_IMP_2` and
+`posthf::DF_RHF_MP2` take the orbitals by irrep from the same
+`make_orbitals` as coupled cluster (posthf_kit/src/orbitals.hpp); for UHF both
+spins use symmetry or none does. They share two pieces:
+
+* `KetTransformer` (half_transformation.hpp) makes (x|ai) from the (x|qs) of
+  a few functions x, which are AO pairs or auxiliary functions: q in tiles of
+  AOs into i, then the SOs of s into the a of their irrep.
+* `pair_energy` (mp2_pair_energy.hpp) sums the energy of a pair ij over the
+  blocks of K(a,b) = (ai|bj) that symmetry allows.
+
+Between them, conventional MP2 (mp2_imp_2.cpp) computes the integrals of one
+shell pair of each orbit of H and stores the (sj|ai), s being an SO, with a
+totally symmetric product of the irreps. The (pr|ai) of the pairs pr computed,
+times the size of the orbit, are added for each SO s that r is a part of: as
+in the transformation of coupled cluster, the images add the same to the
+elements kept. All the kinds of pairs of UHF orbitals go through one pass over
+the integrals.
+
+Density-fitted MP2 (df_rhf_mp2.cpp) needs the SOs of the auxiliary basis set,
+from `core::SymmetryData::basis_set_symmetry`, which gives nothing if atoms
+related by symmetry have different auxiliary shells. The matrix J of the
+(A|B) and the (ai|A) have a block for each irrep, made from one auxiliary
+shell of each orbit, and the (ai|A) are multiplied by the inverse of the
+Cholesky factor of J block by block.
+
+The number of integrals falls by up to |H|, and so does the memory; the
+products that make the K(a,b) take up to |H|^2 times fewer operations.
+Conventional MP2 spends most of its time on the integrals. Seconds of the MP2
+part on 4 cores of a Xeon X3460, cc-pVDZ with a frozen core, all D2h, before
+and after:
+
+| | MP2 | UHF-MP2 | density-fitted MP2 |
+|---|---|---|---|
+| benzene | 1.8 → 0.45 | 17.9 → 0.50 | 0.22 → 0.03 |
+| naphthalene | 9.1 → 1.5 | 97.5 → 1.9 | 1.07 → 0.11 |
+| coronene | 182 → 40 | - | 31 → 1.5 |
+
+Part of the gain does not come from symmetry: the transformation is made of
+matrix products now, and UHF-MP2 runs on all the cores and computes the
+integrals once instead of three times. With `symmetry: none` naphthalene takes
+7.9, 9.9 and 0.63 s.
+
+### Degenerate levels in MP2 and (T)
+
+The rest of G saves work, too: the energies of MP2 and (T) are computed for one
+orbital of a degenerate occupied level (posthf_kit/src/levels.hpp). Let F(i,j)
+be the energy of a pair, summed over all virtual orbitals. It is a diagonal
+element of a matrix over the products ij that G leaves invariant. Summed over
+the orbitals j of a whole level, it becomes a diagonal element of an invariant
+matrix over the level of i. By Schur's lemma, the symmetric part of this matrix
+is a multiple of the identity if the level belongs to one irrep, so that the
+sum is the same for each of its orbitals. One orbital i, times their number, is
+enough, and this for the more degenerate of the two levels. For a triple it is
+one orbital of the most degenerate of three levels. The orbitals within a level
+may be any orthonormal ones: an SCF in the blocks of H leaves those of the same
+irrep of H undetermined (H_g of I_h has two in the irrep A_g of D2h).
+
+* `occupied_levels` finds the levels from what the elements of G outside H do
+  to the orbitals, D(g) = C^T S R(g) C, not from their energies. If D(g) mixes
+  occupied with virtual orbitals, or orbitals of different energies, or is not
+  orthogonal, the orbitals do not have the symmetry of G, or a level is split
+  between the active and the frozen or deleted ones: then all pairs and triples
+  are used. An SCF that uses G leaves errors of up to 1e-8 (coronene); the limit
+  is 1e-7.
+* A level may be larger than an irrep, when two irreps have the same energy by
+  accident and their orbitals are mixed. One of its orbitals is then not
+  enough. The characters tell: (1/|G|) sum_g [chi(g)^2 + chi(g^2)] / 2 is the
+  number of independent symmetric invariant matrices, which has to be 1.
+* `distinct_pairs` and `distinct_triples` give the pairs and triples to
+  compute, with weights. In a pair, i is the orbital that stands for its level,
+  so that conventional MP2 transforms and stores the (sj|ai) for fewer i and j.
+  They are what fills its passes, so that it needs fewer of them.
+  With a UHF reference the levels of both spins go into one list.
+* DCPT2 uses all pairs. Its energy is not linear in the products of the
+  integrals, so F is not such a matrix.
+
+The time of (T) falls as the number of triples. Seconds on 4 cores of a Xeon
+X3460, with a frozen core, before and after:
+
+| | basis set | G | triples | (T) |
+|---|---|---|---|---|
+| benzene | cc-pVTZ | D6h | 680 → 385 | 32 → 18 |
+| SF6 | cc-pVTZ | Oh | 2600 → 980 | 67 → 26 |
+| adamantane | cc-pVDZ | Td | 4060 → 1509 | 196 → 72 |
+| coronene | 6-31G | D6h | 27720 → 14763 | 406 → 212 |
+
+MP2 gains less. In conventional MP2 the pairs share the AO integrals, which
+take most of the time: 43 → 36 s for coronene (cc-pVDZ, 1485 → 837 pairs),
+5.7 → 5.0 s for SF6 (cc-pVTZ, 300 → 112 pairs). The transformed integrals take
+as many times less memory as there are fewer pairs, so where they need several
+passes, the number of passes falls by this factor. In density-fitted MP2 only
+the pair energies become faster, 0.36 → 0.22 s of 1.5 s for coronene.
+
 ## Not done
 
 * The gradient (`*CoreGradientGenerator`) and the density-fitted J use all
   the quartets.
 * The exchange-correlation kernel of TD and CPHF is integrated on the whole
-  grid. MP2 and coupled cluster do not use symmetry.
+  grid.
+* The older implementations of MP2 (`conventional`, `imp` and `minmem`) do
+  not use symmetry.
+* The integrals of MP2 and coupled cluster are computed for one shell pair of
+  each orbit of H, not of G, and CCSD treats all the orbitals of degenerate
+  levels.
+* The pairs and triples that MP2 and (T) compute for one orbital of a
+  degenerate level are not all distinct in the cubic groups: with one orbital
+  x of a T2 level fixed, xy and xz have the same energy.
 * The orbitals keep the blocks of H, and their labels: blocks of the
   irreducible representations of G (degenerate ones included) are not
   done.

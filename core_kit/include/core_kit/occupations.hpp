@@ -15,6 +15,14 @@ namespace niedoida {
     namespace core {
 
 /**
+ * @brief Throws std::runtime_error if the electrons of a spin do not fit in
+ * the orbitals
+ */
+        void check_electrons_fit(unsigned /*no_electrons*/,
+                                 Spin,
+                                 std::size_t /*no_orbitals*/);
+
+/**
  * @brief Abstract based class for occupation numbers generator
  */
         class Occupations {
@@ -27,6 +35,16 @@ namespace niedoida {
                 const Eigen::VectorXd& /*epsilons*/,
                 const Eigen::MatrixXd& /*coeffs*/,
                 Spin /*s*/) = 0;
+
+            /**
+             * @brief Whether the occupation numbers follow the orbital
+             * energies, which must ascend then
+             *
+             * Otherwise they depend on the coefficients or on the order of
+             * the orbitals only. An SCF with a level shift has to pass the
+             * energies without the shift if this is true.
+             */
+            virtual bool follow_energies() const { return false; }
         };
 
 /**
@@ -39,7 +57,7 @@ namespace niedoida {
  */
         class AufbauOccupations: public Occupations {
         public:
-            AufbauOccupations(unsigned /*no_basis_functions*/,
+            AufbauOccupations(unsigned /*no_orbitals*/,
                               unsigned /*no_electrons*/,
                               unsigned /*multiplicity*/,
                               std::optional<double> /*tresh*/);
@@ -48,6 +66,8 @@ namespace niedoida {
                 const Eigen::VectorXd& /*epsilons*/,
                 const Eigen::MatrixXd& /*coeffs*/,
                 Spin /*s*/);
+
+            bool follow_energies() const { return m_tresh.has_value(); }
 
         protected:
             std::optional<double> m_tresh;
@@ -60,7 +80,7 @@ namespace niedoida {
  */
         class FermiOccupations: public Occupations {
         public:
-            FermiOccupations(unsigned /*no_basis_functions*/,
+            FermiOccupations(unsigned /*no_orbitals*/,
                              unsigned /*no_electrons*/,
                              unsigned /*multiplicity*/,
                              double /*smear*/);
@@ -69,6 +89,8 @@ namespace niedoida {
                 const Eigen::VectorXd& /*epsilons*/,
                 const Eigen::MatrixXd& /*coeffs*/,
                 Spin /*s*/);
+
+            bool follow_energies() const { return true; }
 
         private:
             double m_beta;
@@ -111,6 +133,7 @@ namespace niedoida {
         class MaximumOverlapOccupations: public AufbauOccupations {
         public:
             MaximumOverlapOccupations(
+                unsigned /*no_orbitals*/,
                 unsigned /*no_electrons*/,
                 unsigned /*multiplicity*/,
                 const Eigen::MatrixXd& /*overlap_matrix*/);

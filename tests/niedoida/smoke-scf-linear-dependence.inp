@@ -12,9 +12,6 @@ units:
 basis_set: 6-31g
 
 scf:
-  # DIIS does not converge with a threshold this large
-  convergence_accelerator: none
-  max_no_iterations: 100
   energy_threshold: 1e-9
   density_threshold: 1e-7
   threshold_linear_independence: 0.1

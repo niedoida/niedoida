@@ -26,10 +26,12 @@ namespace {
 
 namespace niedoida {
     namespace scf {
-        DIIS::DIIS(double threshold) :
+        DIIS::DIIS(double threshold, const Eigen::MatrixXd& basis) :
             threshold_(threshold),
             real_diis_enabled_(false)
         {
+            if (basis.cols() < basis.rows())
+                basis_ = basis;
         }
 
         void DIIS::reset()
@@ -38,6 +40,25 @@ namespace niedoida {
             fock_matrices_alpha.clear();
             err_vecs_beta.clear();
             fock_matrices_beta.clear();
+        }
+
+        Eigen::VectorXd DIIS::error_vector(const Eigen::MatrixXd& S,
+                                           const Eigen::MatrixXd& F,
+                                           const Eigen::MatrixXd& P) const
+        {
+            const Eigen::MatrixXd PS = P * S;
+            const Eigen::MatrixXd SP = S * P;
+            Eigen::MatrixXd M = F * PS;
+            M -= SP * F;
+
+            // F couples the occupied orbitals with the linearly dependent
+            // combinations of functions that are left out, and always will,
+            // as the orbitals cannot change to include them. That part of M
+            // does not vanish at convergence, and would hide the rest.
+            if (basis_.size() != 0)
+                M = (basis_.transpose() * M * basis_).eval();
+
+            return Eigen::Map<const Eigen::VectorXd>(M.data(), M.size());
         }
 
         void DIIS::remove(std::size_t i)
@@ -108,84 +129,28 @@ namespace niedoida {
             const bool polarized = (la::norm_inf(P_alpha - P_beta) != 0 ||
                                     la::norm_inf(g_alpha - g_beta) != 0);
 
-            const unsigned n = S.rows();
             const Eigen::MatrixXd F_alpha = h + g_alpha;
             const Eigen::MatrixXd F_beta = h + g_beta;
 
-            assert(F_alpha.rows() == n);
-            assert(P_alpha.rows() == n);
-            assert(F_beta.rows() == n);
-            assert(P_beta.rows() == n);
+            assert(F_alpha.rows() == S.rows());
+            assert(P_alpha.rows() == S.rows());
+            assert(F_beta.rows() == S.rows());
+            assert(P_beta.rows() == S.rows());
 
-            if (polarized) {
+            const Eigen::VectorXd err_vec_alpha =
+                error_vector(S, F_alpha, P_alpha);
+            const Eigen::VectorXd err_vec_beta =
+                polarized ? error_vector(S, F_beta, P_beta) : err_vec_alpha;
 
-                Eigen::MatrixXd M_alpha = Eigen::MatrixXd::Zero(n, n);
-                Eigen::MatrixXd M_beta = Eigen::MatrixXd::Zero(n, n);
-                Eigen::MatrixXd _S = S;
-                Eigen::MatrixXd _temp = Eigen::MatrixXd::Zero(n, n);
+            if (!real_diis_enabled_ &&
+                la::norm_inf(err_vec_alpha) < threshold_ &&
+                la::norm_inf(err_vec_beta) < threshold_)
+                real_diis_enabled_ = true;
 
-                Eigen::MatrixXd _P = P_alpha;
-                Eigen::MatrixXd _F = F_alpha;
-                _temp = _P * _S;
-                M_alpha = _F * _temp;
-                _temp = _S * _P;
-                M_alpha -= _temp * _F;
-
-                _P = P_beta;
-                _F = F_beta;
-                _temp = _P * _S;
-                M_beta = _F * _temp;
-                _temp = _S * _P;
-                M_beta -= _temp * _F;
-
-                Eigen::VectorXd err_vec_alpha = Eigen::VectorXd::Zero(n * n);
-                Eigen::VectorXd err_vec_beta = Eigen::VectorXd::Zero(n * n);
-
-                std::copy(M_alpha.data(),
-                          M_alpha.data() + n * n,
-                          err_vec_alpha.data());
-                std::copy(M_beta.data(),
-                          M_beta.data() + n * n,
-                          err_vec_beta.data());
-
-                if (!real_diis_enabled_ &&
-                    la::norm_inf(err_vec_alpha) < threshold_ &&
-                    la::norm_inf(err_vec_beta) < threshold_)
-                    real_diis_enabled_ = true;
-
-                err_vecs_alpha.push_back(err_vec_alpha);
-                fock_matrices_alpha.push_back(F_alpha);
-                err_vecs_beta.push_back(err_vec_beta);
-                fock_matrices_beta.push_back(F_beta);
-
-            } else {
-
-                Eigen::MatrixXd M_alpha = Eigen::MatrixXd::Zero(n, n);
-                Eigen::MatrixXd _S = S;
-                Eigen::MatrixXd _temp = Eigen::MatrixXd::Zero(n, n);
-
-                Eigen::MatrixXd _P = P_alpha;
-                Eigen::MatrixXd _F = F_alpha;
-                _temp = _P * _S;
-                M_alpha = _F * _temp;
-                _temp = _S * _P;
-                M_alpha -= _temp * _F;
-
-                Eigen::VectorXd err_vec_alpha = Eigen::VectorXd::Zero(n * n);
-
-                std::copy(M_alpha.data(),
-                          M_alpha.data() + n * n,
-                          err_vec_alpha.data());
-
-                if (!real_diis_enabled_ &&
-                    la::norm_inf(err_vec_alpha) < threshold_)
-                    real_diis_enabled_ = true;
-
-                err_vecs_alpha.push_back(err_vec_alpha);
-                fock_matrices_alpha.push_back(F_alpha);
-                err_vecs_beta.push_back(err_vec_alpha);
-                fock_matrices_beta.push_back(F_alpha);
-            }
+            err_vecs_alpha.push_back(err_vec_alpha);
+            fock_matrices_alpha.push_back(F_alpha);
+            err_vecs_beta.push_back(err_vec_beta);
+            fock_matrices_beta.push_back(F_beta);
 
             if ((!real_diis_enabled_ && err_vecs_alpha.size() > 2) ||
                 (err_vecs_alpha.size() > 8)) {

@@ -942,6 +942,18 @@ Other fixes
   benzene (6-31G*), SCF included, takes 3.9 s instead of 16.4 s, that with
   TD-B3LYP 141 s instead of 175 s (4 cores of a Xeon X3460). The results do
   not change.
+* **Coupled-perturbed equations solved together.** The equations of all the
+  perturbations of ``polarizability``, ``atom_atom_10N_mulliken`` and
+  ``atom_atom_10N_lowdin`` are solved at the same time, those of an
+  irreducible representation in a common subspace, instead of one after
+  another. One pass over the integrals and the grid serves all of them, and
+  fewer response densities are needed: 476 instead of 728 for the 10N matrix
+  of benzene (PBE0/6-31G*), which takes 124 s instead of 345 s, and with
+  Hartree-Fock 3.3 s instead of 14.9 s (4 cores of a Xeon X3460); it needs
+  600 MB of memory instead of 270 MB. The polarizability of benzene takes
+  13.2 s instead of 14.7 s. The polarizabilities change by up to 1e-4 au,
+  which was the error of the former solver; that of the new one is about
+  1e-8 au.
 * **Symmetry in coupled cluster.** When the SCF uses symmetry, the integrals
   and amplitudes of CCSD and CCSD(T) are stored and multiplied by irreducible
   representations of its abelian subgroup, without those that are zero by

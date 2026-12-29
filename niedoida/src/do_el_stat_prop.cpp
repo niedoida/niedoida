@@ -188,16 +188,7 @@ namespace {
                        P_alpha = density(core::SPIN_ALPHA),
                        P_beta = density(core::SPIN_BETA),
                        closed_shell = scf.is_restricted()](
-                          const Eigen::MatrixXd& dP_alpha,
-                          const Eigen::MatrixXd& dP_beta)
-            -> std::array<Eigen::MatrixXd, 2> {
-            std::vector<la::Tensor3> dP(closed_shell ? 1 : 2);
-            for (std::size_t s = 0; s < dP.size(); ++s) {
-                dP[s].resize(P_alpha.rows(), P_alpha.cols(), 1);
-                la::slice(dP[s], 0) =
-                    s == core::SPIN_ALPHA ? dP_alpha : dP_beta;
-            }
-
+                          const std::vector<la::Tensor3>& dP) {
             kernel->set_density_matrix(
                 P_alpha,
                 P_beta,
@@ -205,11 +196,12 @@ namespace {
                 closed_shell ? Perturbation::GROUND_STATE
                              : Perturbation::GROUND_STATE_SPIN_RESOLVED);
 
-            const Eigen::MatrixXd dV_alpha =
-                kernel->response_potential(0, core::SPIN_ALPHA);
-            if (closed_shell)
-                return {dV_alpha, dV_alpha};
-            return {dV_alpha, kernel->response_potential(0, core::SPIN_BETA)};
+            std::vector<la::Tensor3> dV = dP;
+            for (std::size_t s = 0; s < dV.size(); ++s)
+                for (Eigen::Index n = 0; n < dV[s].dimension(2); ++n)
+                    la::slice(dV[s], n) = kernel->response_potential(
+                        std::size_t(n), core::Spin(s));
+            return dV;
         };
 
         return response;

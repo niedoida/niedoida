@@ -76,7 +76,7 @@ namespace niedoida {
 
             const Eigen::MatrixXd SC = *system.basis_set.overlap_matrix * C;
             const la::Tensor3 P = ao_projections(system);
-            la::Tensor3 projected_C(P.dimensions());
+            la::Tensor3 projected_C(P.dimension(0), C.cols(), P.dimension(2));
             for (unsigned nu = 0; nu < P.dimension(2); ++nu)
                 la::slice(projected_C, nu) = la::slice(P, nu) * C;
 
@@ -130,7 +130,7 @@ namespace niedoida {
 
             Eigen::Matrix<std::size_t, Eigen::Dynamic, 1> irreps(C.cols());
 
-            la::Tensor3 projected_C(P.dimensions());
+            la::Tensor3 projected_C(P.dimension(0), C.cols(), P.dimension(2));
             for (unsigned nu = 0; nu < P.dimension(2); ++nu)
                 la::slice(projected_C, nu) = la::slice(P, nu) * C;
 

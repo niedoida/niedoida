@@ -415,6 +415,18 @@ noted.
   -5.92 hartree. The energies of water and F2 agree to 1e-6 hartree with those
   from overlap integrals and a generalized eigenvalue solver outside of
   niedoida. ``scf: threshold_linear_independence`` is respected, too.
+* **Excited states and MP2 with linearly dependent basis functions.** When
+  ``scf: threshold_linear_independence`` left combinations of basis functions
+  out, the virtual orbitals were counted as if it had not, and memory past the
+  end of the orbitals was used as further ones. Excited states of an RHF
+  reference were wrong, including the lowest ones, and there were too many of
+  them; MP2 with ``type: conventional``, ``imp`` or ``minmem`` gave infinite
+  energies or "nan". For a rectangle of 4 hydrogen atoms (HF/6-31G) with 7
+  orbitals left of 8, the lowest singlet was at 0.225 instead of 0.211 hartree,
+  under a state at -0.357 hartree that does not exist. All of them now agree to
+  1e-6 hartree with a program written for the test. The default type of MP2,
+  density-fitted MP2 and coupled cluster, and excited states of a UHF reference
+  do not change, nor do calculations in which nothing is left out.
 
 New features
 ~~~~~~~~~~~~

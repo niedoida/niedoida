@@ -223,10 +223,14 @@ What depends on the reference:
      - *rhf*
      - *uhf*
      - *rohf*
-   * - Energy, density fitting, polarizability
+   * - Energy, density fitting
      - yes
      - yes
      - yes
+   * - Polarizability
+     - yes
+     - yes
+     - :yml:item:`only_sos`
    * - Geometry, ground state
      - yes
      - yes

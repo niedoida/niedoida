@@ -230,8 +230,7 @@ namespace niedoida {
 
             m_fake_P = fake_P;
 
-            const bool spin_resolved =
-                perturbation == Perturbation::SPIN_RESOLVED;
+            const bool spin_resolved = is_spin_resolved(perturbation);
 
             m_result.potentials.assign(
                 spin_resolved ? 2 : 1,
@@ -335,7 +334,7 @@ namespace niedoida {
             Perturbation perturbation)
         {
             _perturbation = perturbation;
-            _no_spins = perturbation == Perturbation::SPIN_RESOLVED ? 2 : 1;
+            _no_spins = is_spin_resolved(perturbation) ? 2 : 1;
 
             _no_matrices = _fake_P[0].dimension(2);
             _block_data.fake_P.resize(_no_spins);
@@ -479,8 +478,8 @@ namespace niedoida {
         {
             const bool gga = _xc_functional.needs_gradient();
             const bool mgga = _xc_functional.needs_tau();
-            const bool spin_resolved =
-                _perturbation == Perturbation::SPIN_RESOLVED;
+            const bool spin_resolved = is_spin_resolved(_perturbation);
+            const bool ground_state = is_of_ground_state(_perturbation);
 
             const Functions phi(data, _xc_functional);
             const Eigen::Index np = phi.no_points;
@@ -536,13 +535,13 @@ namespace niedoida {
                 x.taua = a.tau(p);
                 x.taub = b.tau(p);
 
-                const bool ground_state =
-                    _perturbation == Perturbation::GROUND_STATE;
                 const xc::XCFunctionalData f = _xc_functional(
                     ground_state ? x : kernel_variables(_xc_functional, x), 2);
                 const Hessian H = w * hessian(f);
-                const double damping =
-                    ground_state ? 1 : kernel_damping(_xc_functional, x.rhoa);
+                const auto damping = [&](double rho) {
+                    return ground_state ? 1
+                                        : kernel_damping(_xc_functional, rho);
+                };
 
                 const auto store = [&](const auto& h) {
                     for (Eigen::Index i = 0, k = 0; i < nv; ++i)
@@ -552,16 +551,16 @@ namespace niedoida {
 
                 if (spin_resolved) {
                     g->damping.row(p)
-                        << std::sqrt(damping),
-                        std::sqrt(kernel_damping(_xc_functional, x.rhob));
+                        << std::sqrt(damping(x.rhoa)),
+                        std::sqrt(damping(x.rhob));
                     store(H);
                     if (gga)
                         g->first.row(p)
                             << w * f.de_dgaa, w * f.de_dgab, w * f.de_dgbb;
                 } else {
-                    store((damping * Ja.transpose() * H * J).eval());
+                    store((damping(x.rhoa) * Ja.transpose() * H * J).eval());
                     if (gga)
-                        g->first(p, 0) = damping * w *
+                        g->first(p, 0) = damping(x.rhoa) * w *
                                          (2 * f.de_dgaa + beta * f.de_dgab);
                 }
 
@@ -622,7 +621,7 @@ namespace niedoida {
             for (Eigen::Index k = 0; k < la::idx(_no_matrices); ++k) {
                 Potential p;
 
-                if (_perturbation != Perturbation::SPIN_RESOLVED) {
+                if (!is_spin_resolved(_perturbation)) {
                     const Density d = density(core::SPIN_ALPHA, k);
 
                     Eigen::MatrixXd x(np, mgga ? 3 : gga ? 2 : 1);

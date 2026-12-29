@@ -297,6 +297,14 @@ namespace {
             true,
             "polarizabilities and atom_atom_10N with non-local correlation "
             "(vv10) are available only in the sos approximation (only_sos)"};
+        // its energy is not stationary with respect to the orbitals, see
+        // check_geometry_optimization, and the equations are those of a
+        // closed shell
+        static const ErrorInfo rohf = {
+            true,
+            "polarizabilities and atom_atom_10N of open shells need a uhf "
+            "reference, with rohf they are available only in the sos "
+            "approximation (only_sos)"};
 
         const auto& p = id.properties.electric;
 
@@ -312,6 +320,10 @@ namespace {
             return &range_separated;
         if (has_non_local_correlation(id))
             return &vv10;
+        if (id.scf_params.method ==
+                niedoida::InputData::SCFParams::METHOD_ROHF &&
+            id.multiplicity != 1)
+            return &rohf;
 
         return 0;
     }

@@ -90,18 +90,31 @@ namespace niedoida {
                 std::size_t max_cache_size,
                 bool grid_response = true);
 
-            // How the densities of the two spins change.  GROUND_STATE is
-            // for the response of the ground state to a perturbation, as in
-            // the Z-vector equations: the potential is the derivative of the
-            // XC potential of the SCF, without the changes that the others
-            // make where the density is low (kernel_damping and
-            // kernel_variables).
+            // How the densities of the two spins change.  The two of the
+            // ground state are for its response to a perturbation, as in the
+            // Z-vector and the coupled-perturbed equations: the potential is
+            // the derivative of the XC potential of the SCF, without the
+            // changes that the others make where the density is low
+            // (kernel_damping and kernel_variables).
             enum class Perturbation {
                 SINGLET,       // both by the same density
                 TRIPLET,       // alpha by a density and beta by its negative
                 SPIN_RESOLVED, // each by its own density
-                GROUND_STATE   // both by the same density
+                GROUND_STATE,  // both by the same density
+                GROUND_STATE_SPIN_RESOLVED // each by its own density
             };
+
+            static bool is_spin_resolved(Perturbation p)
+            {
+                return p == Perturbation::SPIN_RESOLVED ||
+                       p == Perturbation::GROUND_STATE_SPIN_RESOLVED;
+            }
+
+            static bool is_of_ground_state(Perturbation p)
+            {
+                return p == Perturbation::GROUND_STATE ||
+                       p == Perturbation::GROUND_STATE_SPIN_RESOLVED;
+            }
 
             /*
              * Integrates the XC kernel of the ground-state spin densities
@@ -111,8 +124,8 @@ namespace niedoida {
              *
              *   dV_s = f_s,alpha d(rho_alpha) + f_s,beta d(rho_beta).
              *
-             * All but SPIN_RESOLVED need a closed shell (P_alpha equal to
-             * P_beta) and use only fake_P[SPIN_ALPHA], the change of the
+             * All but the spin-resolved ones need a closed shell (P_alpha
+             * equal to P_beta) and use only fake_P[SPIN_ALPHA], the change of the
              * alpha density.  dV_alpha is then f_aa + f_ab or, for TRIPLET,
              * f_aa - f_ab applied to it.
              */
@@ -123,7 +136,7 @@ namespace niedoida {
                 Perturbation perturbation);
 
             // dV_s of perturbation n (valid while *this lives); dV_beta only
-            // of SPIN_RESOLVED ones, as it is -dV_alpha for TRIPLET and
+            // of spin-resolved ones, as it is -dV_alpha for TRIPLET and
             // dV_alpha for the others
             Eigen::Map<const Eigen::MatrixXd> response_potential(std::size_t, core::Spin) const;
 

@@ -820,7 +820,8 @@ DFT grid
       atoms. All the values of C10H22 with B3LYP/def2-SVP take about 1.7 GB, and
       with them the grid integration of the SCF takes 26% less time and the
       whole calculation 14% less; for benzene it is 0.5 GB, 23% and 16%. The
-      grid of VV10 has a cache of its own, of the same size.
+      grid of VV10 has a cache of its own, of the same size, and so have the
+      coupled-perturbed equations of the polarizabilities.
 
    .. yml:item:: vv10_max_no_radial_points:value
 
@@ -1624,7 +1625,10 @@ Properties
          over the single excitations with the differences of the orbital
          energies in the denominators, and the coupled-perturbed Hartree-Fock or
          Kohn-Sham method, which includes the response of the electron
-         interaction. Default is *false*.
+         interaction. The second one is not available with meta-GGA
+         functionals, range-separated hybrids, functionals with VV10 and
+         *rohf* open shells; see :yml:item:`only_sos`. The polarizability with
+         a double hybrid leaves out its MP2 part. Default is *false*.
 
       .. yml:item:: only_sos:logical_value
 
@@ -1632,8 +1636,8 @@ Properties
          :yml:item:`atom_atom_10N_mulliken` and :yml:item:`atom_atom_10N_lowdin`
          are calculated only as the sum over states, without the
          coupled-perturbed equations. It takes much less time, and works also
-         with meta-GGA functionals, range-separated hybrids and functionals with
-         VV10. Default is *false*.
+         with meta-GGA functionals, range-separated hybrids, functionals with
+         VV10 and *rohf* open shells. Default is *false*.
 
       .. yml:item:: atom_atom_10N_mulliken:logical_value
 

@@ -217,6 +217,8 @@ namespace niedoida {
                           const InputData& input_data,
                           const std::shared_ptr<const core::System> system,
                           const std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory,
+                          std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
+                          std::shared_ptr<const grid::GridFactory> grid_factory,
                           const scf::SCF& scf );
 
     Eigen::MatrixXd orthonormalize_basis( const Eigen::MatrixXd&, double threshold );

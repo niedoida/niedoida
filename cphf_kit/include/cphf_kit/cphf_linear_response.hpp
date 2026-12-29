@@ -5,6 +5,8 @@
 #ifndef CPHF_HPP 
 #define CPHF_HPP
 
+#include<array>
+#include<functional>
 #include<memory>
 #include<vector>
 
@@ -73,6 +75,25 @@ namespace niedoida {
     };
 
 
+    /* What the first-order change of the Fock matrices has besides the
+     * Coulomb matrix. With dP_s the change of the density matrix of the
+     * spin s, and J and K the Coulomb and exchange matrices,
+     *
+     *   dF_s = J[dP_alpha + dP_beta] - exact_exchange K[dP_s] + xc_s[dP].
+     *
+     * The default is Hartree-Fock.
+     */
+    struct TwoElectronResponse {
+      double exact_exchange = 1;
+
+      // The changes of the exchange-correlation potentials of both spins
+      // with dP_alpha and dP_beta (symmetric); none for Hartree-Fock.
+      std::function<std::array<Eigen::MatrixXd, 2>(
+          const Eigen::MatrixXd& dP_alpha,
+          const Eigen::MatrixXd& dP_beta)> xc;
+    };
+
+
     /* Implementacja interfejsu CPHF_linearResponse dla wersji otwartopowlokowej:
      */
     class CPHF_linearResponse_UHF: public CPHF_linearResponse {
@@ -96,7 +117,8 @@ namespace niedoida {
             const Eigen::MatrixXd& mo_coeffs_alpha,
             const Eigen::MatrixXd& mo_coeffs_beta,
             const Eigen::VectorXd& mo_energies_alpha,
-            const Eigen::VectorXd& mo_energies_beta );
+            const Eigen::VectorXd& mo_energies_beta,
+            const TwoElectronResponse& response = TwoElectronResponse());
       CPHF_linearResponse_UHF(const CPHF_linearResponse_UHF &) = delete;
       const CPHF_linearResponse_UHF & operator=(const CPHF_linearResponse_UHF &) = delete;
       ~ CPHF_linearResponse_UHF(); 
@@ -126,7 +148,8 @@ namespace niedoida {
       CPHF_linearResponse_RHF(std::shared_ptr<const core::System> system,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory, 
             const Eigen::MatrixXd& mo_coeffs,
-            const Eigen::VectorXd& mo_energies);
+            const Eigen::VectorXd& mo_energies,
+            const TwoElectronResponse& response = TwoElectronResponse());
       CPHF_linearResponse_RHF(std::shared_ptr<const core::System> system,
                  std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory, 
                  std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen_factory,                                        
@@ -160,11 +183,13 @@ namespace niedoida {
     /* Zwykle stanu ukladu niezaburzonego liczymy SCFem;
      * w tych sytuacjach klase implementujaca CPHF_linearResponse
      * mozna latwo utworzyc ponizsza funkcja:
+     * (for a Kohn-Sham SCF, response has to be that of its functional)
      */
     std::shared_ptr<CPHF_linearResponse>
     make_CPHF_linearResponse(std::shared_ptr<const core::System> system,
                               const scf::SCF & free_scf,
-                              std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory);
+                              std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory,
+                              const TwoElectronResponse& response = TwoElectronResponse());
 
 
     /* funkcja pomocnicza,

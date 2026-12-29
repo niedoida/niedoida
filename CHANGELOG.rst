@@ -744,6 +744,21 @@ Other fixes
   than 12 such swaps do not change, among them all the older ones of the test
   suite and 220 others of small molecules and atoms, 146 of them with a 3d
   metal. A Cu atom with PBE/3-21G still does not converge.
+* **Densities that turn about the axis of a molecule.** Without symmetry
+  (``use_input_coords: true`` or ``symmetry: none``) the density of a linear
+  molecule or an atom with a partly filled degenerate level can turn at no cost
+  in energy. The integration grid, which is not symmetric about the axis, kept
+  turning it, and DIIS made the turns larger: the energy converged, but the
+  density did not. This torque is now left out of the Fock matrix, and the
+  density stays at the angle at which it is. With thresholds of 1e-9 hartree
+  and 1e-7 for the density, CuCl2/def2-SVP takes 13 iterations with r2SCAN (160
+  before, or no convergence in 200 on other grids) and 16 with M06-2X (50 or
+  more), as many as with symmetry; OH takes 10 with PBE (41), NO 12 (61), and
+  an F atom, which did not converge in 150, 8. The energy is no longer that of
+  the angle the grid prefers, so it changes by the error of the grid: by 1e-7
+  hartree or less in most cases, 1e-6 for CuCl2 with M06-2X and for CuO, and
+  5e-6 for CuCl2 with SCAN. Calculations with symmetry, the default, do not
+  change.
 * **The frame of the steps of a geometry optimization.** Each step moves
   the molecule to a standard orientation, and its SCF starts from the
   density matrix of the step before. A symmetric top has several standard
@@ -768,6 +783,19 @@ Other fixes
 * The grids of all the geometries of a geometry optimization or a
   finite-difference calculation were kept in memory to the end of the run;
   at most four are kept now.
+* **Occupations by the maximum overlap.** ``scf: occupations:
+  maximum_overlap`` ended in a segmentation fault before the first SCF
+  iteration, with RHF, UHF and ROHF and with every initial guess, in all
+  earlier releases: it needed the orbitals of an initial guess read from a
+  file, which is not implemented. The orbitals to compare with are now the
+  occupied ones of the first diagonalization of the SCF. The energies agree
+  with PySCF to 1e-8 hartree: for water in its ground state, and for a state
+  of N2 4.58 hartree above it, which is that of the orbitals of the core
+  Hamiltonian. There an occupied orbital is higher in energy than some empty
+  ones; the occupied orbitals come first in the log, and MP2, the excited
+  states, the polarizabilities and the level shift take them for the occupied
+  ones. Geometry optimizations with ``maximum_overlap`` are rejected with a
+  message, as the state could change from one step to the next.
 * TDA with an LDA functional (``slater``, ``svwn``, ``hfvwn``) stopped with
   "std::get: wrong index for variant", and TDA with a functional crashed when
   only triplets were requested (``multiplicity: 2``). Both work now.
@@ -934,6 +962,26 @@ Other fixes
   polarizability of naphthalene 6.6 s instead of 81 s. With B3LYP, where most
   of the time is the exchange-correlation kernel on the grid, which symmetry
   does not reduce, 8 states of naphthalene take 258 s instead of 420 s.
+* **Many response densities at a time.** The Coulomb and exchange matrices of
+  many densities, which the excited states and now also the coupled-perturbed
+  equations need, are built with the elements of all the densities next to
+  each other in memory, and with 6 instead of 16 updates per integral for
+  symmetric densities (10 otherwise). The calculation of 12 CIS states of
+  benzene (6-31G*), SCF included, takes 3.9 s instead of 16.4 s, that with
+  TD-B3LYP 141 s instead of 175 s (4 cores of a Xeon X3460). The results do
+  not change.
+* **Coupled-perturbed equations solved together.** The equations of all the
+  perturbations of ``polarizability``, ``atom_atom_10N_mulliken`` and
+  ``atom_atom_10N_lowdin`` are solved at the same time, those of an
+  irreducible representation in a common subspace, instead of one after
+  another. One pass over the integrals and the grid serves all of them, and
+  fewer response densities are needed: 476 instead of 728 for the 10N matrix
+  of benzene (PBE0/6-31G*), which takes 124 s instead of 345 s, and with
+  Hartree-Fock 3.3 s instead of 14.9 s (4 cores of a Xeon X3460); it needs
+  600 MB of memory instead of 270 MB. The polarizability of benzene takes
+  13.2 s instead of 14.7 s. The polarizabilities change by up to 1e-4 au,
+  which was the error of the former solver; that of the new one is about
+  1e-8 au.
 * **Symmetry in coupled cluster.** When the SCF uses symmetry, the integrals
   and amplitudes of CCSD and CCSD(T) are stored and multiplied by irreducible
   representations of its abelian subgroup, without those that are zero by

@@ -10,12 +10,67 @@
 #include "misc_kit/dispatcher.hpp"
 #include "misc_kit/threadpool.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include <boost/mpi/collectives.hpp>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
+
+namespace {
+    using namespace niedoida;
+
+    // a tensor as a matrix with a row for each value of the first index
+    Eigen::Map<Eigen::MatrixXd> matrix(la::Tensor3& t)
+    {
+        return {t.data(), t.dimension(0), t.dimension(1) * t.dimension(2)};
+    }
+
+    // 1 for the symmetric and -1 for the antisymmetric matrices, the same for
+    // both spins; none if some are neither
+    std::vector<int> parities(const std::vector<la::Tensor3>& P)
+    {
+        std::vector<int> result;
+        for (Eigen::Index n = 0; n < P[0].dimension(2); ++n) {
+            const auto has_parity = [&](int parity) {
+                return std::all_of(
+                    P.begin(), P.end(), [&](const la::Tensor3& p) {
+                        return la::slice(p, n) ==
+                               parity * la::slice(p, n).transpose();
+                    });
+            };
+            if (has_parity(1))
+                result.push_back(1);
+            else if (has_parity(-1))
+                result.push_back(-1);
+            else
+                return {};
+        }
+        return result;
+    }
+
+    // in chunks, which keeps the messages and the copies small
+    void sum_over_processes(la::Tensor3& t)
+    {
+        constexpr Eigen::Index chunk = 1024;
+        const boost::mpi::communicator world;
+        if (world.size() == 1)
+            return;
+
+        std::vector<double> buffer;
+        for (Eigen::Index i = 0; i < t.size(); i += chunk) {
+            double* data = t.data() + i;
+            buffer.assign(data, data + std::min(chunk, t.size() - i));
+            boost::mpi::all_reduce(world,
+                                   buffer.data(),
+                                   int(buffer.size()),
+                                   data,
+                                   std::plus<double>());
+        }
+    }
+}
 
 namespace niedoida {
     namespace core {
@@ -63,7 +118,7 @@ namespace niedoida {
                                       : two_e_ie_factory->make(system, exchange),
                                   m_exchange_cache.get(),
                                   m_prescreening,
-                                  m_P,
+                                  m_densities,
                                   m_max_P_shells,
                                   m_batch,
                                   m_bs_info);
@@ -74,39 +129,38 @@ namespace niedoida {
         {
             m_no_matrices = P[SPIN_ALPHA].dimension(2);
 
-            double polarization_measure = 0;
+            m_densities.polarized = false;
             for (std::size_t i = 0; i < m_no_matrices; ++i)
-                polarization_measure +=
-                    la::norm_inf(la::slice(P[SPIN_ALPHA], i) - la::slice(P[SPIN_BETA], i));
+                m_densities.polarized =
+                    m_densities.polarized ||
+                    la::slice(P[SPIN_ALPHA], i) != la::slice(P[SPIN_BETA], i);
 
-            m_polarized = (polarization_measure != 0);
+            m_irreps = density_irreps(P);
+            m_densities.parities = parities(P);
 
             // Tensor::resize takes Eigen::Index (MSVC rejects the narrowing
             // from std::size_t)
             const auto nc = static_cast<Eigen::Index>(m_bs_info.m_no_contractions);
             const auto nm = static_cast<Eigen::Index>(m_no_matrices);
 
-            m_J.resize(nc, nc, nm);
-
-            m_P[SPIN_ALPHA].resize(nc, nc, nm);
-            m_K[SPIN_ALPHA].resize(nc, nc, nm);
-
-            if (m_polarized) {
-                m_P[SPIN_BETA].resize(nc, nc, nm);
-                m_K[SPIN_BETA].resize(nc, nc, nm);
-            }
-
-            m_P[SPIN_ALPHA] = P[SPIN_ALPHA];
-
-            if (m_polarized)
-                m_P[SPIN_BETA] = P[SPIN_BETA];
-
-            m_J = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
-            m_K[SPIN_ALPHA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
-            if (m_polarized)
-                m_K[SPIN_BETA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
-
-            m_irreps = density_irreps();
+            la::Tensor3& total = m_densities.total;
+            total.resize(nm, nc, nc);
+            for (int s = SPIN_ALPHA; s <= SPIN_BETA; ++s)
+                if (s == SPIN_ALPHA || m_densities.polarized) {
+                    m_densities.P[s].resize(nm, nc, nc);
+                    matrix(m_densities.P[s]) =
+                        Eigen::Map<const Eigen::MatrixXd>(
+                            P[s].data(), nc * nc, nm)
+                            .transpose();
+                }
+            const la::Tensor3& P_alpha = m_densities.P[SPIN_ALPHA];
+            const la::Tensor3& P_beta =
+                m_densities.P[m_densities.polarized ? SPIN_BETA : SPIN_ALPHA];
+            for (Eigen::Index j = 0; j < nc; ++j)
+                for (Eigen::Index i = 0; i < nc; ++i)
+                    for (Eigen::Index n = 0; n < nm; ++n)
+                        total(n, i, j) = P_alpha(n, i, j) + P_alpha(n, j, i) +
+                                         P_beta(n, i, j) + P_beta(n, j, i);
 
             set_max_P_shells();
             if (!m_irreps.empty())
@@ -114,7 +168,7 @@ namespace niedoida {
 
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
-                m_workhorses[i].reset(m_polarized);
+                m_workhorses[i].reset();
 
             update();
 
@@ -123,7 +177,8 @@ namespace niedoida {
         }
 
         std::vector<std::size_t>
-        PseudoFockMultiMatrixGenerator::density_irreps() const
+        PseudoFockMultiMatrixGenerator::density_irreps(
+            const std::vector<la::Tensor3>& P) const
         {
             const SymmetryData* symmetry = m_system->scf_symmetry.get();
             if (!symmetry)
@@ -131,10 +186,11 @@ namespace niedoida {
 
             std::vector<std::optional<std::size_t>> irreps(m_no_matrices);
             for (std::size_t n = 0; n < m_no_matrices; ++n) {
-                const Eigen::MatrixXd P_alpha = la::slice(m_P[SPIN_ALPHA], n);
+                const Eigen::MatrixXd P_alpha = la::slice(P[SPIN_ALPHA], n);
                 const Eigen::MatrixXd P_beta =
-                    m_polarized ? Eigen::MatrixXd(la::slice(m_P[SPIN_BETA], n))
-                                : Eigen::MatrixXd();
+                    m_densities.polarized
+                        ? Eigen::MatrixXd(la::slice(P[SPIN_BETA], n))
+                        : Eigen::MatrixXd();
                 irreps[n] = symmetry->common_irrep({&P_alpha, &P_beta});
             }
 
@@ -152,7 +208,7 @@ namespace niedoida {
             for (std::size_t n = 0; n < m_no_matrices; ++n) {
                 project(m_J, n);
                 project(m_K[SPIN_ALPHA], n);
-                if (m_polarized)
+                if (m_densities.polarized)
                     project(m_K[SPIN_BETA], n);
             }
         }
@@ -160,10 +216,11 @@ namespace niedoida {
         void PseudoFockMultiMatrixGenerator::set_max_P_shells()
         {
             const std::size_t no_shells = m_bs_info.m_shell_sizes.size();
+            const std::size_t no_contractions = m_bs_info.m_no_contractions;
 
             for (unsigned i = 0; i < no_shells; ++i)
                 for (unsigned j = 0; j < no_shells; ++j) {
-                    double max = 0;
+                    m_max_P_shells(i, j) = 0;
                     const unsigned b1 =
                         m_bs_info.m_first_contraction_in_shell[i];
                     const unsigned b2 =
@@ -171,17 +228,16 @@ namespace niedoida {
                     const unsigned n1 = m_bs_info.m_shell_sizes[i];
                     const unsigned n2 = m_bs_info.m_shell_sizes[j];
                     for (int s = SPIN_ALPHA;
-                         s <= (m_polarized ? SPIN_BETA : SPIN_ALPHA);
+                         s <= (m_densities.polarized ? SPIN_BETA : SPIN_ALPHA);
                          ++s)
-                        for (unsigned k = b1; k < b1 + n1; ++k)
-                            for (unsigned l = b2; l < b2 + n2; ++l)
-                                for (Eigen::Index n = 0;
-                                     n < static_cast<Eigen::Index>(m_no_matrices);
-                                     ++n) {
-                                    if (std::abs(m_P[s](k, l, n)) > max)
-                                        max = std::abs(m_P[s](k, l, n));
-                                }
-                    m_max_P_shells(i, j) = max;
+                        for (unsigned l = b2; l < b2 + n2; ++l)
+                            m_max_P_shells(i, j) =
+                                std::max(m_max_P_shells(i, j),
+                                         matrix(m_densities.P[s])
+                                             .middleCols(b1 + no_contractions * l,
+                                                         n1)
+                                             .cwiseAbs()
+                                             .maxCoeff());
                 }
         }
 
@@ -223,97 +279,41 @@ namespace niedoida {
 
         void PseudoFockMultiMatrixGenerator::reduce()
         {
-            std::size_t no_steps, overflow, chunk = 1024;
+            const std::vector<int>& parities = m_densities.parities;
 
-            std::unique_ptr<double[]> _reduce_buf(new double[chunk]);
+            // The matrices of all the threads, with the index of the density
+            // as the last one again. Every process adds the transposes to
+            // its own part.
+            const auto collect = [&](auto part, la::Tensor3& result) {
+                la::Tensor3 sum = part(m_workhorses.front());
+                for (std::size_t i = 1; i < m_workhorses.size(); ++i)
+                    sum += part(m_workhorses[i]);
+                result.resize(
+                    sum.dimension(1), sum.dimension(2), sum.dimension(0));
+                Eigen::Map<Eigen::MatrixXd>(
+                    result.data(), matrix(sum).cols(), matrix(sum).rows()) =
+                    matrix(sum).transpose();
+            };
+            const auto add_transpose = [](la::Tensor3& A, std::size_t n, int c) {
+                const Eigen::MatrixXd transpose = la::slice(A, n).transpose();
+                la::slice(A, n) += c * transpose;
+            };
 
-            double* _J = m_J.data();
-            double* _K_alpha = m_K[SPIN_ALPHA].data();
+            collect([](const WorkHorse& w) -> const auto& { return w.m_J; },
+                    m_J);
+            for (std::size_t n = 0; n < m_no_matrices; ++n)
+                add_transpose(m_J, n, 1);
+            sum_over_processes(m_J);
 
-            for (const WorkHorse& w : m_workhorses) {
-                m_J += w.m_J;
-                m_K[core::SPIN_ALPHA] += w.m_K[core::SPIN_ALPHA];
-            }
-
-            no_steps = m_J.size() / chunk;
-            overflow = m_J.size() % chunk;
-
-            boost::mpi::communicator world;
-
-            for (std::size_t i = 0; i < no_steps; ++i) {
-                std::memcpy(_reduce_buf.get(), _J, chunk * sizeof(double));
-                std::memset(_J, 0, chunk * sizeof(double));
-                boost::mpi::all_reduce(
-                    world, _reduce_buf.get(), chunk, _J, std::plus<double>());
-                _J += chunk;
-            }
-
-            if (overflow) {
-                std::memcpy(_reduce_buf.get(), _J, overflow * sizeof(double));
-                std::memset(_J, 0, overflow * sizeof(double));
-                boost::mpi::all_reduce(world,
-                                       _reduce_buf.get(),
-                                       overflow,
-                                       _J,
-                                       std::plus<double>());
-            }
-
-            no_steps = m_bs_info.m_no_contractions *
-                       m_bs_info.m_no_contractions * m_no_matrices / chunk;
-            overflow = m_bs_info.m_no_contractions *
-                       m_bs_info.m_no_contractions * m_no_matrices % chunk;
-
-            for (std::size_t i = 0; i < no_steps; ++i) {
-                std::memcpy(
-                    _reduce_buf.get(), _K_alpha, chunk * sizeof(double));
-                std::memset(_K_alpha, 0, chunk * sizeof(double));
-                boost::mpi::all_reduce(world,
-                                       _reduce_buf.get(),
-                                       chunk,
-                                       _K_alpha,
-                                       std::plus<double>());
-                _K_alpha += chunk;
-            }
-
-            if (overflow) {
-                std::memcpy(
-                    _reduce_buf.get(), _K_alpha, overflow * sizeof(double));
-                std::memset(_K_alpha, 0, overflow * sizeof(double));
-                boost::mpi::all_reduce(world,
-                                       _reduce_buf.get(),
-                                       overflow,
-                                       _K_alpha,
-                                       std::plus<double>());
-            }
-
-            if (m_polarized) {
-                for (const WorkHorse& w : m_workhorses)
-                    m_K[core::SPIN_BETA] += w.m_K[core::SPIN_BETA];
-
-                double* _K_beta = m_K[SPIN_BETA].data();
-
-                for (std::size_t i = 0; i < no_steps; ++i) {
-                    std::memcpy(
-                        _reduce_buf.get(), _K_beta, chunk * sizeof(double));
-                    std::memset(_K_beta, 0, chunk * sizeof(double));
-                    boost::mpi::all_reduce(world,
-                                           _reduce_buf.get(),
-                                           chunk,
-                                           _K_beta,
-                                           std::plus<double>());
-                    _K_beta += chunk;
-                }
-
-                if (overflow) {
-                    std::memcpy(
-                        _reduce_buf.get(), _K_beta, overflow * sizeof(double));
-                    std::memset(_K_beta, 0, overflow * sizeof(double));
-                    boost::mpi::all_reduce(world,
-                                           _reduce_buf.get(),
-                                           overflow,
-                                           _K_beta,
-                                           std::plus<double>());
-                }
+            for (int s = SPIN_ALPHA;
+                 s <= (m_densities.polarized ? SPIN_BETA : SPIN_ALPHA);
+                 ++s) {
+                collect([s](const WorkHorse& w) -> const auto& {
+                    return w.m_K[s];
+                }, m_K[s]);
+                for (std::size_t n = 0; n < parities.size(); ++n)
+                    add_transpose(m_K[s], n, parities[n]);
+                sum_over_processes(m_K[s]);
             }
         }
 
@@ -324,7 +324,7 @@ namespace niedoida {
             std::unique_ptr<TwoElectronIntegralEngine> exchange_ie,
             IntegralCache* exchange_cache,
             const Prescreening& prescreening,
-            const la::Tensor3* const P,
+            const Densities& densities,
             const Eigen::MatrixXd& max_P_shells,
             Batch& batch,
             const BasisSetInfo& bs_info) :
@@ -335,12 +335,11 @@ namespace niedoida {
             m_cache(cache),
             m_exchange_cache(exchange_cache),
             m_prescreening(prescreening),
-            m_P(P),
+            m_densities(densities),
             m_max_P(new double[m_max_no_requests]),
             m_weight(new double[m_max_no_requests]),
             m_max_P_shells(max_P_shells),
-            m_batch(batch),
-            m_no_matrices(P->dimension(2))
+            m_batch(batch)
         {
             m_requests.reserve(m_max_no_requests);
 
@@ -352,16 +351,16 @@ namespace niedoida {
                            m_max_no_requests);
         }
 
-        void PseudoFockMultiMatrixGenerator::WorkHorse::reset(bool polarized)
+        void PseudoFockMultiMatrixGenerator::WorkHorse::reset()
         {
-            m_polarized = polarized;
+            const la::Tensor3& P = m_densities.P[SPIN_ALPHA];
+            const la::Tensor3 zero =
+                la::zeros(P.dimension(0), P.dimension(1), P.dimension(2));
 
-            m_no_matrices = m_P[SPIN_ALPHA].dimension(2);
-
-            m_J = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
-            m_K[SPIN_ALPHA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
-            if (m_polarized)
-                m_K[SPIN_BETA] = la::zeros(m_bs_info.m_no_contractions, m_bs_info.m_no_contractions, m_no_matrices);
+            m_J = zero;
+            m_K[SPIN_ALPHA] = zero;
+            if (m_densities.polarized)
+                m_K[SPIN_BETA] = zero;
         }
 
         double PseudoFockMultiMatrixGenerator::WorkHorse::max_P(
@@ -494,6 +493,17 @@ namespace niedoida {
         void PseudoFockMultiMatrixGenerator::WorkHorse::partial_update(
             const Request& request, double max_P, double weight)
         {
+            if (m_densities.parities.empty())
+                partial_update<coulomb, exchange, false>(
+                    request, max_P, weight);
+            else
+                partial_update<coulomb, exchange, true>(request, max_P, weight);
+        }
+
+        template <bool coulomb, bool exchange, bool parities>
+        void PseudoFockMultiMatrixGenerator::WorkHorse::partial_update(
+            const Request& request, double max_P, double weight)
+        {
             const unsigned s1 = request.shells[0];
             const unsigned s2 = request.shells[1];
             const unsigned s3 = request.shells[2];
@@ -531,7 +541,7 @@ namespace niedoida {
                                 if (std::abs(g) < current_threshold)
                                     continue;
 
-                                contract_integral<coulomb, exchange>(
+                                contract_integral<coulomb, exchange, parities>(
                                     i, j, k, l, weight * g);
                             }
                 break;
@@ -553,7 +563,7 @@ namespace niedoida {
                                 if (i == j)
                                     g /= 2;
 
-                                contract_integral<coulomb, exchange>(
+                                contract_integral<coulomb, exchange, parities>(
                                     i, j, k, l, weight * g);
                             }
                 break;
@@ -576,7 +586,7 @@ namespace niedoida {
                                 if (k == l)
                                     g *= 0.5;
 
-                                contract_integral<coulomb, exchange>(
+                                contract_integral<coulomb, exchange, parities>(
                                     i, j, k, l, weight * g);
                             }
                 break;
@@ -604,7 +614,7 @@ namespace niedoida {
                                 if (i == k && j == l)
                                     g *= 0.5;
 
-                                contract_integral<coulomb, exchange>(
+                                contract_integral<coulomb, exchange, parities>(
                                     i, j, k, l, weight * g);
                             }
                         }

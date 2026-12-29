@@ -581,6 +581,13 @@ SCF
       electric field are present, or when the subgroup has no operation
       besides the identity (C3, for instance).
 
+      Without symmetry the density of an atom or a linear molecule with a
+      partly filled degenerate level, such as the OH radical, can turn about
+      the axis without a change of the energy. niedoida leaves it at the angle at
+      which the first iterations put it. With a functional the energies of
+      different angles differ by the error of the integration grid: for CuCl2 by
+      1e-7 hartree or less with most functionals and by up to 1e-5 with SCAN.
+
    .. yml:item:: incremental:logical_value
 
       If *true*, the two-electron part of the Fock matrix is built

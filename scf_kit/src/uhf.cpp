@@ -29,6 +29,7 @@ namespace niedoida {
             m_incremental_builds(incremental, density_threshold),
             m_occupation_hold{OccupationHold(hold_occupations),
                               OccupationHold(hold_occupations)},
+            m_free_rotations(*s),
             m_S(*(s->basis_set.overlap_matrix)),
             m_B(*(s->basis_set.the_basis)),
             m_h(*(s->basis_set.kinetic_matrix) +
@@ -83,8 +84,12 @@ namespace niedoida {
                 m_K[s] =
                     m_fock_matrix_generator->exchange_matrix(core::Spin(s));
                 m_g[s] = m_J + m_K[s];
-                m_F[s] = m_h + m_g[s];
             }
+            m_free_rotations.remove_torque(
+                {{m_g[core::SPIN_ALPHA], m_P[core::SPIN_ALPHA]},
+                 {m_g[core::SPIN_BETA], m_P[core::SPIN_BETA]}});
+            for (int s = core::SPIN_ALPHA; s <= core::SPIN_BETA; ++s)
+                m_F[s] = m_h + m_g[s];
         }
 
         void UHF::hold_occupations()
@@ -211,8 +216,12 @@ namespace niedoida {
                 m_K[s] =
                     m_fock_matrix_generator->exchange_matrix(core::Spin(s));
                 m_g[s] = m_J + m_K[s];
-                m_F[s] = m_h + m_g[s];
             }
+            m_free_rotations.remove_torque(
+                {{m_g[core::SPIN_ALPHA], m_P[core::SPIN_ALPHA]},
+                 {m_g[core::SPIN_BETA], m_P[core::SPIN_BETA]}});
+            for (int s = core::SPIN_ALPHA; s <= core::SPIN_BETA; ++s)
+                m_F[s] = m_h + m_g[s];
 
             m_E = m_fock_matrix_generator->energy();
 

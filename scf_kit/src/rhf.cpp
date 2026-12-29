@@ -24,6 +24,7 @@ namespace niedoida {
             bool hold_occupations) :
             m_incremental_builds(incremental, density_threshold),
             m_occupation_hold(hold_occupations),
+            m_free_rotations(*s),
             m_S(*(s->basis_set.overlap_matrix)),
             m_B(*(s->basis_set.the_basis)),
             m_h(*(s->basis_set.kinetic_matrix) +
@@ -65,6 +66,7 @@ namespace niedoida {
             m_J = m_fock_matrix_generator->coulomb_matrix();
             m_K = m_fock_matrix_generator->exchange_matrix(core::SPIN_ALPHA);
             m_g = m_J + m_K;
+            m_free_rotations.remove_torque({{m_g, m_P}});
             m_F = m_h + m_g;
         }
 
@@ -139,6 +141,7 @@ namespace niedoida {
             m_J = m_fock_matrix_generator->coulomb_matrix();
             m_K = m_fock_matrix_generator->exchange_matrix(core::SPIN_ALPHA);
             m_g = m_J + m_K;
+            m_free_rotations.remove_torque({{m_g, m_P}});
             m_F = m_h + m_g;
 
             m_E = m_fock_matrix_generator->electronic_energy();

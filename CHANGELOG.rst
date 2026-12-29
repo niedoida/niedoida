@@ -744,6 +744,21 @@ Other fixes
   than 12 such swaps do not change, among them all the older ones of the test
   suite and 220 others of small molecules and atoms, 146 of them with a 3d
   metal. A Cu atom with PBE/3-21G still does not converge.
+* **Densities that turn about the axis of a molecule.** Without symmetry
+  (``use_input_coords: true`` or ``symmetry: none``) the density of a linear
+  molecule or an atom with a partly filled degenerate level can turn at no cost
+  in energy. The integration grid, which is not symmetric about the axis, kept
+  turning it, and DIIS made the turns larger: the energy converged, but the
+  density did not. This torque is now left out of the Fock matrix, and the
+  density stays at the angle at which it is. With thresholds of 1e-9 hartree
+  and 1e-7 for the density, CuCl2/def2-SVP takes 13 iterations with r2SCAN (160
+  before, or no convergence in 200 on other grids) and 16 with M06-2X (50 or
+  more), as many as with symmetry; OH takes 10 with PBE (41), NO 12 (61), and
+  an F atom, which did not converge in 150, 8. The energy is no longer that of
+  the angle the grid prefers, so it changes by the error of the grid: by 1e-7
+  hartree or less in most cases, 1e-6 for CuCl2 with M06-2X and for CuO, and
+  5e-6 for CuCl2 with SCAN. Calculations with symmetry, the default, do not
+  change.
 * **The frame of the steps of a geometry optimization.** Each step moves
   the molecule to a standard orientation, and its SCF starts from the
   density matrix of the step before. A symmetric top has several standard

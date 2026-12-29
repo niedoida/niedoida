@@ -24,3 +24,7 @@ Shell'i := RemoveDuplicates(Concat(Permutations({6,0,0}),
                                  Permutations({2,2,2})));
 
 Shells := { Shell's, Shell'p, Shell'd, Shell'f, Shell'g, Shell'h, Shell'i };
+
+// the exponents of two Cartesian functions as one string, "200110" for
+// {2, 0, 0} and {1, 1, 0}
+ShellTag(m1, m2) := Apply("ConcatStrings", MapSingle("String", Concat(m1, m2)));

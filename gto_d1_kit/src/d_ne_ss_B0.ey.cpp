@@ -28,37 +28,30 @@ void vne_gradient_00_2(double ae,
                        std::size_t Ai,
                        std::size_t Bi)
 {
-    const double C53 = 4 * Pi;
-    const double C52 = zA - zB;
-    const double C51 = yA - yB;
-    const double C50 = ae * be;
-    const double C49 = xA - xB;
-    const double C48 = bs[0];
-    const double C47 = ae + be;
-    const double C46 = bs[1];
-    const double C56 = std::pow(C52, 2);
-    const double C55 = std::pow(C51, 2);
-    const double C54 = std::pow(C49, 2);
-    const double C57 = C54 + C55;
-    const double C58 = C57 + C56;
-    const double C59 = C58 * C50;
-    const double C60 = C59 / C47;
-    const double C61 = -C60;
-    const double C62 = std::exp(C61);
-    const double C63 = C62 * C53;
-    const double gx000000 = -((C46 * be * ((ae * xA + be * xB) / C47 - xC) -
-                               (C48 * C49 * C50) / C47) *
-                              C63) /
-                            C47;
+    const double c1 = bs[1];
+    const double c2 = ae + be;
+    const double c3 = bs[0];
+    const double c4 = xA - xB;
+    const double c5 = ae * be;
+    const double c6 = yA - yB;
+    const double c7 = zA - zB;
+    const double c8 =
+        std::exp(-((std::pow(c4, 2) + std::pow(c6, 2) + std::pow(c7, 2)) * c5) /
+                 c2) *
+        4. * Pi;
+    const double gx000000 =
+        -((c1 * be * ((ae * xA + be * xB) / c2 - xC) - (c3 * c4 * c5) / c2) *
+          c8) /
+        c2;
     gx[(Ai + 0) * matrix_size + Bi + 0] += gx000000;
-    const double gy000000 = -((C46 * be * ((ae * yA + be * yB) / C47 - yC) -
-                               (C48 * C51 * C50) / C47) *
-                              C63) /
-                            C47;
+    const double gy000000 =
+        -((c1 * be * ((ae * yA + be * yB) / c2 - yC) - (c3 * c6 * c5) / c2) *
+          c8) /
+        c2;
     gy[(Ai + 0) * matrix_size + Bi + 0] += gy000000;
-    const double gz000000 = -((C46 * be * ((ae * zA + be * zB) / C47 - zC) -
-                               (C48 * C52 * C50) / C47) *
-                              C63) /
-                            C47;
+    const double gz000000 =
+        -((c1 * be * ((ae * zA + be * zB) / c2 - zC) - (c3 * c7 * c5) / c2) *
+          c8) /
+        c2;
     gz[(Ai + 0) * matrix_size + Bi + 0] += gz000000;
 }

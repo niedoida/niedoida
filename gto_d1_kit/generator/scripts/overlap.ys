@@ -1,3 +1,5 @@
+// The overlap integrals in one dimension, without the factor
+// exp(-aa ab / (aa + ab) xab^2).
 100 # S(ma_IsNegativeInteger, _aa, _mb, _ab, _xab) 
     <-- 0;
 
@@ -6,12 +8,11 @@
 
 100 # S(0, _aa, 0, _ab, _xab) <-- 
 [
-    Local(p, mu);
+    Local(p);
 
     p := aa + ab;
-    mu := aa * ab / (aa + ab);
 
-    Sqrt(Pi/p)*Exp(-mu*xab^2.);
+    Sqrt(Pi/p);
 ];
 
 200 # S(_ma, _aa, 0, _ab, _xab) <--

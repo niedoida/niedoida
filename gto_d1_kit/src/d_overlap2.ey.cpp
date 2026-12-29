@@ -22,59 +22,32 @@ void overlap_gradient_02(double ae,
                          std::size_t Ai,
                          std::size_t Bi)
 {
-    const double C188 = ae + be;
-    const double C194 = Pi / C188;
-    const double C195 = std::sqrt(C194);
-    const double C208 = ae * zAB;
-    const double C207 = ae * yAB;
-    const double C206 = 2. * C188;
-    const double C205 = std::pow(C188, 2);
-    const double C204 = ae * xAB;
-    const double C203 = Pi / C188;
-    const double C210 = C195 / C206;
-    const double C209 = std::sqrt(C203);
-    const double C153 = -(C209 * be * xAB) / C188;
-    const double C155 = (C209 * C204) / C188;
-    const double C158 = (C195 * std::pow(C204, 2)) / C205 + C210;
-    const double C159 = -(C195 * be * yAB) / C188;
-    const double C160 = -(C195 * be * zAB) / C188;
-    const double C168 = (C195 * std::pow(C207, 2)) / C205 + C210;
-    const double C169 = (C195 * C207) / C188;
-    const double C175 = (C195 * std::pow(C208, 2)) / C205 + C210;
-    const double C176 = (C195 * C208) / C188;
-    const double C163 = ae + be;
-    const double C162 = ae * xAB;
-    const double C161 = ae * C153;
-    const double C164 = 2. * C163;
-    const double C171 = ae * yAB;
-    const double C170 = ae * C159;
-    const double C178 = ae * zAB;
-    const double C177 = ae * C160;
-    const double C220 = C177 * C178;
-    const double C219 = C170 * C171;
-    const double C218 = 2 * C177;
-    const double C217 = 2 * C170;
-    const double C216 = ae * C209;
-    const double C215 = C161 * C162;
-    const double C224 = 2 * C220;
-    const double C223 = 2 * C219;
-    const double C222 = 2. * C216;
-    const double C221 = 2 * C215;
-    const double C228 = C224 / C163;
-    const double C227 = C223 / C163;
-    const double C226 = C222 / C164;
-    const double C225 = C221 / C163;
-    const double C231 = C228 + C226;
-    const double C230 = C227 + C226;
-    const double C229 = C225 + C226;
+    const double c1 = ae * xAB;
+    const double c2 = ae + be;
+    const double c3 = std::sqrt(Pi / c2);
+    const double c4 = ae * c3 * be * xAB;
+    const double c5 = -2. * c4;
+    const double c6 = std::pow(c2, 2);
+    const double c7 = 2. * c2;
+    const double c8 = (2. * ae * c3) / c7;
+    const double c9 = (c1 * c5) / c6 + c8;
+    const double c10 = c3 * c1;
+    const double c11 = 2. * c6;
+    const double c12 = ae * yAB;
+    const double c13 = c3 / c7;
+    const double c14 = (c3 * std::pow(c12, 2)) / c6 + c13;
+    const double c15 = ae * zAB;
+    const double c16 = (c3 * std::pow(c15, 2)) / c6 + c13;
+    const double c17 = c3 * c12;
+    const double c18 = c3 * c15;
+    const double c19 = std::pow(c2, 3);
     const double gx000200 =
-        ((C229 * C162) / C163 + (2 * C161 + 2 * ae * C155) / C164) *
-        std::pow(C209, 2);
-    const double gx000020 = 2 * C161 * C168 * C209;
-    const double gx000002 = 2 * C161 * C209 * C175;
-    const double gx000110 = C229 * C169 * C209;
-    const double gx000101 = C229 * C209 * C176;
-    const double gx000011 = 2 * C161 * C169 * C176;
+        (((c9 * c1) / c2 + (c5 + 2. * ae * c10) / c11) * Pi) / c2;
+    const double gx000020 = (c3 * c14 * c5) / c2;
+    const double gx000002 = (c16 * c3 * c5) / c2;
+    const double gx000110 = (c3 * c9 * c17) / c2;
+    const double gx000101 = (c9 * c3 * c18) / c2;
+    const double gx000011 = (-2. * c4 * c17 * c18) / c19;
     gx[(Ai + 0) * matrix_size + Bi + 0] += cc * std::sqrt(3.0) * gx000110;
     gx[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(3.0) * gx000011;
     gx[(Ai + 0) * matrix_size + Bi + 2] +=
@@ -82,14 +55,16 @@ void overlap_gradient_02(double ae,
     gx[(Ai + 0) * matrix_size + Bi + 3] += cc * std::sqrt(3.0) * gx000101;
     gx[(Ai + 0) * matrix_size + Bi + 4] +=
         cc * (std::sqrt(0.75) * gx000200 - std::sqrt(0.75) * gx000020);
-    const double gy000200 = C158 * C217 * C209;
+    const double c20 = (c3 * std::pow(c1, 2)) / c6 + c13;
+    const double c21 = -2. * ae * c3 * be * yAB;
+    const double c22 = (c12 * c21) / c6 + c8;
+    const double gy000200 = (c3 * c20 * c21) / c2;
     const double gy000020 =
-        ((C230 * C171) / C163 + (C217 + 2 * ae * C169) / C164) *
-        std::pow(C209, 2);
-    const double gy000002 = C209 * C217 * C175;
-    const double gy000110 = C155 * C230 * C209;
-    const double gy000101 = C155 * C217 * C176;
-    const double gy000011 = C209 * C230 * C176;
+        (((c22 * c12) / c2 + (c21 + 2. * ae * c17) / c11) * Pi) / c2;
+    const double gy000002 = (c16 * c3 * c21) / c2;
+    const double gy000110 = (c3 * c22 * c10) / c2;
+    const double gy000101 = (c10 * c21 * c18) / c19;
+    const double gy000011 = (c3 * c22 * c18) / c2;
     gy[(Ai + 0) * matrix_size + Bi + 0] += cc * std::sqrt(3.0) * gy000110;
     gy[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(3.0) * gy000011;
     gy[(Ai + 0) * matrix_size + Bi + 2] +=
@@ -97,13 +72,15 @@ void overlap_gradient_02(double ae,
     gy[(Ai + 0) * matrix_size + Bi + 3] += cc * std::sqrt(3.0) * gy000101;
     gy[(Ai + 0) * matrix_size + Bi + 4] +=
         cc * (std::sqrt(0.75) * gy000200 - std::sqrt(0.75) * gy000020);
-    const double gz000200 = C158 * C209 * C218;
-    const double gz000020 = C209 * C168 * C218;
-    const double gz000002 = std::pow(C209, 2) * ((C231 * C178) / C163 +
-                                                 (C218 + 2 * ae * C176) / C164);
-    const double gz000110 = C155 * C169 * C218;
-    const double gz000101 = C155 * C209 * C231;
-    const double gz000011 = C209 * C169 * C231;
+    const double c23 = -2. * ae * c3 * be * zAB;
+    const double c24 = (c15 * c23) / c6 + c8;
+    const double gz000200 = (c20 * c3 * c23) / c2;
+    const double gz000020 = (c3 * c14 * c23) / c2;
+    const double gz000002 =
+        (((c24 * c15) / c2 + (c23 + 2. * ae * c18) / c11) * Pi) / c2;
+    const double gz000110 = (c10 * c17 * c23) / c19;
+    const double gz000101 = (c24 * c1 * Pi) / c6;
+    const double gz000011 = (c24 * c12 * Pi) / c6;
     gz[(Ai + 0) * matrix_size + Bi + 0] += cc * std::sqrt(3.0) * gz000110;
     gz[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(3.0) * gz000011;
     gz[(Ai + 0) * matrix_size + Bi + 2] +=

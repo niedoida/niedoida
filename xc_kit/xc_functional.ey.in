@@ -6,8 +6,8 @@
 #include "xc_functional_math.hpp"
 
 <?
-    Builtin'Precision'Set(16);
-    MaxEvalDepth(100000);
+    // enough digits for the constants to be right to the last bit of a double
+    Builtin'Precision'Set(20);
 
     Use("xc.ys");
     Use("xc_generate.ys");

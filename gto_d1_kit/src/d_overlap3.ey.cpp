@@ -22,182 +22,111 @@ void overlap_gradient_03(double ae,
                          std::size_t Ai,
                          std::size_t Bi)
 {
-    const double C411 = ae + be;
-    const double C415 = Pi / C411;
-    const double C416 = std::sqrt(C415);
-    const double C421 = std::pow(C411, 2);
-    const double C420 = ae * xAB;
-    const double C425 = ae * yAB;
-    const double C429 = ae * zAB;
-    const double C440 = C416 * C429;
-    const double C439 = std::pow(C429, 2);
-    const double C438 = C416 * C425;
-    const double C437 = std::pow(C425, 2);
-    const double C436 = 2. * C421;
-    const double C435 = 2. * C411;
-    const double C434 = ae * xAB;
-    const double C433 = Pi / C411;
-    const double C444 = C416 * C439;
-    const double C443 = C416 * C437;
-    const double C442 = C416 / C435;
-    const double C441 = std::sqrt(C433);
-    const double C446 = C444 / C421;
-    const double C445 = C443 / C421;
-    const double C448 = C446 + C442;
-    const double C447 = C445 + C442;
-    const double C344 = -(C441 * be * xAB) / C411;
-    const double C346 = (C441 * C434) / C411;
-    const double C347 = (C416 * std::pow(C434, 2)) / std::pow(C411, 2) + C442;
-    const double C350 =
-        (((C416 * std::pow(C420, 2)) / C421 + C442) * C420) / C411 +
-        (2. * C416 * C420) / C436;
-    const double C351 = -(C416 * be * yAB) / C411;
-    const double C352 = -(C416 * be * zAB) / C411;
-    const double C367 = (C447 * C425) / C411 + (2. * C438) / C436;
-    const double C368 = C438 / C411;
-    const double C382 = (C448 * C429) / C411 + (2. * C440) / C436;
-    const double C383 = C440 / C411;
-    const double C356 = ae * C441;
-    const double C355 = ae + be;
-    const double C354 = ae * xAB;
-    const double C353 = ae * C344;
-    const double C359 = 2. * C355;
-    const double C358 = 2. * C356;
-    const double C357 = C353 * C354;
-    const double C361 = C358 / C359;
-    const double C360 = 2 * C357;
-    const double C362 = C360 / C355;
-    const double C363 = C362 + C361;
-    const double C372 = ae * C416;
-    const double C371 = ae * yAB;
-    const double C370 = ae * C351;
-    const double C374 = 2. * C372;
-    const double C373 = C370 * C371;
-    const double C376 = C374 / C359;
-    const double C375 = 2 * C373;
-    const double C377 = C375 / C355;
-    const double C378 = C377 + C376;
-    const double C387 = ae * C416;
-    const double C386 = ae * zAB;
-    const double C385 = ae * C352;
-    const double C389 = 2. * C387;
-    const double C388 = C385 * C386;
-    const double C391 = C389 / C359;
-    const double C390 = 2 * C388;
-    const double C392 = C390 / C355;
-    const double C393 = C392 + C391;
-    const double C461 = ae * C383;
-    const double C460 = C393 * C386;
-    const double C459 = ae * C368;
-    const double C458 = C378 * C371;
-    const double C457 = 2 * C385;
-    const double C456 = 2 * C370;
-    const double C455 = ae * C346;
-    const double C454 = 2 * C353;
-    const double C453 = C363 * C354;
-    const double C467 = 2 * C461;
-    const double C466 = C460 / C355;
-    const double C465 = 2 * C459;
-    const double C464 = C458 / C355;
-    const double C463 = 2 * C455;
-    const double C462 = C453 / C355;
-    const double C470 = C457 + C467;
-    const double C469 = C456 + C465;
-    const double C468 = C454 + C463;
-    const double C473 = C470 / C359;
-    const double C472 = C469 / C359;
-    const double C471 = C468 / C359;
-    const double C476 = C466 + C473;
-    const double C475 = C464 + C472;
-    const double C474 = C462 + C471;
+    const double c1 = ae * xAB;
+    const double c2 = ae + be;
+    const double c3 = std::sqrt(Pi / c2);
+    const double c4 = ae * c3 * be * xAB;
+    const double c5 = -2. * c4;
+    const double c6 = std::pow(c2, 2);
+    const double c7 = 2. * c2;
+    const double c8 = (2. * ae * c3) / c7;
+    const double c9 = (c1 * c5) / c6 + c8;
+    const double c10 = c3 * c1;
+    const double c11 = 2. * c6;
+    const double c12 = (c9 * c1) / c2 + (c5 + 2. * ae * c10) / c11;
+    const double c13 = c3 / c7;
+    const double c14 = (c3 * std::pow(c1, 2)) / c6 + c13;
+    const double c15 = ae * yAB;
+    const double c16 = (c3 * std::pow(c15, 2)) / c6 + c13;
+    const double c17 = c3 * c15;
+    const double c18 = (c16 * c15) / c2 + (2. * c17) / c11;
+    const double c19 = ae * zAB;
+    const double c20 = (c3 * std::pow(c19, 2)) / c6 + c13;
+    const double c21 = c3 * c19;
+    const double c22 = (c20 * c19) / c2 + (2. * c21) / c11;
     const double gx000300 =
-        ((C474 * C354) / C355 + (2 * C363 + 2 * ae * C347) / C359) *
-        std::pow(C416, 2);
-    const double gx000030 = 2 * C353 * C367 * C416;
-    const double gx000003 = 2 * C353 * C416 * C382;
-    const double gx000210 = C474 * C368 * C416;
-    const double gx000201 = C474 * C416 * C383;
-    const double gx000021 = 2 * C353 * C447 * C383;
-    const double gx000120 = C363 * C447 * C416;
-    const double gx000102 = C363 * C416 * C448;
-    const double gx000012 = 2 * C353 * C368 * C448;
-    const double gx000111 = C363 * C368 * C383;
+        (((c12 * c1) / c2 + (2. * c9 + 2. * ae * c14) / c7) * Pi) / c2;
+    const double gx000030 = (c3 * c18 * c5) / c2;
+    const double gx000003 = (c22 * c3 * c5) / c2;
+    const double gx000210 = (c3 * c12 * c17) / c2;
+    const double gx000201 = (c12 * c3 * c21) / c2;
+    const double gx000021 = (c16 * c5 * c21) / c6;
+    const double gx000120 = c9 * c16 * c3;
+    const double gx000102 = c9 * c3 * c20;
+    const double gx000012 = (c20 * -2. * c4 * c17) / c6;
+    const double gx000111 = (c9 * c17 * c21) / c6;
     gx[(Ai + 0) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(45. / 8.0) * gx000210 - std::sqrt(5.0 / 8.0) * gx000030);
+        cc * (std::sqrt(5.625) * gx000210 - std::sqrt(0.625) * gx000030);
     gx[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(15.0) * gx000111;
     gx[(Ai + 0) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(6.0) * gx000012 - (std::sqrt(3.0 / 8.0) * gx000210 +
-                                           std::sqrt(3.0 / 8.0) * gx000030));
+        cc * (std::sqrt(6.0) * gx000012 -
+              (std::sqrt(0.375) * gx000210 + std::sqrt(0.375) * gx000030));
     gx[(Ai + 0) * matrix_size + Bi + 3] +=
         cc * (gx000003 - 1.5 * gx000201 - 1.5 * gx000021);
     gx[(Ai + 0) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(6.0) * gx000102 - (std::sqrt(3.0 / 8.0) * gx000120 +
-                                           std::sqrt(3.0 / 8.0) * gx000300));
+        cc * (std::sqrt(6.0) * gx000102 -
+              (std::sqrt(0.375) * gx000120 + std::sqrt(0.375) * gx000300));
     gx[(Ai + 0) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(15.0 / 4.) * gx000201 - std::sqrt(15.0 / 4.) * gx000021);
+        cc * (std::sqrt(3.75) * gx000201 - std::sqrt(3.75) * gx000021);
     gx[(Ai + 0) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(5.0 / 8.0) * gx000300 - std::sqrt(45.0 / 8.0) * gx000120);
-    const double gy000300 = C350 * C456 * C416;
+        cc * (std::sqrt(0.625) * gx000300 - std::sqrt(5.625) * gx000120);
+    const double c23 = (c14 * c1) / c2 + (2. * c10) / c11;
+    const double c24 = -2. * ae * c3 * be * yAB;
+    const double c25 = (c15 * c24) / c6 + c8;
+    const double c26 = (c25 * c15) / c2 + (c24 + 2. * ae * c17) / c11;
+    const double gy000300 = (c3 * c23 * c24) / c2;
     const double gy000030 =
-        C441 * ((C475 * C371) / C355 + (2 * C378 + 2 * ae * C447) / C359) *
-        C416;
-    const double gy000003 = C441 * C456 * C382;
-    const double gy000210 = C347 * C378 * C416;
-    const double gy000201 = C347 * C456 * C383;
-    const double gy000021 = C441 * C475 * C383;
-    const double gy000120 = C346 * C475 * C416;
-    const double gy000102 = C346 * C456 * C448;
-    const double gy000012 = C441 * C378 * C448;
-    const double gy000111 = C346 * C378 * C383;
+        (((c26 * c15) / c2 + (2. * c25 + 2. * ae * c16) / c7) * Pi) / c2;
+    const double gy000003 = (c22 * c3 * c24) / c2;
+    const double gy000210 = c14 * c25 * c3;
+    const double gy000201 = (c14 * c24 * c21) / c6;
+    const double gy000021 = (c3 * c26 * c21) / c2;
+    const double gy000120 = (c3 * c26 * c10) / c2;
+    const double gy000102 = (c20 * c10 * c24) / c6;
+    const double gy000012 = c3 * c25 * c20;
+    const double gy000111 = (c25 * c10 * c21) / c6;
     gy[(Ai + 0) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(45. / 8.0) * gy000210 - std::sqrt(5.0 / 8.0) * gy000030);
+        cc * (std::sqrt(5.625) * gy000210 - std::sqrt(0.625) * gy000030);
     gy[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(15.0) * gy000111;
     gy[(Ai + 0) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(6.0) * gy000012 - (std::sqrt(3.0 / 8.0) * gy000210 +
-                                           std::sqrt(3.0 / 8.0) * gy000030));
+        cc * (std::sqrt(6.0) * gy000012 -
+              (std::sqrt(0.375) * gy000210 + std::sqrt(0.375) * gy000030));
     gy[(Ai + 0) * matrix_size + Bi + 3] +=
         cc * (gy000003 - 1.5 * gy000201 - 1.5 * gy000021);
     gy[(Ai + 0) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(6.0) * gy000102 - (std::sqrt(3.0 / 8.0) * gy000120 +
-                                           std::sqrt(3.0 / 8.0) * gy000300));
+        cc * (std::sqrt(6.0) * gy000102 -
+              (std::sqrt(0.375) * gy000120 + std::sqrt(0.375) * gy000300));
     gy[(Ai + 0) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(15.0 / 4.) * gy000201 - std::sqrt(15.0 / 4.) * gy000021);
+        cc * (std::sqrt(3.75) * gy000201 - std::sqrt(3.75) * gy000021);
     gy[(Ai + 0) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(5.0 / 8.0) * gy000300 - std::sqrt(45.0 / 8.0) * gy000120);
-    const double gz000300 = C350 * C416 * C457;
-    const double gz000030 = C441 * C367 * C457;
+        cc * (std::sqrt(0.625) * gy000300 - std::sqrt(5.625) * gy000120);
+    const double c27 = -2. * ae * c3 * be * zAB;
+    const double c28 = (c19 * c27) / c6 + c8;
+    const double c29 = (c28 * c19) / c2 + (c27 + 2. * ae * c21) / c11;
+    const double gz000300 = (c23 * c3 * c27) / c2;
+    const double gz000030 = (c3 * c18 * c27) / c2;
     const double gz000003 =
-        C441 * C416 *
-        ((C476 * C386) / C355 + (2 * C393 + 2 * ae * C448) / C359);
-    const double gz000210 = C347 * C368 * C457;
-    const double gz000201 = C347 * C416 * C393;
-    const double gz000021 = C441 * C447 * C393;
-    const double gz000120 = C346 * C447 * C457;
-    const double gz000102 = C346 * C416 * C476;
-    const double gz000012 = C441 * C368 * C476;
-    const double gz000111 = C346 * C368 * C393;
+        (((c29 * c19) / c2 + (2. * c28 + 2. * ae * c20) / c7) * Pi) / c2;
+    const double gz000210 = (c14 * c17 * c27) / c6;
+    const double gz000201 = c14 * c3 * c28;
+    const double gz000021 = c3 * c16 * c28;
+    const double gz000120 = (c16 * c10 * c27) / c6;
+    const double gz000102 = (c29 * c1 * Pi) / c6;
+    const double gz000012 = (c29 * c15 * Pi) / c6;
+    const double gz000111 = (c28 * c10 * c17) / c6;
     gz[(Ai + 0) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(45. / 8.0) * gz000210 - std::sqrt(5.0 / 8.0) * gz000030);
+        cc * (std::sqrt(5.625) * gz000210 - std::sqrt(0.625) * gz000030);
     gz[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(15.0) * gz000111;
     gz[(Ai + 0) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(6.0) * gz000012 - (std::sqrt(3.0 / 8.0) * gz000210 +
-                                           std::sqrt(3.0 / 8.0) * gz000030));
+        cc * (std::sqrt(6.0) * gz000012 -
+              (std::sqrt(0.375) * gz000210 + std::sqrt(0.375) * gz000030));
     gz[(Ai + 0) * matrix_size + Bi + 3] +=
         cc * (gz000003 - 1.5 * gz000201 - 1.5 * gz000021);
     gz[(Ai + 0) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(6.0) * gz000102 - (std::sqrt(3.0 / 8.0) * gz000120 +
-                                           std::sqrt(3.0 / 8.0) * gz000300));
+        cc * (std::sqrt(6.0) * gz000102 -
+              (std::sqrt(0.375) * gz000120 + std::sqrt(0.375) * gz000300));
     gz[(Ai + 0) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(15.0 / 4.) * gz000201 - std::sqrt(15.0 / 4.) * gz000021);
+        cc * (std::sqrt(3.75) * gz000201 - std::sqrt(3.75) * gz000021);
     gz[(Ai + 0) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(5.0 / 8.0) * gz000300 - std::sqrt(45.0 / 8.0) * gz000120);
+        cc * (std::sqrt(0.625) * gz000300 - std::sqrt(5.625) * gz000120);
 }

@@ -6,7 +6,9 @@
 
 #include <algorithm>
 
+#include "core_kit/symmetry_data.hpp"
 #include "scf_kit/scf_utils.hpp"
+#include <boost/mpi/communicator.hpp>
 #include <optional>
 
 namespace niedoida {
@@ -118,7 +120,18 @@ namespace niedoida {
             m_prev_P[core::SPIN_ALPHA] = m_P[core::SPIN_ALPHA];
             m_prev_P[core::SPIN_BETA] = m_P[core::SPIN_BETA];
 
+            // the Fock matrices without the shifts, if the occupation
+            // numbers need the orbital energies without them
+            std::optional<Eigen::MatrixXd> unshifted_F[2];
+
             if (!m_first_iteration) {
+                if (m_occ->follow_energies()) {
+                    if (m_shift_1)
+                        unshifted_F[core::SPIN_ALPHA] = m_F[core::SPIN_ALPHA];
+                    if (m_shift_2)
+                        unshifted_F[core::SPIN_BETA] = m_F[core::SPIN_BETA];
+                }
+
                 if (m_shift_1)
                     shift_fock_matrix(m_F[core::SPIN_ALPHA],
                                       m_S,
@@ -145,6 +158,11 @@ namespace niedoida {
                     m_convergence_accelerator->reset();
             }
 
+            for (int s = core::SPIN_ALPHA; s <= core::SPIN_BETA; ++s)
+                if (unshifted_F[s])
+                    sort_by_unshifted_energies(
+                        *unshifted_F[s], m_C[s], m_epsilons[s], m_mo_irreps[s]);
+
             m_n[core::SPIN_ALPHA] =
                 m_occ->occupation_numbers(m_epsilons[core::SPIN_ALPHA],
                                           m_C[core::SPIN_ALPHA],
@@ -157,6 +175,11 @@ namespace niedoida {
                                           core::SPIN_BETA);
             m_P[core::SPIN_BETA] =
                 scf::density_matrix(m_C[core::SPIN_BETA], m_n[core::SPIN_BETA]);
+
+            core::restore_symmetry(
+                m_system->scf_symmetry.get(),
+                {&m_P[core::SPIN_ALPHA], &m_P[core::SPIN_BETA]},
+                boost::mpi::communicator());
 
             const Eigen::MatrixXd dP_alpha =
                 m_P[core::SPIN_ALPHA] - m_prev_P[core::SPIN_ALPHA];

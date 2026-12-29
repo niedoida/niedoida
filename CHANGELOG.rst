@@ -396,6 +396,18 @@ noted.
   functional for which no parameters are known the correction was silently
   skipped; the calculation now stops with an error. Parameters are known for
   more functionals, and for Hartree-Fock.
+* **Occupation numbers with a level shift.** ``scf: occupations: fermi``, and
+  ``aufbau`` with a ``degeneracy_threshold``, took the occupation numbers from
+  orbital energies that contained the shift of ``scf: shift_1`` and
+  ``shift_2``. The gap was too large by the shift, so the electrons were
+  smeared too little, and degenerate orbitals were not filled equally: for
+  water (HF/6-31G) with ``smear: 0.1`` the energy with ``shift_1: 0.5`` was
+  0.066 hartree below the one without a shift. The occupation numbers now
+  follow the orbital energies without the shift in every iteration, and the
+  shift does not change the energy and the occupation numbers of a converged
+  state; the energies agree with PySCF. Calculations without a shift, or with
+  whole occupation numbers (``aufbau`` without a ``degeneracy_threshold``,
+  the default, and ``maximum_overlap``), do not change.
 * **Extended Hückel orbitals** (``theory: eh``). The basis functions overlap,
   but the overlap was left out: the orbitals were the solutions of H C = C E
   instead of H C = S C E, and they were not orthonormal. For water twice the
@@ -582,7 +594,9 @@ New features
   iterations instead of 32: its initial guess averaged over C2h alone is
   not invariant under D5d. A closed shell keeps the whole group in every
   iteration; in O2+, whose pi* level holds one electron, the builds from
-  the second on use D2h. The log gives the group as ``reduction group`` in the
+  the second on use D2h. The density is averaged over the group in every
+  iteration, so that rounding errors, large with diffuse functions, do not
+  break its symmetry. The log gives the group as ``reduction group`` in the
   ``SCF symmetry`` section and in each build (``symmetry: D6h``). For a
   molecule with an abelian point group, ``full`` is the same as
   ``abelian``.
@@ -607,9 +621,10 @@ New features
   excitation``) that is a state at 3.32 eV made to 99.95% of the double
   excitation. In TDHF and TDDFT (``type: rpa``) the sum of the oscillator
   strengths does not change. The configuration is HOMO,HOMO -> LUMO,LUMO, or
-  that of ``dress_double: [j, b]``. The log gives the weight of the
-  configuration in each state.
-  ``dress_subtraction: true`` removes the effect of the configuration at zero
+  those of ``dress_double``: ``[j, b]`` for j,j -> b,b, ``[i, a, j, b]`` for
+  i -> a, j -> b, which states that are not totally symmetric need, or a list
+  of these. The log gives the weight of the configurations in each state.
+  ``dress_subtraction: true`` removes the effect of the configurations at zero
   frequency, which keeps the energies of TDHF and TDDFT real.
 
 Other fixes
@@ -761,6 +776,16 @@ Other fixes
   ``cache_size`` is enough for the same values. With the default, benzene and
   C10H22 with B3LYP/def2-SVP take 30 MB more memory and the grid integration
   of the SCF 2% less time. The energies do not change.
+* **DFT gradients take one pass over the grid instead of two.** Every gradient
+  with a functional, in all steps of a geometry optimization, first integrated
+  the exchange-correlation matrices again, which nothing used, and kept values
+  of the basis functions up to ``grid: cache_size`` that were of no use to the
+  gradient. With VV10 the double sum over the points was done twice, too. The
+  part of a step after the SCF takes 19% less time for benzene, 13% for C10H22
+  and 10% for C20H42 (B3LYP/def2-SVP), and 28% less for benzene with ωB97X-V;
+  the whole step takes 3 to 7% less time, and with B3LYP the calculation 60
+  to 70 MB less memory. Excited-state gradients gain the same number of
+  seconds. The energies and gradients do not change.
 * **Two-electron integral cache.** ``cache_size`` and ``aux_cache_size`` of
   ``integration_params`` were taken in bytes, not in the storage units of the
   ``units`` section, so that the default of 64 held 8 integrals instead of
@@ -1109,6 +1134,18 @@ Other fixes
   lowest densities; they are now finite for reduced gradients up to 1e12.
   No calculation uses them yet. The exchange-correlation energies of the
   hydrogen-like densities of H and He change by less than 1e-13 hartree.
+* **Calculations that run out of memory.** Under a limit on the address
+  space (``ulimit -v``) they could hang for ever, in a queue until the time
+  limit of the job. OpenBLAS maps a buffer of 128 MB for each thread, and
+  tries again without end if it cannot; if a thread could not be started,
+  the program waited for ever for the threads it had already started; and
+  with MPI, the processes that had not failed waited for the one that had.
+  An allocation that failed in a thread ended the program without a word in
+  the log. Now the buffers of OpenBLAS are reserved at the start, and such a
+  calculation ends with ``termination: abnormal``, a reason, such as
+  ``memory ran out: std::bad_alloc``, and exit code 1. With MPI, a process
+  that fails while the others go on writes the reason to the log and stops
+  them all. Results do not change.
 
 Build and dependencies
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -1165,8 +1202,6 @@ Known issues
 * The virtual orbital energies keep the level shift of ``scf: shift_1`` and
   ``shift_2`` after the SCF, so MP2, coupled-cluster and excitation energies
   and polarizabilities calculated with a level shift are wrong.
-* The ``.molden`` file of a single-point calculation has no orbitals: its
-  ``[MO]`` section is empty.
 * With MPI, excited states need nodes with processors of the same kind.
   Where OpenBLAS uses different kernels, the orbitals of the processes differ
   by rounding, and the excited-state solver, which magnifies the difference,

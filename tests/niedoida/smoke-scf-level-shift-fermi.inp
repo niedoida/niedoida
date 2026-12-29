@@ -1,0 +1,26 @@
+# Occupation numbers that depend on the orbital energies, with a level shift.
+# The test runs it without the shift, with less smearing, and for the cation
+# with UHF and ROHF, too.
+title: water, Fermi-Dirac occupations with a level shift
+
+run_type: single_point
+basis_set: 6-31g
+theory: hf
+
+units:
+  length: angstrom
+  energy: hartree
+
+scf:
+  method: rhf
+  occupations: fermi
+  smear: 0.1
+  shift_1: 0.5
+  shift_2: 0.7
+  energy_threshold: 1e-9
+  density_threshold: 1e-8
+
+atoms:
+ - O  0.0000000   0.0000000   0.1068000
+ - H  0.0000000   0.7852000  -0.4273000
+ - H  0.0000000  -0.7852000  -0.4273000

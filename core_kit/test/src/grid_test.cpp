@@ -1281,7 +1281,7 @@ namespace {
                                          true);
             engine.set_density_matrix(P, P);
             if (g)
-                *g = engine.energy_gradient(atoms);
+                *g = engine.energy_gradient(P, P, atoms);
             return engine.energy();
         };
 

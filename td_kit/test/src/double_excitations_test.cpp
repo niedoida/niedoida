@@ -16,6 +16,10 @@
 //    rule of the oscillator strengths;
 //  - that subtraction keeps the bordered matrix positive definite and leaves
 //    the static response alone.
+//
+// and the couplings of the configurations with the single excitations
+// (DoubleCouplings) against one another, for water: rotations among the
+// orbitals of the configurations mix the singlets of all kinds.
 
 #include <boost/test/unit_test.hpp>
 
@@ -23,14 +27,17 @@
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <memory>
 #include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
 
+#include "gto_kit/os1_integral_engine_factory.hpp"
 #include "misc_kit/blackbox.hpp"
 #include "td_kit/double_excitations.hpp"
 #include "td_kit/dress.hpp"
+#include "test_systems.hpp"
 
 using namespace boost::unit_test;
 using namespace niedoida;
@@ -53,7 +60,7 @@ namespace {
         std::vector<td::DoubleExcitation> doubles;
         for (std::size_t k = 0; k < energies.size(); ++k)
             doubles.push_back(
-                {{k, 0}, energies[k], 0.03 * Eigen::VectorXd::Random(n)});
+                {{{k, 0}, {k, 0}}, energies[k], 0.03 * Eigen::VectorXd::Random(n)});
 
         return doubles;
     }
@@ -86,7 +93,8 @@ namespace {
 
         const Eigen::MatrixXd a = create_a(n);
         // among the lowest states, and above them
-        const auto doubles = create_doubles(n, {0.42, 1.1});
+        auto doubles = create_doubles(n, {0.42, 1.1});
+        doubles[1].irrep = 3;
         const td::DoublesBorder border(doubles);
 
         const std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)> products =
@@ -117,13 +125,13 @@ namespace {
 
         const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(
             dense(a, doubles));
-        // the configurations are totally symmetric
         BOOST_CHECK(border.irreps({}).empty());
-        const std::vector<std::size_t> irreps =
-            border.irreps(std::vector<std::size_t>(std::size_t(n), 1));
-        BOOST_REQUIRE_EQUAL(irreps.size(), std::size_t(n + 2));
-        for (std::size_t i = 0; i < irreps.size(); ++i)
-            BOOST_CHECK_EQUAL(irreps[i], i < std::size_t(n) ? 1u : 0u);
+        std::vector<std::size_t> expected(std::size_t(n), 1);
+        const std::vector<std::size_t> irreps = border.irreps(expected);
+        expected.push_back(0);
+        expected.push_back(3);
+        BOOST_CHECK_EQUAL_COLLECTIONS(
+            irreps.begin(), irreps.end(), expected.begin(), expected.end());
 
         for (unsigned k = 0; k < no_states; ++k) {
             BOOST_CHECK_SMALL(omega(k) - es.eigenvalues()(k), 1e-12);
@@ -302,6 +310,114 @@ namespace {
             (m.inverse().topLeftCorner(n, n) - s.inverse()).norm(), 1e-9);
     }
 
+    void test_couplings()
+    {
+        using Configuration = td::DoubleCouplings::Configuration;
+
+        const std::shared_ptr<core::System> system = create_system_H2O_3_21G();
+        const auto one_electron_integrals =
+            gto::OS1OneElectronIntegralEngineFactory(1e-14).make(system);
+        const Eigen::MatrixXd S = one_electron_integrals->overlap_matrix();
+        system->basis_set.overlap_matrix = std::make_unique<Eigen::MatrixXd>(S);
+        system->basis_set.kinetic_matrix = std::make_unique<Eigen::MatrixXd>(
+            one_electron_integrals->kinetic_matrix());
+
+        const unsigned no_frozen = 1;
+        const unsigned no_deleted = 2;
+        const Eigen::Index no_occ = 5;
+
+        // any orthonormal orbitals and any potential of the nuclei will do;
+        // these have no symmetry, and the Fock matrix is not diagonal
+        std::srand(20261227);
+        const Eigen::MatrixXd r = Eigen::MatrixXd::Random(S.rows(), S.rows());
+        system->external_potential_matrix =
+            std::make_unique<Eigen::MatrixXd>(r + r.transpose());
+        const Eigen::MatrixXd C =
+            Eigen::GeneralizedSelfAdjointEigenSolver<Eigen::MatrixXd>(
+                r + r.transpose(), S)
+                .eigenvectors();
+        const Eigen::Index no_virt = C.cols() - no_occ - no_deleted;
+
+        const auto couplings =
+            [&](const Eigen::MatrixXd& mos,
+                const std::vector<Configuration>& configurations) {
+                const td::DoubleCouplings h(
+                    system,
+                    mos,
+                    no_frozen,
+                    no_deleted,
+                    std::make_shared<gto::OS1TwoElectronIntegralEngineFactory>(
+                        1e-14),
+                    1e-14,
+                    configurations);
+                std::vector<Eigen::VectorXd> all;
+                for (const Configuration& d : configurations)
+                    for (const Eigen::VectorXd& c : h(d))
+                        all.push_back(c);
+                return all;
+            };
+        const auto square = [](const std::vector<Eigen::VectorXd>& h) {
+            Eigen::MatrixXd s =
+                Eigen::MatrixXd::Zero(h.front().size(), h.front().size());
+            for (const Eigen::VectorXd& c : h)
+                s += c * c.transpose();
+            return s;
+        };
+
+        // all the configurations of two electrons moved from the orbitals 2
+        // and 4 to the virtual ones 1 and 3
+        const std::vector<Configuration> all = {{{2, 1}, {2, 1}},
+                                                {{2, 1}, {2, 3}},
+                                                {{2, 3}, {2, 3}},
+                                                {{2, 1}, {4, 1}},
+                                                {{2, 1}, {4, 3}},
+                                                {{2, 3}, {4, 3}},
+                                                {{4, 1}, {4, 1}},
+                                                {{4, 1}, {4, 3}},
+                                                {{4, 3}, {4, 3}}};
+
+        const std::vector<Eigen::VectorXd> h = couplings(C, all);
+        // one of them has two singlets
+        BOOST_REQUIRE_EQUAL(h.size(), all.size() + 1);
+        BOOST_CHECK_EQUAL(h.front().size(), (no_occ - no_frozen) * no_virt);
+        for (const Eigen::VectorXd& c : h)
+            BOOST_CHECK(c.norm() > 1e-2);
+
+        // the two pairings have the same singlets, and the order of the two
+        // excitations does not matter
+        const Eigen::MatrixXd two = square(couplings(C, {{{2, 1}, {4, 3}}}));
+        BOOST_CHECK_SMALL(
+            (square(couplings(C, {{{2, 3}, {4, 1}}})) - two).norm(), 1e-10);
+        const auto h1 = couplings(C, {{{2, 1}, {4, 3}}});
+        const auto h2 = couplings(C, {{{4, 3}, {2, 1}}});
+        for (std::size_t k = 0; k < 2; ++k)
+            BOOST_CHECK_SMALL((h1[k] - h2[k]).norm(), 1e-11);
+
+        // rotate the two occupied and the two virtual orbitals
+        const auto rotation = [&](Eigen::Index p, Eigen::Index q, double t) {
+            Eigen::MatrixXd u = Eigen::MatrixXd::Identity(C.cols(), C.cols());
+            u(p, p) = u(q, q) = std::cos(t);
+            u(p, q) = std::sin(t);
+            u(q, p) = -std::sin(t);
+            return u;
+        };
+        const Eigen::MatrixXd u =
+            rotation(2, 4, 0.4) * rotation(no_occ + 1, no_occ + 3, 1.1);
+
+        // the same for the single excitations
+        Eigen::MatrixXd w(h.front().size(), h.front().size());
+        for (Eigen::Index i = 0; i < no_occ - no_frozen; ++i)
+            for (Eigen::Index j = 0; j < no_occ - no_frozen; ++j)
+                w.block(i * no_virt, j * no_virt, no_virt, no_virt) =
+                    u(i + no_frozen, j + no_frozen) *
+                    u.block(no_occ, no_occ, no_virt, no_virt);
+
+        BOOST_CHECK_SMALL((square(couplings(C * u, all)) -
+                           w.transpose() * square(h) * w)
+                              .norm(),
+                          1e-10);
+    }
+
     void test_main_state()
     {
         const auto found = td::main_state(Eigen::Vector3d(0.16, 0.36, 0.01));
@@ -323,6 +439,7 @@ test_suite* test_double_excitations_suite()
     suite->add(BOOST_TEST_CASE(&test_frequency_dependent_matrix));
     suite->add(BOOST_TEST_CASE(&test_rpa));
     suite->add(BOOST_TEST_CASE(&test_subtraction));
+    suite->add(BOOST_TEST_CASE(&test_couplings));
     suite->add(BOOST_TEST_CASE(&test_main_state));
 
     return suite;

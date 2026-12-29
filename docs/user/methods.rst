@@ -112,7 +112,8 @@ Excited states
   *tda* is a good choice.
 * A state with a large part of a double excitation, like the 2 :sup:`1`\ A\
   :sub:`g` state of polyenes, is missing from the ordinary TDDFT;
-  :yml:item:`dress_method` *linear* adds such a configuration.
+  :yml:item:`dress_method` *linear* adds such configurations, chosen with
+  :yml:item:`dress_double`.
 * Double hybrids give excitation energies without their MP2-like part, so they are
   not those of the published method.
 * Ask for a few states more than you need: the order of the states can change with

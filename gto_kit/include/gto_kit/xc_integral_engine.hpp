@@ -58,12 +58,20 @@ namespace niedoida {
 
             // Derivatives of the exchange-correlation energy with respect to
             // the coordinates of atoms (3 x atoms.size()) at fixed density
-            // matrices (set by set_density_matrix(), spin polarized or
-            // not).  With grid_response, the grid points move with their
-            // atoms and the derivatives of their weights are included,
-            // which makes the gradient consistent with the energy computed
-            // on the grid; otherwise the grid is fixed in space.
-            Eigen::MatrixXd energy_gradient(const std::vector<unsigned>& atoms) ;
+            // matrices, spin polarized or not.  With grid_response, the grid
+            // points move with their atoms and the derivatives of their
+            // weights are included, which makes the gradient consistent with
+            // the energy computed on the grid; otherwise the grid is fixed
+            // in space.
+            //
+            // It takes one pass over the grid.  The derivatives of the basis
+            // functions it needs are of one order more than those of
+            // set_density_matrix(), so the cache is of no use to it, and it
+            // puts nothing there.
+            Eigen::MatrixXd energy_gradient(
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const std::vector<unsigned>& atoms) override;
             const std::vector<la::Tensor3>& matrix_core_gradient() const;
              
             
@@ -119,8 +127,8 @@ namespace niedoida {
                 std::mutex mutex;
                 Eigen::MatrixXd xc_ints[2];
                 Eigen::MatrixXd xc_ints_dC[2];
-                double energy;
-                double density_integral;
+                double energy = 0;
+                double density_integral = 0;
                 // 3 x the number of atoms of the system
                 Eigen::MatrixXd energy_gradient;
                 std::vector<la::Tensor3> ks_matrix_core_gradient;
@@ -154,6 +162,11 @@ namespace niedoida {
                 
             void update_dC();
             void reduce_dC();
+
+            // the pass over the grid of energy_gradient(), without
+            // m_non_local, for the density matrices the integrators have
+            Eigen::MatrixXd
+            integrate_energy_gradient(const std::vector<unsigned>& atoms);
 
             std::shared_ptr<const core::System> m_system;
             core::BasisSetInfo m_bs_info;
@@ -207,7 +220,8 @@ namespace niedoida {
                     _contraction_atoms(bs_info.m_no_contractions),
                     _grid_response(grid_response),
                     _point_data(point_data),
-                    _cycle(0)
+                    _cycle(0),
+                    _fill_cache(true)
                 {
                     for (std::size_t a = 0; a < bs_info.m_no_atoms; ++a)
                         std::fill_n(
@@ -219,6 +233,8 @@ namespace niedoida {
 
                 void reset(const Eigen::MatrixXd* const P, bool polarized);
                 void reset(const Eigen::MatrixXd* const P, const Eigen::MatrixXd* const P_for_CPHF, bool polarized);
+                // for passes that put nothing in the cache
+                void reset_for_gradient(const Eigen::MatrixXd* const P, bool polarized);
                 void run();
                 void density();
                 void run_dC();
@@ -276,6 +292,9 @@ namespace niedoida {
                 const Eigen::MatrixXd* _P_for_CPHF;
                 bool _polarized;
                 unsigned _cycle;
+                // whether the values computed are kept as long as there is
+                // room: those of the first matrix
+                bool _fill_cache;
             };
 
             std::deque<Integrator> m_integrators;

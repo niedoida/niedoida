@@ -112,7 +112,8 @@ namespace niedoida {
                               const Eigen::MatrixXd& new_coeffs);
 
         private:
-            typedef std::pair<DoubleCouplings::Configuration, double> Double;
+            // j -> b of j,j -> b,b, and the energy of the latter
+            typedef std::pair<DoubleCouplings::Single, double> Double;
 
             void getHdd(std::vector<Double>& H_dd_vector,
                         const double double_excitation_min_energy,

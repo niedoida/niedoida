@@ -491,6 +491,14 @@ SCF
       way and give another density, which keeps the symmetry of the molecule,
       and another energy (0.3 millihartree lower for CuCl\ :sub:`2`).
 
+      *fermi*, and *aufbau* with a :yml:item:`degeneracy_threshold`, take the
+      occupations from the orbital energies. With a level shift
+      (:yml:item:`shift_1`) these are the energies without the shift, as are
+      those in the output, so the shift does not change the occupations and the
+      energy of a converged state. It then only damps the mixing of the
+      orbitals: it does not keep an orbital occupied when another one gets below
+      it.
+
    .. yml:item:: degeneracy_threshold:value
 
       Used only when :yml:item:`occupations` is set to *aufbau*. The electrons
@@ -535,7 +543,9 @@ SCF
         (``symmetry:`` in the log). A closed-shell molecule, or an open
         shell without a partly filled degenerate level, keeps the whole
         group in every iteration. In O2+, whose pi* level holds one
-        electron, the densities have only the symmetry of the subgroup. For
+        electron, the densities have only the symmetry of the subgroup. Such
+        a level aside, the SCF finds only solutions with the symmetry of the
+        whole group; use *abelian* for one with that of the subgroup. For
         a molecule whose point group is abelian, *full* is the same as
         *abelian*.
 
@@ -592,6 +602,11 @@ Integrals
       smaller than *value* are left out. It has to be smaller than
       :yml:item:`scf.energy_threshold` and :yml:item:`scf.density_threshold`;
       otherwise niedoida stops with an error. Default is *1e-12*.
+
+      In basis sets with diffuse functions, which are nearly linearly
+      dependent, the terms left out can keep the density matrix from
+      converging, above all to a small :yml:item:`scf.density_threshold`. Set
+      *1e-14* then, see :ref:`scf-convergence`.
 
    .. yml:item:: cache_size:value
 
@@ -1189,25 +1204,27 @@ Excited states
 
    .. yml:item:: dress_method:name
 
-      How the singlet states are coupled with a doubly excited configuration
-      :math:`D`, :math:`j^2 \to b^2`, whose energy :math:`E_D` is given by
+      How the singlet states are coupled with doubly excited configurations
+      :math:`D`, whose energies :math:`E_D` are given by
       :yml:item:`dress_double_energies`:
 
       * *iterative* (default) - only for CIS and TDA (*type* *tda*); one chosen
-        state is made self-consistent with the frequency-dependent term of the
-        configuration, see :yml:item:`max_no_dressing_iterations`. Without
-        iterations, the default, there is no dressing.
-      * *linear* - the configuration is one more row and column of the matrix
+        state is made self-consistent with the frequency-dependent term of one
+        configuration :math:`j^2 \to b^2`, see
+        :yml:item:`max_no_dressing_iterations`. Without iterations, the default,
+        there is no dressing.
+      * *linear* - each configuration is one more row and column of the matrix
         :math:`A`, that of CIS or TDA,
 
         .. math:: \begin{pmatrix} A & H \\ H^T & E_D \end{pmatrix},
 
         where the elements of :math:`H` are the couplings of the configuration
         with all the single excitations. One diagonalization gives all the
-        states, each consistent with its own energy, and one state more than
-        there are single excitations. The state on which the iterations converge
-        is one of them. The configuration is that of the highest occupied and
-        the lowest unoccupied orbital, or :yml:item:`dress_double`.
+        states, each consistent with its own energy, and one state more for
+        each configuration, or two if its four orbitals are different. The state
+        on which the iterations converge is one of them. The configuration is that of two electrons moved from the highest
+        occupied to the lowest unoccupied orbital, or those of
+        :yml:item:`dress_double`.
 
         In full linear response, TDDFT or TDHF (*type* *rpa*), :math:`A` is
         extended in the same way and :math:`B` is not, as in second RPA. This
@@ -1222,21 +1239,24 @@ Excited states
       :yml:item:`dress_delta_energy` and :yml:item:`dress_state` have no effect;
       :yml:item:`no_iterations` and :yml:item:`diagonalization_threshold`
       control the diagonalization. The :yml:item:`no_states` lowest states are
-      printed, so a state made mostly of the configuration can replace one made
+      printed, so a state made mostly of a configuration can replace one made
       of single excitations, or lie above them. The log gives *double excitation
-      weights*, the weight of the configuration in each state, and its
+      weights*, the weight of all the configurations in each state, and their
       amplitudes above 0.05 (*double excitation coefficients*). The squares of
       the coefficients of the single excitations (for *rpa*, less those of the
       deexcitation coefficients) add up to the rest. With *rpa* the weight of
-      the configuration is reduced in the same way, and can be slightly
+      the configurations is reduced in the same way, and can be slightly
       negative. The method for *tda* is due to Taylor and Maitra,
       `arXiv:2611.33377 <https://arxiv.org/abs/2611.33377>`_. For full linear
       response they propose another form, with the configuration in
       :math:`A + B` only.
 
-      If :math:`j` or :math:`b` is one of several degenerate orbitals, the
+      If an orbital of a configuration is one of several degenerate ones, the
       configuration does not have the symmetry of the molecule, and the results
-      depend on the choice of the orbitals; the log has a warning then.
+      depend on the choice of the orbitals; the log has a warning then. They do
+      not if :yml:item:`dress_double` has all the configurations that differ
+      only by the choice of the degenerate orbitals, and *orbital* is their
+      :yml:item:`dress_double_energies`.
 
    .. yml:item:: max_no_dressing_iterations:value
 
@@ -1278,23 +1298,27 @@ Excited states
 
    .. yml:item:: dress_double_energies:name
 
-      Energy of the doubly excited configuration :math:`j^2 \to b^2` used in
-      dressing:
+      Energy of the doubly excited configuration :math:`i \to a, j \to b` used
+      in dressing (:math:`i = j` and :math:`a = b` for :math:`j^2 \to b^2`):
 
       * *orbital* (default) - from the orbital energies,
-        :math:`2(\varepsilon_b - \varepsilon_j)`. It depends strongly on the
-        amount of exact exchange in the functional.
-      * *excitation* - :math:`2\Omega_{jb}`, where :math:`\Omega_{jb}` is the
-        energy, before dressing, of the calculated singlet state in which the
-        single excitation :math:`j \to b` has its largest weight. A
+        :math:`\varepsilon_a - \varepsilon_i + \varepsilon_b - \varepsilon_j`.
+        It depends strongly on the amount of exact exchange in the functional.
+      * *excitation* - :math:`\Omega_{ia} + \Omega_{jb}`, where
+        :math:`\Omega_{jb}` is the energy, before dressing, of the calculated
+        singlet state in which the single excitation :math:`j \to b` has its
+        largest weight. If the four orbitals are different, this is not the
+        energy of :math:`i \to b, j \to a`, which is the same configuration:
+        the choice is that of the order of the orbitals in
+        :yml:item:`dress_double`. A
         configuration whose single excitation is not among the calculated states
         (they hold less than half of it) is left out, so :yml:item:`no_states`
         must be large enough to include the states made of the relevant single
         excitations. With hybrid functionals these energies can be higher than
         the orbital ones; if the log lists no *found double excitation* or tells
         *no state to dress*, increase :yml:item:`dress_delta_energy`. With
-        :yml:item:`dress_method` *linear* the calculation stops if the single
-        excitation of the configuration is not among the calculated states, and
+        :yml:item:`dress_method` *linear* the calculation stops if a single
+        excitation of a configuration is not among the calculated states, and
         the log has a warning if its largest weight in one state is below 0.8,
         as the energy is then uncertain.
 
@@ -1310,20 +1334,44 @@ Excited states
       :yml:item:`no_states` states have converged in the last dressing
       iteration, niedoida ends as described there.
 
-   .. yml:item:: dress_double:[j, b]
+   .. yml:item:: dress_double:[j, b] or [i, a, j, b] or a list of these
 
-      Only with :yml:item:`dress_method` *linear*: the numbers, from 1, of the
-      occupied orbital :math:`j` and the virtual orbital :math:`b` of the doubly
-      excited configuration :math:`j^2 \to b^2`. By default they are the highest
-      occupied and the lowest unoccupied orbital.
+      Only with :yml:item:`dress_method` *linear*: the doubly excited
+      configurations. *[j, b]* is :math:`j^2 \to b^2`, two electrons moved from
+      the occupied orbital :math:`j` to the virtual orbital :math:`b`, and
+      *[i, a, j, b]* is :math:`i \to a, j \to b`; the orbitals are numbered from
+      1. For several configurations give a list, for example
+
+      .. code-block:: yaml
+
+         dress_double: [[8, 9], [8, 9, 7, 9]]
+
+      By default there is one, that of two electrons moved from the highest
+      occupied to the lowest unoccupied orbital.
+
+      * A state mixes only with configurations of its own symmetry.
+        :math:`j^2 \to b^2` of non-degenerate orbitals is totally symmetric, so
+        states of other symmetries need :math:`i \to a, j \to b` with
+        :math:`i \neq j` or :math:`a \neq b`.
+      * If all four orbitals are different, the configuration has two singlets,
+        that of two singlet excitations and that of two triplet ones. Both are
+        taken into account, with the same energy; the log marks the
+        coefficients of the second one with *(T)*.
+      * The configurations are not coupled with one another.
+      * Choose only those that matter for the states of interest. Every
+        configuration lowers the states below it, while nothing lowers the
+        ground state, so many of them make the energies of the states with a
+        small part of double excitations too low;
+        :yml:item:`dress_subtraction` removes most of this error.
 
    .. yml:item:: dress_subtraction:logical_value
 
       Only with :yml:item:`dress_method` *linear*: if *true*,
-      :math:`H H^T / E_D` is added to :math:`A`, so that the configuration
-      changes nothing at zero frequency, where the adiabatic kernel should
-      already be right. This is the subtraction method of second RPA. Default is
-      *false*.
+      :math:`\sum_D H_D H_D^T / E_D`, where :math:`H_D` is the column of
+      :math:`H` for the configuration :math:`D`, is added to :math:`A`, so that
+      the configurations change nothing at zero frequency, where the adiabatic
+      kernel should already be right. This is the subtraction method of second
+      RPA. Default is *false*.
 
       * If the reference is stable, the energies of *type* *rpa* are real. That
         does not make them accurate if :math:`E_D` is much too low.
@@ -1656,12 +1704,6 @@ Output
       written to ``<input_file>.molden``, in the format of `MOLDEN
       <https://www.theochem.ru.nl/molden/>`_, which many visualization programs
       read. Default is *false*.
-
-      .. warning::
-
-         At present the file of a single-point calculation has no orbitals: its
-         ``[MO]`` section is empty. :yml:item:`dump_scf_matrices` writes their
-         coefficients.
 
    The keywords below write matrices and other data to text files, named
    ``<input_file>.<suffix>`` after the input file (see :doc:`running`).

@@ -94,9 +94,20 @@ most common cause. Then look at ``E`` and ``dPMax`` in the iterations.
 If they decrease steadily, only too slowly, increase
 :yml:item:`scf.max_no_iterations`.
 
-If they jump up and down, the reason is usually a small gap between the occupied and
-the virtual orbitals, as in molecules of transition metals: the orbitals which are
-filled change from one iteration to the next. After 12 such iterations niedoida
+If ``E`` no longer changes, but ``dPMax`` stays between about 1e-6 and 1e-5, as may
+happen in basis sets with diffuse functions, the two-electron integrals which are
+left out are the reason. Leave out fewer of them::
+
+   integration_params:
+     threshold: 1e-14
+
+With this setting and :yml:item:`scf.density_threshold` of *1e-8*, HF/aug-cc-pVDZ for
+adamantane converges in 22 iterations; with the default, *1e-12*, 100 are not enough.
+A still smaller value, *1e-16*, does not help more.
+
+If ``E`` and ``dPMax`` jump up and down, the reason is usually a small gap between the
+occupied and the virtual orbitals, as in molecules of transition metals: the orbitals
+which are filled change from one iteration to the next. After 12 such iterations niedoida
 holds the occupied orbitals, see :yml:item:`scf.occupations`, and writes ``occupations:
 held by a level shift`` in the log. Try, in this order:
 
@@ -241,6 +252,23 @@ MP2 and coupled clusters
    D3 is available only for the functionals marked [d3] in the list of
    :yml:item:`theory`. Those with VV10 do not need it.
 
+Memory
+------
+
+``memory ran out: std::bad_alloc``, ``cannot start thread ... of ..., too little memory or too many processes``
+   The program asked for more memory than it may have, usually because the queue
+   system or ``ulimit -v`` limits it. Without such a limit the system kills the
+   program instead, see :ref:`killed`, which also says how to use less memory.
+
+``memory ran out: no address space for the buffers of OpenBLAS, 128 MB for each of the ... threads``
+   ``ulimit -v`` limits the address space, not the memory in use, and the
+   linear algebra library takes 128 MB of it for each thread, most of which is never
+   used. Set no such limit, or a higher one, or use fewer threads.
+
+``process ...: ...``
+   With MPI, the process with this number failed, for the reason that follows,
+   and the others were stopped.
+
 .. _killed:
 
 No termination line
@@ -258,7 +286,8 @@ The program did not have a chance to write why it stopped.
 * The input has one of the combinations which crash: MP2 with
   :yml:item:`posthf_aux_basis_set` and *uhf*, one of the Laplace types of
   :yml:item:`moller_plesset.type`, or a section *fragments*.
-* With MPI, one of the other processes failed; look at the messages on the terminal.
+* With MPI, one of the other processes was killed or crashed; look at the messages on
+  the terminal.
 
 .. _wrong-results:
 

@@ -1,0 +1,18 @@
+title: linear dressed TDDFT of stretched HNO with several double excitations
+basis_set: 6-31g
+theory: pbe
+td:
+  type: rpa
+  multiplicity: 1
+  no_states: 8
+  diagonalization_threshold: 1e-5
+  dress_double_energies: excitation
+  dress_method: linear
+  dress_double: [[8, 9], [8, 9, 7, 9], [8, 9, 7, 10]]
+units:
+  length: angstrom
+  energy: hartree
+atoms:
+ - h 0.940000 -0.480000 0.150000
+ - n 0.000000 0.000000 0.000000
+ - o 0.000000 1.350000 0.000000

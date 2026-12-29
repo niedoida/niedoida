@@ -37,6 +37,7 @@ the same order.
 | the shell pairs in orbits and the distinct quartets, for H and G; the choice of the group per build | `core_kit/symmetric_shell_pairs.hpp` (`ReducedShellPairs`), `core::choose_reduction` |
 | the skeleton J and K | `StandardJMatrixGenerator`, `StandardKMatrixGenerator`, `CombinedJKMatrixGenerator` |
 | the initial guess averaged over H | `niedoida::initial_density_matrices` |
+| the rounding errors of each new density averaged out | `core::restore_symmetry`, called by `scf::RHF`, `UHF` and `ROHF` |
 | the degenerate levels of the orbitals, for MP2 and (T) | `posthf_kit/src/levels.hpp` |
 
 `prepare_scf_basis` decides whether the symmetry can be used and says why
@@ -202,6 +203,22 @@ initial guess over G: a potential averaged only over H would break G by
 the grid error, about 1e-6, and every build from the second on would
 fall back to H.
 
+The orbitals are made in the blocks of H, and the members of a level of G
+come from different blocks, so the density has the symmetry of G only up to
+the errors of the diagonalizations. These are the rounding errors divided by
+the smallest eigenvalues of the overlap matrix: with diffuse functions, or
+in a large molecule, 1e-10 to 1e-9, enough to fail the test. One build with
+H then makes it worse. The integrals it neglects are not the same for
+quartets that only G relates, so the Fock matrix is off by 1e-10, the
+densities after it by 1e-6 to 1e-5, and the SCF never comes back to G.
+`RHF`, `UHF` and `ROHF` therefore pass each new density to
+`core::restore_symmetry`. It averages the densities of both spins over G if
+they are invariant to 1e-5, else over H, and the errors do not add up: they
+stay below 1e-9 in every iteration. The limit is far from both sides, as a
+density that breaks the symmetry is off by more than 1e-3. With
+`output_verbosity: verbose` the log has the deviation before the average,
+`asymmetry of the density`.
+
 A closed-shell molecule keeps G throughout. An open shell keeps it unless
 a degenerate level is partly filled: in O2+ one pi* orbital (of the
 blocks of H) is occupied, the alpha density is invariant under D2h only,
@@ -270,8 +287,9 @@ excitations i -> a of different irreps Gamma_i x Gamma_a of H:
   own, the products of all of them are computed together, and the roots are
   merged by energy (misc_kit/src/davidson_blocks.hpp). The next root of each
   block is followed until it is certainly above the last one wanted, so no
-  state is missed for want of a starting vector in its irrep. The doubly
-  excited configurations of the dressed methods are of the irrep 0.
+  state is missed for want of a starting vector in its irrep. A doubly
+  excited configuration i -> a, j -> b of the dressed methods is of the irrep
+  Gamma_i x Gamma_a x Gamma_j x Gamma_b (`td::DoubleCouplings::irrep`).
 * CPHF: `CPHF_Hessian::responses` divides the perturbations into their parts in
   the irreps and solves for an orthonormal basis of those of each irrep. The
   dipole in any frame takes three solutions, those of x, y and z of the

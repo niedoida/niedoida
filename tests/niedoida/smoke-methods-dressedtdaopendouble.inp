@@ -1,0 +1,18 @@
+title: linear dressed TDA of stretched formaldehyde with a double excitation that is not totally symmetric
+basis_set: 6-31g
+theory: pbe
+td:
+  type: tda
+  multiplicity: 1
+  no_states: 7
+  diagonalization_threshold: 1e-5
+  dress_method: linear
+  dress_double: [8, 9, 8, 10]
+units:
+  length: angstrom
+  energy: hartree
+atoms:
+ - c 0.000000 0.000000 0.000000
+ - o 0.000000 0.000000 1.500000
+ - h 0.000000 0.940000 -0.590000
+ - h 0.000000 -0.940000 -0.590000

@@ -87,7 +87,8 @@ namespace niedoida {
         {
             std::vector<std::size_t> r = s_irreps;
             if (!r.empty())
-                r.resize(r.size() + m_doubles.size(), 0);
+                for (const DoubleExcitation& d : m_doubles)
+                    r.push_back(d.irrep);
             return r;
         }
 

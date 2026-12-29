@@ -429,16 +429,15 @@ namespace niedoida {
 
             std::atomic<std::size_t> next(0);
             const std::size_t no_blocks = m_grid->no_blocks();
-            for (Worker& w : workers)
-                misc::GlobalThreadPool::instance().schedule([&w, &next, no_blocks, this] {
+            misc::GlobalThreadPool::instance().run(
+                workers.size(), [&](std::size_t t) {
                     for (;;) {
                         const std::size_t b = next++;
                         if (b >= no_blocks)
                             return;
-                        w.block(*m_grid->get_block(b));
+                        workers[t].block(*m_grid->get_block(b));
                     }
                 });
-            misc::GlobalThreadPool::instance().wait();
 
             result = workers[0].result;
             double density_integral = workers[0].density_integral;

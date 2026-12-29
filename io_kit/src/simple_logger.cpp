@@ -6,6 +6,7 @@
 
 #include <boost/format.hpp>
 #include <cmath>
+#include <new>
 #include <string>
 
 #if !defined(_WIN32) && !defined(__APPLE__)
@@ -29,7 +30,13 @@ namespace niedoida {
 
             _os << "end " << _s << "\n";
 
-            _os << "timing:" << _t.format(5);
+            // format needs memory, which may have run out: that must not end
+            // the program here, before the reason is in the log
+            try {
+                _os << "timing:" << _t.format(5);
+            } catch (const std::bad_alloc&) {
+                _os << "\n";
+            }
 #if !defined(_WIN32) && !defined(__APPLE__)
             struct mallinfo2 malloc_info = mallinfo2();
             _os << "memory: " << malloc_info.uordblks / 1048576.0 << " MB \n";

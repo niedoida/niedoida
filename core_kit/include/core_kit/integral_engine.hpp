@@ -166,7 +166,16 @@ namespace niedoida {
             virtual const Eigen::MatrixXd& integrals(Spin) const = 0;
             virtual const Eigen::MatrixXd& integrals_dC(Spin) const = 0;
             virtual double energy() const = 0;
-            virtual Eigen::MatrixXd energy_gradient(const std::vector<unsigned>& atoms) = 0;
+
+            // The derivatives of the energy with respect to the coordinates
+            // of atoms (3 x atoms.size()) for the alpha and beta density
+            // matrices given.  It does not need set_density_matrix(), and
+            // integrals() and energy() stay those of its last call.
+            virtual Eigen::MatrixXd energy_gradient(
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const std::vector<unsigned>& atoms) = 0;
+
             virtual const std::vector<la::Tensor3>& matrix_core_gradient( ) const = 0;
         };
 

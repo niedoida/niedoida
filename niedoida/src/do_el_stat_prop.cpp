@@ -182,26 +182,31 @@ namespace {
                                        system->no_electrons(s));
         };
 
+        std::vector<td::OrbitalSpaces> orbitals;
+        const bool closed_shell = scf.is_restricted();
+        for (const core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+            if (s == core::SPIN_BETA && closed_shell)
+                continue;
+            const Eigen::MatrixXd& C = scf.mo_coefficients(s);
+            const Eigen::Index no_occ = Eigen::Index(system->no_electrons(s));
+            orbitals.push_back(
+                {C.leftCols(no_occ), C.rightCols(C.cols() - no_occ)});
+        }
+
         using Perturbation = td::XCMultiKernelGenerator::Perturbation;
 
         response.xc = [kernel,
                        P_alpha = density(core::SPIN_ALPHA),
                        P_beta = density(core::SPIN_BETA),
-                       closed_shell = scf.is_restricted()](
-                          const std::vector<la::Tensor3>& dP) {
-            kernel->set_density_matrix(
+                       orbitals,
+                       closed_shell](const std::vector<la::Tensor3>& X) {
+            return kernel->response(
                 P_alpha,
                 P_beta,
-                dP,
+                orbitals,
+                X,
                 closed_shell ? Perturbation::GROUND_STATE
                              : Perturbation::GROUND_STATE_SPIN_RESOLVED);
-
-            std::vector<la::Tensor3> dV = dP;
-            for (std::size_t s = 0; s < dV.size(); ++s)
-                for (Eigen::Index n = 0; n < dV[s].dimension(2); ++n)
-                    la::slice(dV[s], n) = kernel->response_potential(
-                        std::size_t(n), core::Spin(s));
-            return dV;
         };
 
         return response;

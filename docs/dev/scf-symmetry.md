@@ -312,6 +312,56 @@ by 90 degrees from one step of an optimization to the next.
 `core::ao_rotation` turns them; `evaluate_gradient` uses it for the density
 and the excited state that it takes from the last step.
 
+### The exchange-correlation kernel
+
+The solvers above need the potentials of densities between occupied and virtual
+orbitals only, dP = C_o X C_v^T + C_v X^T C_o^T, and only their elements
+between the same orbitals. `td::XCMultiKernelGenerator::response` uses this
+(`td::TransitionDensities`, td_kit/src/transition_densities.cpp). With phi_i the
+occupied orbitals, chi_m the SOs at a point of the grid and Y = C_v X^T,
+
+    rho = 2 sum_i phi_i A_i,    A_i = sum_m chi_m Y_mi.
+
+If the density has the irrep Gamma, phi_i meets only the SOs of the irrep
+Gamma_i x Gamma, which divides the work by about |H|. The grid does not have to
+be symmetric for this. What is left out are the elements of the potential
+in other irreps, which come from the errors of the grid and which the solvers
+did not use.
+
+A block of the grid is integrated in the way with the fewest operations, as
+estimated in `TransitionDensityIntegrator::set_block`. Multiplications in
+matrix products per point and density with a GGA functional, n functions in
+the block and o occupied orbitals:
+
+| | matrix products | for benzene/6-31G*, D2h (n = 102, o = 21) |
+|---|---|---|
+| with the gradients of A_i | 8 n o / \|H\| | 2,142 |
+| with grad rho from A_i and W_m = sum_i phi_i Y_mi | 4 n o / \|H\| | 1,071 |
+| with the matrices dP, as before | 2 n^2 | 20,808 |
+
+The second way has more products element by element, which take about four times
+as long as those in matrix products: it is the fastest without or with
+little symmetry, the first one with much symmetry and for meta-GGA functionals,
+the third one in large molecules, where a block has few functions but all
+the occupied orbitals. Symmetry gains less there, too: a block at one end of
+the molecule has few functions together with their images, so almost every
+function gives an SO in every irrep. The values of the functions at the points
+and the SOs are computed once per pass, whatever the number of densities, and
+are most of what is left when it has only a few. Kernel in the excited
+states or coupled-perturbed equations, seconds on 4 cores of a Xeon Silver 4310,
+before and after:
+
+| | H | kernel | whole calculation |
+|---|---|---|---|
+| benzene, 6 + 6 TDA states, TPSS/6-31G* | D2h | 31.5 → 6.1 | 39.5 → 14.1 |
+| benzene, 10N matrix, PBE0/6-31G* | D2h | 28.0 → 7.5 | 32.8 → 12.5 |
+| benzene, 12 + 12 TD-B3LYP states, 6-31G* | D2h | 31.8 → 9.5 | 38.1 → 15.1 |
+| benzene cation, 6 TDA states, PBE0/6-31G* | D2h | 12.0 → 4.3 | 18.2 → 10.4 |
+| benzene, polarizability, PBE/aug-cc-pVDZ | D2h | 6.6 → 2.9 | 20.2 → 15.6 |
+| benzene, 12 + 12 TD-B3LYP states, 6-31G* | none | 50.0 → 31.8 | 62.0 → 43.6 |
+| decane, 2 + 2 TD-B3LYP states, 6-31G* | C2h | 38.3 → 34.1 | 62.2 → 58.5 |
+| the same | none | 73.7 → 73.4 | 174.9 → 174.1 |
+
 ### Coupled cluster
 
 `posthf::RHFCoupledCluster` stores and computes only the integrals (pq|rs)
@@ -454,7 +504,7 @@ the pair energies become faster, 0.36 → 0.22 s of 1.5 s for coronene.
 * The gradient (`*CoreGradientGenerator`) and the density-fitted J use all
   the quartets.
 * The exchange-correlation kernel of TD and CPHF is integrated on the whole
-  grid.
+  grid, though with symmetry-adapted functions.
 * The older implementations of MP2 (`conventional`, `imp` and `minmem`) do
   not use symmetry.
 * The integrals of MP2 and coupled cluster are computed for one shell pair of

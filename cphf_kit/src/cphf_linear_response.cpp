@@ -43,21 +43,21 @@ namespace {
     constexpr Eigen::Index max_vectors_per_column = 10;
 
     // The changes of the Fock matrices of the spins, without the terms of the
-    // orbital energies, with many changes of the density matrices: dP[s] has
-    // a slice for each, and only the alpha spin for a closed shell. So has the
-    // result.
+    // orbital energies and those of TwoElectronResponse::xc, with many changes
+    // of the density matrices: dP[s] has a slice for each, and only the alpha
+    // spin for a closed shell. So has the result.
     using FockResponse =
         std::function<std::vector<la::Tensor3>(const std::vector<la::Tensor3>&)>;
 
     FockResponse make_fock_response(
         std::shared_ptr<const core::System> system,
         std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory,
-        const cphf::TwoElectronResponse& response)
+        double exact_exchange)
     {
         const auto jk = std::make_shared<core::PseudoFockMultiMatrixGenerator>(
             system, ie_factory, integral_threshold);
 
-        return [system, jk, response](const std::vector<la::Tensor3>& dP) {
+        return [system, jk, exact_exchange](const std::vector<la::Tensor3>& dP) {
             jk->set_density_matrix({dP.front(), dP.back()});
             if (system->scf_symmetry)
                 io::Log::instance().write(
@@ -67,20 +67,13 @@ namespace {
                         ? system->scf_symmetry->group_name()
                         : std::string("C1"));
 
-            std::vector<la::Tensor3> dF;
-            if (response.xc)
-                dF = response.xc(dP);
-            else
-                for (const la::Tensor3& p : dP)
-                    dF.push_back(la::zeros(
-                        p.dimension(0), p.dimension(1), p.dimension(2)));
-
+            std::vector<la::Tensor3> dF = dP;
             for (std::size_t s = 0; s < dF.size(); ++s)
                 for (Eigen::Index n = 0; n < dF[s].dimension(2); ++n)
                     // the exchange matrix is -K
-                    la::slice(dF[s], n) +=
+                    la::slice(dF[s], n) =
                         jk->coulomb_matrix(std::size_t(n)) +
-                        response.exact_exchange *
+                        exact_exchange *
                             jk->exchange_matrix(std::size_t(n), core::Spin(s));
 
             return dF;
@@ -131,7 +124,8 @@ namespace niedoida {
 
             Equations(std::shared_ptr<const core::System> system,
                       std::vector<Orbitals> spins,
-                      FockResponse fock_response);
+                      FockResponse fock_response,
+                      decltype(TwoElectronResponse::xc) xc_response = nullptr);
 
             // A X
             Eigen::MatrixXd products(const Eigen::MatrixXd& X) const;
@@ -142,6 +136,7 @@ namespace niedoida {
             // one element for a closed shell, or those of both spins
             const std::vector<Orbitals> spins;
             const FockResponse fock_response;
+            const decltype(TwoElectronResponse::xc) xc_response;
             // 2 (eps_a - eps_i), the part of A of the orbital energies
             Eigen::VectorXd diagonal;
         };
@@ -149,10 +144,12 @@ namespace niedoida {
         CPHF_linearResponse::Equations::Equations(
             std::shared_ptr<const core::System> system,
             std::vector<Orbitals> spins,
-            FockResponse fock_response) :
+            FockResponse fock_response,
+            decltype(TwoElectronResponse::xc) xc_response) :
             system(std::move(system)),
             spins(std::move(spins)),
-            fock_response(std::move(fock_response))
+            fock_response(std::move(fock_response)),
+            xc_response(std::move(xc_response))
         {
             Eigen::Index size = 0;
             for (const Orbitals& s : this->spins)
@@ -183,10 +180,11 @@ namespace niedoida {
                 const Eigen::Index n =
                     std::min(max_no_columns, X.cols() - first);
 
-                std::vector<la::Tensor3> dP;
+                std::vector<la::Tensor3> dP, dX;
                 Eigen::Index offset = 0;
                 for (const Orbitals& s : spins) {
                     dP.emplace_back(nb, nb, n);
+                    dX.emplace_back(s.no_occ, s.no_virt, n);
                     for (Eigen::Index k = 0; k < n; ++k) {
                         const Eigen::Map<const Eigen::MatrixXd> x(
                             X.col(first + k).data() + offset,
@@ -196,23 +194,29 @@ namespace niedoida {
                                                   s.C.rightCols(s.no_virt)
                                                       .transpose();
                         la::slice(dP.back(), k) = p + p.transpose();
+                        la::slice(dX.back(), k) = x;
                     }
                     offset += s.size();
                 }
 
-                std::vector<la::Tensor3> dF = fock_response(dP);
+                const std::vector<la::Tensor3> dF = fock_response(dP);
+                std::vector<la::Tensor3> dV;
+                if (xc_response)
+                    dV = xc_response(dX);
 
                 offset = 0;
                 for (std::size_t i = 0; i < spins.size(); ++i) {
                     const Orbitals& s = spins[i];
-                    for (Eigen::Index k = 0; k < n; ++k)
-                        Eigen::Map<Eigen::MatrixXd>(
+                    for (Eigen::Index k = 0; k < n; ++k) {
+                        Eigen::Map<Eigen::MatrixXd> ax(
                             AX.col(first + k).data() + offset,
                             s.no_occ,
-                            s.no_virt) += 2 *
-                                          s.C.leftCols(s.no_occ).transpose() *
-                                          la::slice(dF[i], k) *
-                                          s.C.rightCols(s.no_virt);
+                            s.no_virt);
+                        ax += 2 * s.C.leftCols(s.no_occ).transpose() *
+                              la::slice(dF[i], k) * s.C.rightCols(s.no_virt);
+                        if (xc_response)
+                            ax += 2 * la::slice(dV[i], k);
+                    }
                     offset += s.size();
                 }
             }
@@ -444,7 +448,8 @@ namespace niedoida {
                     {mo_coeffs_beta,
                      mo_energies_beta,
                      Eigen::Index(system->no_electrons(core::SPIN_BETA))}},
-                make_fock_response(system, ie_factory, response)))
+                make_fock_response(system, ie_factory, response.exact_exchange),
+                response.xc))
         {
         }
 
@@ -461,7 +466,8 @@ namespace niedoida {
                     {mo_coeffs,
                      mo_energies,
                      Eigen::Index(system->no_electrons(core::SPIN_ALPHA))}},
-                make_fock_response(system, ie_factory, response)))
+                make_fock_response(system, ie_factory, response.exact_exchange),
+                response.xc))
         {
         }
 

@@ -16,10 +16,18 @@ class NiedoidaSmokeCaseSymmetryMp2Methane(NiedoidaTestCase):
     @classmethod
     def setUpClass(cls):
         name = "smoke-symmetry-mp2-methane"
-        cls.run_calculations(name)
-        cls.run_variant(name, "abelian", "symmetry: full", "symmetry: abelian")
+        cls.data = cls.run_calculations(name)
+        cls.data_abelian = cls.run_variant(
+            name, "abelian", "symmetry: full", "symmetry: abelian")
         cls.run_variant(name, "c1", "symmetry: full", "symmetry: none")
         cls.logs = [name + suffix + ".log" for suffix in ("", "-abelian", "-c1")]
+
+    def test_orbital_labels(self):
+        # those of Td, also with the abelian subgroup alone
+        for data in (self.data, self.data_abelian):
+            self.assertEqual(data.mosyms[0][:5], ["A1", "A1", "T2", "T2", "T2"])
+        for log in self.logs[:2]:
+            self.assertEqual(self.log_value(log, "ground state symmetry"), "A1")
 
     def test_distinct(self):
         # the levels 1a1, 2a1 and t2 have 3 pairs without t2, 2 with one

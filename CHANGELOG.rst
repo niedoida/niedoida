@@ -320,15 +320,18 @@ noted.
   which changes the energy in second order: the distances of test32 change by
   up to 2.5e-4 Å and its energy by 3e-10 hartree.
 * **Labels of the irreducible representations.** D2 and D2h had theirs
-  labelled as if they had a principal axis, A1, A2, B1 and B2 (A1g to
-  B2u); they are now A, B1, B2 and B3 (Ag to B3u), symmetric under the C2
-  axes along z, y and x. In C2v, C6v, D6 and D6h, B1 and B2 were swapped
-  with respect to Cotton's tables, which the other groups followed: B1 is
-  now symmetric under the C2' axes along x and the sigma_v planes through
-  x. A planar C2v molecule lies in the yz plane, so the out-of-plane lone
-  pair of water is now 1b1 and its lowest excited singlet 1B1 (b2 and B2
-  before), and the highest pi orbital of benzene, whose C2' axes pass
-  through the atoms, is b2g (b1g before). Only the labels change.
+  labelled as if they had a principal axis, A1, A2, B1 and B2 (A1g to B2u);
+  they are now A, B1, B2 and B3 (Ag to B3u), symmetric under the C2 axes
+  along z, y and x. In C2v, C6v, D6 and D6h, B1 and B2 were swapped with
+  respect to Cotton's tables: B1 is now symmetric under the C2' axes along x
+  and the sigma_v planes through x. A planar C2v molecule lies in the yz
+  plane, so the out-of-plane lone pair of water is now 1b1 and its lowest
+  excited singlet 1B1 (b2 and B2 before), and the highest pi orbital of
+  benzene, whose C2' axes pass through the atoms, is b2g (b1g before). In Td,
+  O and Oh, the numbers 1 and 2 of the A and T representations were swapped:
+  the occupied orbitals of methane are now a1 and t2 (a2 and t1 before), its
+  bright excited states T2 (T1 before), and the highest occupied orbitals of
+  SF6 t1g (t2g before). Only the labels change.
 * **Gradients with unrestricted references.** The ground-state gradient
   ignored the spin: it built a closed-shell density from the occupied alpha
   orbitals, so geometry optimizations with ``scf: method: uhf`` (UHF and

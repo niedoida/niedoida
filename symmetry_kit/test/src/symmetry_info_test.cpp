@@ -1284,6 +1284,35 @@ BOOST_AUTO_TEST_CASE(stable_frame)
     }
 }
 
+// continue_from: the transformation to the standard frame of the last step of
+// a geometry optimization, from the frame of the input
+BOOST_AUTO_TEST_CASE(transformation_from_the_input)
+{
+    std::mt19937 gen(78);
+    const SymmetryTolerances step_tol = SymmetryTolerances::uniform(1e-3);
+    for (const char* label : {"water", "methane", "CO2"}) {
+        const Molecule& m = molecule(label);
+        const SymmetryInfo first(moved(m, gen), m.q, tol5);
+        // larger, and moved on, as by the optimization
+        const Eigen::Matrix3d turn =
+            Eigen::AngleAxisd(0.3, Eigen::Vector3d(1, 2, -1).normalized()).toRotationMatrix();
+        const Eigen::Vector3d shift(0.2, -0.1, 0.3);
+        const Eigen::MatrixXd x =
+            (1.1 * turn * first.symmetrized_coords().transpose()).colwise() + shift;
+        SymmetryInfo last(x, m.q, step_tol, nullptr, SymmetryInfo::NEAREST_FRAME);
+        last.continue_from(first);
+
+        // x in the frame of the input
+        const Eigen::MatrixXd input =
+            (first.rotation_to_std_frame().transpose() * x).colwise() +
+            Eigen::Vector3d(first.translation_to_std_frame());
+        const Eigen::MatrixXd got =
+            last.rotation_to_std_frame() *
+            (input.colwise() - Eigen::Vector3d(last.translation_to_std_frame()));
+        BOOST_CHECK_MESSAGE((got.transpose() - last.symmetrized_coords()).norm() < 1e-8, label);
+    }
+}
+
 // a distortion within tol_dist that the requested group allows is kept
 BOOST_AUTO_TEST_CASE(symmetrized_with_requested_group_only)
 {

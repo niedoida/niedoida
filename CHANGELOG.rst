@@ -374,6 +374,17 @@ noted.
   state followed is the one whose transition density overlaps most with the
   last one; the amplitudes compared before depend on the signs of the MOs and
   on the combinations within degenerate levels, which vary between steps.
+* **Properties in the input frame after a geometry optimization.** The dipole
+  and quadrupole moments "in inp-frame", of the molecule and of its atoms, the
+  polarizabilities and the matrices of ``atom_atom_10N_mulliken`` and
+  ``atom_atom_10N_lowdin`` were those in the standard frame of the geometry
+  that the optimization started from: water (RHF/6-31G) turned away from it
+  had a dipole moment of (0, 0, -0.984) au instead of (-0.640, -0.519, 0.537),
+  and the moments that depend on the origin, such as the dipole moments of
+  ions, were wrong for a molecule that was only moved. They are now those of a
+  single point at the optimized geometry in the frame of the input. The log
+  gives the rotation and the translation from that frame to the standard frame
+  of the optimized geometry after its coordinates.
 * **Missed excited states.** The excited states were sought from the
   configurations with the ``no_roots`` lowest orbital energy differences. In
   a symmetric molecule a state with no share of these could not be found, and

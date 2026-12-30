@@ -83,7 +83,9 @@ nuclei. The most important results are:
    * - Optimized geometry
      - ``optimized coordinates``, in bohr, in the standard frame (see
        :yml:section:`electric`) or, with :yml:item:`use_input_coords`, in that
-       of the input
+       of the input; ``rotation_to_std_frame`` and ``translation_to_std_frame``
+       after them give the transformation from the frame of the input to that
+       of these coordinates
    * - Electric properties
      - the section ``el-stat-prop``
 

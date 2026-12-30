@@ -1569,6 +1569,11 @@ Properties
       *R*, and ``translation_to_std_frame``, *t* (in bohr), which take a
       position *r* in the input frame to *R* (*r* - *t*).
 
+      After a geometry optimization the properties are those of the optimized
+      molecule, and its standard frame is that of the optimized geometry. Without
+      :yml:item:`use_input_coords` the log gives the transformation from the
+      input frame to it, in the same form, after the optimized coordinates.
+
       Quadrupole moments are printed both as raw second moments and in
       traceless form.
 

@@ -7,8 +7,10 @@
 
 #include <algorithm>
 #include <exception>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <boost/mpi/collectives.hpp>
 #include <boost/mpi/communicator.hpp>
@@ -192,6 +194,15 @@ namespace niedoida {
         // zmien wspolrzedne
         update_coords(*new_system, coords);
 
+        // coords are in the standard frame of the start; the properties in
+        // the input frame need the transformation from that of the input
+        {
+            std::unique_ptr<symmetry::AbstractSymmetryInfo> info =
+                new_system->symmetry_info->clone();
+            info->continue_from(*system->symmetry_info);
+            new_system->symmetry_info = std::move(info);
+        }
+
         {
             Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(new_system->atoms.size(), 3);
 
@@ -215,6 +226,14 @@ namespace niedoida {
                                                        : "last coordinates",
                                       coords,
                                       fi);
+            io::Log::instance().write(
+                io::Logger::TERSE,
+                "rotation_to_std_frame",
+                new_system->symmetry_info->rotation_to_std_frame());
+            io::Log::instance().write(
+                io::Logger::TERSE,
+                "translation_to_std_frame",
+                new_system->symmetry_info->translation_to_std_frame());
         }
 
         // The job fails, as when the SCF of a step does not converge: no

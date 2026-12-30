@@ -190,6 +190,17 @@ namespace niedoida {
                  const Eigen::MatrixXcd& a);
 
         /**
+         * Thin singular value decomposition A = U diag(S) V^T of a real
+         * matrix: only the min(rows, cols) columns of U and V that go with
+         * the singular values, which are in descending order.  LAPACK
+         * dgesdd, falling back to dgesvd.  Returns false if both fail.
+         */
+        bool svd_econ(Eigen::MatrixXd& u,
+                      Eigen::VectorXd& s,
+                      Eigen::MatrixXd& v,
+                      const Eigen::MatrixXd& a);
+
+        /**
          * Square root of a symmetric positive semi-definite matrix.
          * Throws std::runtime_error if the matrix has a negative eigenvalue.
          */

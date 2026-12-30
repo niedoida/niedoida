@@ -829,6 +829,16 @@ Other fixes
   scientific notation, not as 0.000000.
 * Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) works: it
   crashed in the first dressing iteration, in all earlier releases.
+* **Natural transition orbitals.** The holes (``h coeffs``) and the electrons
+  (``e coeffs``) were computed separately, so when two pairs of a state had
+  equal contributions, as in the excitations between degenerate orbitals of
+  benzene, the hole of one could be printed with the electron of the other,
+  or with a mixture of both, and the sign of an electron relative to its hole
+  was arbitrary in every state. All earlier releases are affected. They now
+  come from one singular value decomposition, and the pairs, multiplied by the
+  square roots of their contributions, add up to the transition density. The
+  contributions were right and do not change, nor do the energies and
+  oscillator strengths.
 * The threshold of the Davidson diagonalization of the ``td`` section is now
   spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
   still works and gives a deprecation warning.

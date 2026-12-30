@@ -1,0 +1,20 @@
+# linear CuCl2, a 2Pi_g state with a hole in the pi_g* orbitals: with PBE the
+# empty one of them is lower than the filled one, whichever it is
+title: CuCl2, PBE
+
+run_type: single_point
+basis_set: def2-svp
+theory: pbe
+multiplicity: 2
+
+scf:
+  method: uhf
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - Cu  0  0  0
+ - Cl  0  0  2.05
+ - Cl  0  0 -2.05

@@ -2,198 +2,140 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-#include <cassert>
-
 #include "misc_kit/blackbox.hpp"
+
+#include "davidson_blocks.hpp"
 
 #include "io_kit/log.hpp"
 #include "misc_kit/linear_algebra.hpp"
+
+#include <cmath>
+#include <limits>
+#include <vector>
 
 namespace la = niedoida::la;
 
 namespace niedoida {
     namespace misc {
-        unsigned
-        davidson_liu_diagonalize(std::function<Eigen::VectorXd(const Eigen::VectorXd&)> ax,
-                                 const Eigen::VectorXd& a_diagonal,
-                                 const Eigen::MatrixXd& v_0,
-                                 unsigned k_min,
-                                 unsigned k_max,
-                                 Eigen::VectorXd& lambda,
-                                 Eigen::MatrixXd& X,
-                                 unsigned iter_max,
-                                 double eps)
-        {
-            io::Log::Section dld_section("davidson-liu diagonalization");
-            // FIXME: this should be parametrized somehow
-            unsigned l_min = 2 * k_max;
-            unsigned l_max = 4 * k_max;
+        namespace {
+            using davidson::Index;
+            using davidson::Matrices;
 
-            const std::size_t n = v_0.rows();
-            std::size_t l = v_0.cols();
-
-            assert(k_max <= n);
-            assert(k_max <= l);
-
-            Eigen::MatrixXd V = v_0;
-
-            Eigen::MatrixXd W = Eigen::MatrixXd::Zero(n, l);
-
-            Eigen::MatrixXd M;
-            Eigen::VectorXd theta;
-            Eigen::MatrixXd S;
-
-            unsigned l_old = 0;
-            unsigned k_actual = 0;
-            unsigned iter = 0;
-
-            while (iter < iter_max) {
-
-                io::Log::instance().write(
-                    io::Logger::NORMAL, "iteration", iter);
-
-                for (unsigned i = l_old; i < l; ++i)
-                    W.col(i) = ax(V.col(i));
-
-                M.conservativeResizeLike(Eigen::MatrixXd::Zero(l, l));
-
-                for (unsigned i = l_old; i < l; ++i)
-                    for (unsigned j = 0; j <= i; ++j) {
-                        M(j, i) = V.col(j).dot(W.col(i));
-                        M(i, j) = M(j, i);
-                    }
-
-                // FIXME: solve only k_max lowest eigenpair
-                la::eig_sym(theta, S, M);
-
-                Eigen::MatrixXd u = Eigen::MatrixXd::Zero(n, k_max);
-                Eigen::MatrixXd uA = Eigen::MatrixXd::Zero(n, k_max);
-                Eigen::MatrixXd r = Eigen::MatrixXd::Zero(n, k_max);
-
-                for (unsigned k = 0; k < k_max; ++k) {
-                    u.col(k) = V * S.col(k);
-                    uA.col(k) = W * S.col(k);
-                    r.col(k) = uA.col(k) - theta(k) * u.col(k);
+            // the subspace of a block of a symmetric matrix A
+            class Subspace {
+            public:
+                Subspace(const Eigen::VectorXd& diagonal,
+                         const Eigen::MatrixXd& start,
+                         Index k_max) :
+                    m_diagonal(diagonal),
+                    m_min_size(2 * k_max),
+                    m_max_size(4 * k_max),
+                    m_basis(start),
+                    m_W(start.rows(), 0),
+                    m_M(0, 0)
+                {
                 }
 
-                Eigen::VectorXd r2 = Eigen::VectorXd::Zero(k_max);
-                for (unsigned k = 0; k < k_max; ++k)
-                    r2(k) = r.col(k).norm();
+                Index dimension() const { return m_basis.dimension(); }
+                Index size() const { return m_basis.size(); }
 
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "eigenvalues",
-                                          Eigen::VectorXd(theta.head(k_max)));
-                io::Log::instance().write(
-                    io::Logger::NORMAL, "residuum_norms", r2);
-
-                k_actual = 0;
-                for (unsigned k = 0; k < k_max; ++k)
-                    if (r.col(k).norm() < eps)
-                        ++k_actual;
-                    else
-                        break;
-
-                if ((k_actual >= k_min) /*|| (l == n)*/)
-                    break;
-
-                if (l >= l_max) {
-
-                    M = Eigen::MatrixXd::Zero(l_min, l_min);
-
-                    for (unsigned i = 0; i < l_min; ++i)
-                        M(i, i) = theta(i);
-
-                    Eigen::MatrixXd new_V = Eigen::MatrixXd::Zero(n, l_min);
-                    Eigen::MatrixXd new_W = Eigen::MatrixXd::Zero(n, l_min);
-
-                    for (unsigned i = 0; i < k_max; ++i) {
-                        new_V.col(i) = u.col(i);
-                        new_W.col(i) = uA.col(i);
-                    }
-                    for (unsigned i = k_max; i < l_min; ++i) {
-                        new_V.col(i) = V * S.col(i);
-                        new_W.col(i) = W * S.col(i);
-                    }
-
-                    std::swap(new_V, V);
-                    std::swap(new_W, W);
-
-                    l = l_min;
+                Eigen::MatrixXd new_vectors() const
+                {
+                    return m_basis.vectors().rightCols(size() - m_W.cols());
                 }
 
-                l_old = l;
+                void set_products(const Matrices& W)
+                {
+                    const Index done = m_W.cols();
+                    const Index l = size();
+                    m_W.conservativeResize(dimension(), l);
+                    m_W.rightCols(l - done) = W[0];
 
-                Eigen::MatrixXd delta = Eigen::MatrixXd::Zero(n, k_max);
-                // FIXME: this should be parametrized somehow
-                double cutof = std::numeric_limits<double>::epsilon();
-                for (unsigned i = 0; i < n; ++i)
-                    for (unsigned k = 0; k < k_max; ++k) {
-                        double denominator = a_diagonal(i) - theta(k);
-                        if (std::abs(denominator) > cutof)
-                            delta(i, k) = -r(i, k) / denominator;
-                        else
-                            delta(i, k) = 0;
-                    }
+                    m_M.conservativeResize(l, l);
+                    m_M.rightCols(l - done) =
+                        m_basis.vectors().transpose() * W[0];
+                    for (Index i = done; i < l; ++i)
+                        for (Index j = 0; j < i; ++j)
+                            m_M(i, j) = m_M(j, i);
 
-                for (unsigned k = 0; k < k_max; ++k) {
-                    double delta_norm = delta.col(k).norm();
-                    if (delta_norm > std::numeric_limits<double>::epsilon())
-                        delta.col(k) /= delta_norm;
-                    else
-                        delta.col(k) = Eigen::VectorXd::Zero(n);
+                    la::eig_sym(m_theta, m_S, m_M);
+                    m_residual_norms.assign(std::size_t(l), -1);
                 }
 
-                if (iter != iter_max - 1) {
+                double value(Index k) const { return m_theta(k); }
 
-                    bool sth_is_added = false;
-                    for (unsigned k = 0; k < k_max; ++k) {
+                double residual_norm(Index k)
+                {
+                    double& r = m_residual_norms[std::size_t(k)];
+                    if (r < 0)
+                        r = residual(k).norm();
+                    return r;
+                }
 
-                        double delta_norm = delta.col(k).norm();
-                        double delta_norm_old;
-
-                        do {
-
-                            delta_norm_old = delta_norm;
-                            for (unsigned i = 0; i < l; ++i)
-                                delta.col(k) -=
-                                    V.col(i).dot(delta.col(k)) * V.col(i);
-
-                            delta_norm = delta.col(k).norm();
-
-                            // FIXME: this should be parametrized somehow
-                        } while (delta_norm_old > 3 * delta_norm);
-
-                        // FIXME: this should be parametrized somehow
-                        if ((delta_norm > 1e-3) ||
-                            ((!sth_is_added) &&
-                             (delta_norm >
-                              std::numeric_limits<double>::epsilon()))) {
-
-                            sth_is_added = true;
-
-                            V.conservativeResizeLike(Eigen::MatrixXd::Zero(n, l + 1));
-                            W.conservativeResizeLike(Eigen::MatrixXd::Zero(n, l + 1));
-
-                            V.col(l) = delta.col(k) / delta_norm;
-                            l += 1;
+                bool expand(const std::vector<Index>& roots)
+                {
+                    Eigen::MatrixXd delta(dimension(), Index(roots.size()));
+                    for (std::size_t j = 0; j < roots.size(); ++j) {
+                        const Eigen::VectorXd r = residual(roots[j]);
+                        for (Index i = 0; i < r.size(); ++i) {
+                            const double d = m_diagonal(i) - value(roots[j]);
+                            delta(i, Index(j)) =
+                                std::abs(d) > std::numeric_limits<double>::epsilon()
+                                    ? -r(i) / d
+                                    : 0;
                         }
-
-                        if (!sth_is_added)
-                            break;
                     }
+                    return append(m_basis.new_directions(delta));
                 }
-                ++iter;
-            }
 
-            lambda = theta.head(k_max);
+                bool expand_by_unit_vector()
+                {
+                    return append(davidson::new_unit_vector(m_basis, m_diagonal));
+                }
 
-            // coefficients for all roots
-            X = Eigen::MatrixXd::Zero(n, k_max);
-            for (unsigned k = 0; k < k_max; ++k)
-                for (unsigned i = 0; i < l; ++i)
-                    X.col(k) += S(i, k) * V.col(i);
+                // eigenvector k
+                Eigen::VectorXd vector(Index k) const
+                {
+                    return m_basis.vectors() * m_S.col(k);
+                }
 
-            return k_actual < k_min ? k_actual : k_min;
+            private:
+                Eigen::VectorXd residual(Index k) const
+                {
+                    return m_W * m_S.col(k) - m_theta(k) * vector(k);
+                }
+
+                bool append(const Eigen::MatrixXd& directions)
+                {
+                    if (directions.cols() == 0)
+                        return false;
+
+                    // the lowest eigenvectors stand for a subspace that has
+                    // grown too large; the directions are orthogonal to it
+                    if (size() >= m_max_size && size() == m_W.cols()) {
+                        const Eigen::MatrixXd C = m_S.leftCols(m_min_size);
+                        m_basis.collapse(C);
+                        m_W = m_W * C;
+                        m_M = m_theta.head(m_min_size).asDiagonal();
+                    }
+
+                    m_basis.append(directions);
+                    return true;
+                }
+
+                Eigen::VectorXd m_diagonal;
+                Index m_min_size;
+                Index m_max_size;
+                davidson::Basis m_basis;
+                // A V and V^T A V for the first vectors V of the basis, its
+                // eigenvalues and eigenvectors, and the norms of the
+                // residuals calculated so far (the others are -1)
+                Eigen::MatrixXd m_W;
+                Eigen::MatrixXd m_M;
+                Eigen::VectorXd m_theta;
+                Eigen::MatrixXd m_S;
+                std::vector<double> m_residual_norms;
+            };
         }
 
         unsigned
@@ -205,176 +147,30 @@ namespace niedoida {
                                  Eigen::VectorXd& lambda,
                                  Eigen::MatrixXd& X,
                                  unsigned iter_max,
-                                 double eps)
+                                 double eps,
+                                 const std::vector<std::size_t>& blocks)
         {
             io::Log::Section dld_section("davidson-liu diagonalization");
-            // FIXME: this should be parametrized somehow
-            unsigned l_min = 2 * k_max;
-            unsigned l_max = 4 * k_max;
 
-            const std::size_t n = v_0.rows();
-            std::size_t l = v_0.cols();
+            davidson::Iterations<Subspace> iterations(
+                [&ax](const Eigen::MatrixXd& V) { return Matrices{ax(V)}; },
+                a_diagonal,
+                v_0,
+                blocks,
+                k_min,
+                k_max);
+            const unsigned no_converged = iterations.run(iter_max, eps);
 
-            assert(k_max <= n);
-            assert(k_max <= l);
-
-            Eigen::MatrixXd V = v_0;
-
-            Eigen::MatrixXd W = Eigen::MatrixXd::Zero(n, l);
-
-            Eigen::MatrixXd M;
-            Eigen::VectorXd theta;
-            Eigen::MatrixXd S;
-
-            unsigned l_old = 0;
-            unsigned k_actual = 0;
-            unsigned iter = 0;
-
-            while (iter < iter_max) {
-
-                io::Log::instance().write(
-                    io::Logger::NORMAL, "iteration", iter);
-
-                W.middleCols(l_old, (l - 1) - l_old + 1) = ax(V.middleCols(l_old, (l - 1) - l_old + 1));
-
-                M.conservativeResizeLike(Eigen::MatrixXd::Zero(l, l));
-
-                for (unsigned i = l_old; i < l; ++i)
-                    for (unsigned j = 0; j <= i; ++j) {
-                        M(j, i) = V.col(j).dot(W.col(i));
-                        M(i, j) = M(j, i);
-                    }
-
-                // FIXME: solve only k_max lowest eigenpair
-                la::eig_sym(theta, S, M);
-
-                Eigen::MatrixXd u = Eigen::MatrixXd::Zero(n, k_max);
-                Eigen::MatrixXd uA = Eigen::MatrixXd::Zero(n, k_max);
-                Eigen::MatrixXd r = Eigen::MatrixXd::Zero(n, k_max);
-
-                for (unsigned k = 0; k < k_max; ++k) {
-                    u.col(k) = V * S.col(k);
-                    uA.col(k) = W * S.col(k);
-                    r.col(k) = uA.col(k) - theta(k) * u.col(k);
-                }
-
-                Eigen::VectorXd r2 = Eigen::VectorXd::Zero(k_max);
-                for (unsigned k = 0; k < k_max; ++k)
-                    r2(k) = r.col(k).norm();
-
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "eigenvalues",
-                                          Eigen::VectorXd(theta.head(k_max)));
-                io::Log::instance().write(
-                    io::Logger::NORMAL, "residuum_norms", r2);
-
-                k_actual = 0;
-                for (unsigned k = 0; k < k_max; ++k)
-                    if (r.col(k).norm() < eps)
-                        ++k_actual;
-                    else
-                        break;
-                if ((k_actual >= k_min) /*|| (l == n)*/)
-                    break;
-
-                if (l >= l_max) {
-
-                    M = Eigen::MatrixXd::Zero(l_min, l_min);
-
-                    for (unsigned i = 0; i < l_min; ++i)
-                        M(i, i) = theta(i);
-
-                    Eigen::MatrixXd new_V = Eigen::MatrixXd::Zero(n, l_min);
-                    Eigen::MatrixXd new_W = Eigen::MatrixXd::Zero(n, l_min);
-
-                    for (unsigned i = 0; i < k_max; ++i) {
-                        new_V.col(i) = u.col(i);
-                        new_W.col(i) = uA.col(i);
-                    }
-                    for (unsigned i = k_max; i < l_min; ++i) {
-                        new_V.col(i) = V * S.col(i);
-                        new_W.col(i) = W * S.col(i);
-                    }
-
-                    std::swap(new_V, V);
-                    std::swap(new_W, W);
-
-                    l = l_min;
-                }
-
-                l_old = l;
-
-                Eigen::MatrixXd delta = Eigen::MatrixXd::Zero(n, k_max);
-                // FIXME: this should be parametrized somehow
-                double cutof = std::numeric_limits<double>::epsilon();
-                for (unsigned i = 0; i < n; ++i)
-                    for (unsigned k = 0; k < k_max; ++k) {
-                        double denominator = a_diagonal(i) - theta(k);
-                        if (std::abs(denominator) > cutof)
-                            delta(i, k) = -r(i, k) / denominator;
-                        else
-                            delta(i, k) = 0;
-                    }
-
-                for (unsigned k = 0; k < k_max; ++k) {
-                    double delta_norm = delta.col(k).norm();
-                    if (delta_norm > std::numeric_limits<double>::epsilon())
-                        delta.col(k) /= delta_norm;
-                    else
-                        delta.col(k) = Eigen::VectorXd::Zero(n);
-                }
-
-                if (iter != iter_max - 1) {
-
-                    bool sth_is_added = false;
-                    for (unsigned k = 0; k < k_max; ++k) {
-
-                        double delta_norm = delta.col(k).norm();
-                        double delta_norm_old;
-
-                        do {
-
-                            delta_norm_old = delta_norm;
-                            for (unsigned i = 0; i < l; ++i)
-                                delta.col(k) -=
-                                    V.col(i).dot(delta.col(k)) * V.col(i);
-
-                            delta_norm = delta.col(k).norm();
-
-                            // FIXME: this should be parametrized somehow
-                        } while (delta_norm_old > 3 * delta_norm);
-
-                        // FIXME: this should be parametrized somehow
-                        if ((delta_norm > 1e-3) ||
-                            ((!sth_is_added) &&
-                             (delta_norm >
-                              std::numeric_limits<double>::epsilon()))) {
-
-                            sth_is_added = true;
-
-                            V.conservativeResizeLike(Eigen::MatrixXd::Zero(n, l + 1));
-                            W.conservativeResizeLike(Eigen::MatrixXd::Zero(n, l + 1));
-
-                            V.col(l) = delta.col(k) / delta_norm;
-                            l += 1;
-                        }
-
-                        if (!sth_is_added)
-                            break;
-                    }
-                }
-                ++iter;
+            lambda.resize(k_max);
+            X.resize(v_0.rows(), k_max);
+            for (unsigned k = 0; k < k_max; ++k) {
+                const davidson::Root& r = iterations.roots()[k];
+                lambda(k) = r.value;
+                X.col(k) =
+                    iterations.embed(r, iterations.subspace(r).vector(r.k));
             }
 
-            lambda = theta.head(k_max);
-
-            // coefficients for all roots
-            X = Eigen::MatrixXd::Zero(n, k_max);
-            for (unsigned k = 0; k < k_max; ++k)
-                for (unsigned i = 0; i < l; ++i)
-                    X.col(k) += S(i, k) * V.col(i);
-
-            return k_actual < k_min ? k_actual : k_min;
+            return no_converged;
         }
     }
 }

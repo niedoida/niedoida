@@ -172,8 +172,14 @@ A new variable, such as the Laplacian of the density, is a member of
 `td_kit/src/xc_multi_kernel_generator.cpp` (kernel) and
 `grid_kit/src/vxc0_adaptive_grid.cpp`.
 
-Not available for meta-GGA functionals: the response of the
-exchange-correlation matrix in the coupled-perturbed equations, and the
+The coupled-perturbed equations of the polarizabilities (`cphf_kit`) take the
+fraction of the exact exchange and the kernel from
+`niedoida/src/do_el_stat_prop.cpp`, as a `cphf::TwoElectronResponse`. The kernel
+is that of `td_kit`, with the perturbation `GROUND_STATE` or
+`GROUND_STATE_SPIN_RESOLVED`: the derivative of the potential of the SCF, without
+the changes for low densities that the excitation energies need.
+
+Not available for meta-GGA functionals: these polarizabilities, and the
 gradients of excited states, which need third derivatives. Both stop with an
 error. The coupled-perturbed equations have no range-separated exchange either,
 and `check_input.cpp` refuses polarizabilities with these hybrids.

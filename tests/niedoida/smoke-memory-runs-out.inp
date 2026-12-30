@@ -1,0 +1,10 @@
+title: smoke-memory-runs-out
+run_type: single_point
+basis_set: cc-pvdz
+theory: b3lyp
+units:
+  length: angstrom
+atoms:
+- O   0.000000   0.000000   0.117300
+- H   0.000000   0.757200  -0.469200
+- H   0.000000  -0.757200  -0.469200

@@ -17,6 +17,7 @@
 #include "grid_kit/grid_integral_implementation.hpp"
 #include "core_kit/system.hpp"
 #include "core_kit/grid.hpp"
+#include "td_kit/transition_densities.hpp"
 #include "xc_kit/xc_functional.hpp"
 
 #include <condition_variable>
@@ -38,6 +39,47 @@ namespace niedoida {
         // threshold is about 7e-11.
         inline constexpr double xc_kernel_ao_error = 1e-6;
 
+        // Where the density is low the second derivatives of a GGA
+        // functional grow like 1/|grad rho|: with B88 exchange the kernel of
+        // the transition density phi_i phi_a tends to |grad phi_a|^2 phi_i /
+        // |grad phi_i|, over a logarithm, which does not decay with the
+        // density of the ground state.  In the tail of a density made of
+        // Gaussian functions, where phi_i has extrema and nodes that mean
+        // nothing, this is singular, and one point of the grid that happens
+        // to be near changes an excitation energy by up to 0.1 eV (LiH and
+        // NaH with diffuse functions).  Those of the meta-GGA functionals
+        // SCAN and B1B95 can be off by far more than the energy itself.  The
+        // kernel of an excitation is therefore changed there:
+        //
+        //  - for GGA and meta-GGA functionals the terms of a spin with the
+        //    density rho_s are multiplied by kernel_damping(functional,
+        //    rho_s), which rises from 0 at half of xc_kernel_min_density
+        //    (bohr^-3) to 1 at half of xc_kernel_full_density.  It is smooth,
+        //    so that the energies are smooth functions of the geometry;
+        //  - the derivatives of the functional are taken at
+        //    kernel_variables(functional, x) instead of x: a spin below the
+        //    lower limit is absent, and for GGA functionals |grad rho_s| is
+        //    at least xc_kernel_min_gradient (bohr^-1) times rho_s, a limit
+        //    that goes linearly to zero as rho_s goes to
+        //    xc_kernel_normal_density, so that critical points between atoms
+        //    are left alone.  Far from a molecule with the ionization energy
+        //    I the ratio is 2 sqrt(2 I), 1 to 2 for most and above 0.5 down
+        //    to I = 0.85 eV.  Not for meta-GGA functionals: the changes of
+        //    tau and of |grad rho|^2 / (8 rho) cancel where one orbital is
+        //    left, and no longer would.
+        //
+        // The lowest singlets of water (B3LYP/aug-cc-pVDZ) change by 5e-4 eV
+        // at most, those of HCl by 4e-5 eV.
+        inline constexpr double xc_kernel_min_density = 1e-9;
+        inline constexpr double xc_kernel_full_density = 3e-9;
+        inline constexpr double xc_kernel_normal_density = 1e-5;
+        inline constexpr double xc_kernel_min_gradient = 0.5;
+
+        double kernel_damping(const xc::XCFunctional& functional, double rho);
+
+        xc::XCVariables kernel_variables(const xc::XCFunctional& functional,
+                                         xc::XCVariables x);
+
         class XCMultiKernelGenerator: 
             private grid::GridIntegralImplementation {
         public:
@@ -49,12 +91,31 @@ namespace niedoida {
                 std::size_t max_cache_size,
                 bool grid_response = true);
 
-            // How the densities of the two spins change.
+            // How the densities of the two spins change.  The two of the
+            // ground state are for its response to a perturbation, as in the
+            // Z-vector and the coupled-perturbed equations: the potential is
+            // the derivative of the XC potential of the SCF, without the
+            // changes that the others make where the density is low
+            // (kernel_damping and kernel_variables).
             enum class Perturbation {
                 SINGLET,       // both by the same density
                 TRIPLET,       // alpha by a density and beta by its negative
-                SPIN_RESOLVED  // each by its own density
+                SPIN_RESOLVED, // each by its own density
+                GROUND_STATE,  // both by the same density
+                GROUND_STATE_SPIN_RESOLVED // each by its own density
             };
+
+            static bool is_spin_resolved(Perturbation p)
+            {
+                return p == Perturbation::SPIN_RESOLVED ||
+                       p == Perturbation::GROUND_STATE_SPIN_RESOLVED;
+            }
+
+            static bool is_of_ground_state(Perturbation p)
+            {
+                return p == Perturbation::GROUND_STATE ||
+                       p == Perturbation::GROUND_STATE_SPIN_RESOLVED;
+            }
 
             /*
              * Integrates the XC kernel of the ground-state spin densities
@@ -64,10 +125,10 @@ namespace niedoida {
              *
              *   dV_s = f_s,alpha d(rho_alpha) + f_s,beta d(rho_beta).
              *
-             * SINGLET and TRIPLET need a closed shell (P_alpha equal to
-             * P_beta) and use only fake_P[SPIN_ALPHA], the change of the
-             * alpha density.  dV_alpha is then f_aa + f_ab or f_aa - f_ab
-             * applied to it.
+             * All but the spin-resolved ones need a closed shell (P_alpha
+             * equal to P_beta) and use only fake_P[SPIN_ALPHA], the change of the
+             * alpha density.  dV_alpha is then f_aa + f_ab or, for TRIPLET,
+             * f_aa - f_ab applied to it.
              */
             void set_density_matrix(
                 const Eigen::MatrixXd& P_alpha,
@@ -76,9 +137,33 @@ namespace niedoida {
                 Perturbation perturbation);
 
             // dV_s of perturbation n (valid while *this lives); dV_beta only
-            // of SPIN_RESOLVED ones, as it is dV_alpha for SINGLET and
-            // -dV_alpha for TRIPLET
+            // of spin-resolved ones, as it is -dV_alpha for TRIPLET and
+            // dV_alpha for the others
             Eigen::Map<const Eigen::MatrixXd> response_potential(std::size_t, core::Spin) const;
+
+            /*
+             * The same for perturbation densities between occupied and
+             * virtual orbitals,
+             *
+             *   dP_s = C_o,s X_s C_v,s^T + C_v,s X_s^T C_o,s^T,
+             *
+             * and only the matrix elements of the potentials between these
+             * orbitals, C_o,s^T dV_s C_v,s: orbitals and X have an element
+             * for the alpha spin and, for spin-resolved perturbations, one
+             * for beta, and so has the result; X[s] and the result are
+             * n_o x n_v x (number of perturbations).
+             *
+             * Faster than set_density_matrix in most cases, above all when each
+             * perturbation belongs to an irrep of the symmetry of the SCF,
+             * see TransitionDensities; the elements in other irreps are then
+             * zero.
+             */
+            std::vector<la::Tensor3> response(
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const std::vector<OrbitalSpaces>& orbitals,
+                const std::vector<la::Tensor3>& X,
+                Perturbation perturbation);
 
             /*
              * The exchange-correlation terms of the gradient of the
@@ -108,7 +193,8 @@ namespace niedoida {
              * analytic second derivatives in the ground-state density and
              * its gradient, with steps relative to their values at each
              * point; points with a ground-state density below 1e-10 are
-             * skipped.
+             * skipped.  The terms of w take the derivatives where the
+             * kernel does, see kernel_variables.
              *
              * Neither is available for meta-GGA functionals.
              *
@@ -127,8 +213,20 @@ namespace niedoida {
                                                 const std::vector<unsigned>& atoms) const;
 
         protected:
+            // keeps what is known of the ground state if it is the same
+            void set_ground_state(const Eigen::MatrixXd& P_alpha,
+                                  const Eigen::MatrixXd& P_beta,
+                                  Perturbation perturbation);
+            // zero potentials of the perturbation densities m_fake_P
+            void reset_potentials();
             void update();
             void reduce();
+            void reduce_statistics();
+            void log_statistics() const;
+            // Gives the integrators the matrices of m_transitions, for the
+            // blocks where these are faster; does nothing after the first
+            // call for the same densities.
+            void prepare_matrices();
 
             typedef std::map<std::size_t, 
                              std::shared_ptr<const BlockAOData> 
@@ -181,15 +279,20 @@ namespace niedoida {
             Cache m_cache;
             Queue m_queue;
 
-            std::size_t m_no_matrices;
-
             la::Tensor3 m_P;
             std::vector<la::Tensor3> m_fake_P;
 
+            // the perturbation densities of response(), null in
+            // set_density_matrix()
+            std::unique_ptr<const TransitionDensities> m_transitions;
+            // whether m_fake_P and the potentials of m_result are used, too
+            std::mutex m_matrices_mutex;
+            bool m_matrices_ready = false;
+
             // What the potentials need of the ground state at the points of
             // a block (a row per point): 1, 7 or 10 numbers per point for a
-            // closed shell with an LDA, GGA or meta-GGA functional, and 3,
-            // 24 or 37 spin resolved.
+            // closed shell with an LDA, GGA or meta-GGA functional, and 5,
+            // 26 or 39 spin resolved.
             struct BlockGroundState {
                 // the integral of the total density over the block
                 double density_integral;
@@ -202,10 +305,15 @@ namespace niedoida {
                 // points.  Spin resolved, the first ones with respect to
                 // g_aa, g_ab and g_bb and the matrix H of the second ones;
                 // for a closed shell, c and J_a^T H J (see
-                // xc_multi_kernel_generator.cpp).  Of the symmetric
-                // matrices, the lower triangles row by row.
+                // xc_multi_kernel_generator.cpp) times kernel_damping.  Of
+                // the symmetric matrices, the lower triangles row by row.
                 Eigen::MatrixXd first;
                 Eigen::MatrixXd second;
+
+                // Spin resolved, the square root of kernel_damping of each
+                // spin, by which its perturbation density and its potential
+                // are multiplied.
+                Eigen::MatrixXd damping;
             };
 
             // The ground state in each block of the grid, or null where this
@@ -237,6 +345,7 @@ namespace niedoida {
             class Integrator: private GridIntegralImplementation {
             public:
                 Integrator(
+                    XCMultiKernelGenerator& generator,
                     std::shared_ptr<const core::System> system, 
                     const core::Grid& grid,
                     xc::XCFunctional xc_functional,
@@ -249,6 +358,7 @@ namespace niedoida {
                     Queue& queue,
                     Result& result):
                     grid::GridIntegralImplementation(system, std::move(ao_value_engine)),
+                    _generator(generator),
                     _grid(grid),
                     _xc_functional(xc_functional),
                     _block_data(m_bs_info.m_no_contractions),
@@ -262,23 +372,44 @@ namespace niedoida {
 
                 void reset(Perturbation perturbation);
                 void run();
-                
+
+                // of the transition densities, none if this integrator had
+                // no blocks
+                const TransitionDensityIntegrator* transitions() const
+                {
+                    return _transitions.get();
+                }
+
             private:
                 void update_block(std::size_t b);
+
+                // the potentials of a perturbation from its densities, those
+                // of each spin with a density of its own (which are changed),
+                // at the points of the block from first_point on
+                void potentials(const BlockGroundState& ground_state,
+                                Eigen::Index first_point,
+                                PointDensity* density,
+                                PointPotential* potential) const;
+
+                // with the perturbation densities in _block_data
+                void integrate_matrices(const BlockAOData& data,
+                                        const BlockGroundState& ground_state);
+                // with the transition densities
+                void integrate_transitions(
+                    const BlockAOData& data,
+                    const BlockGroundState& ground_state);
 
                 // from the density matrix in _block_data
                 std::unique_ptr<const BlockGroundState> make_ground_state(
                     const core::Grid::Block& block,
                     const BlockAOData& data) const;
 
-                void integrate_block(
-                    const BlockAOData& data,
-                    const BlockGroundState& ground_state);
-
                 std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData> get_block_data(
                     std::size_t block_idx,
                     std::shared_ptr<const core::Grid::Block> block);
 
+                XCMultiKernelGenerator& _generator;
+                std::unique_ptr<TransitionDensityIntegrator> _transitions;
                 const core::Grid& _grid;
                 xc::XCFunctional _xc_functional;
                 BlockData _block_data;
@@ -293,7 +424,6 @@ namespace niedoida {
                 Perturbation _perturbation;
                 std::size_t _no_spins; // with a density of their own
                 unsigned _cycle;
-                std::size_t _no_matrices;
             };
 
             std::deque<Integrator> m_integrators;

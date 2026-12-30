@@ -7,7 +7,6 @@
 
 #include "core_kit/occupations.hpp"
 #include "core_kit/factory.hpp"
-#include "core_kit/initial_guess_factory.hpp"
 #include <optional>
 
 namespace niedoida {
@@ -28,7 +27,7 @@ namespace niedoida {
                 {
                     return Product(
                         new AufbauOccupations(
-                            system->basis_set.real_size(),
+                            system->basis_set.no_orbitals(),
                             system->no_electrons(),
                             system->multiplicity,
                             _threshold));
@@ -48,7 +47,7 @@ namespace niedoida {
                 {
                     return Product(
                         new FermiOccupations(
-                            system->basis_set.real_size(),
+                            system->basis_set.no_orbitals(),
                             system->no_electrons(),
                             system->multiplicity,
                             _smear));
@@ -60,15 +59,16 @@ namespace niedoida {
 
         class MaximumOverlapOccupationsFactory:
             public OccupationsFactory {
-        public: 
-            MaximumOverlapOccupationsFactory(
-                std::shared_ptr<const InitialGuessFactory> initial_guess_factory): 
-                m_initial_guess_factory(initial_guess_factory) {} 
-       
-            Product make(std::shared_ptr<const System> system) const;
-
-        protected:
-            std::shared_ptr<const InitialGuessFactory> m_initial_guess_factory;
+        public:
+            Product make(std::shared_ptr<const System> system) const
+                {
+                    return Product(
+                        new MaximumOverlapOccupations(
+                            system->basis_set.no_orbitals(),
+                            system->no_electrons(),
+                            system->multiplicity,
+                            *system->basis_set.overlap_matrix));
+                }
         };
     }
 }

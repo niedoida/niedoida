@@ -17,6 +17,11 @@
 # suite (hours) instead of the smoke tests.  The weekly scheduled run uses it;
 # it also keeps the caches alive, since GitHub drops a cache unused for 7 days.
 # Scheduled runs only happen on the default branch.
+#
+# A second job compiles and links everything with Visual C++, which rejects
+# code that GCC accepts, so that this shows before a release.  It runs nothing
+# (packages.yml tests the Windows build) and takes about 45 minutes, so it
+# only runs on pushes to master and dev, and in manual runs.
 
 name: CI
 
@@ -181,3 +186,120 @@ jobs:
             build/Release/ctest-junit.xml
             build/Release/Testing/Temporary/LastTest.log
             build/Release/tests/niedoida/*.log
+
+  # The steps up to the build are those of the "windows, builtin" job of
+  # packages.yml; keep the two in step.
+  windows:
+    name: Windows, Visual Studio 2026 (build only)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       (github.ref_name == 'master' || github.ref_name == 'dev'))
+    runs-on: windows-2025
+    timeout-minutes: 180
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MS-MPI
+        uses: mpi4py/setup-mpi@v1
+        with:
+          mpi: msmpi
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      # for DL-FIND
+      - name: Install Intel Fortran
+        uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: intel
+          version: "2025.0"
+
+      - name: Use MSVC for C and C++
+        run: |
+          # setup-fortran points CC and CXX at Intel's compilers
+          { echo "CC=cl"; echo "CXX=cl"; echo "FC=ifx"; } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Conan
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "conan>=2.8,<3" ninja
+          conan --version
+
+      - name: Configure Conan
+        id: conan
+        run: |
+          conan profile detect --force
+          profile=$(conan profile path default)
+          python - "$profile" <<'EOF'
+          # packages.yml explains these settings
+          import re, shutil, subprocess, sys
+          path = sys.argv[1]
+          text = open(path).read()
+          text = re.sub(r"(?m)^compiler\.cppstd=.*$", "compiler.cppstd=23", text)
+          # OpenBLAS, and only it, is built with clang-cl
+          clang_cl = (shutil.which("clang-cl")
+                      or "C:/Program Files/LLVM/bin/clang-cl.exe").replace("\\", "/")
+          out = subprocess.run([clang_cl, "--version"], capture_output=True, text=True).stdout
+          print(out)
+          clang_major = re.search(r"clang version (\d+)", out).group(1)
+          msvc = re.search(r"(?m)^compiler\.version=(\d+)$", text).group(1)
+          per_package = "".join(f"openblas/*:{k}={v}\n" for k, v in (
+              ("compiler", "clang"),
+              ("compiler.version", clang_major),
+              ("compiler.runtime", "dynamic"),
+              ("compiler.runtime_type", "Release"),
+              ("compiler.runtime_version", f"v14{int(msvc) - 190}"),
+          ))
+          text = text.replace("[settings]\n", "[settings]\n" + per_package, 1)
+          text += "\n[options]\nopenblas/*:target=PRESCOTT\n"
+          text += "\n[conf]\ntools.cmake.cmaketoolchain:generator=Ninja\n"
+          text += ("openblas/*:tools.build:compiler_executables="
+                   f"{{'c': '{clang_cl}', 'cpp': '{clang_cl}'}}\n")
+          text += ("openblas/*:tools.cmake.cmaketoolchain:extra_variables="
+                   "{'CMAKE_ASM_COMPILE_OPTIONS_MSVC_RUNTIME_LIBRARY_MultiThreadedDLL': '-MD'}\n")
+          open(path, "w").write(text)
+          EOF
+          conan remote update conancenter --url https://center2.conan.io
+          conan profile show
+          compiler=$(sed -n 's/^compiler=//p' "$profile")-$(sed -n 's/^compiler\.version=//p' "$profile")
+          echo "compiler=$compiler" >> "$GITHUB_OUTPUT"
+
+      # The same key prefix as in packages.yml, whose profile and packages
+      # are the same, so that each can start from the other's cache.
+      - name: Restore Conan packages
+        id: conan-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.conan2/p
+          key: conan-windows-2025-${{ steps.conan.outputs.compiler }}-builtin-${{ hashFiles('conanfile.py', 'conan/recipes/**', '.github/workflows/ci.yml') }}
+          restore-keys: |
+            conan-windows-2025-${{ steps.conan.outputs.compiler }}-builtin-
+            conan-windows-2025-${{ steps.conan.outputs.compiler }}-
+
+      - name: Build dependencies
+        run: |
+          conan export conan/recipes/openblas --version 0.3.34
+          conan create conan/recipes/yacas --version 1.8.0 --build=missing -s compiler.cppstd=23
+          conan create conan/recipes/libdlfind --version 0.0.3 --build=missing -s compiler.cppstd=23
+          conan install . --build=missing -s build_type=Release -s compiler.cppstd=23
+          conan cache clean "*" --source --build --download --temp
+
+      - name: Save Conan packages
+        if: steps.conan-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.conan2/p
+          key: ${{ steps.conan-cache.outputs.cache-primary-key }}
+
+      - name: Configure
+        run: cmake --preset conan-release -DNIEDOIDA_ENABLE_REGRESSION_TESTS=OFF
+
+      - name: Build
+        # -k 0: report every file that does not compile, not just the first
+        run: cmake --build --preset conan-release --parallel -- -k 0

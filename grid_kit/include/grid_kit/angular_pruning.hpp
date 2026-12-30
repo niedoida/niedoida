@@ -24,7 +24,10 @@ namespace niedoida {
         // without looking at the molecule:
         //
         // - in the core the density is nearly spherical and 26 points are
-        //   enough, whatever the size used farther out;
+        //   enough, whatever the size used farther out, but 50 with
+        //   meta-GGA functionals: with 26 the energy of water is 7
+        //   microhartree off with BMK, 4 with M06 and 3 with B97M-V, and
+        //   the gradient up to 30 microhartree/bohr;
         //
         // - around the core of the d and f elements it is not, as their
         //   compact, partly filled d or f shells take the symmetry of the
@@ -32,7 +35,7 @@ namespace niedoida {
         //   not show that, so the grids adapted to it need a lower bound.
         //
         // Elsewhere there are no bounds.
-        AngularBounds angular_bounds(unsigned z, double r);
+        AngularBounds angular_bounds(unsigned z, double r, bool meta_gga = false);
     }
 }
 

@@ -1,0 +1,32 @@
+# excited-state gradient: step 0 of a geometry optimization of ammonia in
+# one component of the first E state
+title: ammonia hf tda E state gradient
+
+run_type: geometry_optimization
+basis_set: 6-31g
+theory: hf
+
+geometry_optimization:
+  max_no_steps: 1
+
+scf:
+  energy_threshold: 1e-11
+  density_threshold: 1e-10
+
+td:
+  type: tda
+  multiplicity: 1
+  no_states: 6
+  no_iterations: 200
+  diagonalization_threshold: 1e-7
+  state_of_interest: 2
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - N  0.0000000000  0.0000000000  0.0000000000
+ - H  0.4688500000 -0.8120720211 -0.3873000000
+ - H  0.4688500000  0.8120720211 -0.3873000000
+ - H -0.9377000000  0.0000000000 -0.3873000000

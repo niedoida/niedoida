@@ -85,7 +85,8 @@ namespace niedoida {
             m_max_no_requests = m_2ei->preferred_no_requests();
             m_no_occ =
                 system->no_electrons(niedoida::core::SPIN_ALPHA) - m_no_frozen;
-            m_no_virt = m_n - m_no_occ - m_no_frozen - m_no_deleted;
+            // fewer orbitals than functions if some are linearly dependent
+            m_no_virt = C.cols() - m_no_occ - m_no_frozen - m_no_deleted;
             la::resize(m_C_occ, m_n, m_no_occ);
             for (unsigned i = 0; i < m_n; ++i)
                 for (unsigned j = 0; j < m_no_occ; ++j)

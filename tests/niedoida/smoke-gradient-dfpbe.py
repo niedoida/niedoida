@@ -21,13 +21,13 @@ class NiedoidaSmokeCaseGradientDfpbe(NiedoidaTestCase):
 
     def test_energy(self):
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -114.37313542, 6)
+        self.assertAlmostEqual(energy, -114.37313539, 6)
 
     def test_gradient(self):
-        expected = [[-0.00514271, 0.02960831, -0.01214519],
-                    [0.00154698, -0.01056402, -0.00853127],
-                    [0.00095761, -0.01666915, 0.00957741],
-                    [0.00263812, -0.00237514, 0.01109905]]
+        expected = [[-0.00514275, 0.02960827, -0.01214675],
+                    [0.00154686, -0.01056395, -0.00853088],
+                    [0.00095762, -0.01666984, 0.00957819],
+                    [0.00263827, -0.00237448, 0.01109943]]
         got = self.data.grads[0]
         self.assertEqual(len(got), len(expected))
         for row, ref in zip(got, expected):

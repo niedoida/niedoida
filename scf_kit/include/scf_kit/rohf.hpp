@@ -12,6 +12,8 @@
 #include "scf_kit/diagonalize_fock_matrix.hpp"
 #include "scf_kit/convergence_accelerators.hpp"
 #include "scf_kit/incremental_builds.hpp"
+#include "scf_kit/free_rotations.hpp"
+#include "scf_kit/occupation_hold.hpp"
 #include "core_kit/system.hpp"
 #include "core_kit/occupations.hpp"
 #include "core_kit/fock_matrix_generator.hpp"
@@ -33,13 +35,17 @@ namespace niedoida {
                  std::unique_ptr<ConvergenceAccelerator> convergence_accelerator,
                  bool incremental,
                  std::optional<double> shift_1, std::optional<double> shift_2,
-                 double energy_threshold = 1e-2, double density_threshold = 1e-2);
+                 double energy_threshold = 1e-2, double density_threshold = 1e-2,
+                 bool hold_occupations = false);
 
             bool is_restricted() const override { return true; }
 
             void set_initial_density_matrix(
                 const Eigen::MatrixXd&,
                 const Eigen::MatrixXd&) override;
+
+            void hold_occupations() override;
+            bool occupations_held() const override;
 
             bool next_iteration() override;
 
@@ -48,6 +54,7 @@ namespace niedoida {
             const Eigen::VectorXd& mo_energies(core::Spin) const override;
             const Eigen::MatrixXd& mo_coefficients(core::Spin) const override;
             const Eigen::VectorXd& mo_occupations(core::Spin) const override;
+            const std::vector<std::size_t>& mo_irreps(core::Spin) const override;
             const Eigen::MatrixXd& density_matrix(core::Spin) const override;
             double electronic_energy() const override;
             double efield_energy() const override;
@@ -58,6 +65,8 @@ namespace niedoida {
             bool do_next_iteration(bool allow_incremental);
 
             IncrementalBuilds m_incremental_builds;
+            OccupationHold m_occupation_hold;
+            FreeRotations m_free_rotations;
             // whether the last build of the Fock matrix was incremental
             bool m_last_build_incremental = false;
 
@@ -71,6 +80,7 @@ namespace niedoida {
             Eigen::MatrixXd m_prev_P[2];
 
             Eigen::MatrixXd m_C;
+            std::vector<std::size_t> m_mo_irreps;
             Eigen::VectorXd m_n[2];
 
             Eigen::MatrixXd m_J;
@@ -114,6 +124,12 @@ namespace niedoida {
         const Eigen::VectorXd& ROHF::mo_occupations(core::Spin s) const
         {
             return m_n[s];
+        }
+
+        inline
+        const std::vector<std::size_t>& ROHF::mo_irreps(core::Spin) const
+        {
+            return m_mo_irreps;
         }
 
         inline

@@ -23,9 +23,17 @@ namespace niedoida {
             gp.max_no_radial_points = gp.vv10_max_no_radial_points;
             gp.max_no_angular_points = gp.vv10_max_no_angular_points;
 
+            // VV10 is a functional of the density, and its time grows with
+            // the square of the number of points: its grid is not adapted to
+            // the rest of the functional, unless the type of grid asks for it
+            const bool adapt_to_functional =
+                gp.grid_type == InputData::ANGULAR_VXC0_ADAPTIVE_GRID;
+
             vv10 = {*xc_method.vv10,
                     create_grid_factory(vv10_data,
-                                        xc_method.functional,
+                                        adapt_to_functional
+                                            ? xc_method.functional
+                                            : xc::XCFunctional(),
                                         ao_value_engine_factory)};
         }
 

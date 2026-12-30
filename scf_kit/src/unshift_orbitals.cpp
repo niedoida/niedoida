@@ -15,7 +15,8 @@ namespace niedoida {
                               const Eigen::MatrixXd& S,
                               const std::vector<Eigen::VectorXd>& occupations,
                               Eigen::MatrixXd& C,
-                              Eigen::VectorXd& epsilons)
+                              Eigen::VectorXd& epsilons,
+                              std::vector<std::size_t>& mo_irreps)
         {
             const Eigen::Index n = C.cols();
 
@@ -72,11 +73,18 @@ namespace niedoida {
 
             assert(D.cols() == n);
 
+            // two almost degenerate orbitals of different irreps may change
+            // places
+            const std::vector<std::size_t>& irreps = diagonalize.mo_blocks();
+            assert(Eigen::Index(irreps.size()) == n);
+            mo_irreps.resize(n);
+
             Eigen::Index j = 0;
             for (std::size_t s = 0; s < sets.size(); ++s)
                 for (const Eigen::Index i : sets[s]) {
                     C.col(i) = D.col(j);
                     epsilons(i) = e(j) - raised_by[s];
+                    mo_irreps[i] = irreps[j];
                     ++j;
                 }
         }

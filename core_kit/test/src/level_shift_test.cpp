@@ -111,6 +111,17 @@ namespace {
         return mixing;
     }
 
+    // the block of each orbital of C
+    std::vector<std::size_t> irreps_of(const Model& m, const Eigen::MatrixXd& C)
+    {
+        const Eigen::MatrixXd beta = m.B.transpose() * m.S * C;
+        std::vector<std::size_t> irreps;
+        for (Eigen::Index i = 0; i < C.cols(); ++i)
+            irreps.push_back(beta.col(i).head(m.blocks[0]).norm() <
+                             beta.col(i).tail(m.blocks[1]).norm());
+        return irreps;
+    }
+
     // the shift raises the orbitals from no_electrons on, and changes no
     // orbital, also when the orbitals are fewer than the basis functions
     void test_shift()
@@ -157,7 +168,9 @@ namespace {
                 const Eigen::MatrixXd noise = random_matrix(m.no_aos, rng);
                 F = m.F + 1e-7 * (noise + noise.transpose());
 
-                scf::unshift_orbitals(diagonalize, F, m.S, {n}, C, e);
+                std::vector<std::size_t> irreps = diagonalize.mo_blocks();
+                scf::unshift_orbitals(
+                    diagonalize, F, m.S, {n}, C, e, irreps);
 
                 BOOST_TEST(max_abs(e - m.e) < 1e-6);
                 BOOST_TEST(max_abs(scf::density_matrix(C, n) - P) < 1e-12);
@@ -175,8 +188,45 @@ namespace {
 
                 if (blocked)
                     BOOST_TEST(block_mixing(m, C) < 1e-12);
+                BOOST_TEST(irreps == (blocked ? irreps_of(m, C)
+                                              : std::vector<std::size_t>(8, 0)),
+                           boost::test_tools::per_element());
             }
         }
+    }
+
+    // Two almost degenerate virtual orbitals of different blocks, which the
+    // last Fock matrix orders in another way than the one before: their irreps
+    // change places with them.
+    void test_unshift_irreps()
+    {
+        std::mt19937 rng(5);
+        const Model m(rng);
+        const scf::LinIndDiagonalizeFockMatrix diagonalize(m.B, m.blocks);
+        const Eigen::VectorXd n = m.occupations({0, 1, 2, 3});
+        const Eigen::MatrixXd SC = m.S * m.C;
+
+        // the orbitals 6 and 7 at 0.3 and 0.3 + d
+        const auto fock_matrix = [&](double d) -> Eigen::MatrixXd {
+            Eigen::VectorXd e = m.e;
+            e(7) = e(6) + d;
+            return SC * e.asDiagonal() * SC.transpose();
+        };
+
+        Eigen::MatrixXd F = fock_matrix(1e-8);
+        scf::shift_fock_matrix(F, m.S, m.C, 0.5, m.no_occ);
+        Eigen::MatrixXd C;
+        Eigen::VectorXd e;
+        diagonalize(F, C, e);
+        std::vector<std::size_t> irreps = diagonalize.mo_blocks();
+        BOOST_TEST(irreps[6] == 1);
+        BOOST_TEST(irreps[7] == 0);
+
+        scf::unshift_orbitals(
+            diagonalize, fock_matrix(-1e-8), m.S, {n}, C, e, irreps);
+        BOOST_TEST(irreps[6] == 0);
+        BOOST_TEST(irreps[7] == 1);
+        BOOST_TEST(irreps == irreps_of(m, C), boost::test_tools::per_element());
     }
 
     // ROHF: doubly, singly and not occupied orbitals, raised by different
@@ -196,7 +246,9 @@ namespace {
             m.C.rightCols(4) * random_rotation(4, rng);
         Eigen::VectorXd e = Eigen::VectorXd::Zero(8);
 
-        scf::unshift_orbitals(diagonalize, m.F, m.S, {n_alpha, n_beta}, C, e);
+        std::vector<std::size_t> irreps;
+        scf::unshift_orbitals(
+            diagonalize, m.F, m.S, {n_alpha, n_beta}, C, e, irreps);
 
         BOOST_TEST(max_abs(e - m.e) < 1e-12);
         BOOST_TEST(max_abs(scf::density_matrix(C, n_alpha) -
@@ -221,7 +273,8 @@ namespace {
         Eigen::MatrixXd C = m.C;
         Eigen::VectorXd e = m.e;
         e.tail(4).array() += 0.5;
-        scf::unshift_orbitals(diagonalize, m.F, m.S, {n}, C, e);
+        std::vector<std::size_t> irreps;
+        scf::unshift_orbitals(diagonalize, m.F, m.S, {n}, C, e, irreps);
 
         BOOST_TEST(max_abs(e - m.e) < 1e-12);
         BOOST_TEST(max_abs(scf::density_matrix(C, n) -
@@ -234,6 +287,7 @@ test_suite* test_level_shift_suite()
     test_suite* ts = BOOST_TEST_SUITE("level_shift");
     ts->add(BOOST_TEST_CASE(&test_shift));
     ts->add(BOOST_TEST_CASE(&test_unshift));
+    ts->add(BOOST_TEST_CASE(&test_unshift_irreps));
     ts->add(BOOST_TEST_CASE(&test_unshift_open_shell));
     ts->add(BOOST_TEST_CASE(&test_unshift_other_occupations));
     return ts;

@@ -20,7 +20,7 @@ class NiedoidaSmokeCaseMethodsDressedcislinear(NiedoidaTestCase):
             "smoke-methods-dressedcislinear", "short",
             "dress_method: linear",
             "dress_method: linear\n  no_iterations: 5",
-            reason="excited states did not converge: 1 of 5 singlet states "
+            reason="excited states did not converge: 2 of 5 singlet states "
                    "converged (no_iterations: 5)")
 
     def test_excitation_energies(self):
@@ -52,7 +52,7 @@ class NiedoidaSmokeCaseMethodsDressedcislinear(NiedoidaTestCase):
     def test_undressed_not_converged(self):
         log = "smoke-methods-dressedcislinear-short.log"
         self.assertIsNone(self.log_value(log, "dressed with double excitation"))
-        self.assertEqual(len(self.short.etenergies), 1)
+        self.assertEqual(len(self.short.etenergies), 2)
 
 
 if __name__ == '__main__':

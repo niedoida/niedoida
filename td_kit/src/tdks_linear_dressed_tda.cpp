@@ -7,6 +7,7 @@
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
 #include "io_kit/log.hpp"
 #include "misc_kit/blackbox.hpp"
+#include "td_kit/excitation_irreps.hpp"
 #include "td_kit/response_builder.hpp"
 
 #include <cassert>
@@ -31,7 +32,7 @@ namespace niedoida {
             const DoublesBorder& border,
             const Eigen::MatrixXd& v_0,
             const core::TwoElectronOperator& hf_exchange) :
-            RestrictedTD(system, eps, no_frozen, no_deleted, no_roots),
+            RestrictedTD(system, mo_coeffs, no_frozen, no_deleted),
             LinearDressing(border.doubles())
         {
             assert(no_iterations >= 1);
@@ -62,7 +63,7 @@ namespace niedoida {
             const Eigen::MatrixXd start = border.starting_vectors(
                 v_0.size()
                     ? v_0
-                    : embed_initial_guess(m_ig_v_0, no_frozen, no_deleted));
+                    : starting_vectors(builder.delta_eps(), no_roots, m_irreps));
 
             io::Log::Section main_section("full hamiltonian diagonalization");
 
@@ -77,11 +78,12 @@ namespace niedoida {
                 border.diagonal(builder.delta_eps()),
                 start,
                 no_states,
-                unsigned(start.cols()),
+                no_roots + unsigned(border.doubles().size()),
                 m_energies,
                 vectors,
                 no_iterations,
-                diagonalization_threshold);
+                diagonalization_threshold,
+                border.irreps(m_irreps));
 
             m_coefficients = border.singles_part(vectors);
 

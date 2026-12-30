@@ -1,0 +1,22 @@
+# The orbitals written to smoke-molden.molden; the test also runs it with
+# other basis sets and SCF methods.
+title: water hf
+
+run_type: single_point
+basis_set: cc-pvdz
+theory: hf
+
+scf:
+  method: rhf
+
+output:
+  molden: true
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O  0.0000  0.0000  0.1141
+ - H  0.0000  0.7803 -0.4563
+ - H  0.0000 -0.7803 -0.4563

@@ -4,6 +4,8 @@
 
 #include "core_kit/system.hpp"
 
+#include "core_kit/occupations.hpp"
+
 namespace niedoida {
 
     namespace core {
@@ -42,12 +44,12 @@ namespace niedoida {
 
         Eigen::VectorXd System::occupations(Spin s) const
         {
-            Eigen::VectorXd occ = Eigen::VectorXd::Zero(basis_set.real_size());
+            Eigen::VectorXd occ = Eigen::VectorXd::Zero(basis_set.no_orbitals());
 
             const unsigned n = no_electrons(s);
 
-            for (unsigned i = 0; i < n; ++i)
-                occ(i) = 1;
+            check_electrons_fit(n, s, occ.size());
+            occ.head(n).setOnes();
 
             return occ;
         }

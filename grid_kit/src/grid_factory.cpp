@@ -9,9 +9,7 @@
 #include "grid_kit/grid_utils.hpp"
 #include "grid_kit/ll_spherical_grid.hpp"
 #include "grid_kit/pruned_grid.hpp"
-#include "grid_kit/r_adaptive_product_grid.hpp"
 #include "grid_kit/radial_grids.hpp"
-#include "grid_kit/radial_mapping.hpp"
 #include "grid_kit/rho0_adaptive_grid.hpp"
 #include "grid_kit/s_adaptive_grid.hpp"
 #include "grid_kit/simple_grid.hpp"
@@ -139,43 +137,30 @@ namespace niedoida {
                 std::unique_ptr<core::Grid> proxy(new GridProxy((*i).second));
                 return proxy;
             }
-            std::shared_ptr<core::Grid> grid;
             std::shared_ptr<ProductGrid> product_grid;
 
             std::unique_ptr<PartitionFunction> pf(
                 new SSPartitionFunction(system));
 
-            // the radial grid of the product grids, and the mapping of
-            // RAdaptiveProductGrid, which has a radial quadrature of its own
             std::unique_ptr<RadialGrid> radial_grid;
-            RAdaptiveProductGrid::RadialMappingFactory radial_mapping;
             switch (_radial_mapping) {
             case LOGM_RADIAL_MAPPING:
                 io::Log::instance().write(
                     io::Logger::NORMAL, "radial grid generator", "gc-logm");
                 radial_grid.reset(new LogmRadialGrid(
                     misc::gauss_chebyshev_0_quadrature, _max_no_radial_points));
-                radial_mapping = [](unsigned atomic_number) {
-                    return std::make_unique<LogmMapping>(atomic_number);
-                };
                 break;
             case KOESTER_RADIAL_MAPPING:
                 io::Log::instance().write(
                     io::Logger::NORMAL, "radial grid generator", "gc-koester");
                 radial_grid.reset(new KoesterRadialGrid(
                     misc::gauss_chebyshev_0_quadrature, _max_no_radial_points));
-                radial_mapping = [](unsigned) {
-                    return std::make_unique<KoesterMapping>();
-                };
                 break;
             case TREUTLER_RADIAL_MAPPING:
                 io::Log::instance().write(
                     io::Logger::NORMAL, "radial grid generator", "gc-treutler");
                 radial_grid.reset(new TreutlerRadialGrid(
                     misc::gauss_chebyshev_0_quadrature, _max_no_radial_points));
-                radial_mapping = [](unsigned atomic_number) {
-                    return std::make_unique<TreutlerMapping>(atomic_number);
-                };
                 break;
             }
             io::Log::instance().write(io::Logger::NORMAL,
@@ -267,7 +252,8 @@ namespace niedoida {
                                                   std::move(spherical_grid),
                                                   _aove_factory,
                                                   no_angular_points,
-                                                  max_no_angular_points));
+                                                  max_no_angular_points,
+                                                  _xc_functional.needs_tau()));
                 break;
 
             case ANGULAR_S_ADAPTIVE_GRID:
@@ -300,7 +286,8 @@ namespace niedoida {
                                          _aove_factory,
                                          _accuracy,
                                          _max_no_radial_points,
-                                         max_no_angular_points));
+                                         max_no_angular_points,
+                                         _xc_functional));
                 break;
 
             case ANGULAR_VXC0_ADAPTIVE_GRID:
@@ -320,36 +307,18 @@ namespace niedoida {
                                          _max_no_radial_points,
                                          max_no_angular_points));
                 break;
-            case FULL_RHO0_ADAPTIVE_GRID:
-                io::Log::instance().write(
-                    io::Logger::NORMAL, "grid type", "full-rho0-adaptive");
-                io::Log::instance().write(io::Logger::NORMAL,
-                                          "requested_accuracy",
-                                          -std::log10(_accuracy));
-                grid.reset(new RAdaptiveProductGrid(system,
-                                                    std::move(pf),
-                                                    std::move(spherical_grid),
-                                                    radial_mapping,
-                                                    _aove_factory->make(system),
-                                                    _accuracy,
-                                                    _max_no_radial_points,
-                                                    max_no_angular_points));
-                break;
             }
 
-            if (product_grid) {
-                std::shared_ptr<AngularLayout>& layout =
-                    _layouts[layout_key(*system)];
-                if (layout && layout->complete) {
-                    io::Log::instance().write(io::Logger::NORMAL,
-                                              "angular grids",
-                                              "those of the first geometry");
-                } else {
-                    layout = std::make_shared<AngularLayout>();
-                }
-                product_grid->set_angular_layout(layout);
-                grid = product_grid;
+            std::shared_ptr<AngularLayout>& layout =
+                _layouts[layout_key(*system)];
+            if (layout && layout->complete) {
+                io::Log::instance().write(io::Logger::NORMAL,
+                                          "angular grids",
+                                          "those of the first geometry");
+            } else {
+                layout = std::make_shared<AngularLayout>();
             }
+            product_grid->set_angular_layout(layout);
 
             // keep the grids of the last few systems
             if (_sg_map.size() > 3) {
@@ -357,7 +326,7 @@ namespace niedoida {
                 _sg_order.pop_front();
             }
 
-            _sg_map[system] = grid;
+            _sg_map[system] = product_grid;
             _sg_order.push_back(system);
 
             return make(system);

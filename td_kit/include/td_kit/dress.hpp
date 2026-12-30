@@ -40,6 +40,11 @@ namespace niedoida {
             // the rest of the state is D.
             double singles_weight(const Eigen::VectorXd& c) const;
 
+            // The amplitude of D in that state, with the whole state
+            // normalized; that of the single excitations is c times the
+            // square root of their weight.
+            double double_amplitude(const Eigen::VectorXd& c) const;
+
             void set_denominator(double new_denominator);
 
         private:
@@ -99,6 +104,10 @@ namespace niedoida {
             // energy of the dressed state
             double omega() const { return m_omega; }
 
+            // j -> b of the configuration j,j -> b,b; valid only if
+            // is_active()
+            const DoubleCouplings::Single& single() const { return m_single; }
+
             // the column of new_coeffs which is the dressed state: the one
             // with the largest overlap with the undressed state. (Not with
             // the state of the previous iteration: near a degeneracy with D
@@ -112,7 +121,8 @@ namespace niedoida {
                               const Eigen::MatrixXd& new_coeffs);
 
         private:
-            typedef std::pair<DoubleCouplings::Configuration, double> Double;
+            // j -> b of j,j -> b,b, and the energy of the latter
+            typedef std::pair<DoubleCouplings::Single, double> Double;
 
             void getHdd(std::vector<Double>& H_dd_vector,
                         const double double_excitation_min_energy,
@@ -129,6 +139,7 @@ namespace niedoida {
             std::optional<Dress_matrix> m_dress_matrix;
             double m_H_dd;
             double m_omega;
+            DoubleCouplings::Single m_single;
             Eigen::VectorXd m_state; // the undressed amplitudes
         };
     }

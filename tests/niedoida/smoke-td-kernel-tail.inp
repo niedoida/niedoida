@@ -1,0 +1,26 @@
+# the TDDFT kernel of B88 exchange where the density is low: TDA of lithium
+# hydride with diffuse functions, on a grid with points close to extrema of
+# the tail of the density
+title: LiH, TDA with diffuse functions
+
+basis_set: aug-cc-pvdz
+theory: b3lyp
+
+td:
+  type: tda
+  no_states: 4
+  multiplicity: 1
+
+units:
+  length: angstrom
+  energy: hartree
+
+grid:
+  type: simple
+  radial_mapping: treutler
+  max_no_radial_points: 150
+  max_no_angular_points: 302
+
+atoms:
+- Li 0.0000 0.0000 0.0000
+- H 0.0000 0.0000 1.5950

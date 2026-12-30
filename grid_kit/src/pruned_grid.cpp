@@ -75,7 +75,8 @@ namespace niedoida {
                                std::shared_ptr<const core::AOValueEngineFactory>
                                    ao_value_engine_factory,
                                std::size_t spherical_grid_size,
-                               std::size_t max_spherical_grid_size) :
+                               std::size_t max_spherical_grid_size,
+                               bool meta_gga) :
             ProductGrid(system,
                         std::move(pf),
                         std::move(rg),
@@ -83,7 +84,8 @@ namespace niedoida {
                         ao_value_engine_factory),
             _system(system),
             _spherical_grid_size(spherical_grid_size),
-            _max_spherical_grid_size(max_spherical_grid_size)
+            _max_spherical_grid_size(max_spherical_grid_size),
+            _meta_gga(meta_gga)
         {
         }
 
@@ -119,7 +121,8 @@ namespace niedoida {
 
             // the core takes no more points than it needs; the lower bound
             // elsewhere does not go beyond the requested size
-            const AngularBounds bounds = angular_bounds(atom_no_electrons, r);
+            const AngularBounds bounds =
+                angular_bounds(atom_no_electrons, r, _meta_gga);
             if (bounds.fixed())
                 spherical_grid_size = std::min(spherical_grid_size, bounds.max);
             else

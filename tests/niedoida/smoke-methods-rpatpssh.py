@@ -19,7 +19,7 @@ class NiedoidaSmokeCaseMethodsRpatpssh(NiedoidaTestCase):
 
     def test_energy(self):
         energy = utils.convertor(self.data.scfenergies[0], 'eV', 'hartree')
-        self.assertAlmostEqual(energy, -76.40150346, 6)
+        self.assertAlmostEqual(energy, -76.40150273, 6)
 
     def test_excitation_energies(self):
         # eV

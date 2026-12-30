@@ -342,6 +342,12 @@ namespace niedoida {
          * (choose_reduction()): with G or H it uses the distinct quartets
          * of that group and averages the densities and the results over
          * it; with none it uses all the quartets of the pairs of H.
+         *
+         * Densities that belong to another irrep of H than the totally
+         * symmetric one, such as the response to an electric field along x,
+         * are also reduced with H: the contribution of the image of a
+         * quartet under h is then that of the quartet times the character
+         * of h, and the averages become projections onto the irrep.
          */
         class ReducedShellPairs {
         public:
@@ -350,8 +356,9 @@ namespace niedoida {
                               double threshold,
                               const SymmetryData* symmetry);
 
-            /// chooses the reduction of the build from its densities
-            /// (see core::choose_reduction) and returns it
+            /// chooses the reduction of the build from its densities (see
+            /// core::choose_reduction; subgroup also for those of another
+            /// irrep of H) and returns it
             Reduction choose(std::initializer_list<const Eigen::MatrixXd*> densities,
                              const boost::mpi::communicator& comm);
 
@@ -373,6 +380,10 @@ namespace niedoida {
                 return reduction_group(m_symmetry, m_reduction);
             }
 
+            /// the irrep of H of the densities, 0 (the totally symmetric
+            /// one) unless the reduction is subgroup
+            std::size_t irrep() const { return m_irrep; }
+
             /// the name of the group of the reduction, C1 for none
             std::string group_name() const
             {
@@ -380,7 +391,7 @@ namespace niedoida {
             }
 
             /// the average of R(g) A R(g)^T over the group of the
-            /// reduction; A itself for none
+            /// reduction, or the part of A in irrep(); A itself for none
             Eigen::MatrixXd symmetrize(const Eigen::MatrixXd& A) const;
 
             /// P[s] <- the average of P[s], and dP[s] <- that of P[s] -
@@ -399,6 +410,7 @@ namespace niedoida {
             SymmetricShellPairs m_subgroup;
             std::unique_ptr<SymmetricShellPairs> m_full;
             Reduction m_reduction = Reduction::none;
+            std::size_t m_irrep = 0;
             double m_choice_time = 0;
             mutable double m_symmetrize_time = 0;
         };

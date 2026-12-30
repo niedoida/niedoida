@@ -1,0 +1,37 @@
+# excited-state gradient with diffuse functions, step 0 of a geometry
+# optimization of sodium hydride: the derivatives of B88 exchange are nearly
+# singular in the tail of the density
+title: NaH, gradient of the first excited singlet
+
+run_type: geometry_optimization
+basis_set: def2-svpd
+theory: b3lyp
+use_input_coords: true
+
+geometry_optimization:
+  max_no_steps: 1
+
+scf:
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+td:
+  type: tda
+  multiplicity: 1
+  no_states: 4
+  state_of_interest: 0
+  diagonalization_threshold: 1e-7
+
+units:
+  length: angstrom
+  energy: hartree
+
+grid:
+  type: simple
+  radial_mapping: logm
+  max_no_radial_points: 110
+  max_no_angular_points: 302
+
+atoms:
+- Na 0.0000 0.0000 0.0000
+- H 0.0000 0.0000 1.8870

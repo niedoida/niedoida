@@ -27,14 +27,18 @@ namespace niedoida {
             RestrictedTD::Multiplicity multiplicity,
             core::PseudoFockMultiMatrixGenerator& fock_generator,
             std::shared_ptr<XCMultiKernelGenerator> kernel_generator,
-            double hf_exchange_contribution) :
+            double hf_exchange_contribution,
+            bool ground_state) :
             m_multiplicity(multiplicity),
             m_fock_generator(&fock_generator),
             m_kernel_generator(std::move(kernel_generator)),
-            m_hf_x_contrib(hf_exchange_contribution)
+            m_hf_x_contrib(hf_exchange_contribution),
+            m_ground_state(ground_state)
         {
+            assert(!ground_state || multiplicity == RestrictedTD::SINGLET);
+
             const std::size_t no_occ = system->no_electrons(core::SPIN_ALPHA);
-            const std::size_t no_virt = system->basis_set.real_size() - no_occ;
+            const std::size_t no_virt = std::size_t(mo_coeffs.cols()) - no_occ;
 
             assert(no_frozen <= no_occ);
             assert(no_deleted <= no_virt);
@@ -88,22 +92,17 @@ namespace niedoida {
             std::vector<la::Tensor3> P(2);
             P[core::SPIN_ALPHA].resize(n, n, no_vectors);
 
-            std::vector<la::Tensor3> symmetrized_P;
-            if (m_kernel_generator) {
-                symmetrized_P.resize(1);
-                symmetrized_P[core::SPIN_ALPHA].resize(n, n, no_vectors);
-            }
+            // (P + P^T) / 2 for the kernel is C_o X C_v^T + its transpose
+            la::Tensor3 X(Eigen::Index(m_no_occ),
+                          Eigen::Index(m_no_virt),
+                          no_vectors);
 
             for (Eigen::Index k = 0; k < no_vectors; ++k) {
-                const Eigen::MatrixXd fP = m_mo_coeffs_occ *
-                                           unflatten(b.col(k)) *
-                                           m_mo_coeffs_virt.transpose();
+                const Eigen::MatrixXd B = unflatten(b.col(k));
 
-                la::slice(P[core::SPIN_ALPHA], k) = fP;
-
-                if (m_kernel_generator)
-                    la::slice(symmetrized_P[core::SPIN_ALPHA], k) =
-                        0.5 * (fP + fP.transpose());
+                la::slice(P[core::SPIN_ALPHA], k) =
+                    m_mo_coeffs_occ * B * m_mo_coeffs_virt.transpose();
+                la::slice(X, k) = 0.5 * B;
             }
 
             P[core::SPIN_BETA] = P[core::SPIN_ALPHA];
@@ -111,29 +110,34 @@ namespace niedoida {
 
             const bool singlet = m_multiplicity == RestrictedTD::SINGLET;
 
+            std::vector<la::Tensor3> xc;
             if (m_kernel_generator)
-                m_kernel_generator->set_density_matrix(
+                xc = m_kernel_generator->response(
                     m_ground_state_density,
                     m_ground_state_density,
-                    symmetrized_P,
-                    singlet ? XCMultiKernelGenerator::Perturbation::SINGLET
-                            : XCMultiKernelGenerator::Perturbation::TRIPLET);
+                    {{m_mo_coeffs_occ, m_mo_coeffs_virt}},
+                    {X},
+                    m_ground_state
+                        ? XCMultiKernelGenerator::Perturbation::GROUND_STATE
+                    : singlet ? XCMultiKernelGenerator::Perturbation::SINGLET
+                              : XCMultiKernelGenerator::Perturbation::TRIPLET);
 
             std::vector<Terms> t(static_cast<std::size_t>(no_vectors));
 
             for (Eigen::Index k = 0; k < no_vectors; ++k) {
-                Eigen::MatrixXd F = singlet
-                    ? m_fock_generator->coulomb_matrix(std::size_t(k))
-                    : Eigen::MatrixXd(Eigen::MatrixXd::Zero(n, n));
-
-                if (m_kernel_generator)
-                    F += m_kernel_generator->response_potential(
-                        std::size_t(k), core::SPIN_ALPHA);
-
                 Terms& tk = t[std::size_t(k)];
 
-                tk.coulomb_xc =
-                    m_mo_coeffs_occ.transpose() * F * m_mo_coeffs_virt;
+                if (singlet)
+                    tk.coulomb_xc =
+                        m_mo_coeffs_occ.transpose() *
+                        m_fock_generator->coulomb_matrix(std::size_t(k)) *
+                        m_mo_coeffs_virt;
+                else
+                    tk.coulomb_xc.setZero(Eigen::Index(m_no_occ),
+                                          Eigen::Index(m_no_virt));
+
+                if (m_kernel_generator)
+                    tk.coulomb_xc += la::slice(xc[core::SPIN_ALPHA], k);
 
                 if (m_hf_x_contrib != 0) {
                     const Eigen::MatrixXd K = m_fock_generator->exchange_matrix(

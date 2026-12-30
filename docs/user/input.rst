@@ -38,26 +38,26 @@ Comments
 A comment starts with the ``#`` sign, at the beginning of a line or after a
 space, and extends to the end of the line.
 
-Parameters
-----------
+Keywords
+--------
 
-Parameters control the calculations performed by niedoida. By setting them to
+Keywords control the calculations performed by niedoida. By setting them to
 specific values you decide what and how is calculated when the program is run.
-A parameter has a single value, a list of values, or is a section, i.e. a
-collection of other parameters. All the definitions have the form ``key:
+A keyword has a single value, a list of values, or is a section, i.e. a
+collection of other keywords. All the definitions have the form ``keyword:
 value``, where the colon has to be followed by a space or the end of the line.
 The order of the definitions is not significant.
 
-Upper and lower case letters are different in the names of the parameters and
-in most of their values. An unknown parameter, e.g. a misspelled one, stops the
-program with an error message. If a parameter is given twice, the first value is
-used, without a warning.
+Upper and lower case letters are different in the keywords and in most of their
+values. An unknown keyword, e.g. a misspelled one, stops the program with an
+error message. If a keyword is given twice, the first value is used, without a
+warning.
 
-Simple parameters
-^^^^^^^^^^^^^^^^^
+Single values
+^^^^^^^^^^^^^
 
-The values of simple parameters are numbers, words or free text, and logical
-values, *true* or *false*.
+A single value is a number, with a decimal point and not a comma, a word, a free
+text, or a logical value, *true* or *false*.
 
 Examples::
 
@@ -78,7 +78,7 @@ be put in quotation marks::
 Sections
 ^^^^^^^^
 
-A section is a collection of parameters. Its name is followed by a colon, and
+A section is a collection of keywords. Its name is followed by a colon, and
 its members are written below, indented with the same number of spaces. Tab
 characters are not allowed in the indentation. Sections can be nested.
 
@@ -97,6 +97,8 @@ Examples::
        bader: true
      bond_order_analyses:
        mayer: false
+
+.. _input-lists:
 
 Lists
 ^^^^^
@@ -117,8 +119,8 @@ Examples::
 Atom definitions
 ----------------
 
-Atoms are defined in one parameter named :yml:item:`atoms`, a list with one
-entry per atom: its label (the element symbol) followed by its cartesian
+Atoms are defined with one keyword, :yml:item:`atoms`, whose value is a list with
+one entry per atom: its label (the element symbol) followed by its Cartesian
 coordinates, in the length unit of the input (see :yml:item:`units.length`),
 separated by spaces.
 
@@ -136,15 +138,19 @@ orientation, and its coordinates are made exactly symmetric if they are close to
 that; :yml:item:`tol_dist` says how close, and :yml:item:`use_input_coords`
 turns all this off.
 
+.. _input-examples:
+
 More examples
 -------------
+
+The :doc:`tutorial` explains step by step how such inputs are made and what
+their results mean.
 
 1. Unrestricted B3LYP/cc-pVTZ single-point calculation for triplet methylene::
 
     run_type: single_point
-    basis_set: cc-pvtz
-    multiplicity: 3
     theory: b3lyp
+    basis_set: cc-pvtz
 
     scf:
       method: uhf
@@ -152,21 +158,28 @@ More examples
     units:
       length: angstrom
 
+    multiplicity: 3
+
     atoms:
       - C     0.000000     0.000000    -0.020583
       - H    -0.828840     0.707900     0.010292
       - H     0.828840     0.707900     0.010292
 
 2. MP2/cc-pVDZ single-point calculation for benzene with density fitting and
-   frozen 1s orbitals of the carbon atoms::
+   frozen 1s orbitals of the carbon atoms; the coordinates are in bohr, the
+   default unit::
 
     run_type: single_point
+    theory: hf
     basis_set: cc-pvdz
     posthf_aux_basis_set: cc-pvdz-ri
 
     moller_plesset:
       order: 2
       no_frozen: 6
+
+    units:
+      length: bohr
 
     atoms:
       - C     0.0000000000     2.6229244336     0.0000000000
@@ -185,8 +198,8 @@ More examples
 3. Geometry optimization of the water molecule at the HF/cc-pVDZ level::
 
     run_type: geometry_optimization
-    basis_set: cc-pvdz
     theory: hf
+    basis_set: cc-pvdz
 
     units:
       length: angstrom
@@ -200,8 +213,8 @@ More examples
    the PBE0 functional::
 
     run_type: single_point
-    basis_set: def2-svp
     theory: pbe0
+    basis_set: def2-svp
 
     td:
       type: rpa
@@ -218,22 +231,18 @@ More examples
       - H     0.0000    -0.9378    -1.1131
 
 5. The same molecule with a dispersion correction, density fitting of the Coulomb
-   matrix, the dipole moment and the polarizability, and the orbitals written
-   for a visualization program::
+   matrix, the dipole moment and the polarizability::
 
     run_type: single_point
-    basis_set: def2-svp
-    aux_basis_set: df-weigend
     theory: pbe
     dispersion: d3
+    basis_set: def2-svp
+    aux_basis_set: df-weigend
 
     properties:
       electric:
         dipole_in_inp_frame: true
         polarizability: true
-
-    output:
-      molden: true
 
     units:
       length: angstrom

@@ -1,0 +1,36 @@
+# The lowest singlet and triplet states of pyrazine, CIS/6-31G*. The lowest
+# singlet, B2u or B3u by the choice of the axes, is not among the lowest
+# orbital energy differences: without the irreps of the excitations a
+# calculation of one state found only the next one, 6.18 eV instead of 5.22 eV.
+title: pyrazine cis, one state
+
+run_type: single_point
+basis_set: 6-31g*
+theory: hf
+
+scf:
+  symmetry: full
+  energy_threshold: 1e-10
+  density_threshold: 1e-8
+
+td:
+  type: tda
+  multiplicity: 3
+  no_states: 1
+  diagonalization_threshold: 1e-5
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - N   0.0000000000  1.4100000000  0.0000000000
+ - N   0.0000000000 -1.4100000000  0.0000000000
+ - C   1.1300000000  0.6950000000  0.0000000000
+ - C  -1.1300000000 -0.6950000000  0.0000000000
+ - C   1.1300000000 -0.6950000000  0.0000000000
+ - C  -1.1300000000  0.6950000000  0.0000000000
+ - H   2.0600000000  1.2500000000  0.0000000000
+ - H  -2.0600000000 -1.2500000000  0.0000000000
+ - H   2.0600000000 -1.2500000000  0.0000000000
+ - H  -2.0600000000  1.2500000000  0.0000000000

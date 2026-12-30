@@ -28,6 +28,12 @@ class NiedoidaSmokeCaseSymmetryFullCisNh3(NiedoidaTestCase):
         for e, e_c1 in zip(energies, energies_c1):
             self.assertAlmostEqual(e, e_c1, 5)
 
+    def test_symmetries(self):
+        # also of the components of the E states, which the dominant
+        # configuration does not tell
+        for data in (self.data, self.data_c1):
+            self.assertEqual(self.irreps(data), ["A1", "E", "E", "E", "E", "A2"])
+
 
 if __name__ == '__main__':
     unittest.main()

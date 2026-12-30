@@ -47,7 +47,8 @@ namespace niedoida {
 
             for (std::size_t i = 0; i < no_orbs; ++i)
                 for (std::size_t j = i + 1; j < no_orbs; ++j)
-                    H(i, j) = 0.5 * eht_magic_K * (H(i, i) + H(j, j)) * S(i, j);
+                    H(i, j) = H(j, i) =
+                        0.5 * eht_magic_K * (H(i, i) + H(j, j)) * S(i, j);
 
             return H;
         }

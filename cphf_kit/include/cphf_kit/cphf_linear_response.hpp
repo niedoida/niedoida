@@ -5,6 +5,7 @@
 #ifndef CPHF_HPP 
 #define CPHF_HPP
 
+#include<functional>
 #include<memory>
 #include<vector>
 
@@ -55,81 +56,101 @@ namespace niedoida {
      */
     class CPHF_linearResponse{
     public:
-      virtual ~CPHF_linearResponse() = default;
-      virtual void solveCPHFequations_given_DDE(
+      virtual ~CPHF_linearResponse();
+      CPHF_linearResponse(const CPHF_linearResponse &) = delete;
+      const CPHF_linearResponse & operator=(const CPHF_linearResponse &) = delete;
+
+      void solveCPHFequations_given_DDE(
                 const Eigen::MatrixXd & DDE_over_DxDkappa_alpha,
-		const Eigen::MatrixXd & DDE_over_DxDkappa_beta) = 0;
-      virtual Eigen::MatrixXd get_solution(core::Spin) const = 0;
-      virtual bool is_restricted() const = 0;
+                const Eigen::MatrixXd & DDE_over_DxDkappa_beta);
+      Eigen::MatrixXd get_solution(core::Spin) const;
+      bool is_restricted() const;
+
+      /* The irreps of the elements (i, a) of the matrices above, column by
+       * column, those of the alpha spin first, then (unrestricted) those of
+       * the beta spin: the irreps of the products of the MOs i and a under
+       * the subgroup H of the symmetry of the SCF (System::scf_symmetry).
+       * Empty without that symmetry, or if an MO has parts in several
+       * irreps.
+       */
+      std::vector<std::size_t> irreps() const;
+
+      /* The responses to many perturbations at a time. Each column of
+       * perturbations has the elements of DDE_over_DxDkappa_alpha and
+       * (unrestricted) DDE_over_DxDkappa_beta, in the order of irreps(), and
+       * that of the result those of Dkappa_over_Dx.
+       *
+       * The response is linear in the perturbation. With the symmetry of the
+       * SCF the perturbations are divided into their parts in the irreps of
+       * H, and the equations are solved for the independent ones of each
+       * irrep: the density of such a response belongs to the irrep too, and
+       * its J and K need only the distinct shell quartets of H. The
+       * equations of all the irreps are solved together, those of one irrep
+       * in a common subspace (misc::SubspaceLinearSolver), so that one pass
+       * over the integrals and the grid serves many of them.
+       */
+      Eigen::MatrixXd responses(const Eigen::MatrixXd & perturbations);
+
+    protected:
+      struct Equations;
+      explicit CPHF_linearResponse(std::unique_ptr<Equations>);
+
+    private:
+      const std::unique_ptr<Equations> equations;
+      Eigen::MatrixXd Dkappa_over_Dx[2];
+    };
+
+
+    /* What the first-order change of the Fock matrices has besides the
+     * Coulomb matrix. With dP_s the change of the density matrix of the
+     * spin s, and J and K the Coulomb and exchange matrices,
+     *
+     *   dF_s = J[dP_alpha + dP_beta] - exact_exchange K[dP_s] + dV_s[dP].
+     *
+     * The default is Hartree-Fock.
+     */
+    struct TwoElectronResponse {
+      double exact_exchange = 1;
+
+      // The changes of the exchange-correlation potentials with many changes
+      // of the density matrices at a time, dP_s = C_o X_s C_v^T +
+      // C_v X_s^T C_o^T with C_o and C_v the occupied and the virtual MOs of
+      // the spin s: X[s] has a slice, X_s, for each, and the result its
+      // C_o^T dV_s C_v. Both have the alpha spin only for a closed shell.
+      // None for Hartree-Fock.
+      std::function<std::vector<la::Tensor3>(
+          const std::vector<la::Tensor3>& X)> xc;
     };
 
 
     /* Implementacja interfejsu CPHF_linearResponse dla wersji otwartopowlokowej:
      */
     class CPHF_linearResponse_UHF: public CPHF_linearResponse {
-    private:
-      const unsigned N;
-      const unsigned Nocc_alpha;
-      const unsigned Nocc_beta;
-      const unsigned Nvirt_alpha;
-      const unsigned Nvirt_beta;
-      const Eigen::MatrixXd matS;
-      const Eigen::MatrixXd matFreeC_alpha;
-      const Eigen::MatrixXd matFreeC_beta;
-      const Eigen::VectorXd vecFreeEorb_alpha;
-      const Eigen::VectorXd vecFreeEorb_beta;
-      const std::shared_ptr<const core::System> system;
-      Eigen::MatrixXd Dkappa_over_Dx[2];
-      void * ctx_ptr;
     public:
       CPHF_linearResponse_UHF(std::shared_ptr<const core::System> system,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory, 
             const Eigen::MatrixXd& mo_coeffs_alpha,
             const Eigen::MatrixXd& mo_coeffs_beta,
             const Eigen::VectorXd& mo_energies_alpha,
-            const Eigen::VectorXd& mo_energies_beta );
-      CPHF_linearResponse_UHF(const CPHF_linearResponse_UHF &) = delete;
-      const CPHF_linearResponse_UHF & operator=(const CPHF_linearResponse_UHF &) = delete;
-      ~ CPHF_linearResponse_UHF(); 
-      void solveCPHFequations_given_DDE(
-                const Eigen::MatrixXd & DDE_over_DxDkappa_alpha,
-                const Eigen::MatrixXd & DDE_over_DxDkappa_beta) override;
-      Eigen::MatrixXd get_solution(core::Spin) const override;
-      bool is_restricted() const override;
+            const Eigen::VectorXd& mo_energies_beta,
+            const TwoElectronResponse& response = TwoElectronResponse());
     };
 
 
     /* Implementacja interfejsu CPHF_linearResponse dla wersji zamknietopowlokowej:
      */
     class CPHF_linearResponse_RHF: public CPHF_linearResponse {
-    private:
-      const unsigned N;
-      const unsigned Nocc;
-      const unsigned Nvirt;
-      const Eigen::MatrixXd matS;
-      const Eigen::MatrixXd matFreeC;
-      const Eigen::VectorXd vecFreeEorb;
-      const std::shared_ptr<const core::System> system;
-      Eigen::MatrixXd Dkappa_over_Dx;
-      void * ctx_ptr;
     public:
       CPHF_linearResponse_RHF(std::shared_ptr<const core::System> system,
             std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory, 
             const Eigen::MatrixXd& mo_coeffs,
-            const Eigen::VectorXd& mo_energies);
+            const Eigen::VectorXd& mo_energies,
+            const TwoElectronResponse& response = TwoElectronResponse());
       CPHF_linearResponse_RHF(std::shared_ptr<const core::System> system,
                  std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory, 
                  std::shared_ptr<const core::FockMatrixGeneratorFactory> fm_gen_factory,                                        
                  const Eigen::MatrixXd& mo_coeffs,
                  const Eigen::VectorXd& mo_energies );
-      CPHF_linearResponse_RHF(const CPHF_linearResponse_RHF &) = delete;
-      const CPHF_linearResponse_RHF & operator=(const CPHF_linearResponse_RHF &) = delete;
-      ~ CPHF_linearResponse_RHF();
-      void solveCPHFequations_given_DDE(
-		const Eigen::MatrixXd & DDE_over_DxDkappa_alpha,
-                const Eigen::MatrixXd & DDE_over_DxDkappa_beta) override;
-      Eigen::MatrixXd get_solution(core::Spin) const override;
-      bool is_restricted() const override;
     };
 
 
@@ -149,11 +170,13 @@ namespace niedoida {
     /* Zwykle stanu ukladu niezaburzonego liczymy SCFem;
      * w tych sytuacjach klase implementujaca CPHF_linearResponse
      * mozna latwo utworzyc ponizsza funkcja:
+     * (for a Kohn-Sham SCF, response has to be that of its functional)
      */
     std::shared_ptr<CPHF_linearResponse>
     make_CPHF_linearResponse(std::shared_ptr<const core::System> system,
                               const scf::SCF & free_scf,
-                              std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory);
+                              std::shared_ptr<const core::TwoElectronIntegralEngineFactory> ie_factory,
+                              const TwoElectronResponse& response = TwoElectronResponse());
 
 
     /* funkcja pomocnicza,

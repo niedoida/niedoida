@@ -2,7 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <array>
+#include <iostream>
+#include <memory>
+#include <vector>
+
 #include <io_kit/log.hpp>
+#include <misc_kit/linear_algebra.hpp>
 #include <niedoida/niedoida.hpp>
 
 #include <core_kit/integral_engine_factory.hpp>
@@ -20,6 +26,7 @@
 #include <cphf_kit/cphf_linear_response.hpp>
 #include <cphf_kit/sos_hessian.hpp>
 
+#include <td_kit/xc_kernel_generator.hpp>
 
 namespace {
     using namespace niedoida;
@@ -144,12 +151,67 @@ namespace {
 
         return el_stat_prop_system;
     }
+
+    // the terms of the coupled-perturbed equations that depend on the theory
+    cphf::TwoElectronResponse make_two_electron_response(
+        const InputData& input_data,
+        std::shared_ptr<const core::System> system,
+        std::shared_ptr<const core::AOValueEngineFactory>
+            ao_value_engine_factory,
+        std::shared_ptr<const grid::GridFactory> grid_factory,
+        const scf::SCF& scf)
+    {
+        const xc::XCMethod& method = input_data.theory.method();
+
+        cphf::TwoElectronResponse response;
+        response.exact_exchange = method.exact_exchange;
+
+        if (!method.functional)
+            return response;
+
+        const auto kernel = std::make_shared<td::XCMultiKernelGenerator>(
+            system,
+            grid_factory->make(system),
+            ao_value_engine_factory,
+            method.functional,
+            input_data.grid_params.cache_size *
+                storage_unit_factor(input_data));
+
+        const auto density = [&](core::Spin s) {
+            return scf::density_matrix(scf.mo_coefficients(s),
+                                       system->no_electrons(s));
+        };
+
+        std::vector<td::OrbitalSpaces> orbitals;
+        const bool closed_shell = scf.is_restricted();
+        for (const core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+            if (s == core::SPIN_BETA && closed_shell)
+                continue;
+            const Eigen::MatrixXd& C = scf.mo_coefficients(s);
+            const Eigen::Index no_occ = Eigen::Index(system->no_electrons(s));
+            orbitals.push_back(
+                {C.leftCols(no_occ), C.rightCols(C.cols() - no_occ)});
+        }
+
+        using Perturbation = td::XCMultiKernelGenerator::Perturbation;
+
+        response.xc = [kernel,
+                       P_alpha = density(core::SPIN_ALPHA),
+                       P_beta = density(core::SPIN_BETA),
+                       orbitals,
+                       closed_shell](const std::vector<la::Tensor3>& X) {
+            return kernel->response(
+                P_alpha,
+                P_beta,
+                orbitals,
+                X,
+                closed_shell ? Perturbation::GROUND_STATE
+                             : Perturbation::GROUND_STATE_SPIN_RESOLVED);
+        };
+
+        return response;
+    }
 }
-
-#include <iostream>
-#include "misc_kit/linear_algebra.hpp"
-
-namespace la = niedoida::la;
 
 namespace niedoida {
 
@@ -159,6 +221,9 @@ namespace niedoida {
         const std::shared_ptr<const core::System> system,
         const std::shared_ptr<const core::TwoElectronIntegralEngineFactory>
             two_e_ie_factory,
+        std::shared_ptr<const core::AOValueEngineFactory>
+            ao_value_engine_factory,
+        std::shared_ptr<const grid::GridFactory> grid_factory,
         const scf::SCF& scf)
     {
 
@@ -185,6 +250,18 @@ namespace niedoida {
         el_stat_prop::SimpleSystemAdapter el_stat_prop_system =
             make_el_stat_prop_system(system, scf);
         const unsigned n_atoms = system->atoms.size();
+
+        const auto make_cphf_linear_response = [&] {
+            return cphf::make_CPHF_linearResponse(
+                system,
+                scf,
+                two_e_ie_factory,
+                make_two_electron_response(input_data,
+                                           system,
+                                           ao_value_engine_factory,
+                                           grid_factory,
+                                           scf));
+        };
 
         // *******************************************************************
         // ****** charges ****************************************************
@@ -634,8 +711,7 @@ namespace niedoida {
                         free_scf_C_beta,
                         Nocc_alpha,
                         Nocc_beta);
-                auto cphf_linearResponse = cphf::make_CPHF_linearResponse(
-                    system, scf, two_e_ie_factory);
+                auto cphf_linearResponse = make_cphf_linear_response();
                 cphf::CPHF_Hessian cphf_hessian(*cphf_linearResponse);
                 const Eigen::MatrixXd hessian =
                     cphf_hessian.calculate_CPHF_Hessian_given_DDE(
@@ -759,8 +835,7 @@ namespace niedoida {
                         free_scf_C_beta,
                         Nocc_alpha,
                         Nocc_beta);
-                auto cphf_linearResponse = cphf::make_CPHF_linearResponse(
-                    system, scf, two_e_ie_factory);
+                auto cphf_linearResponse = make_cphf_linear_response();
                 cphf::CPHF_Hessian cphf_hessian(*cphf_linearResponse);
                 const Eigen::MatrixXd hessian =
                     cphf_hessian.calculate_CPHF_Hessian_given_DDE(
@@ -810,8 +885,7 @@ namespace niedoida {
                         free_scf_C_beta,
                         Nocc_alpha,
                         Nocc_beta);
-                auto cphf_linearResponse = cphf::make_CPHF_linearResponse(
-                    system, scf, two_e_ie_factory);
+                auto cphf_linearResponse = make_cphf_linear_response();
                 cphf::CPHF_Hessian cphf_hessian(*cphf_linearResponse);
                 const Eigen::MatrixXd hessian =
                     cphf_hessian.calculate_CPHF_Hessian_given_DDE(
@@ -900,12 +974,12 @@ namespace niedoida {
                 const std::string file_path_z_beta =
                     config.job_name() + ".pz" + ".beta.mo";
 
-                la::save_arma_ascii(electron_operator_mo_alpha_restricted_x, file_path_z_alpha);
+                la::save_arma_ascii(electron_operator_mo_alpha_restricted_x, file_path_x_alpha);
                 la::save_arma_ascii(electron_operator_mo_alpha_restricted_y, file_path_y_alpha);
-                la::save_arma_ascii(electron_operator_mo_alpha_restricted_z, file_path_x_alpha);
-                la::save_arma_ascii(electron_operator_mo_beta_restricted_x, file_path_z_beta);
+                la::save_arma_ascii(electron_operator_mo_alpha_restricted_z, file_path_z_alpha);
+                la::save_arma_ascii(electron_operator_mo_beta_restricted_x, file_path_x_beta);
                 la::save_arma_ascii(electron_operator_mo_beta_restricted_y, file_path_y_beta);
-                la::save_arma_ascii(electron_operator_mo_beta_restricted_z, file_path_x_beta);
+                la::save_arma_ascii(electron_operator_mo_beta_restricted_z, file_path_z_beta);
             }
 
             const auto bits_q =

@@ -1,0 +1,16 @@
+# the angular grids of the default grid follow the functional: BMK is among
+# those that need the most angular points
+title: H2O, BMK, default grid
+
+run_type: single_point
+basis_set: def2-svp
+theory: bmk
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+- O 0.000000 0.000000 0.117300
+- H 0.000000 0.757200 -0.469200
+- H 0.000000 -0.757200 -0.469200

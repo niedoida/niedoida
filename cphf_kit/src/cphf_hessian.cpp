@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "cphf_kit/cphf_hessian.hpp"
-#include "io_kit/logger.hpp"
 
 namespace niedoida {
     namespace cphf {
@@ -16,53 +15,34 @@ namespace niedoida {
         {
         }
 
+        Eigen::MatrixXd CPHF_Hessian::pack(
+            const std::vector<std::pair<Eigen::MatrixXd, Eigen::MatrixXd>>&
+                collectionOf_DDE_over_DxDkappa) const
+        {
+            if (collectionOf_DDE_over_DxDkappa.empty())
+                return Eigen::MatrixXd();
+
+            const bool restricted = cphf_linearResponse.is_restricted();
+            const auto& [alpha, beta] = collectionOf_DDE_over_DxDkappa.front();
+            Eigen::MatrixXd B(alpha.size() + (restricted ? 0 : beta.size()),
+                              Eigen::Index(collectionOf_DDE_over_DxDkappa.size()));
+            for (Eigen::Index p = 0; p < B.cols(); ++p) {
+                const auto& [a, b] =
+                    collectionOf_DDE_over_DxDkappa[std::size_t(p)];
+                B.col(p).head(a.size()) = a.reshaped();
+                if (!restricted)
+                    B.col(p).tail(b.size()) = b.reshaped();
+            }
+            return B;
+        }
+
         Eigen::MatrixXd CPHF_Hessian::calculate_CPHF_Hessian_given_DDE(
             const std::vector<std::pair<Eigen::MatrixXd, Eigen::MatrixXd>>&
                 collectionOf_DDE_over_DxDkappa)
         {
-            const unsigned Nperturbations =
-                collectionOf_DDE_over_DxDkappa.size();
-            Eigen::MatrixXd hessian = Eigen::MatrixXd::Zero(Nperturbations, Nperturbations);
-            if (cphf_linearResponse.is_restricted()) {
-                std::vector<Eigen::MatrixXd> Dkappa_over_Dx(Nperturbations);
-                for (unsigned pert = 0; pert < Nperturbations; pert++) {
-                    std::pair<Eigen::MatrixXd, Eigen::MatrixXd> DDE_over_DxDkappa =
-                        collectionOf_DDE_over_DxDkappa[pert];
-                    cphf_linearResponse.solveCPHFequations_given_DDE(
-                        DDE_over_DxDkappa.first, DDE_over_DxDkappa.second);
-                    Dkappa_over_Dx[pert] =
-                        cphf_linearResponse.get_solution(core::SPIN_ALPHA);
-                }
-                for (unsigned pertA = 0; pertA < Nperturbations; pertA++)
-                    for (unsigned pertB = 0; pertB < Nperturbations; pertB++)
-                        hessian(pertA, pertB) =
-                            2 *
-                            (collectionOf_DDE_over_DxDkappa[pertA]
-                                            .first.transpose() *
-                                        Dkappa_over_Dx[pertB]).trace();
-                return hessian;
-            } else {
-                std::vector<std::pair<Eigen::MatrixXd, Eigen::MatrixXd>> Dkappa_over_Dx_uhf(
-                    Nperturbations);
-                for (unsigned pert = 0; pert < Nperturbations; pert++) {
-                    std::pair<Eigen::MatrixXd, Eigen::MatrixXd> DDE_over_DxDkappa =
-                        collectionOf_DDE_over_DxDkappa[pert];
-                    cphf_linearResponse.solveCPHFequations_given_DDE(
-                        DDE_over_DxDkappa.first, DDE_over_DxDkappa.second);
-                    Dkappa_over_Dx_uhf[pert].first =
-                        cphf_linearResponse.get_solution(core::SPIN_ALPHA);
-                    Dkappa_over_Dx_uhf[pert].second =
-                        cphf_linearResponse.get_solution(core::SPIN_BETA);
-                }
-                for (unsigned pertA = 0; pertA < Nperturbations; pertA++)
-                    for (unsigned pertB = 0; pertB < Nperturbations; pertB++) {
-                        hessian(pertA, pertB) = (collectionOf_DDE_over_DxDkappa[pertA].first.transpose() *
-                            Dkappa_over_Dx_uhf[pertB].first).trace();
-                        hessian(pertA, pertB) += (collectionOf_DDE_over_DxDkappa[pertA].second.transpose() *
-                            Dkappa_over_Dx_uhf[pertB].second).trace();
-                    }
-                return hessian;
-            }
+            const Eigen::MatrixXd B = pack(collectionOf_DDE_over_DxDkappa);
+            const double no_spins = cphf_linearResponse.is_restricted() ? 2 : 1;
+            return no_spins * B.transpose() * cphf_linearResponse.responses(B);
         }
 
         std::vector<Eigen::MatrixXd> CPHF_Hessian::get_U()
@@ -74,18 +54,17 @@ namespace niedoida {
             const std::vector<std::pair<Eigen::MatrixXd, Eigen::MatrixXd>>&
                 collectionOf_DDE_over_DxDkappa)
         {
-            const unsigned Nperturbations =
-                collectionOf_DDE_over_DxDkappa.size();
-            if (cphf_linearResponse.is_restricted()) {
-                calculated_U_matrices.resize(Nperturbations);
-                for (unsigned pert = 0; pert < Nperturbations; pert++) {
-                    std::pair<Eigen::MatrixXd, Eigen::MatrixXd> DDE_over_DxDkappa =
-                        collectionOf_DDE_over_DxDkappa[pert];
-                    cphf_linearResponse.solveCPHFequations_given_DDE(
-                        DDE_over_DxDkappa.first, DDE_over_DxDkappa.second);
-                    calculated_U_matrices[pert] =
-                        cphf_linearResponse.get_solution(core::SPIN_ALPHA);
-                }
+            if (!cphf_linearResponse.is_restricted())
+                return;
+
+            calculated_U_matrices.clear();
+            const Eigen::MatrixXd X = cphf_linearResponse.responses(
+                pack(collectionOf_DDE_over_DxDkappa));
+            for (Eigen::Index p = 0; p < X.cols(); ++p) {
+                const Eigen::MatrixXd& shape =
+                    collectionOf_DDE_over_DxDkappa[std::size_t(p)].first;
+                calculated_U_matrices.push_back(
+                    X.col(p).reshaped(shape.rows(), shape.cols()));
             }
         }
     }

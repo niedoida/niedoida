@@ -8,6 +8,7 @@
 using namespace boost::unit_test;
 
 test_suite* test_double_excitations_suite();
+test_suite* test_excitation_irreps_suite();
 test_suite* test_xc_kernel_suite();
 
 test_suite* init_unit_test_suite(int argc, char* argv[])
@@ -16,6 +17,7 @@ test_suite* init_unit_test_suite(int argc, char* argv[])
     static boost::mpi::environment env(argc, argv);
 
     framework::master_test_suite().add(test_double_excitations_suite());
+    framework::master_test_suite().add(test_excitation_irreps_suite());
     framework::master_test_suite().add(test_xc_kernel_suite());
 
     return 0;

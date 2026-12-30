@@ -8,31 +8,40 @@
 #include <functional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include <Eigen/Dense>
 
 namespace niedoida {
     namespace misc {
         /*
-         * @brief Diagonalize a symmetric, positive definite matrix.
+         * @brief The lowest eigenpairs of a symmetric matrix A by the
+         * Davidson method.
          *
-         */
-        unsigned davidson_liu_diagonalize(
-            std::function<
-                Eigen::VectorXd(
-                    const Eigen::VectorXd&)> ax,
-            const Eigen::VectorXd& a_diagonal,
-            const Eigen::MatrixXd& v_0,
-            unsigned k_min,
-            unsigned k_max,
-            Eigen::VectorXd& lambda,
-            Eigen::MatrixXd& X,
-            unsigned iter_max = 10,
-            double eps = 1e-10);
-
-        /*
-         * @brief Diagonalize a symmetric, positive definite matrix.
+         * If A has no elements between some groups of rows, as those of
+         * different irreducible representations of a symmetry group, blocks
+         * can tell so. Each block then has a subspace of its own, and no
+         * root is missed because none of the starting vectors overlaps with
+         * it: the lowest root of each block is followed until it converges
+         * or is certain to lie above the k_min lowest ones, and so is the
+         * next root of a block that has some of these. The products for all
+         * the blocks are computed together.
          *
+         * @param ax computes A V for the columns of V
+         * @param a_diagonal approximation of the diagonal of A, for the
+         *        preconditioner
+         * @param v_0 starting vectors, at least k_max of them that are
+         *        independent; their parts in the different blocks count as
+         *        separate vectors
+         * @param k_min number of roots that must converge
+         * @param k_max number of roots followed
+         * @param lambda the k_max lowest eigenvalues
+         * @param X their eigenvectors; each is zero outside one block
+         * @param eps convergence threshold on the norm of the residual
+         * @param blocks the block of each row, any numbers; one block if
+         *        empty
+         * @return the number of converged roots (the lowest ones, at most
+         *         k_min)
          */
         unsigned davidson_liu_diagonalize(
             std::function<
@@ -45,7 +54,8 @@ namespace niedoida {
             Eigen::VectorXd& lambda,
             Eigen::MatrixXd& X,
             unsigned iter_max = 10,
-            double eps = 1e-10);
+            double eps = 1e-10,
+            const std::vector<std::size_t>& blocks = {});
 
         /*
          * @brief Thrown by davidson_rpa when A + B or A - B is not positive
@@ -88,6 +98,8 @@ namespace niedoida {
          *        sqrt((|R+|^2 + |R-|^2) / 2) with R+ = (A + B)(X + Y) -
          *        w (X - Y) and R- = (A - B)(X - Y) - w (X + Y); for B = 0 this
          *        is the residual of the Davidson diagonalization of A
+         * @param blocks the blocks of A and B, as in
+         *        davidson_liu_diagonalize
          * @return the number of converged roots (the lowest ones, at most
          *         k_min)
          * @throws RPAInstability if A + B or A - B is not positive definite
@@ -105,7 +117,8 @@ namespace niedoida {
             Eigen::MatrixXd& X,
             Eigen::MatrixXd& Y,
             unsigned iter_max = 50,
-            double eps = 1e-5);
+            double eps = 1e-5,
+            const std::vector<std::size_t>& blocks = {});
     }
 }
 #endif

@@ -9,7 +9,11 @@
 #include "core_kit/basis_set_info.hpp"
 #include "core_kit/fock_matrix_generator_factory.hpp"
 #include "core_kit/integral_cache.hpp"
+#include "core_kit/symmetric_shell_pairs.hpp"
+#include "core_kit/symmetry_data.hpp"
 #include <deque>
+#include <optional>
+#include <vector>
 #include "misc_kit/linear_algebra.hpp"
 
 namespace niedoida {
@@ -83,6 +87,18 @@ namespace niedoida {
             Eigen::MatrixXd m_max_P_shells;
         };
 
+        /**
+         * @brief J and K matrices of several densities at a time, which
+         * need not be symmetric.
+         *
+         * If each of the densities belongs to one irrep of the subgroup H
+         * of the symmetry of the SCF (System::scf_symmetry), the same for
+         * both spins, only the distinct shell quartets of H are used. The
+         * contributions of the images of a quartet under H are those of
+         * the quartet times the characters of the irrep, so the sum over
+         * the distinct quartets, with their weights, is projected onto the
+         * irrep. The irreps of the densities may be different.
+         */
         class PseudoFockMultiMatrixGenerator {
         public:
             /// The Coulomb matrix is that of the electron repulsion 1 / r, the
@@ -100,13 +116,35 @@ namespace niedoida {
             Eigen::MatrixXd coulomb_matrix(std::size_t) const;
             Eigen::MatrixXd exchange_matrix(std::size_t, Spin) const;
 
+            /// whether the last build used the distinct quartets of H only
+            bool used_distinct_quartets() const { return !m_irreps.empty(); }
+
         private:
             void update();
             void reduce();
+            void project();
             void set_max_P_shells();
+            // the irreps of H of the densities, if they all have one
+            std::vector<std::size_t>
+            density_irreps(const std::vector<la::Tensor3>& P) const;
 
             std::shared_ptr<const System> m_system;
             BasisSetInfo m_bs_info;
+
+            // The densities as the contraction with the integrals needs them.
+            // The index of the density is the first one: an integral
+            // multiplies the same element of all of them, which so are next
+            // to each other in the memory.
+            struct Densities {
+                // of the spins; that of beta only if polarized
+                la::Tensor3 P[2];
+                // P_alpha + P_beta and its transpose
+                la::Tensor3 total;
+                bool polarized = false;
+                // for each density 1 if it is symmetric, -1 if it is
+                // antisymmetric; empty unless all are one or the other
+                std::vector<int> parities;
+            };
 
             struct Prescreening {
                 Prescreening(double t, const System& s, const TwoElectronIntegralEngine& ie):
@@ -118,17 +156,21 @@ namespace niedoida {
 
             Prescreening m_prescreening;
 
+            SymmetricShellPairs m_pairs;
+            // of the densities; empty if all the quartets are used
+            std::vector<std::size_t> m_irreps;
+
             // of the integrals of the exchange operator, if it is not 1 / r
             // (those of 1 / r are in the cache of the system)
             std::shared_ptr<IntegralCache> m_exchange_cache;
 
             struct Batch {
-                Batch(unsigned long no_shells):
-                    sq(no_shells), begin(0), end(std::distance(sq, sq.make_end())) {}
+                explicit Batch(const SymmetricShellPairs& pairs):
+                    sq(pairs, false), begin(0), end(sq.count()) {}
 
                 std::mutex mutex;
 
-                ShellQuartetIndexGenerator sq;
+                DistinctShellQuartetIndexGenerator sq;
                 unsigned long begin;
                 unsigned long end;
             };
@@ -146,14 +188,18 @@ namespace niedoida {
                     std::unique_ptr<TwoElectronIntegralEngine> exchange_ie,
                     IntegralCache* exchange_cache,
                     const Prescreening& prescreening,
-                    const la::Tensor3* const P,
+                    const Densities& densities,
                     const Eigen::MatrixXd& max_P_shells,
                     Batch& batch,
                     const BasisSetInfo& bs_info);
 
-                void reset(bool polarized);
+                void reset();
                 void run();
 
+                // The index of the density is the first one, as in Densities.
+                // The Coulomb matrices are m_J + m_J^T. The exchange
+                // matrices are m_K, or, for densities with parities,
+                // m_K + parity * m_K^T.
                 la::Tensor3 m_J;
                 la::Tensor3 m_K[2];
 
@@ -168,9 +214,16 @@ namespace niedoida {
                 template <bool coulomb, bool exchange>
                 void partial_update(
                     const Request& request,
-                    double max_P);
+                    double max_P,
+                    double weight);
+
+                template <bool coulomb, bool exchange, bool parities>
+                void partial_update(
+                    const Request& request,
+                    double max_P,
+                    double weight);
     
-                template <bool coulomb, bool exchange>
+                template <bool coulomb, bool exchange, bool parities>
                 void contract_integral(
                     const unsigned i, 
                     const unsigned j, 
@@ -187,24 +240,18 @@ namespace niedoida {
                 IntegralCache* m_cache;
                 IntegralCache* m_exchange_cache;
 
-                bool m_polarized;
-                bool m_incremental;
                 const Prescreening& m_prescreening;
-                const la::Tensor3* m_P;
+                const Densities& m_densities;
                 std::vector<Request> m_requests;
                 Eigen::MatrixXd m_buf;
                 std::unique_ptr<double[]> m_max_P;
+                std::unique_ptr<double[]> m_weight;
                 const Eigen::MatrixXd& m_max_P_shells;
                 Batch& m_batch;
-                std::size_t m_no_matrices;
             };
 
-            std::unique_ptr<double[]> m_max_P;
-
-            unsigned long m_no_shell_quartets;
-
             std::size_t m_no_matrices;
-            la::Tensor3 m_P[2];
+            Densities m_densities;
             la::Tensor3 m_J;
             la::Tensor3 m_K[2];
     
@@ -213,11 +260,6 @@ namespace niedoida {
     
             Eigen::MatrixXd m_max_P_shells;
 
-            bool m_polarized;
-
-            std::mutex m_state_mutex;
-            std::condition_variable m_state_change;
-            
             std::deque<WorkHorse> m_workhorses;
         };
 
@@ -285,14 +327,14 @@ namespace niedoida {
         Eigen::MatrixXd
         PseudoFockMultiMatrixGenerator::exchange_matrix(std::size_t i, Spin s) const
         {
-            Spin t = (m_polarized ? s : SPIN_ALPHA);
+            Spin t = (m_densities.polarized ? s : SPIN_ALPHA);
 
             m_current_K[t] = la::slice(m_K[t], i);
             
             return m_current_K[t];
         }
 
-        template <bool coulomb, bool exchange>
+        template <bool coulomb, bool exchange, bool parities>
         inline
         void PseudoFockMultiMatrixGenerator::WorkHorse::contract_integral(
             unsigned i, 
@@ -301,67 +343,40 @@ namespace niedoida {
             unsigned l, 
             double g)
         {
-            if(!m_polarized) {
-                if constexpr (coulomb) {
-                    la::tube(m_J, i, j) += 2 * g * la::tube(m_P[SPIN_ALPHA], k, l);
-                    la::tube(m_J, j, i) += 2 * g * la::tube(m_P[SPIN_ALPHA], k, l);
-                    la::tube(m_J, i, j) += 2 * g * la::tube(m_P[SPIN_ALPHA], l, k);
-                    la::tube(m_J, j, i) += 2 * g * la::tube(m_P[SPIN_ALPHA], l, k);
-                    la::tube(m_J, k, l) += 2 * g * la::tube(m_P[SPIN_ALPHA], i, j);
-                    la::tube(m_J, l, k) += 2 * g * la::tube(m_P[SPIN_ALPHA], i, j);
-                    la::tube(m_J, k, l) += 2 * g * la::tube(m_P[SPIN_ALPHA], j, i);
-                    la::tube(m_J, l, k) += 2 * g * la::tube(m_P[SPIN_ALPHA], j, i);
-                }
-                if constexpr (exchange) {
-                    la::tube(m_K[SPIN_ALPHA], i, k) -= g * la::tube(m_P[SPIN_ALPHA], j, l);
-                    la::tube(m_K[SPIN_ALPHA], k, i) -= g * la::tube(m_P[SPIN_ALPHA], l, j);
-                    la::tube(m_K[SPIN_ALPHA], i, l) -= g * la::tube(m_P[SPIN_ALPHA], j, k);
-                    la::tube(m_K[SPIN_ALPHA], l, i) -= g * la::tube(m_P[SPIN_ALPHA], k, j);
-                    la::tube(m_K[SPIN_ALPHA], j, k) -= g * la::tube(m_P[SPIN_ALPHA], i, l);
-                    la::tube(m_K[SPIN_ALPHA], k, j) -= g * la::tube(m_P[SPIN_ALPHA], l, i);
-                    la::tube(m_K[SPIN_ALPHA], j, l) -= g * la::tube(m_P[SPIN_ALPHA], i, k);
-                    la::tube(m_K[SPIN_ALPHA], l, j) -= g * la::tube(m_P[SPIN_ALPHA], k, i);
-                }
-            } else {
-                if constexpr (coulomb) {
-                    la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_ALPHA], k, l);
-                    la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_ALPHA], k, l);
-                    la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_ALPHA], l, k);
-                    la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_ALPHA], l, k);
-                    la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_ALPHA], i, j);
-                    la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_ALPHA], i, j);
-                    la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_ALPHA], j, i);
-                    la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_ALPHA], j, i);
+            // y(., p, q) += c * x(., r, s)
+            const auto add = [](la::Tensor3& y, unsigned p, unsigned q,
+                                double c,
+                                const la::Tensor3& x, unsigned r, unsigned s) {
+                const Eigen::Index n = y.dimension(0), nb = y.dimension(1);
+                Eigen::Map<Eigen::VectorXd>(y.data() + n * (p + nb * q), n)
+                    .noalias() += c * Eigen::Map<const Eigen::VectorXd>(
+                                          x.data() + n * (r + nb * s), n);
+            };
 
-                    la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_BETA], k, l);
-                    la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_BETA], k, l);
-                    la::tube(m_J, i, j) += g * la::tube(m_P[SPIN_BETA], l, k);
-                    la::tube(m_J, j, i) += g * la::tube(m_P[SPIN_BETA], l, k);
-                    la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_BETA], i, j);
-                    la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_BETA], i, j);
-                    la::tube(m_J, k, l) += g * la::tube(m_P[SPIN_BETA], j, i);
-                    la::tube(m_J, l, k) += g * la::tube(m_P[SPIN_BETA], j, i);
-                }
-                if constexpr (exchange) {
-                    la::tube(m_K[SPIN_ALPHA], i, k) -= g * la::tube(m_P[SPIN_ALPHA], j, l);
-                    la::tube(m_K[SPIN_ALPHA], k, i) -= g * la::tube(m_P[SPIN_ALPHA], l, j);
-                    la::tube(m_K[SPIN_ALPHA], i, l) -= g * la::tube(m_P[SPIN_ALPHA], j, k);
-                    la::tube(m_K[SPIN_ALPHA], l, i) -= g * la::tube(m_P[SPIN_ALPHA], k, j);
-                    la::tube(m_K[SPIN_ALPHA], j, k) -= g * la::tube(m_P[SPIN_ALPHA], i, l);
-                    la::tube(m_K[SPIN_ALPHA], k, j) -= g * la::tube(m_P[SPIN_ALPHA], l, i);
-                    la::tube(m_K[SPIN_ALPHA], j, l) -= g * la::tube(m_P[SPIN_ALPHA], i, k);
-                    la::tube(m_K[SPIN_ALPHA], l, j) -= g * la::tube(m_P[SPIN_ALPHA], k, i);
-        
-                    la::tube(m_K[SPIN_BETA], i, k) -= g * la::tube(m_P[SPIN_BETA], j, l);
-                    la::tube(m_K[SPIN_BETA], k, i) -= g * la::tube(m_P[SPIN_BETA], l, j);
-                    la::tube(m_K[SPIN_BETA], i, l) -= g * la::tube(m_P[SPIN_BETA], j, k);
-                    la::tube(m_K[SPIN_BETA], l, i) -= g * la::tube(m_P[SPIN_BETA], k, j);
-                    la::tube(m_K[SPIN_BETA], j, k) -= g * la::tube(m_P[SPIN_BETA], i, l);
-                    la::tube(m_K[SPIN_BETA], k, j) -= g * la::tube(m_P[SPIN_BETA], l, i);
-                    la::tube(m_K[SPIN_BETA], j, l) -= g * la::tube(m_P[SPIN_BETA], i, k);
-                    la::tube(m_K[SPIN_BETA], l, j) -= g * la::tube(m_P[SPIN_BETA], k, i);
-                }
+            if constexpr (coulomb) {
+                add(m_J, i, j, g, m_densities.total, k, l);
+                add(m_J, k, l, g, m_densities.total, i, j);
             }
+
+            if constexpr (exchange)
+                for (int s = SPIN_ALPHA;
+                     s <= (m_densities.polarized ? SPIN_BETA : SPIN_ALPHA);
+                     ++s) {
+                    const la::Tensor3& P = m_densities.P[s];
+                    la::Tensor3& K = m_K[s];
+
+                    add(K, i, k, -g, P, j, l);
+                    add(K, i, l, -g, P, j, k);
+                    add(K, j, k, -g, P, i, l);
+                    add(K, j, l, -g, P, i, k);
+
+                    if constexpr (!parities) {
+                        add(K, k, i, -g, P, l, j);
+                        add(K, l, i, -g, P, k, j);
+                        add(K, k, j, -g, P, l, i);
+                        add(K, l, j, -g, P, k, i);
+                    }
+                }
         }
 
     }

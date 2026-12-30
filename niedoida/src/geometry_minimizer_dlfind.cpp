@@ -99,8 +99,13 @@ namespace niedoida {
                     *energy = run->energy;
                     Eigen::Map<Eigen::VectorXd>(gradient, nvar) = run->g;
                     *status = 0;
-                } catch (...) {
-                    // an exception must not unwind through Fortran
+                    // An exception must not unwind through Fortran.  The
+                    // others, std::bad_alloc above all, end the program
+                    // where they are thrown, see FailureHandler.
+                } catch (const std::runtime_error&) {
+                    run->error = std::current_exception();
+                    *status = 1;
+                } catch (const std::logic_error&) {
                     run->error = std::current_exception();
                     *status = 1;
                 }

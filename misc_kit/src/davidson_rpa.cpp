@@ -4,6 +4,8 @@
 
 #include "misc_kit/blackbox.hpp"
 
+#include "davidson_blocks.hpp"
+
 #include "io_kit/log.hpp"
 
 #include <Eigen/Cholesky>
@@ -11,79 +13,199 @@
 #include <Eigen/QR>
 
 #include <algorithm>
-#include <cassert>
 #include <cmath>
-#include <limits>
-#include <string>
+#include <stdexcept>
+#include <vector>
 
 namespace niedoida {
     namespace misc {
         namespace {
-            // a new direction is kept if this much of its norm is left after
-            // orthogonalization against the subspace
-            const double new_vector_threshold = 1e-3;
+            using davidson::Index;
+            using davidson::Matrices;
 
             // smallest |w -+ d| in the preconditioner
             const double min_denominator = 1e-8;
 
-            // Orthogonalizes v against the columns of V (twice, for
-            // stability) and returns the norm that is left.
-            double orthogonalize(Eigen::VectorXd& v,
-                                 const Eigen::MatrixXd& V,
-                                 Eigen::Index l)
+            double denominator(double d)
             {
-                for (int pass = 0; pass < 2; ++pass)
-                    for (Eigen::Index i = 0; i < l; ++i)
-                        v -= V.col(i).dot(v) * V.col(i);
-
-                return v.norm();
+                if (std::abs(d) >= min_denominator)
+                    return d;
+                return d < 0 ? -min_denominator : min_denominator;
             }
 
-            struct Ritz {
-                Eigen::VectorXd omega;
-                // coefficients of X + Y and X - Y in the subspace
-                Eigen::MatrixXd t_plus;
-                Eigen::MatrixXd t_minus;
-            };
-
-            // the subspace problem for the k lowest roots
-            Ritz solve_subspace(const Eigen::MatrixXd& M_plus,
-                                const Eigen::MatrixXd& M_minus,
-                                Eigen::Index k)
-            {
-                const Eigen::LLT<Eigen::MatrixXd> llt(M_minus);
-                if (llt.info() != Eigen::Success)
-                    throw RPAInstability(
-                        "A - B is not positive definite", false);
-
-                const Eigen::MatrixXd L = llt.matrixL();
-                Eigen::MatrixXd H = L.transpose() * M_plus * L;
-                H = 0.5 * (H + H.transpose()).eval();
-
-                const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(H);
-                if (es.info() != Eigen::Success)
-                    throw std::runtime_error(
-                        "davidson_rpa: the subspace eigenproblem failed");
-
-                const Eigen::VectorXd& omega2 = es.eigenvalues();
-                if (omega2(0) <= 0)
-                    throw RPAInstability(
-                        "A + B is not positive definite", true);
-
-                Ritz r;
-                r.omega = omega2.head(k).cwiseSqrt();
-                r.t_plus.resize(M_plus.rows(), k);
-                r.t_minus.resize(M_plus.rows(), k);
-
-                for (Eigen::Index j = 0; j < k; ++j) {
-                    const double w = r.omega(j);
-                    // (X + Y)^T (X - Y) = t+^T M+ t+ / w = 1
-                    r.t_plus.col(j) = L * es.eigenvectors().col(j) / std::sqrt(w);
-                    r.t_minus.col(j) = M_plus * r.t_plus.col(j) / w;
+            // the subspace of a block of A + B and A - B, common to X + Y
+            // and X - Y
+            class Subspace {
+            public:
+                Subspace(const Eigen::VectorXd& diagonal,
+                         const Eigen::MatrixXd& start,
+                         Index k_max) :
+                    m_diagonal(diagonal),
+                    m_k_max(k_max),
+                    m_basis(start),
+                    m_W_plus(start.rows(), 0),
+                    m_W_minus(start.rows(), 0)
+                {
                 }
 
-                return r;
-            }
+                Index dimension() const { return m_basis.dimension(); }
+                Index size() const { return m_basis.size(); }
+
+                Eigen::MatrixXd new_vectors() const
+                {
+                    return m_basis.vectors().rightCols(size() - m_W_plus.cols());
+                }
+
+                void set_products(const Matrices& W)
+                {
+                    const Index l = size();
+                    m_W_plus.conservativeResize(dimension(), l);
+                    m_W_plus.rightCols(W[0].cols()) = W[0];
+                    m_W_minus.conservativeResize(dimension(), l);
+                    m_W_minus.rightCols(W[1].cols()) = W[1];
+
+                    solve();
+                }
+
+                double value(Index k) const { return m_omega(k); }
+
+                double residual_norm(Index k)
+                {
+                    double& r = m_residual_norms[std::size_t(k)];
+                    if (r < 0) {
+                        Eigen::VectorXd R_plus, R_minus;
+                        residuals(k, R_plus, R_minus);
+                        r = std::sqrt(
+                            0.5 * (R_plus.squaredNorm() + R_minus.squaredNorm()));
+                    }
+                    return r;
+                }
+
+                bool expand(const std::vector<Index>& roots)
+                {
+                    // preconditioned corrections of X + Y and X - Y, from the
+                    // diagonal approximation A + B = A - B = d:
+                    // dX = (R+ + R-) / 2 (w - d), dY = -(R+ - R-) / 2 (w + d)
+                    Eigen::MatrixXd delta(dimension(), 2 * Index(roots.size()));
+                    for (std::size_t j = 0; j < roots.size(); ++j) {
+                        const double w = value(roots[j]);
+                        Eigen::VectorXd R_plus, R_minus;
+                        residuals(roots[j], R_plus, R_minus);
+                        for (Index i = 0; i < dimension(); ++i) {
+                            const double dX = (R_plus(i) + R_minus(i)) /
+                                              (2 * denominator(w - m_diagonal(i)));
+                            const double dY = -(R_plus(i) - R_minus(i)) /
+                                              (2 * denominator(w + m_diagonal(i)));
+                            delta(i, 2 * Index(j)) = dX + dY;
+                            delta(i, 2 * Index(j) + 1) = dX - dY;
+                        }
+                    }
+                    return append(m_basis.new_directions(delta));
+                }
+
+                bool expand_by_unit_vector()
+                {
+                    return append(davidson::new_unit_vector(m_basis, m_diagonal));
+                }
+
+                // X + Y and X - Y of root k
+                Eigen::VectorXd plus(Index k) const
+                {
+                    return m_basis.vectors() * m_t_plus.col(k);
+                }
+
+                Eigen::VectorXd minus(Index k) const
+                {
+                    return m_basis.vectors() * m_t_minus.col(k);
+                }
+
+            private:
+                void residuals(Index k,
+                               Eigen::VectorXd& R_plus,
+                               Eigen::VectorXd& R_minus) const
+                {
+                    R_plus = m_W_plus * m_t_plus.col(k) - m_omega(k) * minus(k);
+                    R_minus = m_W_minus * m_t_minus.col(k) - m_omega(k) * plus(k);
+                }
+
+                // the eigenproblem in the subspace
+                void solve()
+                {
+                    const Eigen::MatrixXd& V = m_basis.vectors();
+                    Eigen::MatrixXd M_plus = V.transpose() * m_W_plus;
+                    Eigen::MatrixXd M_minus = V.transpose() * m_W_minus;
+                    M_plus = 0.5 * (M_plus + M_plus.transpose()).eval();
+                    M_minus = 0.5 * (M_minus + M_minus.transpose()).eval();
+
+                    const Eigen::LLT<Eigen::MatrixXd> llt(M_minus);
+                    if (llt.info() != Eigen::Success)
+                        throw RPAInstability(
+                            "A - B is not positive definite", false);
+
+                    const Eigen::MatrixXd L = llt.matrixL();
+                    Eigen::MatrixXd H = L.transpose() * M_plus * L;
+                    H = 0.5 * (H + H.transpose()).eval();
+
+                    const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(H);
+                    if (es.info() != Eigen::Success)
+                        throw std::runtime_error(
+                            "davidson_rpa: the subspace eigenproblem failed");
+
+                    const Eigen::VectorXd& omega2 = es.eigenvalues();
+                    if (omega2(0) <= 0)
+                        throw RPAInstability(
+                            "A + B is not positive definite", true);
+
+                    // (X + Y)^T (X - Y) = t+^T M+ t+ / w = 1
+                    m_omega = omega2.cwiseSqrt();
+                    m_t_plus = L * es.eigenvectors() *
+                               m_omega.cwiseSqrt().cwiseInverse().asDiagonal();
+                    m_t_minus =
+                        M_plus * m_t_plus * m_omega.cwiseInverse().asDiagonal();
+                    m_residual_norms.assign(std::size_t(size()), -1);
+                }
+
+                bool append(const Eigen::MatrixXd& directions)
+                {
+                    if (directions.cols() == 0)
+                        return false;
+
+                    // a subspace that would grow too large is replaced by the
+                    // span of X + Y and X - Y of the lowest roots; the
+                    // directions are orthogonal to it
+                    if (size() == m_W_plus.cols() &&
+                        size() + directions.cols() > 6 * m_k_max) {
+                        const Index k = std::min(size(), m_k_max + 1);
+                        Eigen::MatrixXd T(size(), 2 * k);
+                        T << m_t_plus.leftCols(k), m_t_minus.leftCols(k);
+                        const Eigen::ColPivHouseholderQR<Eigen::MatrixXd> qr(T);
+                        const Eigen::MatrixXd C =
+                            Eigen::MatrixXd(qr.householderQ()).leftCols(qr.rank());
+
+                        m_basis.collapse(C);
+                        m_W_plus = m_W_plus * C;
+                        m_W_minus = m_W_minus * C;
+                    }
+
+                    m_basis.append(directions);
+                    return true;
+                }
+
+                Eigen::VectorXd m_diagonal;
+                Index m_k_max;
+                davidson::Basis m_basis;
+                // the products of A + B and A - B with the first vectors of
+                // the basis
+                Eigen::MatrixXd m_W_plus;
+                Eigen::MatrixXd m_W_minus;
+                // the roots, the coefficients of their X + Y and X - Y in the
+                // subspace, and the norms of the residuals calculated so far
+                // (the others are -1)
+                Eigen::VectorXd m_omega;
+                Eigen::MatrixXd m_t_plus;
+                Eigen::MatrixXd m_t_minus;
+                std::vector<double> m_residual_norms;
+            };
         }
 
         unsigned davidson_rpa(
@@ -98,186 +220,38 @@ namespace niedoida {
             Eigen::MatrixXd& X,
             Eigen::MatrixXd& Y,
             unsigned iter_max,
-            double eps)
+            double eps,
+            const std::vector<std::size_t>& blocks)
         {
             io::Log::Section section("rpa davidson diagonalization");
 
-            const Eigen::Index n = v_0.rows();
-            const Eigen::Index k = k_max;
+            davidson::Iterations<Subspace> iterations(
+                [&apb_amb](const Eigen::MatrixXd& V) {
+                    Matrices W(2);
+                    apb_amb(V, W[0], W[1]);
+                    return W;
+                },
+                a_diagonal,
+                v_0,
+                blocks,
+                k_min,
+                k_max);
+            const unsigned no_converged = iterations.run(iter_max, eps);
 
-            assert(a_diagonal.size() == n);
-            assert(k_min <= k_max);
-            assert(k <= n);
-
-            // the subspace is collapsed to the 2 k_max vectors X + Y and
-            // X - Y of the roots when it would grow beyond l_max
-            const Eigen::Index l_max = std::min<Eigen::Index>(n, 6 * k);
-
-            // orthonormal starting subspace
-            Eigen::MatrixXd V(n, std::max<Eigen::Index>(v_0.cols(), l_max));
-            Eigen::Index l = 0;
-            for (Eigen::Index j = 0; j < v_0.cols() && l < n; ++j) {
-                Eigen::VectorXd v = v_0.col(j);
-                const double norm = v.norm();
-                if (norm == 0)
-                    continue;
-                v /= norm;
-                const double left = orthogonalize(v, V, l);
-                if (left > new_vector_threshold)
-                    V.col(l++) = v / left;
+            omega.resize(k_max);
+            X.resize(v_0.rows(), k_max);
+            Y.resize(v_0.rows(), k_max);
+            for (unsigned k = 0; k < k_max; ++k) {
+                const davidson::Root& r = iterations.roots()[k];
+                const Subspace& s = iterations.subspace(r);
+                const Eigen::VectorXd p = s.plus(r.k);
+                const Eigen::VectorXd m = s.minus(r.k);
+                omega(k) = r.value;
+                X.col(k) = iterations.embed(r, 0.5 * (p + m));
+                Y.col(k) = iterations.embed(r, 0.5 * (p - m));
             }
 
-            if (l < k)
-                throw std::logic_error(
-                    "davidson_rpa: fewer independent starting vectors "
-                    "than roots");
-
-            Eigen::MatrixXd W_plus(n, V.cols());
-            Eigen::MatrixXd W_minus(n, V.cols());
-            Eigen::Index l_done = 0;
-
-            Ritz ritz;
-            Eigen::MatrixXd P, M, R_plus, R_minus;
-            Eigen::VectorXd residual_norms(k);
-            unsigned no_converged = 0;
-
-            for (unsigned iter = 0; iter < iter_max; ++iter) {
-                io::Log::instance().write(io::Logger::NORMAL, "iteration", iter);
-                io::Log::instance().write(
-                    io::Logger::VERBOSE, "subspace size", std::size_t(l));
-
-                if (l > l_done) {
-                    Eigen::MatrixXd wp, wm;
-                    apb_amb(V.middleCols(l_done, l - l_done), wp, wm);
-                    W_plus.middleCols(l_done, l - l_done) = wp;
-                    W_minus.middleCols(l_done, l - l_done) = wm;
-                    l_done = l;
-                }
-
-                const auto Vl = V.leftCols(l);
-                Eigen::MatrixXd M_plus = Vl.transpose() * W_plus.leftCols(l);
-                Eigen::MatrixXd M_minus = Vl.transpose() * W_minus.leftCols(l);
-                M_plus = 0.5 * (M_plus + M_plus.transpose()).eval();
-                M_minus = 0.5 * (M_minus + M_minus.transpose()).eval();
-
-                ritz = solve_subspace(M_plus, M_minus, k);
-
-                P = Vl * ritz.t_plus;
-                M = Vl * ritz.t_minus;
-                R_plus = W_plus.leftCols(l) * ritz.t_plus -
-                         M * ritz.omega.asDiagonal();
-                R_minus = W_minus.leftCols(l) * ritz.t_minus -
-                          P * ritz.omega.asDiagonal();
-
-                for (Eigen::Index j = 0; j < k; ++j)
-                    residual_norms(j) = std::sqrt(
-                        0.5 * (R_plus.col(j).squaredNorm() +
-                               R_minus.col(j).squaredNorm()));
-
-                io::Log::instance().write(
-                    io::Logger::NORMAL, "eigenvalues", ritz.omega);
-                io::Log::instance().write(
-                    io::Logger::NORMAL, "residuum_norms", residual_norms);
-
-                no_converged = 0;
-                while (no_converged < k_max &&
-                       residual_norms(no_converged) < eps)
-                    ++no_converged;
-
-                if (no_converged >= k_min || iter + 1 == iter_max)
-                    break;
-
-                // preconditioned corrections of X + Y and X - Y, from the
-                // diagonal approximation A + B = A - B = d:
-                // dX = (R+ + R-) / 2 (w - d), dY = -(R+ - R-) / 2 (w + d)
-                Eigen::MatrixXd accepted(n, 2 * k);
-                Eigen::Index no_accepted = 0;
-                double best_left = 0;
-                Eigen::VectorXd best;
-
-                for (Eigen::Index j = 0; j < k; ++j) {
-                    if (residual_norms(j) < eps)
-                        continue;
-
-                    const double w = ritz.omega(j);
-                    Eigen::VectorXd dX(n), dY(n);
-                    for (Eigen::Index i = 0; i < n; ++i) {
-                        double dm = w - a_diagonal(i);
-                        if (std::abs(dm) < min_denominator)
-                            dm = dm < 0 ? -min_denominator : min_denominator;
-                        double dp = w + a_diagonal(i);
-                        if (std::abs(dp) < min_denominator)
-                            dp = dp < 0 ? -min_denominator : min_denominator;
-                        dX(i) = (R_plus(i, j) + R_minus(i, j)) / (2 * dm);
-                        dY(i) = -(R_plus(i, j) - R_minus(i, j)) / (2 * dp);
-                    }
-
-                    Eigen::VectorXd candidates[2] = {dX + dY, dX - dY};
-
-                    for (Eigen::VectorXd& v : candidates) {
-                        const double norm = v.norm();
-                        if (norm == 0)
-                            continue;
-                        v /= norm;
-                        orthogonalize(v, V, l);
-                        const double left = orthogonalize(v, accepted, no_accepted);
-                        if (left > new_vector_threshold) {
-                            accepted.col(no_accepted++) = v / left;
-                        } else if (left > best_left) {
-                            best_left = left;
-                            best = v / left;
-                        }
-                    }
-                }
-
-                // keep at least one direction while there is one
-                if (no_accepted == 0 &&
-                    best_left > 100 * std::numeric_limits<double>::epsilon())
-                    accepted.col(no_accepted++) = best;
-
-                if (no_accepted == 0) {
-                    io::Log::instance().write(
-                        io::Logger::NORMAL,
-                        "warning",
-                        std::string("no new directions, stopping"));
-                    break;
-                }
-
-                if (l + no_accepted > l_max) {
-                    // collapse to the span of X + Y and X - Y of the roots;
-                    // the new vectors are orthogonal to the old subspace and
-                    // so to the collapsed one
-                    Eigen::MatrixXd T(l, 2 * k);
-                    T << ritz.t_plus, ritz.t_minus;
-                    const Eigen::ColPivHouseholderQR<Eigen::MatrixXd> qr(T);
-                    const Eigen::Index r = qr.rank();
-                    const Eigen::MatrixXd C =
-                        Eigen::MatrixXd(qr.householderQ()).leftCols(r);
-
-                    const Eigen::MatrixXd new_V = V.leftCols(l) * C;
-                    const Eigen::MatrixXd new_W_plus = W_plus.leftCols(l) * C;
-                    const Eigen::MatrixXd new_W_minus = W_minus.leftCols(l) * C;
-                    V.leftCols(r) = new_V;
-                    W_plus.leftCols(r) = new_W_plus;
-                    W_minus.leftCols(r) = new_W_minus;
-                    l = l_done = r;
-                }
-
-                if (l + no_accepted > V.cols()) {
-                    V.conservativeResize(n, l + no_accepted);
-                    W_plus.conservativeResize(n, l + no_accepted);
-                    W_minus.conservativeResize(n, l + no_accepted);
-                }
-
-                V.middleCols(l, no_accepted) = accepted.leftCols(no_accepted);
-                l += no_accepted;
-            }
-
-            omega = ritz.omega;
-            X = 0.5 * (P + M);
-            Y = 0.5 * (P - M);
-
-            return std::min(no_converged, k_min);
+            return no_converged;
         }
     }
 }

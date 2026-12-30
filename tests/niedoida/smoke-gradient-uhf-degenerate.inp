@@ -1,0 +1,26 @@
+# geometry optimization with a partly filled degenerate level: the methane
+# cation from Td, which distorts to D2d
+title: methane cation uhf optimization
+
+run_type: geometry_optimization
+basis_set: 6-31g
+theory: hf
+charge: 1
+multiplicity: 2
+
+scf:
+  method: uhf
+  energy_threshold: 1e-11
+  density_threshold: 1e-10
+  max_no_iterations: 200
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - C  0.0000000000  0.0000000000  0.0000000000
+ - H  0.6350852961  0.6350852961  0.6350852961
+ - H  0.6350852961 -0.6350852961 -0.6350852961
+ - H -0.6350852961  0.6350852961 -0.6350852961
+ - H -0.6350852961 -0.6350852961  0.6350852961

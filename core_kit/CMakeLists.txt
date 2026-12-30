@@ -23,6 +23,7 @@ set (HDRS
     include/core_kit/fock_matrix_generator_factory.hpp
     include/core_kit/fock_matrix_generator.hpp
     include/core_kit/fragment.hpp
+    include/core_kit/gradient_symmetry.hpp
     include/core_kit/grid.hpp
     include/core_kit/hessian_engine.hpp
     include/core_kit/initial_guess_factory.hpp
@@ -66,6 +67,7 @@ set (SRCS
     src/efield.cpp
     src/fitted_coulomb_gradient.cpp
     src/fock_matrix_generator_factory.cpp
+    src/gradient_symmetry.cpp
     src/grimme_d3.cpp
     src/hf_fock_matrix_generator.cpp
     src/hf_fock_matrix_core_gradient_generator.cpp
@@ -75,7 +77,6 @@ set (SRCS
     src/integral_engine_factory.cpp
     src/mo_symmetry.cpp
     src/occupations.cpp
-    src/occupations_factory.cpp
     src/orthonormal_basis.cpp
     src/periodic_table.cpp
     src/promolecule.cpp

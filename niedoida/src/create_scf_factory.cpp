@@ -14,6 +14,14 @@ namespace niedoida {
     {
         std::shared_ptr<const scf::SCFFactory> scf_factory;
 
+        // Whether the SCF may stop following the aufbau rule. Occupations
+        // chosen otherwise are not swapped by it, and fractional ones do not
+        // need it.
+        const bool hold_occupations =
+            input_data.scf_params.occupations ==
+                InputData::SCFParams::OCCUPATIONS_AUFBAU &&
+            !input_data.scf_params.degeneracy_threshold;
+
         switch (input_data.scf_params.method) {
         case InputData::SCFParams::METHOD_RHF:
             scf_factory.reset(
@@ -23,7 +31,8 @@ namespace niedoida {
                                     input_data.scf_params.incremental,
                                     input_data.scf_params.shift_1,
                                     input_data.scf_params.energy_threshold,
-                                    input_data.scf_params.density_threshold));
+                                    input_data.scf_params.density_threshold,
+                                    hold_occupations));
             break;
 
         case InputData::SCFParams::METHOD_ROHF:
@@ -35,7 +44,8 @@ namespace niedoida {
                                      input_data.scf_params.shift_1,
                                      input_data.scf_params.shift_2,
                                      input_data.scf_params.energy_threshold,
-                                     input_data.scf_params.density_threshold));
+                                     input_data.scf_params.density_threshold,
+                                     hold_occupations));
             break;
 
         case InputData::SCFParams::METHOD_UHF:
@@ -47,7 +57,8 @@ namespace niedoida {
                                     input_data.scf_params.shift_1,
                                     input_data.scf_params.shift_2,
                                     input_data.scf_params.energy_threshold,
-                                    input_data.scf_params.density_threshold));
+                                    input_data.scf_params.density_threshold,
+                                    hold_occupations));
             break;
         }
 

@@ -61,7 +61,8 @@ namespace niedoida {
 
             const std::size_t n = sg.size_index(_max_spherical_grid_size);
 
-            const AngularBounds bounds = angular_bounds(_atomic_numbers[a], r);
+            const AngularBounds bounds = angular_bounds(
+                _atomic_numbers[a], r, _xc_functional.needs_tau());
             const std::size_t min_index =
                 std::min(sg.size_index(bounds.min), n);
             if (bounds.fixed())

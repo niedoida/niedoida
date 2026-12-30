@@ -14,13 +14,30 @@ class NiedoidaSmokeCaseMethodsDressedcis(NiedoidaTestCase):
         cls.data = cls.run_calculations("smoke-methods-dressedcis")
         # too few Davidson iterations for all the states: the dressing itself
         # converges, but it used to end with "termination: normal"
-        cls.short = cls.run_variant(
+        cls.run_variant(
             "smoke-methods-dressedcis", "short",
             "max_no_dressing_iterations: 60",
             "max_no_dressing_iterations: 60\n"
-            "  max_no_davidson_dressing_iterations: 4",
-            reason="excited states did not converge: 2 of 5 singlet states "
-                   "converged (max_no_davidson_dressing_iterations: 4)")
+            "  max_no_davidson_dressing_iterations: 2",
+            reason="excited states did not converge: 0 of 5 singlet states "
+                   "converged (max_no_davidson_dressing_iterations: 2)")
+        # too few dressing iterations, which used to end with "termination:
+        # normal", too: the energies are not self-consistent
+        cls.one = cls.run_variant(
+            "smoke-methods-dressedcis", "one",
+            "max_no_dressing_iterations: 60",
+            "max_no_dressing_iterations: 1",
+            reason="excited states did not converge: dressing of the singlet "
+                   "states (max_no_dressing_iterations: 1)")
+        # too few of both
+        cls.run_variant(
+            "smoke-methods-dressedcis", "one-short",
+            "max_no_dressing_iterations: 60",
+            "max_no_dressing_iterations: 1\n"
+            "  max_no_davidson_dressing_iterations: 3",
+            reason="excited states did not converge: dressing of the singlet "
+                   "states (max_no_dressing_iterations: 1); 0 of 5 singlet "
+                   "states converged (max_no_davidson_dressing_iterations: 3)")
         # the undressed states do not converge: no dressing
         cls.run_variant(
             "smoke-methods-dressedcis", "undressed",
@@ -44,12 +61,20 @@ class NiedoidaSmokeCaseMethodsDressedcis(NiedoidaTestCase):
         self.assertAlmostEqual(self.data.etoscs[0], 0.000802, delta=2e-5)
 
     def test_not_converged(self):
-        self.assertEqual(self.log_value("smoke-methods-dressedcis-short.log",
-                                        "dressing converged"), "1")
-        got = self.excitation_energies_ev(self.short)
-        self.assertEqual(len(got), 2)
-        for x, y in zip(got, self.excitation_energies_ev(self.data)):
-            self.assertAlmostEqual(x, y, delta=3e-4)
+        log = "smoke-methods-dressedcis-short.log"
+        self.assertEqual(self.log_value(log, "dressing converged"), "1")
+        # the undressed states only
+        self.assertEqual(len(self.log_values(log, "energies (eV)")), 1)
+        self.assertGreater(
+            len(self.log_values("smoke-methods-dressedcis.log", "energies (eV)")), 1)
+
+    def test_dressing_not_converged(self):
+        for variant in ("one", "one-short"):
+            self.assertEqual(
+                self.log_value("smoke-methods-dressedcis-%s.log" % variant,
+                               "dressing converged"), "0")
+        # the states of the last iteration are printed all the same
+        self.assertEqual(len(self.one.etenergies), 5)
 
     def test_undressed_not_converged(self):
         log = "smoke-methods-dressedcis-undressed.log"

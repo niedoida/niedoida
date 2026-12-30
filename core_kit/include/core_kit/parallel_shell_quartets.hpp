@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
-#include <exception>
 #include <functional>
 #include <mutex>
 #include <thread>
@@ -58,8 +57,8 @@ namespace niedoida {
         // next chunk_size consecutive quartets whenever it is done with its
         // last, so which quartets a task gets changes from run to run.  With
         // a single task the calls are made in order, in the calling thread.
-        // If a call throws, the tasks take no more quartets, and the first
-        // exception is rethrown here.
+        // If a call throws, the exception is rethrown here when the other
+        // tasks have done the rest, see ThreadPool::run.
         //
         // With a share given, only the quartets of that share are visited:
         // the shares deal the chunks out in turn, so that each gets its part
@@ -75,7 +74,7 @@ namespace niedoida {
         // of tasks, so large results, such as the derivatives of the J and K
         // matrices with respect to every atom, are better added to holding
         // a SpinMutex (see core_kit/shell_quartet_blocks.hpp).  Not to be called
-        // from a task of the global thread pool, whose wait() would then
+        // from a task of the global thread pool, whose run() would then
         // wait for its caller.
         template <typename Iterator, typename Body>
         void for_each_shell_quartet(Iterator first,
@@ -108,38 +107,23 @@ namespace niedoida {
             }
 
             std::mutex mutex;
-            std::exception_ptr error;
 
             const auto task = [&](const std::size_t t) {
                 std::vector<ShellQuartetIndex> chunk;
                 chunk.reserve(chunk_size);
-                try {
-                    for (;;) {
-                        {
-                            std::lock_guard<std::mutex> lock(mutex);
-                            if (error)
-                                return;
-                            take_chunk(chunk);
-                        }
-                        if (chunk.empty())
-                            return;
-                        for (const ShellQuartetIndex& sq : chunk)
-                            body(sq, t);
+                for (;;) {
+                    {
+                        std::lock_guard<std::mutex> lock(mutex);
+                        take_chunk(chunk);
                     }
-                } catch (...) {
-                    std::lock_guard<std::mutex> lock(mutex);
-                    if (!error)
-                        error = std::current_exception();
+                    if (chunk.empty())
+                        return;
+                    for (const ShellQuartetIndex& sq : chunk)
+                        body(sq, t);
                 }
             };
 
-            misc::ThreadPool& pool = misc::GlobalThreadPool::instance();
-            for (std::size_t t = 0; t < no_tasks; ++t)
-                pool.schedule([&task, t]() { task(t); });
-            pool.wait();
-
-            if (error)
-                std::rethrow_exception(error);
+            misc::GlobalThreadPool::instance().run(no_tasks, task);
         }
 
         // The sum of what the tasks of for_each_shell_quartet added up, each

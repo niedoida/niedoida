@@ -8,7 +8,8 @@
 #include "core_kit/system.hpp"
 #include "core_kit/fock_matrix_generator_factory.hpp"
 
-#include <functional>
+#include <cstddef>
+#include <vector>
 
 namespace niedoida {
     namespace td {
@@ -22,10 +23,9 @@ namespace niedoida {
 
             RestrictedTD(
                 std::shared_ptr<const core::System> system,
-                const Eigen::VectorXd eps,
+                const Eigen::MatrixXd& mo_coeffs,
                 unsigned no_frozen,
-                unsigned no_deleted,
-                unsigned no_roots);
+                unsigned no_deleted);
 
             virtual ~RestrictedTD() {}
 
@@ -41,32 +41,12 @@ namespace niedoida {
             unsigned m_no_occ;
             unsigned m_no_virt;
             unsigned m_n;
-            unsigned m_ig_no_frozen;
-            unsigned m_ig_no_deleted;
-            Eigen::VectorXd m_ig_delta_eps;
-            Eigen::MatrixXd m_ig_v_0;
-            unsigned m_small_part_occ;
-            unsigned m_small_part_virt;
+            // of the excitations, see excitation_irreps
+            std::vector<std::size_t> m_irreps;
             Eigen::VectorXd m_energies;
             Eigen::MatrixXd m_coefficients;
             unsigned m_no_states_converged;
             Eigen::MatrixXd m_transition_dipoles;
-
-            // Starting vectors for the active space: the no_roots lowest
-            // eigenvectors of a_small, the A matrix (TDA) in the window of
-            // the initial guess (m_ig_no_frozen, m_ig_no_deleted), embedded
-            // in the active space given by no_frozen and no_deleted.
-            Eigen::MatrixXd initial_guess(
-                std::function<Eigen::MatrixXd(const Eigen::MatrixXd&)> a_small,
-                unsigned no_frozen,
-                unsigned no_deleted,
-                unsigned no_roots) const;
-
-            // vectors of the initial-guess window embedded in the active
-            // space
-            Eigen::MatrixXd embed_initial_guess(const Eigen::MatrixXd& v,
-                                                unsigned no_frozen,
-                                                unsigned no_deleted) const;
 
             // Ground-to-excited transition dipoles, one row per column of
             // amplitudes: sqrt(2) sum_ia T_ia <i|r|a> with T = X (TDA) or

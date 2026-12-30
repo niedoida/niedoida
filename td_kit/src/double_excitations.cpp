@@ -82,6 +82,36 @@ namespace niedoida {
             return r;
         }
 
+        DoublesBorder::Derivatives
+        DoublesBorder::derivatives(const Eigen::VectorXd& b) const
+        {
+            const Eigen::VectorXd s = singles_part(b);
+            const Eigen::VectorXd d = doubles_part(b);
+
+            // s^T S s + 2 s^T H d + d^T E d
+            Derivatives r = {2 * s * d.transpose(), d.cwiseAbs2()};
+
+            // + s^T H E^-1 H^T s
+            if (m_subtraction) {
+                const Eigen::VectorXd q =
+                    (m_couplings.transpose() * s).cwiseQuotient(m_energies);
+                r.couplings += 2 * s * q.transpose();
+                r.energies -= q.cwiseAbs2();
+            }
+
+            return r;
+        }
+
+        std::vector<std::size_t>
+        DoublesBorder::irreps(const std::vector<std::size_t>& s_irreps) const
+        {
+            std::vector<std::size_t> r = s_irreps;
+            if (!r.empty())
+                for (const DoubleExcitation& d : m_doubles)
+                    r.push_back(d.irrep);
+            return r;
+        }
+
         Eigen::MatrixXd
         DoublesBorder::starting_vectors(const Eigen::MatrixXd& v) const
         {

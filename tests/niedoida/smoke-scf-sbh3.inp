@@ -1,0 +1,15 @@
+# antimony, given without a mass number
+title: stibine, RHF
+
+basis_set: 3-21g
+theory: hf
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - Sb  0.00000  0.00000  0.00000
+ - H   1.41060  0.00000  0.95593
+ - H  -0.70530  1.221615 0.95593
+ - H  -0.70530 -1.221615 0.95593

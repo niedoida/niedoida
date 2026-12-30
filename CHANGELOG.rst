@@ -661,6 +661,11 @@ New features
   the dressed one, whatever ``state_of_interest``. The log of any
   excited-state optimization has a warning when the excitation energy is
   negative.
+* **Avogadro 2.** A plugin of Avogadro 2.1 or newer, in
+  ``tools/avogadro-niedoida``, prepares inputs for the molecule on the screen
+  and opens the logs: the geometry, the steps of an optimization, the energies,
+  the charges, the dipole moment and the spectrum. The new chapter *Avogadro* of
+  the manual tells how to install and use it.
 
 Other fixes
 ~~~~~~~~~~~

@@ -1745,7 +1745,7 @@ Output
       If *true*, the basis set, the geometry and the molecular orbitals are
       written to ``<input_file>.molden``, in the format of `MOLDEN
       <https://www.theochem.ru.nl/molden/>`_, which many visualization programs
-      read. Default is *false*.
+      read, Avogadro among them (see :doc:`avogadro`). Default is *false*.
 
    The keywords below write matrices and other data to text files, named
    ``<input_file>.<suffix>`` after the input file (see :doc:`running`).

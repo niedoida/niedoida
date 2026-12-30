@@ -8,9 +8,8 @@
 //   GGA    f(rhoa, rhob, gammaaa, gammaab, gammabb)
 //   MGGA   f(rhoa, rhob, gammaaa, gammaab, gammabb, taua, taub)
 //
-// Total and spin-resolved gamma are called sigma here where they are arguments
-// or variables of a function: gamma is Euler's constant in yacas, whose N()
-// takes over a variable of that name.  (gammaaa, gammaab and gammabb are fine.)
+// Total and spin-resolved gamma are called sigma here, as in libxc, where they
+// are arguments or variables of a function.
 //
 // include/xc_kit/xc_functionals.def lists the functionals and names the
 // formula of each; docs/dev/xc-functionals.md tells how to add one.

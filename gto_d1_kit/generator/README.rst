@@ -11,8 +11,8 @@ directory.  Do not edit them: change the scripts and regenerate them.
   nuclear-attraction integrals, from the scripts in ``scripts/`` and the
   templates in ``templates/`` with ``generate.py``.
 
-Both need yacas 1.8 (the Conan recipe in ``conan/recipes/yacas`` builds
-one).
+Both need yacas 26.12 or later (the Conan recipe in ``conan/recipes/yacas``
+builds one).
 
 Electron-repulsion integrals
 ----------------------------
@@ -60,7 +60,13 @@ file per function in ``src/`` with ``split.py``: the n-th function of
 ``.clang-format``.  It warns about files missing from ``CMakeLists.txt`` and
 about files no longer generated.  ``--out DIR`` keeps the raw output of
 yacas; ``--from DIR`` splits such output made elsewhere without running
-yacas.  It also needs clang-format.
+yacas.  It also needs clang-format.  All of them take about a minute with 8
+processes, most of it for ``d_kinetic``.
+
+The scripts make the derivatives as expressions, from the recurrences, and
+``emit.ys`` writes them with the expression graph and the code writer of yacas
+("Code generation" in its reference manual): a subexpression needed more than
+once is computed once, as a variable.
 
 History
 -------
@@ -89,10 +95,14 @@ History
 
 Changes to the 2016 scripts:
 
-* ``CSE`` of ``cse.ys`` is ``D1'CSE``: yacas 1.8 has a protected ``CSE`` of
-  its own.
+* Since yacas 26.12 the scripts use its ``CppForm``, ``ExprGraph`` and
+  ``CodeWriter`` instead of ``cpp_form.ys`` and ``cse.ys``, which are gone.  The
+  integrals of the nuclear attraction and their derivatives are kept as nodes of
+  the graph (``VneNode`` in ``ne_coulomb.ys``).
 * (ss|ss) gets no empty ``_ints`` function (the 2018 kit had it removed by
   hand), and ``Shells`` has h shells.
+* The overlap integrals of ``overlap.ys`` leave out the exponential factor,
+  which is in the argument ``cc`` of the generated functions.
 * The rows m = -1, 2 and 3 of the f block of ``CartesianToSphericalMatrix``
   were wrong, and with them the derivatives of the overlap and
   kinetic-energy integrals over f functions.

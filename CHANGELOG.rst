@@ -1274,10 +1274,20 @@ Build and dependencies
   of each section.
 * The built-in functionals are generated as a graph of their
   subexpressions, shared by the energy and all its derivatives. Generating
-  each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes at most 2
+  each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes a few
   seconds instead of up to 1 h 40 min (PW91 correlation), and the code of
   the correlation functionals is 10 to 30 times smaller. The generated
   functionals are rebuilt when the generator scripts change.
+* The code generators use yacas 26.12.0 instead of 1.8.0: run
+  ``conan create conan/recipes/yacas --version 26.12.0 --build=missing -s
+  compiler.cppstd=23`` once before the next ``conan install``. This version has
+  what niedoida's own yacas scripts added to the old one, the derivatives of the
+  inverse hyperbolic functions, ``CppForm``, and code generation with common
+  subexpressions, so those scripts are gone. All generated code was made
+  again. Constants in it are right to the last bit; some of the
+  normalization factors of d to h functions on the grid were off by up to
+  1e-14 relative. The gradients of the one-electron integrals take 0.9 MB
+  of source instead of 1.7 MB. Results change by rounding errors only.
 
 Known issues
 ~~~~~~~~~~~~

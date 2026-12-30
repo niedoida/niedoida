@@ -22,16 +22,13 @@ void overlap_gradient_00(double ae,
                          std::size_t Ai,
                          std::size_t Bi)
 {
-    const double C49 = ae + be;
-    const double C56 = Pi / C49;
-    const double C57 = std::sqrt(C56);
-    const double C39 = -(C57 * be * xAB) / C49;
-    const double C43 = -(C57 * be * yAB) / C49;
-    const double C44 = -(C57 * be * zAB) / C49;
-    const double gx000000 = 2 * ae * C39 * std::pow(C57, 2);
+    const double c1 = ae + be;
+    const double c2 = std::sqrt(Pi / c1);
+    const double c3 = std::pow(c1, 2);
+    const double gx000000 = (-2. * ae * c2 * be * xAB * Pi) / c3;
     gx[(Ai + 0) * matrix_size + Bi + 0] += cc * gx000000;
-    const double gy000000 = 2 * ae * C43 * std::pow(C57, 2);
+    const double gy000000 = (-2. * ae * c2 * be * yAB * Pi) / c3;
     gy[(Ai + 0) * matrix_size + Bi + 0] += cc * gy000000;
-    const double gz000000 = std::pow(C57, 2) * 2 * ae * C44;
+    const double gz000000 = (Pi * -2. * ae * c2 * be * zAB) / c3;
     gz[(Ai + 0) * matrix_size + Bi + 0] += cc * gz000000;
 }

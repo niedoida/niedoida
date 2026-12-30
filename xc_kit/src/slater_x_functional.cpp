@@ -33,17 +33,16 @@ namespace niedoida {
             // Value of the functional itself, and its limits where one of
             // the densities is below eps
 
-            const double c1 = 4. / 3.;
-            const double c2 = std::pow(rhoa, c1);
-            const double c3 = std::pow(rhob, c1);
-            const double c4 = 3. * std::pow(6. / Pi, 1. / 3.);
+            const double c1 = std::pow(6. / Pi, 0.33333333333333333333);
+            const double c2 = std::pow(rhoa, 1.33333333333333333333);
+            const double c3 = std::pow(rhob, 1.33333333333333333333);
             if (rhoa >= eps && rhob >= eps)
-                result.e =  - ( ( c2 + c3)  * c4)  / 4.;
+                result.e =  - 0.75 * c1 * ( c2 + c3) ;
             if (rhoa < eps) {
-                result.e =  - ( c3 * c4)  / 4.;
+                result.e =  - 0.75 * c1 * c3;
             }
             if (rhob < eps) {
-                result.e =  - ( c2 * c4)  / 4.;
+                result.e =  - 0.75 * c1 * c2;
             }
 
 
@@ -52,11 +51,10 @@ namespace niedoida {
 
             // First derivatives
 
-            const double c5 = c1 - 1;
             if (rhoa >= eps)
-                result.de_dra =  - ( c4 * c1 * std::pow(rhoa, c5))  / 4.;
+                result.de_dra =  - 0.75 * c1 * 1.33333333333333333333 * std::pow(rhoa, 0.33333333333333333333);
             if (rhob >= eps)
-                result.de_drb =  - ( c4 * c1 * std::pow(rhob, c5))  / 4.;
+                result.de_drb =  - 0.75 * c1 * 1.33333333333333333333 * std::pow(rhob, 0.33333333333333333333);
 
 
             if (n < 2)
@@ -64,11 +62,10 @@ namespace niedoida {
 
             // Second derivatives
 
-            const double c6 = c5 - 1;
             if (rhoa >= eps)
-                result.d2e_drara =  - ( c4 * c1 * c5 * std::pow(rhoa, c6))  / 4.;
+                result.d2e_drara =  - 0.75 * c1 * 1.33333333333333333333 * 0.33333333333333333333 * std::pow(rhoa, -0.66666666666666666666);
             if (rhob >= eps)
-                result.d2e_drbrb =  - ( c4 * c1 * c5 * std::pow(rhob, c6))  / 4.;
+                result.d2e_drbrb =  - 0.75 * c1 * 1.33333333333333333333 * 0.33333333333333333333 * std::pow(rhob, -0.66666666666666666666);
 
 
             if (n < 3)
@@ -76,11 +73,10 @@ namespace niedoida {
 
             // Third derivatives
 
-            const double c7 = c6 - 1;
             if (rhoa >= eps)
-                result.d3e_drarara =  - ( c4 * c1 * c5 * c6 * std::pow(rhoa, c7))  / 4.;
+                result.d3e_drarara =  - 0.75 * c1 * 1.33333333333333333333 * 0.33333333333333333333 * -0.66666666666666666666 * std::pow(rhoa, -1.66666666666666666666);
             if (rhob >= eps)
-                result.d3e_drbrbrb =  - ( c4 * c1 * c5 * c6 * std::pow(rhob, c7))  / 4.;
+                result.d3e_drbrbrb =  - 0.75 * c1 * 1.33333333333333333333 * 0.33333333333333333333 * -0.66666666666666666666 * std::pow(rhob, -1.66666666666666666666);
 
 
             return result;

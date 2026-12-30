@@ -448,7 +448,9 @@ namespace niedoida {
         }
 
         /*<?
-            Builtin'Precision'Set(16);
+            // enough digits for the constants to be right to the last bit of
+            // a double
+            Builtin'Precision'Set(20);
             gamma(l,m,k) := (-1)^k * 2.0^(-l) * Bin(l, k) * Bin(2*(l - k),l) * (l-2*k)! / (l-2*k-m)!;
 
             P(l,m,x,y,z) := Sqrt(If(m=0,1,2) * ((l-m)! / (l+m)!)) * Sum(k,0,Floor((l-m)/2),gamma(l,m,k)*(x^2+y^2+z^2)^k*z^(l-2*k-m));
@@ -471,9 +473,9 @@ namespace niedoida {
                 r;
             ];
 
-            // workaround for a nasty bug in yacas 1.5.0
-            Deriv(x)x; 
-         
+            // yacas loads its rules of Deriv when they are first needed, and
+            // those added before would hide them
+            Use("deriv.rep/code.ys");
             UnProtect(Deriv);
             5 # (Deriv(_x)R(_x,_y,_z)) <-- -2*x*R'(x,y,z);
             5 # (Deriv(_y)R(_x,_y,_z)) <-- -2*y*R'(x,y,z);

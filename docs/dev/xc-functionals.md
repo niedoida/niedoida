@@ -110,14 +110,14 @@ the test (below).
 
    This takes seconds per functional, and writes
    `xc_kit/src/<name>_functional.cpp`: the energy and its derivatives, up to
-   the third for LDA and GGA and up to the second for meta-GGA.
+   the third for LDA and GGA and up to the second for meta-GGA. It needs yacas
+   26.12 or later, whose expression graphs, code writer and `CppForm` the scripts
+   use (see "Code generation" in the reference manual of yacas).
 
 4. Add it to a method in `xc_methods.cpp`, as above.
 
 ### Writing formulas
 
-* Do not name a variable `gamma`: it is Euler's constant in yacas. The formulas
-  use `sigma`.
 * Prefer x2 = gamma/rho^(8/3) to its square root: the derivatives with respect
   to gamma are then finite where gamma is zero.
 * Write 1 + c zeta as `XC'1pz(z, c)`, ln(1 + x) as `XC'Log1p(x)` and exp(x) - 1
@@ -131,7 +131,12 @@ the test (below).
   terms that nearly cancel. Where no such form exists, leave the function
   unevaluated and give yacas its derivatives, as `XC'B97M'wab` does.
 * Write functions defined piecewise with `XC'Select(a, b, x, y)`, which is x
-  where a >= b and y elsewhere.
+  where a >= b and y elsewhere: the `Conditional` of yacas, differentiated branch
+  by branch.
+* Write `Sqrt(x)`, not `x^(1./2.)`: yacas joins a power of a power into one, and
+  the C++ code then calls `std::pow`, which is much slower than `std::sqrt`.
+* Write constants with as many digits as are known. The scripts work with 20
+  digits, so those computed from them are right to the last bit of a double.
 * A function that yacas cannot write without cancellation can be left to C++:
   declare it in `src/xc_special_functions.hpp`, give yacas its derivative (a rule
   of `Deriv`, as in `functionals/short_range.ys`) and its name in C++ (a rule of

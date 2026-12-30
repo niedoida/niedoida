@@ -18,6 +18,7 @@ extern "C" {
 namespace niedoida {
     namespace io {
         SimpleLogger::SimpleLogger(std::ostream& os, const std::string& s) :
+            _vl(NORMAL),
             _os(os),
             _s(s)
         {

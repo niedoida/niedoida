@@ -1570,8 +1570,15 @@ Properties
       *standard frame*, in which the calculations are carried out, has its
       origin at the centre of the nuclear charge and its axes in the standard
       orientation found when the symmetry of the molecule is detected (see
-      :yml:item:`tol_dist`). Quadrupole moments are printed both as raw second
-      moments and in traceless form.
+      :yml:item:`tol_dist`). With :yml:item:`use_input_coords` the calculation
+      is carried out in the input frame, but the properties in the standard
+      frame are still those in the frame described here; the section
+      ``el-stat-prop`` of the log then starts with ``rotation_to_std_frame``,
+      *R*, and ``translation_to_std_frame``, *t* (in bohr), which take a
+      position *r* in the input frame to *R* (*r* - *t*).
+
+      Quadrupole moments are printed both as raw second moments and in
+      traceless form.
 
       .. yml:item:: charge:logical_value
 

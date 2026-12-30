@@ -793,6 +793,17 @@ Other fixes
   coordinates are not symmetrized and it is treated as C1, also in geometry
   optimizations, which before moved it to the standard orientation in the
   first step.
+* **Properties in the standard frame with** ``use_input_coords: true``. The
+  dipole and quadrupole moments "in std-frame", of the molecule and of its
+  atoms, were those in the frame of the input, and the dipole moment of the
+  molecule was that of the electrons alone, which is the total only if the
+  origin is at the centre of the nuclear charge: water (RHF/6-31G) moved away
+  from there had a dipole moment of (-9.449, -5.669, -0.983) au instead of
+  (0, 0, -0.984). They are now the same as without ``use_input_coords``, also
+  for ions, whose dipole moment depends on the origin, and the log gives the
+  rotation and the translation to the standard frame with them. No release is
+  affected, as 26.12.0 stops with ``use_input_coords: true``. The properties
+  "in inp-frame" were right.
 * The grids of all the geometries of a geometry optimization or a
   finite-difference calculation were kept in memory to the end of the run;
   at most four are kept now.

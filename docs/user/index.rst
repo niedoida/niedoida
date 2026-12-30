@@ -13,6 +13,7 @@ If you are new to niedoida, read :doc:`running` and :doc:`input`, and follow the
 states. :doc:`methods` helps to choose the functional and the basis set, and tells
 what can be combined with what. :doc:`keywords` describes everything that can be
 set in the input, and :doc:`troubleshooting` what to do when a calculation fails.
+:doc:`avogadro` tells how to prepare inputs and look at results in Avogadro 2.
 This is the manual of version |release|; :doc:`changes` tells how it differs from
 the earlier ones.
 
@@ -26,6 +27,7 @@ the earlier ones.
     methods
     basis
     keywords
+    avogadro
     troubleshooting
     changes
     license

@@ -1,0 +1,60 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+[project]
+name = "avogadro-niedoida"
+version = "0.1.0"
+description = "Prepare inputs for niedoida and read its results in Avogadro 2"
+readme = "README.md"
+license = "MPL-2.0"
+authors = [{ name = "The niedoida developers" }]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.urls]
+Homepage = "https://www.niedoida.org"
+Repository = "https://github.com/niedoida/niedoida"
+Issues = "https://github.com/niedoida/niedoida/issues"
+
+# Avogadro runs this command, whose name has to be that of the plugin.
+[project.scripts]
+avogadro-niedoida = "avogadro_niedoida:main"
+
+[build-system]
+requires = ["uv_build>=0.10.2,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.avogadro]
+minimum-avogadro-version = "2.1"
+
+[[tool.avogadro.input-generators]]
+identifier = "niedoida-input"
+program-name = "niedoida"
+input-format = "cjson"
+support.molecular = true
+support.periodic = false
+user-options = "src/avogadro_niedoida/options.toml"
+highlight-styles = "src/avogadro_niedoida/syntax.toml"
+
+# niedoida's logs have the extension .log, like those of many other programs.
+# Avogadro finds the reader of such a file by its contents, the patterns.  With
+# "log" among the file-extensions it would give all of them to this plugin.
+[[tool.avogadro.file-formats]]
+identifier = "niedoida-log"
+format-name = "niedoida"
+file-extensions = ["niedoida"]
+description = "Read niedoida logs: geometry, optimization, energies, charges, excited states"
+support.read = true
+support.write = false
+output-format = "cjson"
+input-mode = "file"
+bond = true
+patterns = ["begin niedoida"]
+
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = ["linux-64", "linux-aarch64", "osx-64", "osx-arm64", "win-64"]
+
+[tool.pixi.pypi-dependencies]
+avogadro-niedoida = { path = ".", editable = true }

@@ -1,0 +1,7 @@
+# made by Avogadro when it installs the plugin from this directory
+.pixi/
+.venv/
+pixi.lock
+uv.lock
+__pycache__/
+*.egg-info/

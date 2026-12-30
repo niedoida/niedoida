@@ -1,0 +1,295 @@
+begin niedoida
+version: 26.12.0
+integral engine: OS1
+xc functionals: built-in
+begin input
+end input
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 3.05502 MB 
+
+begin job info
+job name: methylene
+job title: methylene uhf
+basis set: 6-31g*
+charge: 0
+multiplicity: 3
+theory: B3LYP
+run type: single point
+length unit: angstrom
+energy unit: ev
+end job info
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 3.05716 MB 
+
+begin symmetry
+finite_group: C2v
+rank: 4
+character table: 4x4, 4
+                      C1           C2z         S1vxz         S1vyz
+        A1    1.00000000    1.00000000    1.00000000    1.00000000
+        A2    1.00000000    1.00000000   -1.00000000   -1.00000000
+        B1    1.00000000   -1.00000000    1.00000000   -1.00000000
+        B2    1.00000000   -1.00000000   -1.00000000    1.00000000
+
+largest_abelian_subgroup: C2v
+rank: 4
+end symmetry
+timing: 0.22000s wall, 0.22000s user + 0.00000s system = 0.22000s CPU (100.0%)
+memory: 3.55405 MB 
+
+coordinates: 3x3, 4
+                       x             y             z
+         C    0.00000000    0.00000000   -0.33475222
+         H    1.56628060    0.00000000    1.00425666
+         H   -1.56628060    0.00000000    1.00425666
+
+external_charges_coords_and_charge_value: 0x4, 1
+rotation_to_std_frame: 3x3, 4
+                 1             2             3
+   1   -1.00000000    0.00000000    0.00000000
+   2    0.00000000   -0.04357349    0.99905022
+   3    0.00000000    0.99905022    0.04357349
+
+translation_to_std_frame: 3, 5
+             1             2             3
+    0.00000000    0.33443428   -0.02430991
+Initial guess: will be constructed from promolecular fragments
+radial grid generator: gc-logm
+max_no_radial_points: 110
+spherical grid generator: Lebedev-Laikov
+max_no_angular_points: 974
+largest angular grid: 974
+grid type: angular-rho0-adaptive
+requested_accuracy:     7.00000000
+begin scf
+target_dE: 2.721138e-05
+target_dPRMS: 1.000000e-08
+target_dPMax: 1.000000e-06
+scf converged: 1
+begin results
+total_energy: -1064.73363032
+ground state symmetry: B2
+alpha_orbital_energies: 18, 5
+        1 - a1        2 - a1        3 - b1        4 - a1        5 - b2
+  -10.22629561   -0.68438039   -0.40196219   -0.32646844   -0.24192586
+        6 - a1        7 - b1        8 - b1        9 - b2       10 - a1
+    0.12807260    0.15641388    0.52128884    0.52330743    0.52505054
+       11 - a1       12 - b1       13 - a1       14 - a1       15 - b2
+    0.76759506    0.85018720    0.93496582    1.61644336    1.62700157
+       16 - a2       17 - a1       18 - b1
+    1.64094608    1.96996519    2.21667691
+beta_orbital_energies: 18, 5
+        1 - a1        2 - a1        3 - b1        4 - a1        5 - b2
+  -10.19649181   -0.61566439   -0.37716858   -0.11306551   -0.03908270
+        6 - a1        7 - b1        8 - b1        9 - a1       10 - b2
+    0.14810367    0.18465181    0.53791304    0.61177174    0.61506156
+       11 - a1       12 - b1       13 - a1       14 - a1       15 - a2
+    0.81355130    0.87991869    0.97200599    1.71741785    1.73013348
+       16 - b2       17 - a1       18 - b1
+    1.77352291    2.07721453    2.28119066
+alpha_orbital_occupations: 18, 5
+        1 - a1        2 - a1        3 - b1        4 - a1        5 - b2
+    1.00000000    1.00000000    1.00000000    1.00000000    1.00000000
+        6 - a1        7 - b1        8 - b1        9 - b2       10 - a1
+    0.00000000    0.00000000    0.00000000    0.00000000    0.00000000
+       11 - a1       12 - b1       13 - a1       14 - a1       15 - b2
+    0.00000000    0.00000000    0.00000000    0.00000000    0.00000000
+       16 - a2       17 - a1       18 - b1
+    0.00000000    0.00000000    0.00000000
+beta orbital occupations: 18, 5
+        1 - a1        2 - a1        3 - b1        4 - a1        5 - b2
+    1.00000000    1.00000000    1.00000000    0.00000000    0.00000000
+        6 - a1        7 - b1        8 - b1        9 - a1       10 - b2
+    0.00000000    0.00000000    0.00000000    0.00000000    0.00000000
+       11 - a1       12 - b1       13 - a1       14 - a1       15 - a2
+    0.00000000    0.00000000    0.00000000    0.00000000    0.00000000
+       16 - b2       17 - a1       18 - b1
+    0.00000000    0.00000000    0.00000000
+begin Mulliken analysis
+Mulliken orbital populations: 18, 5
+             1             2             3             4             5
+    1.99650847    0.69395322    0.72820029    0.57107631    0.53156889
+             6             7             8             9            10
+    0.74946175    0.29876575    0.42890423    0.30051731    0.00000000
+            11            12            13            14            15
+    0.00001946    0.00049490    0.01441568    0.00374348    0.51619615
+            16            17            18
+    0.32498898    0.51619615    0.32498898
+Mulliken atomic populations: 3, 5
+             1             2             3
+    6.31762974    0.84118513    0.84118513
+Mulliken atomic charges: 3, 5
+             1             2             3
+   -0.31762974    0.15881487    0.15881487
+Mulliken overlap populations: 3x3, 4
+                 1             2             3
+   1    5.62737382    0.34512796    0.34512796
+   2    0.34512796    0.56384656   -0.06778939
+   3    0.34512796   -0.06778939    0.56384656
+
+end Mulliken analysis
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 115.682 MB 
+
+begin Lowdin analysis
+Lowdin orbital populations: 18, 5
+             1             2             3             4             5
+    1.98943423    0.64535733    0.65077202    0.55840987    0.49200278
+             6             7             8             9            10
+    0.60057256    0.47795776    0.44157067    0.36490526    0.00000000
+            11            12            13            14            15
+    0.00001946    0.00053549    0.02417103    0.00491919    0.48454185
+            16            17            18
+    0.39014432    0.48454185    0.39014432
+Lowdin atomic populations: 3, 5
+             1             2             3
+    6.25062766    0.87468617    0.87468617
+Lowdin atomic charges: 3, 5
+             1             2             3
+   -0.25062766    0.12531383    0.12531383
+end Lowdin analysis
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 115.682 MB 
+
+begin Mayer analysis
+bond order threshold:     0.05000000
+bond orders: 2, 5
+           1 2           1 3
+    0.94495255    0.94495255
+Vtotal: 3, 5
+             1             2             3
+    3.77955544    0.93010850    0.93010850
+Vfree: 3, 5
+             1             2             3
+    1.88965033    0.00141788    0.00141788
+end Mayer analysis
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 115.68 MB 
+
+begin Gopinathan-Jug analysis
+bond order threshold:     0.05000000
+bond orders: 2, 5
+           1 2           1 3
+    0.49753521    0.49753521
+end Gopinathan-Jug analysis
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 115.68 MB 
+
+begin Nalewajski-Mrozek analysis
+bond order threshold:     0.05000000
+bond orders: 2, 5
+           1 2           1 3
+    1.18855320    1.18855320
+Vab: 3x3, 4
+                 1             2             3
+   1    0.00000000    0.49753521    0.49753521
+   2    0.49753521    0.00000000    0.00564408
+   3    0.49753521    0.00564408    0.00000000
+
+Vi: 3, 5
+             1             2             3
+    0.26215159    0.17146219    0.17146219
+Vc: 3, 5
+             1             2             3
+    0.55274016    0.11532680    0.11532680
+end Nalewajski-Mrozek analysis
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 115.68 MB 
+
+end results
+
+end scf
+timing: 0.44000s wall, 1.44000s user + 0.03000s system = 1.47000s CPU (334.1%)
+memory: 115.664 MB 
+
+begin el-stat-prop
+dipoles (in std-frame) [total, electrons contribution]: 3, 5
+           p_x           p_y           p_z
+   -0.00000000   -0.00000000    0.29624196
+dipole (in inp-frame) [total]: 3, 5
+           p_x           p_y           p_z
+    0.00000000    0.29596059    0.01290830
+end el-stat-prop
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 115.664 MB 
+
+begin excited states
+begin unrestricted tdks tda
+excitations by irrep of: C2v
+begin full hamiltonian diagonalization
+end full hamiltonian diagonalization
+timing: 0.26000s wall, 0.95000s user + 0.01000s system = 0.96000s CPU (369.2%)
+memory: 197.028 MB 
+
+end unrestricted tdks tda
+timing: 0.26000s wall, 0.95000s user + 0.01000s system = 0.96000s CPU (369.2%)
+memory: 130.604 MB 
+
+energies: 4, 5
+             1             2             3             4
+    0.17872474    0.24597235    0.30411908    0.32435736
+energies (eV): 4, 5
+             1             2             3             4
+    4.86334761    6.69324826    8.27550132    8.82621289
+ground state S^2:     2.00364251
+S^2: 4, 5
+             1             2             3             4
+    2.01366895    2.00689132    2.00313564    2.00260663
+state: 1
+energy (eV):     4.86334761
+symmetry: A2
+beta coefficients: 1, 5
+          3->4
+   -0.99690628
+state: 2
+energy (eV):     6.69324826
+symmetry: B1
+alpha coefficients: 1, 5
+          5->7
+   -0.12085887
+beta coefficients: 1, 5
+          3->5
+    0.99162557
+state: 3
+energy (eV):     8.27550132
+symmetry: A1
+alpha coefficients: 1, 5
+          5->6
+    0.99046164
+beta coefficients: 1, 5
+          2->5
+    0.13048723
+state: 4
+energy (eV):     8.82621289
+symmetry: B1
+alpha coefficients: 1, 5
+          5->7
+   -0.99175012
+beta coefficients: 1, 5
+          3->5
+   -0.12171108
+ground state -> excited states transition dipole moments: 4x3, 4
+                 1             2             3
+   1    0.05694295   -0.00000000    0.00000000
+   2    0.00000000    0.00000000   -0.00000000
+   3    0.00000000   -0.08745590   -0.00000000
+   4    0.00000000    0.00000000   -0.00000000
+
+oscillator_strength: 4, 5
+             1             2             3             4
+    0.00038634    0.00000000    0.00155071    0.00000000
+end excited states
+timing: 0.26000s wall, 0.95000s user + 0.01000s system = 0.96000s CPU (369.2%)
+memory: 130.598 MB 
+
+integral cache searches:    42.00000000
+integral cache hit ratio:     0.85714286
+integral cache searches:   459.00000000
+integral cache hit ratio:     0.88888889
+integral cache searches:  5247.00000000
+integral cache hit ratio:     0.92795883
+termination: normal
+end niedoida
+timing: 1.04000s wall, 2.74000s user + 0.09000s system = 2.83000s CPU (272.1%)
+memory: 3.87062 MB 
+

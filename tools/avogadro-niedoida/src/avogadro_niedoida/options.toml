@@ -1,0 +1,195 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+# The options of the input generator.  Avogadro fills in the ones it knows:
+# Title, Filename Base, Charge and Multiplicity.  The defaults of the lists are
+# indices, counted from 0.  Theory and Basis have the methods and basis sets of
+# methods.py.
+
+tabs = ["Basic", "Excited States"]
+
+["Title"]
+type = "string"
+default = ""
+toolTip = "Title of the calculation, printed in the log"
+order = 1
+tab = "Basic"
+
+["Filename Base"]
+type = "string"
+default = "job"
+toolTip = "Name of the input file without .inp; the log has the same name with .log"
+order = 2
+tab = "Basic"
+
+["Calculation Type"]
+type = "stringList"
+default = 0
+values = [
+    "Single Point",
+    "Geometry Optimization",
+    "Excited-State Optimization",
+]
+toolTip = "An excited-state optimization minimizes the energy of the state chosen in the tab Excited States"
+order = 3
+tab = "Basic"
+
+["Theory"]
+type = "stringList"
+default = 15
+values = [
+    "HF",
+    "MP2",
+    "CCSD",
+    "CCSD(T)",
+    "SVWN",
+    "PBE",
+    "BLYP",
+    "BP86",
+    "revPBE",
+    "B97-D",
+    "TPSS",
+    "r2SCAN",
+    "M06-L",
+    "B97M-V",
+    "B3LYP",
+    "PBE0",
+    "BHandHLYP",
+    "PW6B95",
+    "M06",
+    "M06-2X",
+    "r2SCAN0",
+    "CAM-B3LYP",
+    "LC-BLYP",
+    "HSE06",
+    "wB97X",
+    "wB97X-D3",
+    "wB97X-V",
+    "wB97M-V",
+    "B2PLYP",
+    "B2GP-PLYP",
+]
+toolTip = "niedoida has more functionals than these: see the keyword theory in its manual, and edit the input"
+order = 4
+tab = "Basic"
+
+["Basis"]
+type = "stringList"
+default = 0
+values = [
+    "def2-SVP",
+    "def2-SVPD",
+    "def2-TZVP",
+    "def2-TZVPD",
+    "def2-TZVPP",
+    "def2-TZVPPD",
+    "def2-QZVP",
+    "def2-QZVPD",
+    "def2-QZVPP",
+    "def2-QZVPPD",
+    "cc-pVDZ",
+    "cc-pVTZ",
+    "cc-pVQZ",
+    "aug-cc-pVDZ",
+    "aug-cc-pVTZ",
+    "aug-cc-pVQZ",
+    "STO-3G",
+    "3-21G",
+    "6-31G",
+    "6-31G*",
+    "6-31G**",
+    "6-31+G*",
+    "6-31++G**",
+    "6-311G",
+    "6-311G*",
+    "6-311G**",
+    "6-311+G*",
+    "6-311++G**",
+    "6-311++G(2d,2p)",
+    "6-311++G(3df,3pd)",
+]
+toolTip = "Geometry optimization needs a basis set without f functions, such as def2-SVP"
+order = 5
+tab = "Basic"
+
+["Charge"]
+type = "integer"
+default = 0
+minimum = -9
+maximum = 9
+toolTip = "Total charge of the molecule"
+order = 6
+tab = "Basic"
+
+["Multiplicity"]
+type = "integer"
+default = 1
+minimum = 1
+maximum = 9
+toolTip = "Spin multiplicity; with 2 or more the calculation is unrestricted (UHF, UKS)"
+order = 7
+tab = "Basic"
+
+["D3 Dispersion"]
+type = "boolean"
+default = false
+toolTip = "Add Grimme's D3 dispersion correction with zero damping to the energy"
+order = 8
+tab = "Basic"
+
+["Frozen Core"]
+type = "boolean"
+default = true
+toolTip = "Leave the noble-gas cores out of the correlation of MP2, coupled clusters and double hybrids"
+order = 9
+tab = "Basic"
+
+["Write Orbitals"]
+type = "boolean"
+default = true
+toolTip = "Write the orbitals to a Molden file, which Avogadro opens to show them as surfaces"
+order = 10
+tab = "Basic"
+
+["Excited States"]
+type = "stringList"
+default = 0
+values = [
+    "None",
+    "TDA (CIS)",
+    "RPA (TDDFT, TDHF)",
+]
+toolTip = "Method for the excited states: the Tamm-Dancoff approximation or the complete linear response"
+order = 11
+tab = "Excited States"
+
+["States"]
+type = "stringList"
+default = 0
+values = [
+    "Singlets and Triplets",
+    "Singlets",
+    "Triplets",
+]
+toolTip = "Only for closed shells; the states of an unrestricted calculation have mixed spin"
+order = 12
+tab = "Excited States"
+
+["Number of States"]
+type = "integer"
+default = 5
+minimum = 1
+maximum = 100
+toolTip = "Number of states, of each multiplicity if both are calculated"
+order = 13
+tab = "Excited States"
+
+["Optimized State"]
+type = "integer"
+default = 1
+minimum = 1
+maximum = 100
+toolTip = "The state to optimize, 1 for the lowest; a singlet, unless only triplets are calculated"
+order = 14
+tab = "Excited States"

@@ -78,11 +78,11 @@ class NiedoidaSmokeCaseSCFMaximumOverlap(NiedoidaTestCase):
         self.check_energy(self.NAME + "-n2", -0.08427731,
                           "mp2_energy_correction")
 
-    # it raises the empty orbitals, and they keep it after the SCF
+    # it raises the empty orbitals during the SCF only
     def test_level_shift(self):
         homo, lumo = self.run_n2("n2-shift", "\n  shift_1: 0.01")
         self.assertAlmostEqual(homo, 1.192126, delta=1e-5)
-        self.assertAlmostEqual(lumo, -0.383649 + 0.01, delta=1e-5)
+        self.assertAlmostEqual(lumo, -0.383649, delta=1e-5)
 
 
 if __name__ == '__main__':

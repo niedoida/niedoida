@@ -30,7 +30,8 @@ set (SRCS
     src/shift_fock_matrix.cpp
     src/sort_by_occupation.cpp
     src/sort_by_unshifted_energies.cpp
-    src/uhf.cpp)
+    src/uhf.cpp
+    src/unshift_orbitals.cpp)
 
 add_library (scf_kit ${SRCS} ${HDRS})
 

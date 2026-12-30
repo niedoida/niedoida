@@ -117,8 +117,7 @@ held by a level shift`` in the log. Try, in this order:
         max_no_iterations: 200
 
 2. A level shift, :yml:item:`scf.shift_1` of *0.2*, and then *0.5*, also with more
-   iterations. It is not taken out of **the energies of the virtual orbitals**, so do
-   not use it for excited states, MP2, coupled clusters and polarizabilities.
+   iterations.
 3. :yml:item:`scf.symmetry` *none*, or the other
    :yml:item:`scf.initial_guess`.
 4. A hybrid functional, like *pbe0*, if the calculation was one with a functional

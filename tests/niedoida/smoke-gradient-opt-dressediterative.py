@@ -8,6 +8,9 @@ from niedoida_test_case import NiedoidaTestCase
 # dressing converge at the starting geometry, PBE0/6-31G. The states at the
 # final geometry are those of dress_method linear with the configuration which
 # has been followed, 3,3 -> 4,4: there the iterations could find another state.
+# Orbitals 4 and 5 are the degenerate pi pair of BH, so 3,3 -> 5,5 is the same
+# configuration turned about the axis, and rounding decides which of the two is
+# found, in every step anew.
 class NiedoidaSmokeCaseGradientOptDressedIterative(NiedoidaTestCase):
 
     log = "smoke-gradient-opt-dressediterative.log"
@@ -32,7 +35,8 @@ class NiedoidaSmokeCaseGradientOptDressedIterative(NiedoidaTestCase):
 
     def test_configuration(self):
         found = self.log_values(self.log, "dressed with double excitation")
-        self.assertEqual(set(found), {"3->4,3->4"})
+        self.assertTrue(found)
+        self.assertLessEqual(set(found), {"3->4,3->4", "3->5,3->5"})
 
     def test_final_states(self):
         # the optimized state is among those calculated at the final geometry

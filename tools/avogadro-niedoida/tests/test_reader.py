@@ -79,15 +79,17 @@ class ReaderTest(unittest.TestCase):
         self.assertAllClose(
             spectrum["intensities"], [0.00038634, 0, 0.00155071, 0], 1e-8)
 
-    # With use_input_coords the origin is not the centre of the nuclear charge.
+    # With use_input_coords the molecule stays where the input has it, turned
+    # away from the standard frame, in which the dipole is (0, 0, -2.5006).
     def test_input_coordinates(self):
         result = read_log(DATA / "input-coordinates.log")
         self.assertAllClose(
             result["atoms"]["coords"]["3d"],
-            [0.5, 0.3, 0.1068, 0.5, 1.0852, -0.4273, 0.5, -0.4852, -0.4273],
-            1e-6)
+            [1.0756, -0.7198, 0.4205, 0.2458, -0.3825, 0.7360,
+             1.2102, -1.6209, 0.6885],
+            1e-4)
         self.assertAllClose(
-            result["properties"]["dipoleMoment"], [0, 0, -2.5004], 1e-4)
+            result["properties"]["dipoleMoment"], [-1.6270, -1.3194, 1.3657], 1e-4)
 
     # A calculation that still runs, or was killed, can end anywhere: the log
     # has no coordinates yet, or what there is of it is right.

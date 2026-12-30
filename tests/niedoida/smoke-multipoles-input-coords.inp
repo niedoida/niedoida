@@ -1,0 +1,40 @@
+# The multipole moments of water, RHF/6-31G*, turned and moved away from its
+# standard frame, calculated in the frame of the input. The test compares them
+# with those of the calculation in the standard frame, and does the same with
+# H3O+ without symmetry, whose dipole moment depends on the origin.
+title: multipoles, use_input_coords
+
+run_type: single_point
+basis_set: 6-31g*
+theory: hf
+use_input_coords: true
+
+scf:
+  method: rhf
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+properties:
+  electric:
+    dipole_in_std_frame: true
+    dipole_in_inp_frame: true
+    quadrupole_in_std_frame: true
+    quadrupole_in_inp_frame: true
+    atomic_partial_mulliken_dipoles_in_std_frame: true
+    atomic_partial_mulliken_dipoles_in_inp_frame: true
+    atomic_partial_lowdin_dipoles_in_std_frame: true
+    atomic_partial_lowdin_dipoles_in_inp_frame: true
+    atomic_partial_mulliken_quadrupoles_in_std_frame: true
+    atomic_partial_mulliken_quadrupoles_in_inp_frame: true
+    atomic_partial_lowdin_quadrupoles_in_std_frame: true
+    atomic_partial_lowdin_quadrupoles_in_inp_frame: true
+
+units:
+  length: angstrom
+  energy: hartree
+
+charge: 0
+atoms:
+ - O  1.1000000000 -0.7000000000  0.4000000000
+ - H  0.2431985685 -0.4046830159  0.7458022354
+ - H  1.1884153630 -1.6184539246  0.6992074731

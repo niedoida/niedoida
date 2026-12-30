@@ -17,8 +17,8 @@ matrix is
 and then, for each group of columns, a line of their labels, the rows, which
 start with their labels, and an empty line.
 
-Coordinates and dipoles are in atomic units, in niedoida's standard frame, or
-with use_input_coords in that of the input.
+Coordinates are in bohr, in niedoida's standard frame, or with use_input_coords
+in that of the input.  Dipoles are in e bohr, in the frame that their name says.
 """
 
 import tomllib
@@ -110,6 +110,7 @@ class _Log:
         self.orbitals = {}  # (energies, occupations) of each spin
         self.charges = {}
         self.dipoles = {}  # in e bohr, in the frames "std" and "inp"
+        self.rotation = None  # to "std" from the frame of the coordinates
         self.states = {}  # (energies in eV, oscillator strengths) of a section
 
     def read(self, lines):
@@ -183,6 +184,8 @@ class _Log:
                 self.dipoles["std"] = _read_vector(lines, value)
             elif key == "dipole (in inp-frame) [total]":
                 self.dipoles["inp"] = _read_vector(lines, value)
+            elif section == "el-stat-prop" and key == "rotation_to_std_frame":
+                self.rotation = _read_matrix(lines, value)[1]
 
             # With dressing there are several sets of energies, the last ones
             # those of the final states.
@@ -208,10 +211,17 @@ class _Log:
 
     def dipole(self):
         """The dipole moment in debyes, in the frame of the coordinates."""
-        # The dipole in the standard frame is that of the electrons alone: the
-        # origin is at the centre of the nuclear charge, where the nuclei
-        # contribute nothing.  With use_input_coords the origin is elsewhere,
-        # and the input frame is that of the coordinates.
+        # With use_input_coords the coordinates stay in the frame of the input,
+        # and the rotation to the standard frame comes with the dipole in it.
+        if self.rotation and "std" in self.dipoles:
+            dipole = [
+                sum(r * x for r, x in zip(column, self.dipoles["std"]))
+                for column in zip(*self.rotation)
+            ]
+            return [_rounded(x * E_BOHR_TO_DEBYE, 5) for x in dipole]
+
+        # The coordinates are in the standard frame if the origin is at the
+        # centre of the nuclear charge, and in that of the input otherwise.
         xyz = [self.coordinates[i::3] for i in range(3)]
         nuclear_charge = sum(self.numbers)
         centered = all(

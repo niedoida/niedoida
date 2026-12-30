@@ -174,6 +174,12 @@ namespace {
     // of freedom in this basis set, so that three error vectors of DIIS are
     // always linearly dependent; the 3d orbitals of Fe, Ni and Cu, which are
     // partly occupied, have a lower energy than 4s.
+    //
+    // The rounding errors differ between the runs, as the threads add up
+    // their parts of the Fock matrix in any order.  In C, errors of 1e-13
+    // are enough to change the density by up to 6e-8, and now and then the
+    // number of iterations, also with Hartree-Fock.  So the densities have
+    // to agree to the threshold of the SCF calculation only.
     void test_convergence()
     {
         for (const std::string theory : {"hf", "b3lyp"}) {
@@ -213,11 +219,11 @@ namespace {
                     for (int run = 0; run < 3; ++run) {
                         const std::unique_ptr<core::AtomicFragment> g =
                             method.fragment(system);
-                        BOOST_CHECK_EQUAL(g->no_iterations(),
-                                          f->no_iterations());
+                        BOOST_CHECK(!g->hartree_fock());
+                        BOOST_CHECK(g->no_iterations() < 25);
                         BOOST_CHECK_SMALL(
                             (total_density(*g) - P).cwiseAbs().maxCoeff(),
-                            1e-8);
+                            core::AtomicFragment::density_threshold);
                     }
                 }
             }

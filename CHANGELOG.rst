@@ -680,7 +680,15 @@ Other fixes
   - when linearly dependent basis functions are left out, the orbitals have
     the coefficients of all the basis functions, not only of as many as there
     are orbitals;
-  - the numbers have more digits.
+  - the numbers have more digits;
+  - Avogadro 2 reads it. It had the atoms 1.9 times too far apart, no energies
+    and no electrons, and wrong orbitals with f functions and with generally
+    contracted basis sets. The unit of the coordinates is in capitals
+    (``[Atoms] AU``) and there is a space after ``Ene=`` and the like, as in the
+    description of the format, the keyword of spherical functions is ``[5D7F]``
+    instead of ``[5D]``, which means the same, and the primitives that a
+    contraction does not have are left out instead of being written with the
+    coefficient 0.
 * **Antimony.** An input with ``Sb`` stopped with *Isotope not found: Sb* unless
   the mass number was given (``121 Sb``), as the table of default isotopes had
   its entry under the symbol of lead. It was the only such element. The energy

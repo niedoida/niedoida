@@ -512,6 +512,17 @@ SCF
       empty ones. Such a state may not converge with a level shift
       (:yml:item:`shift_1`).
 
+      The SCF of such a state may also need hundreds of iterations, if it
+      converges at all; with the default :yml:item:`max_no_iterations` it then
+      ends with an error. With more iterations the result can depend on the
+      rounding errors, which differ from run to run: **the same input may
+      converge in one run and not in the next one, or to a state with another
+      energy.** For instance, in 68 runs of up to 400 iterations from
+      *core_hamiltonian* (HF/6-31G) the SCF of H\ :sub:`2`\ CO converged in 28,
+      and that of triplet HCN (ROHF) in 19, in one of them to a state 4.1
+      hartree below that of the other 18. So do not rely on a single run if it
+      took many more than 50 iterations: repeat it and compare the energies.
+
       Geometry optimizations are rejected with *maximum_overlap*: the SCF of
       every step would compare with orbitals of its own, so the configuration
       could change from one step to the next.

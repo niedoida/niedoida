@@ -42,6 +42,7 @@
  * of the block, and the weights add sum_p (T + 2 S)_p dw_p/dR.
  */
 
+#include "core_kit/symmetry_data.hpp"
 #include "td_kit/xc_kernel_generator.hpp"
 
 #include "core_kit/basis_set_info.hpp"
@@ -388,6 +389,7 @@ namespace niedoida {
             const Eigen::MatrixXd* P,
             const Eigen::MatrixXd& X,
             const std::vector<unsigned>& atoms,
+            bool unique_points,
             Eigen::MatrixXd& result) const
         {
             if (!m_xc_functional)
@@ -411,6 +413,8 @@ namespace niedoida {
             if (P)
                 M.push_back(P);
 
+            const core::Grid& grid = *integration_grid(unique_points).grid;
+
             const std::size_t no_threads = misc::GlobalThreadPool::no_threads();
             std::deque<Worker> workers;
             for (std::size_t t = 0; t < no_threads; ++t)
@@ -423,19 +427,19 @@ namespace niedoida {
                                      P != nullptr,
                                      atoms.size(),
                                      P && m_grid_response &&
-                                             m_grid->has_weight_gradient()
-                                         ? m_grid.get()
+                                             grid.has_weight_gradient()
+                                         ? &grid
                                          : nullptr);
 
             std::atomic<std::size_t> next(0);
-            const std::size_t no_blocks = m_grid->no_blocks();
+            const std::size_t no_blocks = grid.no_blocks();
             misc::GlobalThreadPool::instance().run(
                 workers.size(), [&](std::size_t t) {
                     for (;;) {
                         const std::size_t b = next++;
                         if (b >= no_blocks)
                             return;
-                        workers[t].block(*m_grid->get_block(b));
+                        workers[t].block(*grid.get_block(b));
                     }
                 });
 
@@ -454,9 +458,20 @@ namespace niedoida {
         Eigen::MatrixXd XCMultiKernelGenerator::excitation_potential(
             const Eigen::MatrixXd& D, const Eigen::MatrixXd& X) const
         {
+            // of a transition density of any irrep of H, w is invariant under
+            // H as D is, and so is dw/dD
+            const core::SymmetryData* const symmetry =
+                m_system->scf_symmetry.get();
+            const boost::mpi::communicator comm;
+            const bool unique_points =
+                m_grid_symmetry &&
+                core::choose_reduction(symmetry, {&D}, comm) !=
+                    core::Reduction::none &&
+                !core::agreed_irreps({symmetry->common_irrep({&X})}, comm).empty();
+
             Eigen::MatrixXd V;
-            excitation_terms(D, nullptr, X, {}, V);
-            return V;
+            excitation_terms(D, nullptr, X, {}, unique_points, V);
+            return unique_points ? symmetry->symmetrize(V) : V;
         }
 
         Eigen::MatrixXd XCMultiKernelGenerator::excitation_gradient(
@@ -466,7 +481,7 @@ namespace niedoida {
             const std::vector<unsigned>& atoms) const
         {
             Eigen::MatrixXd g;
-            excitation_terms(D, &P, X, atoms, g);
+            excitation_terms(D, &P, X, atoms, false, g);
             return g;
         }
     }

@@ -581,11 +581,11 @@ SCF
       With *abelian* or *full* the excited states (:yml:section:`td`) and the
       coupled-perturbed equations of the polarizabilities are solved for each
       irreducible representation of the subgroup separately, with the shell
-      quartets that are distinct under it, and MP2 and coupled-cluster
-      calculations leave out the integrals and amplitudes that are zero by
-      symmetry. The orbitals keep the symmetry of the subgroup, so a solution of
-      lower symmetry, such as a symmetry-broken UHF state, cannot be reached; use
-      *none* for it. When an orbital level of the point group is partly
+      quartets and the grid points that are distinct under it, and MP2 and
+      coupled-cluster calculations leave out the integrals and amplitudes that
+      are zero by symmetry. The orbitals keep the symmetry of the subgroup, so a
+      solution of lower symmetry, such as a symmetry-broken UHF state, cannot be
+      reached; use *none* for it. When an orbital level of the point group is partly
       filled, the orbitals occupied are the components of the level that
       come first in the blocks. Symmetry is not used, and a note in the
       log says why, when the molecule is kept in the input frame
@@ -855,9 +855,12 @@ DFT grid
       is *64*, which holds a small part of them for a molecule of a few dozen
       atoms. All the values of C10H22 with B3LYP/def2-SVP take about 1.7 GB, and
       with them the grid integration of the SCF takes 26% less time and the
-      whole calculation 14% less; for benzene it is 0.5 GB, 23% and 16%. The
-      grid of VV10 has a cache of its own, of the same size, and so have the
-      coupled-perturbed equations of the polarizabilities.
+      whole calculation 14% less; for benzene it is 0.5 GB, 23% and 16%. These
+      are figures for the whole grid: with symmetry (:yml:item:`scf.symmetry`)
+      only the values at the distinct points are needed, an eighth for benzene
+      and a quarter for C10H22. The grid of VV10 has a cache of its own, of the
+      same size, and so have the coupled-perturbed equations of the
+      polarizabilities.
 
    .. yml:item:: vv10_max_no_radial_points:value
 

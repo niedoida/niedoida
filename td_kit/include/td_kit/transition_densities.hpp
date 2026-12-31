@@ -58,11 +58,10 @@ namespace niedoida {
          * When each dP belongs to one irrep of the subgroup H of the
          * symmetry of the SCF (core::SymmetryData), chi_m are the SOs: an
          * occupied orbital of the irrep g meets those of the irrep g x (that
-         * of dP) only, which divides the work by about the order of H. This
-         * does not need a symmetric grid. Only the elements ia of the
-         * potentials in the irrep of dP are then computed; the others, zero
-         * but for the errors of the grid, are set to zero. Otherwise chi_m
-         * are the AOs, and all of the elements are computed.
+         * of dP) only, which divides the work by about the order of H. Only
+         * the elements ia of the potentials in the irrep of dP are then
+         * computed, and the others are zero. Otherwise chi_m are the AOs, and
+         * all of the elements are computed.
          */
         class TransitionDensities {
         public:
@@ -71,6 +70,9 @@ namespace niedoida {
             TransitionDensities(const core::SymmetryData* symmetry,
                                 const std::vector<OrbitalSpaces>& orbitals,
                                 const std::vector<la::Tensor3>& X);
+
+            /// whether each of the densities belongs to an irrep
+            bool uses_symmetry() const { return !m_so_basis.empty(); }
 
             /// dP of the spin s, n x n x (number of densities)
             la::Tensor3 matrices(std::size_t s) const;
@@ -105,11 +107,15 @@ namespace niedoida {
                                 std::size_t s,
                                 la::Tensor3& result) const;
 
+            /// the same from the matrices dV in the AO basis, one for each
+            /// density, of which the lower triangles are used; adds to the
+            /// elements in the irreps of the densities only
+            void add_matrices(const la::Tensor3& matrices,
+                              std::size_t s,
+                              la::Tensor3& result) const;
+
         private:
             friend class TransitionDensityIntegrator;
-
-            // whether the densities are divided by irreps
-            bool uses_symmetry() const { return !m_so_basis.empty(); }
 
             // the orbitals of one irrep
             struct Orbitals {

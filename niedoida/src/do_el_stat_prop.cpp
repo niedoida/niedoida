@@ -250,7 +250,7 @@ namespace {
 
         const auto kernel = std::make_shared<td::XCMultiKernelGenerator>(
             system,
-            grid_factory->make(system),
+            grid_factory,
             ao_value_engine_factory,
             method.functional,
             input_data.grid_params.cache_size *

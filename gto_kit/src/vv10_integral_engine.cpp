@@ -39,13 +39,15 @@ namespace niedoida {
                 ao_value_engine_factory,
             const xc::VV10Parameters& parameters,
             std::size_t max_cache_size,
-            bool grid_response) :
+            bool grid_response,
+            std::shared_ptr<const grid::GridSymmetry> grid_symmetry) :
             XCIntegralEngine(system,
                              std::move(grid),
                              ao_value_engine_factory,
                              std::make_unique<PointData>(),
                              max_cache_size,
-                             grid_response),
+                             grid_response,
+                             std::move(grid_symmetry)),
             m_parameters(parameters)
         {
             const std::size_t no_blocks = m_grid->no_blocks();
@@ -68,9 +70,30 @@ namespace niedoida {
                 m_weights.segment(first, Eigen::Index(block->size)) =
                     block->weights;
             }
+
+            if (!m_grid_symmetry)
+                return;
+
+            std::vector<Eigen::Vector3d> images;
+            for (std::size_t b = 0; b < no_blocks; ++b) {
+                const std::shared_ptr<const core::Grid::Block> block =
+                    m_grid->get_block(b);
+                for (std::size_t p = 0; p < block->size; ++p) {
+                    m_images.first.push_back(Eigen::Index(images.size()));
+                    const std::vector<Eigen::Vector3d> others =
+                        m_grid_symmetry->other_images(block->atom,
+                                                      block->coords.col(p));
+                    images.insert(images.end(), others.begin(), others.end());
+                }
+            }
+            m_images.first.push_back(Eigen::Index(images.size()));
+
+            m_images.coords.resize(3, Eigen::Index(images.size()));
+            for (std::size_t k = 0; k < images.size(); ++k)
+                m_images.coords.col(Eigen::Index(k)) = images[k];
         }
 
-        std::size_t VV10IntegralEngine::evaluate_points(bool coordinates)
+        void VV10IntegralEngine::evaluate_points(bool coordinates)
         {
             boost::mpi::communicator comm;
 
@@ -83,13 +106,16 @@ namespace niedoida {
                                   m_coords,
                                   m_weights,
                                   density.row(0).transpose(),
-                                  density.row(1).transpose());
+                                  density.row(1).transpose(),
+                                  m_images);
+            m_no_points = vv10.no_points();
+            m_no_points_with_images = vv10.no_points_with_images();
 
             Eigen::MatrixXd& values = m_point_data->values;
             values =
                 Eigen::MatrixXd::Zero(grid::VV10::NO_VALUES, m_weights.size());
 
-            const std::size_t n = vv10.no_points();
+            const std::size_t n = m_no_points;
             const std::unique_ptr<misc::Dispatcher> d(
                 misc::dispatcher(comm, (n + chunk_size - 1) / chunk_size));
 
@@ -112,8 +138,6 @@ namespace niedoida {
             }
 
             sum_over_processes(comm, values);
-
-            return n;
         }
 
         void VV10IntegralEngine::set_closed_shell_density(
@@ -133,15 +157,20 @@ namespace niedoida {
             for (Integrator& w : m_integrators)
                 w.reset(m_P, m_polarized);
 
-            const std::size_t no_points = evaluate_points(false);
+            evaluate_points(false);
 
             m_result.energy = 0;
             m_result.density_integral = 0;
 
             update();
 
-            io::Log::instance().write(
-                io::Logger::NORMAL, "number of points", no_points);
+            io::Log::instance().write(io::Logger::NORMAL,
+                                      "number of points",
+                                      m_no_points_with_images);
+            if (m_grid_symmetry)
+                io::Log::instance().write(io::Logger::NORMAL,
+                                          "number of unique points",
+                                          m_no_points);
             io::Log::instance().write(
                 io::Logger::NORMAL, "vv10_energy", m_result.energy);
         }

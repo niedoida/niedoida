@@ -54,6 +54,7 @@
 #include <random>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include <Eigen/Geometry>
@@ -687,6 +688,16 @@ namespace {
                                         images.emplace_back(x, a);
                                 }
                                 no_images += images.size();
+                                const std::vector<Eigen::Vector3d> others =
+                                    symmetry->other_images(block->atom, block->coords.col(p));
+                                no_wrong += others.size() + 1 != images.size();
+                                for (const auto& [x, a] : images)
+                                    no_wrong +=
+                                        std::count_if(others.begin(), others.end(),
+                                                      [&x](const Eigen::Vector3d& y) {
+                                                          return (x - y).norm() < 1e-9;
+                                                      }) !=
+                                        ((x - block->coords.col(p)).norm() < 1e-9 ? 0 : 1);
                                 const double w = block->weights(p) / double(images.size());
                                 for (const auto& [x, a] : images) {
                                     const auto found = points.find(x, a);
@@ -735,11 +746,27 @@ namespace {
         };
         const std::vector<Molecule> ms = molecules();
 
+        const auto lebedev = grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID;
+        const auto gauss = grid::GridFactory::GAUSS_LEGENDRE_ANGULAR_GRID;
+        // the last two: the grid of VV10 has fewer operations of G than that
+        // of the functional, and more, so that only one of the two changes
+        // when the densities lose the symmetry of G
+        const std::vector<std::tuple<std::string,
+                                     grid::GridFactory::AngularGridType,
+                                     grid::GridFactory::AngularGridType>>
+            methods = {{"svwn", lebedev, lebedev},
+                       {"blyp", lebedev, lebedev},
+                       {"tpss", lebedev, lebedev},
+                       {"wb97x-v", lebedev, lebedev},
+                       {"wb97x-v", lebedev, gauss},
+                       {"wb97x-v", gauss, lebedev}};
+
         // ammonia (C3v, whose threefold axis the grid does not have),
         // methane (Td, all of which it has) and CO2 (D4h)
         for (const std::size_t i : {std::size_t(1), std::size_t(3), std::size_t(6)})
-            for (const std::string method : {"svwn", "blyp", "tpss", "wb97x-v"}) {
-                BOOST_TEST_CONTEXT(ms[i].name << ", " << method)
+            for (const auto& [method, angular_grid, vv10_angular_grid] : methods) {
+                BOOST_TEST_CONTEXT(ms[i].name << ", " << method << ", grids "
+                                              << angular_grid << " " << vv10_angular_grid)
                 {
                     const std::shared_ptr<core::System> plain = create_system(ms[i]);
                     const std::shared_ptr<core::System> system = create_system(ms[i]);
@@ -751,16 +778,19 @@ namespace {
                     const Eigen::MatrixXd S =
                         gto::OS1OneElectronIntegralEngineFactory(1e-14).make(system)->overlap_matrix();
 
-                    const auto grids = grid_factory(
-                        grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID, method);
+                    const auto grids = grid_factory(angular_grid, method);
                     std::optional<gto::XCIntegralEngineFactory::NonLocalCorrelation> vv10;
                     if (xc::find_xc_method(method)->vv10)
-                        vv10 = {*xc::find_xc_method(method)->vv10, grids};
+                        vv10 = {*xc::find_xc_method(method)->vv10,
+                                vv10_angular_grid == angular_grid
+                                    ? grids
+                                    : grid_factory(vv10_angular_grid, method)};
+                    const xc::XCFunctional functional =
+                        xc::find_xc_method(method)->functional;
                     const auto factory = [&](bool grid_response) {
                         return gto::XCIntegralEngineFactory(
                             grids, std::make_shared<gto::GTOValueEngineFactory>(),
-                            xc::find_xc_method(method)->functional, 64 << 20,
-                            grid_response, vv10);
+                            functional, 64 << 20, grid_response, vv10);
                     };
                     const auto whole = factory(true).make(plain);
                     const auto unique = factory(true).make(system);
@@ -798,10 +828,10 @@ namespace {
                     const std::vector<unsigned> some = {unsigned(atoms.size() - 1), 0};
                     const double energy = unique->energy();
                     const Eigen::MatrixXd V = unique->integrals(core::SPIN_ALPHA);
-                    // on a grid that stays in place, for one functional
+                    // on a grid that stays in place, for two functionals
                     std::unique_ptr<core::QuasiOneElectronIntegralEngine> whole_fixed,
                         unique_fixed;
-                    if (method == "blyp") {
+                    if (method == "blyp" || method == "wb97x-v") {
                         whole_fixed = factory(false).make(plain);
                         unique_fixed = factory(false).make(system);
                     }

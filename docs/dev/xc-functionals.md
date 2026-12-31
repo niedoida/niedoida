@@ -205,7 +205,8 @@ gradient to its own.
   open shells as well, with the mean of the two density matrices.
 * The time of the sums grows with the square of the number of points. The points
   with a density below 1e-8 are left out; the others are divided between the
-  threads and the MPI processes.
+  threads and the MPI processes. With symmetry the outer sum takes only the
+  unique points of the grid (see [scf-symmetry.md](scf-symmetry.md#vv10)).
 * The gradient has, besides the terms of a GGA, one of the kernel: the distances
   between the points change when the points move with their atoms. The
   derivative of the energy with respect to a weight is rho (beta + F), not the
@@ -215,5 +216,6 @@ gradient to its own.
   It refuses what would need the derivative of the matrix or of these equations:
   geometry optimization of excited states and polarizabilities.
 
-`core_kit/test/src/vv10_test.cpp` compares the kernel with that of PySCF, and
+`core_kit/test/src/vv10_test.cpp` compares the kernel with that of PySCF and
+that of unique points with that of all of them, and
 `xc_gradient_test.cpp` the matrix and the gradient with finite differences.

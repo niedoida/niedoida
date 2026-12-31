@@ -688,6 +688,14 @@ New features
   whole-grid points are no longer made for it: the optimization of benzene
   (B3LYP/6-31G*, 4 steps, 4 cores) takes 9.5 s instead of 17 s, and the
   gradient of an excited state 4.8 s instead of 7.1 s with the SCF.
+* **Faster VV10 by symmetry**: the outer one of the two sums over the grid of
+  the non-local correlation (B97M-V, ωB97X-V, ωB97M-V) takes one point of each
+  set of equivalent points, in the SCF and in the gradient. The energies and
+  gradients are the same to all the digits printed. VV10 takes 2 (Cs) to 14
+  (Td) times less time: the SCF of benzene (ωB97X-V/6-31G*, 4 cores) 2.1 s
+  instead of 5.6 s and that of adamantane (B97M-V/6-31G*, 8 cores) 3.3 s
+  instead of 13 s. The log has the ``number of unique points`` in the section
+  ``vv10``.
 * **Symmetry is on by default**: ``scf: symmetry`` defaults to ``full``.
   The orbitals then keep the symmetry of the abelian subgroup, so a
   solution of lower symmetry, such as a symmetry-broken UHF state, needs

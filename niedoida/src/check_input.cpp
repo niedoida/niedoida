@@ -276,6 +276,11 @@ namespace {
             true,
             "geometry optimization is not available with occupations "
             "maximum_overlap"};
+        // neither the energies of the steps nor the gradient have them
+        static const ErrorInfo external_field = {
+            true,
+            "geometry optimization is not available with external_charges "
+            "or external_electric_field"};
 
         if (id.run_type != niedoida::InputData::RUN_TYPE_GEOMETRY_OPTIMIZATION)
             return 0;
@@ -285,6 +290,8 @@ namespace {
         if (id.scf_params.occupations ==
             niedoida::InputData::SCFParams::OCCUPATIONS_MAXIMUM_OVERLAP)
             return &maximum_overlap;
+        if (!id.ext_chrgs.empty() || !id.external_electric_field.isZero(0))
+            return &external_field;
 
         return 0;
     }
@@ -330,6 +337,31 @@ namespace {
         if (has_non_local_correlation(id))
             return &vv10;
         if (id.scf_params.method ==
+                niedoida::InputData::SCFParams::METHOD_ROHF &&
+            id.multiplicity != 1)
+            return &rohf;
+
+        return 0;
+    }
+
+    const ErrorInfo* check_mp2(const niedoida::InputData& id,
+                               const niedoida::Config&)
+    {
+        // it has one set of orbitals for both spins, like an rhf reference,
+        // so the unpaired electrons would be counted as pairs
+        static const ErrorInfo rohf = {
+            true,
+            "mp2 and double hybrids of open shells need a uhf reference, "
+            "not rohf"};
+
+        if (id.theory.is_extended_hueckel())
+            return 0;
+
+        const bool mp2 = id.moller_plesset_params.order == 2 ||
+                         id.theory.method().mp2_correlation != 0;
+
+        if (mp2 &&
+            id.scf_params.method ==
                 niedoida::InputData::SCFParams::METHOD_ROHF &&
             id.multiplicity != 1)
             return &rohf;
@@ -436,6 +468,7 @@ namespace {
         &check_td,
         &check_geometry_optimization,
         &check_properties,
+        &check_mp2,
         &check_coupled_cluster,
         &check_basis_set,
         &check_thresholds,

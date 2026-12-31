@@ -187,6 +187,10 @@ Geometry optimization
 ``geometry optimization needs an rhf or uhf reference, not rohf``
    Set :yml:item:`scf.method` to *uhf*.
 
+``geometry optimization is not available with external_charges or external_electric_field``
+   Neither the energies of the steps nor the forces would have them. Optimize the
+   molecule alone, and use them in a single-point calculation.
+
 ``the electron density has a lower symmetry than the molecule`` (a warning)
    The state is degenerate, and the forces will distort the molecule. This is right
    for a Jahn-Teller system. To keep the symmetry give :yml:item:`symmetry_group`.
@@ -196,7 +200,7 @@ The result is planar or linear, or has another symmetry you do not expect
    distorted one, as in step 4 of the :doc:`tutorial`. A distortion smaller than
    :yml:item:`tol_dist` is removed before the calculation.
 
-Dispersion, MP2, external charges or the field do not change the geometry
+Dispersion or MP2 do not change the geometry
    They do not enter the forces, see :yml:section:`geometry_optimization`.
 
 Excited states
@@ -231,6 +235,9 @@ The states are not those of a publication or of another program
 
 MP2 and coupled clusters
 ------------------------
+
+``mp2 and double hybrids of open shells need a uhf reference, not rohf``
+   Set :yml:item:`scf.method` to *uhf*.
 
 ``the energy of the dressed state depends on the choice of the degenerate orbitals ...``
    In an optimization with doubly excited configurations: use
@@ -327,8 +334,7 @@ Check in this order:
 6. The sign of the external electric field, see :yml:item:`external_electric_field`.
 7. The keyword is accepted but has no effect. The :doc:`list of keywords <keywords>`
    marks such ones with *Accepted and ignored*.
-8. The combination is not supported but not rejected either: MP2 with *rohf*, a level
-   shift with anything calculated from the virtual orbitals, *eh* with another basis set
+8. The combination is not supported but not rejected either: *eh* with another basis set
    than *eht*.
 
 Differences of 1e-6 to 1e-5 hartree from another program with the same functional

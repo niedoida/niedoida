@@ -35,7 +35,8 @@ namespace niedoida {
          * by about the grid error. Its average over G is the gradient of
          * the energy with respect to the invariant densities, which keeps
          * the SCF variational. The gradient is averaged over the operations
-         * of the grid only, so it is that of the whole grid.
+         * of the grid only (XCIntegralEngine), so it is that of the whole
+         * grid. All this holds for VV10 and its grid as well.
          *
          * The other quantities are integrated over the whole grid.
          */
@@ -43,12 +44,12 @@ namespace niedoida {
         public:
             typedef std::unique_ptr<core::QuasiOneElectronIntegralEngine> Engine;
 
-            /// make: the engine for the points of a symmetry of the grid of
-            /// the system, null for the whole grid
+            /// make: the engine for the points of its grids unique under a
+            /// reduction; grid_factories: those of these grids
             SymmetricXCIntegralEngine(
                 std::shared_ptr<const core::System> system,
-                std::shared_ptr<const grid::GridFactory> grid_factory,
-                std::function<Engine(std::shared_ptr<const grid::GridSymmetry>)> make);
+                std::vector<std::shared_ptr<const grid::GridFactory>> grid_factories,
+                std::function<Engine(core::Reduction)> make);
 
             void set_density_matrix(const Eigen::MatrixXd& P_alpha,
                                     const Eigen::MatrixXd& P_beta) override;
@@ -88,15 +89,15 @@ namespace niedoida {
             core::QuasiOneElectronIntegralEngine& engine(core::Reduction);
 
             std::shared_ptr<const core::System> m_system;
-            std::shared_ptr<const grid::GridFactory> m_grid_factory;
-            std::function<Engine(std::shared_ptr<const grid::GridSymmetry>)> m_make;
+            std::vector<std::shared_ptr<const grid::GridFactory>> m_grid_factories;
+            std::function<Engine(core::Reduction)> m_make;
             boost::mpi::communicator m_comm;
 
             Engine m_engine;
-            // those of m_engine: the reduction, and the symmetry of its
-            // grid, null for the whole one
+            // those of m_engine: the reduction, and the orders of the
+            // symmetries of its grids, 1 for a whole one
             core::Reduction m_reduction = core::Reduction::none;
-            std::shared_ptr<const grid::GridSymmetry> m_grid_symmetry;
+            std::vector<std::size_t> m_orders;
 
             Eigen::MatrixXd m_integrals[2];
             Eigen::MatrixXd m_integrals_dC[2];

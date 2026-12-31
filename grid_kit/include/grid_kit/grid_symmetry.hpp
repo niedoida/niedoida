@@ -79,6 +79,13 @@ namespace niedoida {
             std::shared_ptr<core::Grid::Block>
             unique_points(std::size_t a, const core::Grid::Block& block) const;
 
+            /// The points the operations take a point of the angular grids of
+            /// atom a to, each once and without the point itself:
+            /// no_images(a) * multiplicity(a, point) - 1 of them if it
+            /// stands for the others.
+            std::vector<Eigen::Vector3d>
+            other_images(std::size_t a, const Eigen::Vector3d& point) const;
+
             /// The average over the operations of a gradient, 3 x all the
             /// atoms: each takes the column of an atom to that of its image.
             Eigen::MatrixXd average_gradient(const Eigen::MatrixXd& gradient) const;

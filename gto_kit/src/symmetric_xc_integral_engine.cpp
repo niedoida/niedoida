@@ -4,7 +4,6 @@
 
 #include "gto_kit/symmetric_xc_integral_engine.hpp"
 
-#include <numeric>
 #include <utility>
 
 namespace niedoida {
@@ -26,10 +25,10 @@ namespace niedoida {
 
         SymmetricXCIntegralEngine::SymmetricXCIntegralEngine(
             std::shared_ptr<const core::System> system,
-            std::shared_ptr<const grid::GridFactory> grid_factory,
-            std::function<Engine(std::shared_ptr<const grid::GridSymmetry>)> make) :
+            std::vector<std::shared_ptr<const grid::GridFactory>> grid_factories,
+            std::function<Engine(core::Reduction)> make) :
             m_system(system),
-            m_grid_factory(grid_factory),
+            m_grid_factories(std::move(grid_factories)),
             m_make(std::move(make))
         {
         }
@@ -38,14 +37,17 @@ namespace niedoida {
         SymmetricXCIntegralEngine::engine(core::Reduction reduction)
         {
             if (!m_engine || reduction != m_reduction) {
-                const std::shared_ptr<const grid::GridSymmetry> symmetry =
-                    m_grid_factory->symmetry(*m_system, reduction);
-                const auto order = [](const auto& s) { return s ? s->order() : 1; };
-                // the grid may have no more operations of G than those of H
-                if (!m_engine || order(symmetry) != order(m_grid_symmetry)) {
+                std::vector<std::size_t> orders;
+                for (const auto& factory : m_grid_factories) {
+                    const std::shared_ptr<const grid::GridSymmetry> symmetry =
+                        factory->symmetry(*m_system, reduction);
+                    orders.push_back(symmetry ? symmetry->order() : 1);
+                }
+                // the grids may have no more operations of G than those of H
+                if (!m_engine || orders != m_orders) {
                     m_engine.reset();
-                    m_engine = m_make(symmetry);
-                    m_grid_symmetry = symmetry;
+                    m_engine = m_make(reduction);
+                    m_orders = std::move(orders);
                 }
                 m_reduction = reduction;
             }
@@ -112,21 +114,15 @@ namespace niedoida {
             const core::SymmetryData* const symmetry = m_system->scf_symmetry.get();
             const core::Reduction reduction =
                 core::choose_reduction(symmetry, {&P_alpha, &P_beta}, m_comm);
+            const core::AOGroupAction* const group =
+                symmetry ? core::reduction_group(symmetry, reduction) : nullptr;
             core::QuasiOneElectronIntegralEngine& xc = engine(reduction);
 
-            if (!m_grid_symmetry)
+            if (!group)
                 return xc.energy_gradient(P_alpha, P_beta, atoms);
 
-            // A point and its image give the same to an atom and to its
-            // image, also through the movement of the points and the
-            // derivatives of their weights.
-            const auto [Q_alpha, Q_beta] = symmetrize(
-                *core::reduction_group(symmetry, reduction), P_alpha, P_beta);
-            std::vector<unsigned> all_atoms(m_system->atoms.size());
-            std::iota(all_atoms.begin(), all_atoms.end(), 0u);
-            const Eigen::MatrixXd gradient = m_grid_symmetry->average_gradient(
-                xc.energy_gradient(Q_alpha, Q_beta, all_atoms));
-            return gradient(Eigen::all, atoms);
+            const auto [Q_alpha, Q_beta] = symmetrize(*group, P_alpha, P_beta);
+            return xc.energy_gradient(Q_alpha, Q_beta, atoms);
         }
     }
 }

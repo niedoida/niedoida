@@ -577,6 +577,9 @@ SCF
       the whole grid. The log gives the number of these operations as
       ``no_symmetry_operations``, that of the distinct points as
       ``no_unique_points`` and the size of the whole grid as ``no_points``.
+      The grid of the non-local correlation VV10 is treated in the same way; the
+      section ``vv10`` of the log gives its ``number of points`` with a density
+      and the ``number of unique points`` among them.
 
       With *abelian* or *full* the excited states (:yml:section:`td`) and the
       coupled-perturbed equations of the polarizabilities are solved for each
@@ -872,7 +875,9 @@ DFT grid
       increase both numbers: with 50 shells of 302 points that of benzene is
       5e-6 hartree off. The time of VV10 grows with the square of the number of
       points: the SCF calculation of C10H22 with def2-SVP takes twice as long
-      with ωB97X-V as with ωB97X.
+      with ωB97X-V as with ωB97X, both without symmetry. With it
+      (:yml:item:`scf.symmetry`) the time of VV10 falls by about the number of
+      the operations used.
 
    .. yml:item:: vv10_max_no_angular_points:value
 

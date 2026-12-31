@@ -17,6 +17,9 @@ namespace niedoida {
         //
         // The density is that of all electrons, whatever their spin, and so
         // the matrices of the two spins are the same.
+        //
+        // With the unique points of a symmetric grid, the double sum goes over
+        // pairs of one of them and one of all the points.
         class VV10IntegralEngine : public XCIntegralEngine {
         public:
             // The grid can be much coarser than that of the functional VV10
@@ -27,7 +30,9 @@ namespace niedoida {
                                    ao_value_engine_factory,
                                const xc::VV10Parameters& parameters,
                                std::size_t max_cache_size,
-                               bool grid_response = true);
+                               bool grid_response = true,
+                               std::shared_ptr<const grid::GridSymmetry>
+                                   grid_symmetry = nullptr);
 
             void set_density_matrix(const Eigen::MatrixXd&,
                                     const Eigen::MatrixXd&) override;
@@ -54,15 +59,21 @@ namespace niedoida {
                                           const Eigen::MatrixXd& P_beta);
 
             // The values of VV10 at the points of the grid, for the density
-            // matrix set, in m_point_data; returns the number of the points
-            // with a density.  Collective.
-            std::size_t evaluate_points(bool coordinates);
+            // matrix set, in m_point_data.  Collective.
+            void evaluate_points(bool coordinates);
 
             const xc::VV10Parameters m_parameters;
 
             // the points of the grid, block by block
             Eigen::MatrixXd m_coords;
             Eigen::VectorXd m_weights;
+            // of the unique points
+            grid::VV10::Images m_images;
+
+            // the points with a density in the last evaluate_points(), and
+            // these with their images
+            std::size_t m_no_points = 0;
+            std::size_t m_no_points_with_images = 0;
         };
     }
 }

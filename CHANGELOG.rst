@@ -4,8 +4,8 @@ Release notes
 Version numbers have the form YY.MM.S: the year and the month of the release,
 and S, the number of the release within that month, counted from 0.
 
-Unreleased
-----------
+niedoida 27.01.0
+----------------
 
 Excited states beyond TDA: full TDHF and TDDFT, unrestricted references, and
 analytic gradients for excited-state geometry optimization. A fix of the
@@ -16,6 +16,13 @@ include the derivatives of the grid weights. Closed-shell CCSD and CCSD(T)
 are new, and so are meta-GGA functionals, range-separated hybrids and
 functionals with non-local correlation: ``theory`` has 66 more functionals, from
 BP86 to CAM-B3LYP, MN15, ωB97M-V and the r2SCAN double hybrids.
+
+The symmetry of the molecule is now used by default, which makes calculations
+on symmetric molecules several times faster. Calculations that do not converge,
+and combinations of keywords that niedoida cannot treat, end with an error.
+
+Excitation energies calculated with a functional in 26.12.0 or earlier should
+be calculated again.
 
 Results that change
 ~~~~~~~~~~~~~~~~~~~
@@ -1238,10 +1245,10 @@ Other fixes
   that leaves more alpha or beta electrons than there are orbitals ends the
   calculation with "termination: abnormal".
 * **SCFs with more electrons than orbitals.** With more alpha or beta electrons
-  than orbitals, e.g. for H\ :sup:`2-` in STO-3G, the occupation numbers were
+  than orbitals, e.g. for H²⁻ in STO-3G, the occupation numbers were
   written past the end of an array, and the calculation went on without the
-  electrons left over: it gave H\ :sub:`2`\ :sup:`-` in one orbital the energy
-  of H\ :sub:`2`. It now ends with "termination: abnormal" and says how many
+  electrons left over: it gave H₂⁻ in one orbital the energy
+  of H₂. It now ends with "termination: abnormal" and says how many
   electrons do not fit. The orbitals are counted without those that ``scf:
   threshold_linear_independence`` leaves out. Also:
 

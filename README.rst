@@ -28,7 +28,7 @@ Citation
 When you publish results that were obtained using niedoida, you are required to
 include references to the program
 
-  niedoida 26.12.0, http://www.niedoida.org
+  niedoida 27.01.0, http://www.niedoida.org
 
 and the following publication:
 

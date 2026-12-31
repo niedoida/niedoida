@@ -1,5 +1,6 @@
 # Combinations which are rejected before the SCF, because their results
-# would be wrong; the test replaces the lines of the variants.
+# would be wrong or the program would crash; the test replaces the lines of
+# the variants.
 title: water cation hf
 
 run_type: single_point

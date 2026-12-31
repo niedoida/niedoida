@@ -17,6 +17,18 @@ namespace {
         std::string message;
     };
 
+    const ErrorInfo* check_fragments(const niedoida::InputData& id,
+                                     const niedoida::Config&)
+    {
+        // their atoms have no isotopes and no coordinates
+        static const ErrorInfo wrong = {
+            true,
+            "the section fragments is not available, give all the atoms in "
+            "the section atoms"};
+
+        return id.fragments.empty() ? 0 : &wrong;
+    }
+
     const ErrorInfo* check_atoms(const niedoida::InputData& id,
                                  const niedoida::Config&)
     {
@@ -354,19 +366,51 @@ namespace {
             "mp2 and double hybrids of open shells need a uhf reference, "
             "not rohf"};
 
+        // the only implementation is that for a closed shell
+        static const ErrorInfo density_fitting = {
+            true,
+            "mp2 and double hybrids with density fitting "
+            "(posthf_aux_basis_set) need a closed-shell rhf reference"};
+        // no code makes these calculations
+        static const ErrorInfo laplace = {
+            true,
+            "laplace-transformed mp2 is not available, use another type of "
+            "moller_plesset"};
+
         if (id.theory.is_extended_hueckel())
             return 0;
 
-        const bool mp2 = id.moller_plesset_params.order == 2 ||
-                         id.theory.method().mp2_correlation != 0;
+        const niedoida::InputData::MollerPlessetParams& mp =
+            id.moller_plesset_params;
 
-        if (mp2 &&
+        if (mp.order != 2 && id.theory.method().mp2_correlation == 0)
+            return 0;
+
+        const bool uhf = id.scf_params.method ==
+                         niedoida::InputData::SCFParams::METHOD_UHF;
+        const bool open_rohf =
             id.scf_params.method ==
                 niedoida::InputData::SCFParams::METHOD_ROHF &&
-            id.multiplicity != 1)
-            return &rohf;
+            id.multiplicity != 1;
 
-        return 0;
+        // there is one implementation with density fitting, and one for uhf;
+        // they ignore the type
+        if (!id.posthf_aux_basis_set_name.empty())
+            return uhf || open_rohf ? &density_fitting : 0;
+        if (open_rohf)
+            return &rohf;
+        if (uhf)
+            return 0;
+
+        switch (mp.type) {
+        case niedoida::InputData::MollerPlessetParams::LT_MO_MP2:
+        case niedoida::InputData::MollerPlessetParams::LT_AO_MP2:
+        case niedoida::InputData::MollerPlessetParams::LS_LT_AO_MP2:
+        case niedoida::InputData::MollerPlessetParams::LT_CD_DF_MP2:
+            return &laplace;
+        default:
+            return 0;
+        }
     }
 
     const ErrorInfo* check_coupled_cluster(const niedoida::InputData& id,
@@ -460,6 +504,7 @@ namespace {
 
     const ErrorInfo* (*_checks[])(const niedoida::InputData&,
                                   const niedoida::Config&) = {
+        &check_fragments,
         &check_atoms,
         &check_excessive_charge,
         &check_multiplicity,

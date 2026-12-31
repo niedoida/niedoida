@@ -34,8 +34,8 @@ the same order.
 | the orthonormal basis in symmetry blocks | `core_kit/orthonormal_basis.hpp`, `niedoida::prepare_scf_basis` |
 | the blocked diagonalization | `scf_kit/diagonalize_fock_matrix.hpp` (`LinIndDiagonalizeFockMatrix`) |
 | the unique points of the integration grid | `grid_kit/grid_symmetry.hpp`, `grid::GridFactory::symmetry` |
-| the exchange-correlation energy and potential from them, averaged over G or H | `gto_kit/symmetric_xc_integral_engine.hpp`, made by `gto::XCIntegralEngineFactory` |
-| the exchange-correlation kernel from them | `td_kit/xc_kernel_generator.hpp`, `td_kit/transition_densities.hpp` |
+| the exchange-correlation energy, potential and gradient from them | `gto_kit/symmetric_xc_integral_engine.hpp`, made by `gto::XCIntegralEngineFactory` |
+| the exchange-correlation kernel and the gradient of an excited state from them | `td_kit/xc_kernel_generator.hpp`, `td_kit/transition_densities.hpp` |
 | the shell pairs in orbits and the distinct quartets, for H and G; the choice of the group per build | `core_kit/symmetric_shell_pairs.hpp` (`ReducedShellPairs`), `core::choose_reduction` |
 | the skeleton J and K | `StandardJMatrixGenerator`, `StandardKMatrixGenerator`, `CombinedJKMatrixGenerator` |
 | the initial guess averaged over H | `niedoida::initial_density_matrices` |
@@ -284,7 +284,8 @@ What else to know about the grids:
   others.
 * The kernel of the excited states and polarizabilities uses the points
   unique under H (see [below](#the-exchange-correlation-kernel)).
-* Everything else uses the whole grid: the gradients and the properties.
+* The gradients use the unique points, too (see
+  [below](#the-gradient)). The properties use the whole grid.
 
 The section `molecular grid construction` of the log has the number of
 points of the whole grid (`no_points`), and for a reduced one the number of
@@ -381,6 +382,8 @@ excitations i -> a of different irreps Gamma_i x Gamma_a of H:
 * The label of an excited state is the irrep of G of its transition density
   (`core::MatrixSymmetry`), also for a component of a degenerate state.
 
+### The gradient
+
 The gradient is computed on one atom of each orbit and copied to the
 others. The operations that may copy it are those that leave the density of
 the state unchanged, which are fewer than G for a component of a degenerate
@@ -394,6 +397,57 @@ Matrices in the AO basis belong to one standard frame, and the frame may turn
 by 90 degrees from one step of an optimization to the next.
 `core::ao_rotation` turns them; `evaluate_gradient` uses it for the density
 and the excited state that it takes from the last step.
+
+The exchange-correlation part comes from the
+[unique points of the grid](#the-integration-grid). A point u adds a vector
+f_a(u) to the gradient on every atom a: through the functions of a, through
+the point itself, which moves with its atom, and through the derivatives of
+its weight. The image k u adds k f_a(u) to the image of a. So the gradient of
+the whole grid is the average
+
+    g_b = 1/|K| Σ_k k g'_a, a = k^-1 b,    g'_a = Σ_u m_u w_u f_a(u)
+
+(`GridSymmetry::average_gradient`), and g' is needed on all the atoms, also
+when the gradient is wanted on the unique ones only.
+
+| | Points |
+|---|---|
+| ground state, `SymmetricXCIntegralEngine::energy_gradient` | as for the potential: unique under K or H, or all |
+| excited state, `XCMultiKernelGenerator::excitation_gradient` | unique under H if the ground state and the relaxed difference density are invariant and the transition density belongs to an irrep, else all |
+
+The average is over the operations of the grid only. The potential is averaged
+over G, but the gradient of the whole grid does not have the rest of G, and the
+one from the unique points is to be the same. The terms of an excited state are
+quadratic in its transition density, so they are invariant under H also for
+one component of a degenerate state.
+
+Time of the grid part of the gradient and of the whole run, against the
+gradient over the whole grid, on the same node with 4 cores: the first step of
+an optimization, or all of them where the number is given. For an excited state
+the time is that of the excited part of the gradient with all its integrals.
+
+| Ground state | Operations | Grid part, s | Run, s |
+|---|---|---|---|
+| benzene B3LYP/6-31G* | 8 | 0.76 → 0.07 | 2.6 → 1.9 |
+| the same, optimization in 4 steps | 8 | 7.84 → 0.85 | 17.1 → 9.5 |
+| benzene cation B3LYP/6-31G* | 8 | 2.89 → 0.34 | 8.2 → 5.0 |
+| benzene wB97X-V/6-31G* | 8, VV10 all points | 1.45 → 0.68 | 7.8 → 7.2 |
+| adamantane PBE/6-31G* | 24 | 3.44 → 0.14 | 10.5 → 6.6 |
+| SF6 PBE/6-31G* | 48 | 1.27 → 0.04 | 5.1 → 3.4 |
+| coronene PBE/6-31G* | 8 | 6.53 → 0.83 | 39.6 → 33.2 |
+| ferrocene (D5d) B3LYP/3-21G | 4 | 4.94 → 1.00 | 15.7 → 11.6 |
+
+| Excited state | Operations | Excited part, s | Run, s |
+|---|---|---|---|
+| benzene TD-B3LYP/6-31G* | 8 | 2.98 → 1.68 | 7.1 → 4.8 |
+| ethylene TD-B3LYP/6-31G* | 8 | 1.27 → 0.47 | 3.2 → 2.2 |
+| adamantane TDA-PBE/6-31G* | 4 | 52.8 → 40.3 | 91.5 → 71.1 |
+| decane TD-B3LYP/6-31G* | 4 | 39.2 → 29.3 | 90.5 → 74.5 |
+
+The grid part falls by more than the number of operations when the whole grid
+had to be made for the gradient alone. What is left of the excited part is
+mostly the derivatives of the two-electron integrals. The gradients and
+energies are the same in all the digits printed.
 
 ### The exchange-correlation kernel
 
@@ -428,8 +482,7 @@ relaxed density and the Z-vector), which `set_density_matrix` takes as matrices
 in the AO basis. The potential with the third derivatives of the functional in
 the equations for the Z-vector (`excitation_potential`) is quadratic in the
 transition density, so it is invariant under H. The choice is made on all the
-MPI processes together. The gradient itself (`excitation_gradient`) is
-integrated over the whole grid, which is made at the first call.
+MPI processes together.
 
 A block of the grid drops the functions that are negligible at its points
 (`xc_kernel_ao_error`). The blocks of the unique points are smaller and drop
@@ -650,6 +703,4 @@ the pair energies become faster, 0.36 → 0.22 s of 1.5 s for coronene.
 * The elements that map a shell onto itself, such as the plane of a
   planar molecule, save nothing: that needs integrals over symmetry
   orbitals within the shells.
-* The grid is reduced to its unique points only for the energy and the
-  potential of the SCF and for the exchange-correlation kernel, not for the
-  gradients and VV10.
+* The grid of VV10 is not reduced to its unique points.

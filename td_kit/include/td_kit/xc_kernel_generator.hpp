@@ -21,6 +21,7 @@
 #include "xc_kit/xc_functional.hpp"
 
 #include <condition_variable>
+#include <initializer_list>
 #include <map>
 #include <atomic>
 #include <mutex>
@@ -157,8 +158,8 @@ namespace niedoida {
             // dV_alpha for the others
             Eigen::Map<const Eigen::MatrixXd> response_potential(std::size_t, core::Spin) const;
 
-            // whether the last potentials are from the symmetry-unique points
-            // of the grid
+            // whether the last potentials or gradient are from the
+            // symmetry-unique points of the grid
             bool used_unique_points() const { return m_used_unique_points; }
 
             /*
@@ -208,7 +209,10 @@ namespace niedoida {
              *
              * P the relaxed difference density; one row per atom.
              *
-             * Both are integrated point by point on the grid.  The third
+             * Both are integrated point by point on the grid, on its
+             * symmetry-unique points when D and P are invariant under the
+             * subgroup of the symmetry of the SCF and X belongs to one of its
+             * irreps.  The third
              * derivatives of the functional are central differences of its
              * analytic second derivatives in the ground-state density and
              * its gradient, with steps relative to their values at each
@@ -304,6 +308,12 @@ namespace niedoida {
             xc::XCFunctional m_xc_functional;
             bool m_grid_response;
 
+            // whether excitation_* can use the unique points, on all the
+            // processes
+            bool excitation_terms_are_invariant(
+                std::initializer_list<const Eigen::MatrixXd*> densities,
+                const Eigen::MatrixXd& X) const;
+
             // the potential (P null) or the gradient of excitation_*
             void excitation_terms(const Eigen::MatrixXd& D,
                                   const Eigen::MatrixXd* P,
@@ -379,7 +389,7 @@ namespace niedoida {
             std::size_t m_max_cache_size;
             mutable std::unique_ptr<IntegrationGrid> m_unique_points;
             mutable std::unique_ptr<IntegrationGrid> m_whole_grid;
-            bool m_used_unique_points = false;
+            mutable bool m_used_unique_points = false;
 
             struct BlockData {
                 BlockData(std::size_t no_contractions):

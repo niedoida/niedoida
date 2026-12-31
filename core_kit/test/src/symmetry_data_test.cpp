@@ -723,9 +723,10 @@ namespace {
                (Eigen::MatrixXd(S.inverse()) + (group ? group->symmetrize(R) : R));
     }
 
-    // The energies and matrices from the unique points are those of the
-    // whole grid: with densities invariant under G (then the average of the
-    // matrix over G), under H, and under neither, in turn with one engine.
+    // The energies, matrices and gradients from the unique points are those
+    // of the whole grid: with densities invariant under G (then the average
+    // of the matrix over G), under H, and under neither, in turn with one
+    // engine.
     void test_symmetric_xc()
     {
         std::mt19937 rng(3);
@@ -755,11 +756,14 @@ namespace {
                     std::optional<gto::XCIntegralEngineFactory::NonLocalCorrelation> vv10;
                     if (xc::find_xc_method(method)->vv10)
                         vv10 = {*xc::find_xc_method(method)->vv10, grids};
-                    const gto::XCIntegralEngineFactory factory(
-                        grids, std::make_shared<gto::GTOValueEngineFactory>(),
-                        xc::find_xc_method(method)->functional, 64 << 20, true, vv10);
-                    const auto whole = factory.make(plain);
-                    const auto unique = factory.make(system);
+                    const auto factory = [&](bool grid_response) {
+                        return gto::XCIntegralEngineFactory(
+                            grids, std::make_shared<gto::GTOValueEngineFactory>(),
+                            xc::find_xc_method(method)->functional, 64 << 20,
+                            grid_response, vv10);
+                    };
+                    const auto whole = factory(true).make(plain);
+                    const auto unique = factory(true).make(system);
                     BOOST_TEST(!dynamic_cast<gto::SymmetricXCIntegralEngine*>(whole.get()));
                     BOOST_TEST(dynamic_cast<gto::SymmetricXCIntegralEngine*>(unique.get()));
 
@@ -787,12 +791,37 @@ namespace {
                         }
                     }
 
-                    // the gradient, and what the last densities gave is kept
+                    // the gradient on all the atoms and on some of them,
+                    // which leaves what the last densities gave as it is
                     std::vector<unsigned> atoms(system->atoms.size());
                     std::iota(atoms.begin(), atoms.end(), 0);
-                    BOOST_TEST(difference(whole->energy_gradient(PG, PG, atoms),
-                                          unique->energy_gradient(PG, PG, atoms)) < 1e-10);
-                    BOOST_TEST(std::abs(whole->energy() - unique->energy()) < 1e-10);
+                    const std::vector<unsigned> some = {unsigned(atoms.size() - 1), 0};
+                    const double energy = unique->energy();
+                    const Eigen::MatrixXd V = unique->integrals(core::SPIN_ALPHA);
+                    // on a grid that stays in place, for one functional
+                    std::unique_ptr<core::QuasiOneElectronIntegralEngine> whole_fixed,
+                        unique_fixed;
+                    if (method == "blyp") {
+                        whole_fixed = factory(false).make(plain);
+                        unique_fixed = factory(false).make(system);
+                    }
+                    for (const Case& c : {Case{PG, PG, &G}, Case{PG, 0.5 * PG, &G},
+                                          Case{PG, 0.5 * PH, &H}, Case{PH, PH, &H},
+                                          Case{PG, PN, nullptr}}) {
+                        const Eigen::MatrixXd g = whole->energy_gradient(c.a, c.b, atoms);
+                        BOOST_TEST(g.cwiseAbs().maxCoeff() > 1e-3);
+                        BOOST_TEST(difference(g, unique->energy_gradient(c.a, c.b, atoms)) < 1e-10);
+                        BOOST_TEST(difference(g(Eigen::all, some),
+                                              unique->energy_gradient(c.a, c.b, some)) < 1e-10);
+                        if (whole_fixed) {
+                            const Eigen::MatrixXd f = whole_fixed->energy_gradient(c.a, c.b, atoms);
+                            BOOST_TEST(difference(f, g) > 1e-8);
+                            BOOST_TEST(difference(f, unique_fixed->energy_gradient(c.a, c.b, atoms)) <
+                                       1e-10);
+                        }
+                    }
+                    BOOST_TEST(unique->energy() == energy);
+                    BOOST_TEST(difference(unique->integrals(core::SPIN_ALPHA), V) == 0);
                     unique->set_density_matrix(PG, PG);
                     BOOST_TEST(std::abs(whole->energy() - unique->energy()) < 1e-10);
                 }

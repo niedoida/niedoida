@@ -38,7 +38,8 @@ namespace niedoida {
          * group is the sum over one point of each orbit, with its weight
          * times the size of the orbit. A matrix is the average over the
          * group (core::AOGroupAction::symmetrize), or over a larger one, of
-         * what these points give.
+         * what these points give, and so is the gradient of the integral
+         * (average_gradient).
          */
         class GridSymmetry {
         public:
@@ -77,6 +78,10 @@ namespace niedoida {
             /// weights times it.
             std::shared_ptr<core::Grid::Block>
             unique_points(std::size_t a, const core::Grid::Block& block) const;
+
+            /// The average over the operations of a gradient, 3 x all the
+            /// atoms: each takes the column of an atom to that of its image.
+            Eigen::MatrixXd average_gradient(const Eigen::MatrixXd& gradient) const;
 
         private:
             std::vector<Operation> m_operations;

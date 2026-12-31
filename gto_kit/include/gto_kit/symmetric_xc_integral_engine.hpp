@@ -20,13 +20,13 @@
 namespace niedoida {
     namespace gto {
         /**
-         * @brief The exchange-correlation energy and matrix of densities
-         * with the symmetry of the SCF, from the symmetry-unique points of
-         * the grid.
+         * @brief The exchange-correlation energy, matrix and gradient of
+         * densities with the symmetry of the SCF, from the symmetry-unique
+         * points of the grid.
          *
-         * Each call of set_density_matrix() chooses the reduction from its
-         * densities (core::choose_reduction): the whole point group G, its
-         * subgroup H or none. The energy is integrated over one point of
+         * Each call of set_density_matrix() and energy_gradient() chooses
+         * the reduction from its densities (core::choose_reduction): the
+         * whole point group G, its subgroup H or none. The energy is integrated over one point of
          * each orbit of the operations of that group which the grid has
          * (grid::GridSymmetry), and the matrix is averaged over the group.
          * As those operations take the grid into itself, the energy is that
@@ -34,7 +34,8 @@ namespace niedoida {
          * have the rest of the operations of G, so neither has the matrix,
          * by about the grid error. Its average over G is the gradient of
          * the energy with respect to the invariant densities, which keeps
-         * the SCF variational.
+         * the SCF variational. The gradient is averaged over the operations
+         * of the grid only, so it is that of the whole grid.
          *
          * The other quantities are integrated over the whole grid.
          */
@@ -92,10 +93,10 @@ namespace niedoida {
             boost::mpi::communicator m_comm;
 
             Engine m_engine;
-            // those of m_engine: the reduction, and the order of the
-            // symmetry of its grid
+            // those of m_engine: the reduction, and the symmetry of its
+            // grid, null for the whole one
             core::Reduction m_reduction = core::Reduction::none;
-            std::size_t m_order = 0;
+            std::shared_ptr<const grid::GridSymmetry> m_grid_symmetry;
 
             Eigen::MatrixXd m_integrals[2];
             Eigen::MatrixXd m_integrals_dC[2];

@@ -96,5 +96,20 @@ namespace niedoida {
                 unique->weights(k) *= double(multiplicities[k]);
             return unique;
         }
+
+        Eigen::MatrixXd
+        GridSymmetry::average_gradient(const Eigen::MatrixXd& gradient) const
+        {
+            if (gradient.rows() != 3 ||
+                std::size_t(gradient.cols()) != m_atoms.size())
+                throw std::invalid_argument(
+                    "GridSymmetry: not a gradient on all the atoms");
+
+            Eigen::MatrixXd sum = Eigen::MatrixXd::Zero(3, gradient.cols());
+            for (const Operation& o : m_operations)
+                for (std::size_t a = 0; a < m_atoms.size(); ++a)
+                    sum.col(o.atom_image[a]) += o.matrix * gradient.col(a);
+            return sum / double(order());
+        }
     }
 }

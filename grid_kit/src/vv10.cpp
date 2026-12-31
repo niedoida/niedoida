@@ -130,7 +130,8 @@ namespace niedoida {
                    const Eigen::MatrixXd& coords,
                    const Eigen::VectorXd& weights,
                    const Eigen::VectorXd& rho,
-                   const Eigen::VectorXd& gamma) :
+                   const Eigen::VectorXd& gamma,
+                   const Images& images) :
             _beta(std::pow(3 / (parameters.b * parameters.b), 0.75) / 32)
         {
             using std::numbers::pi;
@@ -151,18 +152,44 @@ namespace niedoida {
                 const double omega = std::sqrt(q + 4 * pi / 3 * r);
                 const double kappa = kappa_0 * std::pow(r, 1.0 / 6);
 
+                const Eigen::Index no_images =
+                    images.first.empty()
+                        ? 0
+                        : images.first[p + 1] - images.first[p];
+
                 _index.push_back(std::size_t(p));
-                _x.push_back(coords(0, p));
-                _y.push_back(coords(1, p));
-                _z.push_back(coords(2, p));
-                _w_rho.push_back(weights(p) * r);
-                _omega.push_back(omega);
-                _kappa.push_back(kappa);
+                add_point(coords.col(p),
+                          weights(p) * r / double(1 + no_images),
+                          omega,
+                          kappa);
                 _rho.push_back(r);
                 _domega_drho.push_back((2 * pi / 3 - 2 * q / r) / omega);
                 _domega_dgamma.push_back(0.5 * dq_dgamma / omega);
                 _dkappa_drho.push_back(kappa / (6 * r));
             }
+
+            if (images.first.empty())
+                return;
+
+            const std::size_t n = no_points();
+            for (std::size_t i = 0; i < n; ++i)
+                for (Eigen::Index k = images.first[_index[i]];
+                     k < images.first[_index[i] + 1];
+                     ++k)
+                    add_point(images.coords.col(k), _w_rho[i], _omega[i], _kappa[i]);
+        }
+
+        void VV10::add_point(const Eigen::Vector3d& r,
+                             double w_rho,
+                             double omega,
+                             double kappa)
+        {
+            _x.push_back(r(0));
+            _y.push_back(r(1));
+            _z.push_back(r(2));
+            _w_rho.push_back(w_rho);
+            _omega.push_back(omega);
+            _kappa.push_back(kappa);
         }
 
         void VV10::evaluate(std::size_t first,
@@ -187,7 +214,7 @@ namespace niedoida {
 
             std::vector<Sums> sums(last - first);
 
-            const std::size_t n = no_points();
+            const std::size_t n = no_points_with_images();
             const Points points{_x.data(),
                                 _y.data(),
                                 _z.data(),

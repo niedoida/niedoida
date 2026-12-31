@@ -97,6 +97,33 @@ namespace niedoida {
             return unique;
         }
 
+        std::vector<Eigen::Vector3d>
+        GridSymmetry::other_images(std::size_t a,
+                                   const Eigen::Vector3d& point) const
+        {
+            // the tolerance is that of multiplicity()
+            const Eigen::Vector3d u = point - m_atoms[a];
+            const double tolerance = 1e-7 * u.norm();
+
+            struct Image {
+                std::size_t atom;
+                Eigen::Vector3d u;
+            };
+            std::vector<Image> images = {{a, u}};
+            std::vector<Eigen::Vector3d> others;
+            for (const Operation& o : m_operations) {
+                const Image image{o.atom_image[a], o.matrix * u};
+                if (std::any_of(images.begin(), images.end(), [&](const Image& i) {
+                        return i.atom == image.atom &&
+                               (i.u - image.u).cwiseAbs().maxCoeff() <= tolerance;
+                    }))
+                    continue;
+                images.push_back(image);
+                others.push_back(m_atoms[image.atom] + image.u);
+            }
+            return others;
+        }
+
         Eigen::MatrixXd
         GridSymmetry::average_gradient(const Eigen::MatrixXd& gradient) const
         {

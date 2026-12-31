@@ -27,17 +27,21 @@ namespace niedoida {
         class DIISFactory:
             public ConvergenceAcceleratorFactory {
         public:
-            DIISFactory(double threshold):
-                _threshold(threshold) {}
+            /// adiis: see DIIS
+            DIISFactory(double threshold, bool adiis = false) :
+                _threshold(threshold), _adiis(adiis)
+            {
+            }
 
             Product make(std::shared_ptr<const core::System> system) const
             {
                 return Product(
-                    new DIIS(_threshold, *system->basis_set.the_basis));
+                    new DIIS(_threshold, *system->basis_set.the_basis, _adiis));
             }
 
         private:
             double _threshold;
+            bool _adiis;
         };
     }
 }

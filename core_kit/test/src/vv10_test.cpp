@@ -10,8 +10,10 @@
 
 #include "grid_kit/vv10.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <vector>
 
 using namespace boost::unit_test;
 using namespace niedoida;
@@ -210,6 +212,83 @@ namespace {
     }
 }
 
+namespace {
+    // Points that stand for their images under the reversals of the axes, two
+    // of the points on symmetry elements, give what they give among all the
+    // points
+    void test_vv10_images()
+    {
+        const xc::VV10Parameters parameters{6.0, 0.01};
+        Points p;
+        p.coords.col(1)(2) = 0;
+
+        // 1 image of the point at the centre, itself, and 4 or 8 of the others
+        grid::VV10::Images images;
+        std::vector<Eigen::Vector3d> others;
+        std::vector<Eigen::Index> point;
+        std::vector<Eigen::Vector3d> all;
+        for (Eigen::Index i = 0; i < p.rho.size(); ++i) {
+            images.first.push_back(Eigen::Index(others.size()));
+            const std::size_t first = all.size();
+            for (int g = 0; g < 8; ++g) {
+                const Eigen::Vector3d r =
+                    Eigen::Vector3d(g & 1 ? -1 : 1, g & 2 ? -1 : 1, g & 4 ? -1 : 1)
+                        .cwiseProduct(p.coords.col(i));
+                if (std::find(all.begin() + Eigen::Index(first), all.end(), r) != all.end())
+                    continue;
+                all.push_back(r);
+                point.push_back(i);
+                if (g > 0)
+                    others.push_back(r);
+            }
+        }
+        images.first.push_back(Eigen::Index(others.size()));
+        images.coords.resize(3, Eigen::Index(others.size()));
+        for (std::size_t k = 0; k < others.size(); ++k)
+            images.coords.col(Eigen::Index(k)) = others[k];
+
+        Points whole;
+        const Eigen::Index n = Eigen::Index(all.size());
+        BOOST_TEST(n == 1 + 2 * 4 + 5 * 8);
+        whole.coords.resize(3, n);
+        whole.weights.resize(n);
+        whole.rho.resize(n);
+        whole.gamma.resize(n);
+        Points unique = p;
+        unique.weights.setZero();
+        for (Eigen::Index k = 0; k < n; ++k) {
+            const Eigen::Index i = point[std::size_t(k)];
+            whole.coords.col(k) = all[std::size_t(k)];
+            whole.weights(k) = p.weights(i);
+            whole.rho(k) = p.rho(i);
+            whole.gamma(k) = p.gamma(i);
+            unique.weights(i) += p.weights(i);
+        }
+
+        const Eigen::MatrixXd reference = evaluate(whole, parameters);
+        const grid::VV10 vv10(parameters, unique.coords, unique.weights,
+                              unique.rho, unique.gamma, images);
+        BOOST_TEST(vv10.no_points() == std::size_t(p.rho.size() - 1));
+        BOOST_TEST(vv10.no_points_with_images() == std::size_t(n - 8));
+        Eigen::MatrixXd values =
+            Eigen::MatrixXd::Zero(grid::VV10::NO_VALUES, p.rho.size());
+        vv10.evaluate(0, vv10.no_points(), true, values);
+
+        for (Eigen::Index k = 0; k < n; ++k) {
+            const Eigen::Index i = point[std::size_t(k)];
+            if (whole.coords.col(k) != p.coords.col(i))
+                continue;
+            BOOST_TEST_CONTEXT("point " << i)
+            for (Eigen::Index v = 0; v < grid::VV10::NO_VALUES; ++v)
+                BOOST_CHECK_SMALL(values(v, i) - reference(v, k),
+                                  1e-13 * reference.row(v).cwiseAbs().maxCoeff());
+        }
+        BOOST_CHECK_SMALL(values.row(grid::VV10::ENERGY).dot(unique.weights) -
+                              reference.row(grid::VV10::ENERGY).dot(whole.weights),
+                          1e-13);
+    }
+}
+
 test_suite* test_vv10_suite()
 {
     test_suite* ts = BOOST_TEST_SUITE("vv10");
@@ -217,6 +296,7 @@ test_suite* test_vv10_suite()
     ts->add(BOOST_TEST_CASE(&test_vv10_reference));
     ts->add(BOOST_TEST_CASE(&test_vv10_points_left_out));
     ts->add(BOOST_TEST_CASE(&test_vv10_derivatives));
+    ts->add(BOOST_TEST_CASE(&test_vv10_images));
 
     return ts;
 }

@@ -8,10 +8,11 @@
 
 #include <boost/numeric/ublas/lu.hpp>
 
+#include "misc_kit/linear_algebra.hpp"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
-#include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
 
@@ -22,13 +23,62 @@ namespace {
     // degrees of freedom, they go down to the rounding errors, and so would
     // the coefficients of the extrapolation be made of them.
     const double dependence_threshold = 1e-5;
+
+    // The minimum of g c + c H c / 2 for coefficients c that are not negative
+    // and add up to 1.  It is a stationary point for the coefficients that
+    // are not 0; as there are few, all the sets of them are tried.
+    Eigen::VectorXd minimum_on_simplex(const Eigen::VectorXd& g,
+                                       const Eigen::MatrixXd& H)
+    {
+        const unsigned n = g.size();
+        Eigen::VectorXd best;
+        double lowest = std::numeric_limits<double>::max();
+
+        for (unsigned set = 1; set < (1u << n); ++set) {
+            std::vector<unsigned> used;
+            for (unsigned i = 0; i < n; ++i)
+                if (set & (1u << i))
+                    used.push_back(i);
+
+            // with a Lagrange multiplier for the sum
+            const unsigned k = used.size();
+            Eigen::MatrixXd A = Eigen::MatrixXd::Zero(k + 1, k + 1);
+            Eigen::VectorXd b(k + 1);
+            // the multiplier is of the magnitude of H, so that the rank does
+            // not depend on the unit of the energy
+            const double scale = std::max(H.cwiseAbs().maxCoeff(),
+                                          std::numeric_limits<double>::min());
+            A.topLeftCorner(k, k) = H(used, used) / scale;
+            A.row(k).head(k).setOnes();
+            A.col(k).head(k).setOnes();
+            b.head(k) = -g(used) / scale;
+            b(k) = 1;
+
+            const Eigen::FullPivLU<Eigen::MatrixXd> lu(A);
+            // then the same minimum is on the edge of the set, too
+            if (!lu.isInvertible())
+                continue;
+            const Eigen::VectorXd x = lu.solve(b);
+            if (x.head(k).minCoeff() < 0)
+                continue;
+
+            Eigen::VectorXd c = Eigen::VectorXd::Zero(n);
+            c(used) = x.head(k);
+            const double value = g.dot(c) + 0.5 * c.dot(H * c);
+            if (value < lowest) {
+                lowest = value;
+                best = c;
+            }
+        }
+
+        return best;
+    }
 }
 
 namespace niedoida {
     namespace scf {
-        DIIS::DIIS(double threshold, const Eigen::MatrixXd& basis) :
-            threshold_(threshold),
-            real_diis_enabled_(false)
+        DIIS::DIIS(double threshold, const Eigen::MatrixXd& basis, bool adiis) :
+            threshold_(threshold), adiis_(adiis), real_diis_enabled_(false)
         {
             if (basis.cols() < basis.rows())
                 basis_ = basis;
@@ -40,6 +90,13 @@ namespace niedoida {
             fock_matrices_alpha.clear();
             err_vecs_beta.clear();
             fock_matrices_beta.clear();
+            density_matrices_alpha.clear();
+            density_matrices_beta.clear();
+
+            adiis_active_ = false;
+            no_high_ = 0;
+            no_adiis_ = 0;
+            lowest_.reset();
         }
 
         Eigen::VectorXd DIIS::error_vector(const Eigen::MatrixXd& S,
@@ -67,6 +124,11 @@ namespace niedoida {
             fock_matrices_alpha.erase(fock_matrices_alpha.begin() + i);
             err_vecs_beta.erase(err_vecs_beta.begin() + i);
             fock_matrices_beta.erase(fock_matrices_beta.begin() + i);
+            if (!density_matrices_alpha.empty()) {
+                density_matrices_alpha.erase(density_matrices_alpha.begin() +
+                                             i);
+                density_matrices_beta.erase(density_matrices_beta.begin() + i);
+            }
         }
 
         void DIIS::remove_dependent()
@@ -118,13 +180,69 @@ namespace niedoida {
                 }
         }
 
-        std::pair<Eigen::MatrixXd, Eigen::MatrixXd> DIIS::apply(const Eigen::MatrixXd& S,
-                                                    const Eigen::MatrixXd& h,
-                                                    const Eigen::MatrixXd& g_alpha,
-                                                    const Eigen::MatrixXd& P_alpha,
-                                                    const Eigen::MatrixXd& g_beta,
-                                                    const Eigen::MatrixXd& P_beta,
-                                                    const double)
+        bool DIIS::wanders(double E,
+                           const Eigen::MatrixXd& F_alpha,
+                           const Eigen::MatrixXd& P_alpha,
+                           const Eigen::MatrixXd& F_beta,
+                           const Eigen::MatrixXd& P_beta)
+        {
+            if (!lowest_ || E < lowest_->E)
+                lowest_ = Iteration{E, F_alpha, P_alpha, F_beta, P_beta};
+            else if (E > lowest_->E + high)
+                ++no_high_;
+
+            return no_high_ >=
+                   (no_adiis_ == 0 ? max_no_high : max_no_high_again);
+        }
+
+        Eigen::VectorXd DIIS::adiis_coefficients() const
+        {
+            // the energy to the second order in the changes of the density
+            // matrices from the newest ones; exact for Hartree-Fock
+            const std::size_t n = density_matrices_alpha.size();
+            Eigen::VectorXd g = Eigen::VectorXd::Zero(n);
+            Eigen::MatrixXd H = Eigen::MatrixXd::Zero(n, n);
+
+            for (const auto& [P, F] :
+                 {std::pair(&density_matrices_alpha, &fock_matrices_alpha),
+                  std::pair(&density_matrices_beta, &fock_matrices_beta)})
+                for (std::size_t i = 0; i < n; ++i) {
+                    const Eigen::MatrixXd dP = (*P)[i] - P->back();
+                    g(i) += dP.cwiseProduct(F->back()).sum();
+                    for (std::size_t j = 0; j < n; ++j) {
+                        const double h =
+                            0.5 * dP.cwiseProduct((*F)[j] - F->back()).sum();
+                        H(i, j) += h;
+                        H(j, i) += h;
+                    }
+                }
+
+            return minimum_on_simplex(g, H);
+        }
+
+        std::pair<Eigen::MatrixXd, Eigen::MatrixXd>
+        DIIS::extrapolate(const Eigen::VectorXd& c) const
+        {
+            const Eigen::Index n = fock_matrices_alpha.front().rows();
+            Eigen::MatrixXd F_alpha = Eigen::MatrixXd::Zero(n, n);
+            Eigen::MatrixXd F_beta = Eigen::MatrixXd::Zero(n, n);
+
+            for (std::size_t i = 0; i < fock_matrices_alpha.size(); ++i) {
+                F_alpha += c[i] * fock_matrices_alpha[i];
+                F_beta += c[i] * fock_matrices_beta[i];
+            }
+
+            return std::make_pair(F_alpha, F_beta);
+        }
+
+        std::pair<Eigen::MatrixXd, Eigen::MatrixXd>
+        DIIS::apply(const Eigen::MatrixXd& S,
+                    const Eigen::MatrixXd& h,
+                    const Eigen::MatrixXd& g_alpha,
+                    const Eigen::MatrixXd& P_alpha,
+                    const Eigen::MatrixXd& g_beta,
+                    const Eigen::MatrixXd& P_beta,
+                    const double E)
         {
             const bool polarized = (la::norm_inf(P_alpha - P_beta) != 0 ||
                                     la::norm_inf(g_alpha - g_beta) != 0);
@@ -147,25 +265,66 @@ namespace niedoida {
                 la::norm_inf(err_vec_beta) < threshold_)
                 real_diis_enabled_ = true;
 
+            const double end_adiis =
+                adiis_threshold * std::pow(0.1, int(no_adiis_) - 1);
+            if (adiis_active_ && la::norm_inf(err_vec_alpha) < end_adiis &&
+                la::norm_inf(err_vec_beta) < end_adiis) {
+                adiis_active_ = false;
+                no_high_ = 0;
+                density_matrices_alpha.clear();
+                density_matrices_beta.clear();
+            }
+
+            if (adiis_ && !adiis_active_ &&
+                wanders(E, F_alpha, P_alpha, F_beta, P_beta)) {
+                io::Log::instance().write(
+                    io::Logger::NORMAL,
+                    "convergence accelerator",
+                    "ADIIS from the density of the lowest energy, as DIIS "
+                    "wanders above it");
+
+                const Iteration start = std::move(*lowest_);
+                const unsigned no_adiis = no_adiis_ + 1;
+                reset();
+                adiis_active_ = true;
+                no_adiis_ = no_adiis;
+                err_vecs_alpha.push_back(
+                    error_vector(S, start.F_alpha, start.P_alpha));
+                fock_matrices_alpha.push_back(start.F_alpha);
+                density_matrices_alpha.push_back(start.P_alpha);
+                err_vecs_beta.push_back(
+                    error_vector(S, start.F_beta, start.P_beta));
+                fock_matrices_beta.push_back(start.F_beta);
+                density_matrices_beta.push_back(start.P_beta);
+                return std::make_pair(start.F_alpha, start.F_beta);
+            }
+
             err_vecs_alpha.push_back(err_vec_alpha);
             fock_matrices_alpha.push_back(F_alpha);
             err_vecs_beta.push_back(err_vec_beta);
             fock_matrices_beta.push_back(F_beta);
+            if (adiis_active_) {
+                density_matrices_alpha.push_back(P_alpha);
+                density_matrices_beta.push_back(P_beta);
+            }
 
-            if ((!real_diis_enabled_ && err_vecs_alpha.size() > 2) ||
-                (err_vecs_alpha.size() > 8)) {
+            if (err_vecs_alpha.size() >
+                (real_diis_enabled_ || adiis_active_ ? 8 : 2))
+                remove(0);
 
-                for (unsigned i = 0; i < err_vecs_alpha.size() - 1; ++i) {
-                    std::swap(err_vecs_alpha[i], err_vecs_alpha[i + 1]);
-                    std::swap(fock_matrices_alpha[i], fock_matrices_alpha[i + 1]);
-                    std::swap(err_vecs_beta[i], err_vecs_beta[i + 1]);
-                    std::swap(fock_matrices_beta[i], fock_matrices_beta[i + 1]);
-                }
+            if (adiis_active_) {
+                const Eigen::VectorXd c = adiis_coefficients();
+                io::Log::instance().write(
+                    io::Logger::VERBOSE, "adiis coeffs", c);
 
-                err_vecs_alpha.pop_back();
-                fock_matrices_alpha.pop_back();
-                err_vecs_beta.pop_back();
-                fock_matrices_beta.pop_back();
+                // The newest iteration lowers the energy, so its coefficient
+                // is not 0, but for rounding errors.  Without it the next
+                // density would be one of the previous ones, which looks
+                // like convergence.
+                if (c.size() == 0 || c(c.size() - 1) < 1e-6)
+                    return std::make_pair(F_alpha, F_beta);
+
+                return extrapolate(c);
             }
 
             remove_dependent();
@@ -229,15 +388,7 @@ namespace niedoida {
 
             io::Log::instance().write(io::Logger::VERBOSE, "diis coeffs", c);
 
-            Eigen::MatrixXd new_F_alpha = Eigen::MatrixXd::Zero(F_alpha.rows(), F_alpha.rows());
-            Eigen::MatrixXd new_F_beta = Eigen::MatrixXd::Zero(F_beta.rows(), F_beta.rows());
-
-            for (unsigned i = 0; i < c.size() - 1; ++i) {
-                new_F_alpha += c[i] * fock_matrices_alpha[i];
-                new_F_beta += c[i] * fock_matrices_beta[i];
-            }
-
-            return std::make_pair(new_F_alpha, new_F_beta);
+            return extrapolate(c);
         }
     }
 }

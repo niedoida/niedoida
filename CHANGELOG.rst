@@ -695,6 +695,14 @@ New features
   whole-grid points are no longer made for it: the optimization of benzene
   (B3LYP/6-31G*, 4 steps, 4 cores) takes 9.5 s instead of 17 s, and the
   gradient of an excited state 4.8 s instead of 7.1 s with the SCF.
+* **Faster VV10 by symmetry**: the outer one of the two sums over the grid of
+  the non-local correlation (B97M-V, ωB97X-V, ωB97M-V) takes one point of each
+  set of equivalent points, in the SCF and in the gradient. The energies and
+  gradients are the same to all the digits printed. VV10 takes 2 (Cs) to 14
+  (Td) times less time: the SCF of benzene (ωB97X-V/6-31G*, 4 cores) 2.1 s
+  instead of 5.6 s and that of adamantane (B97M-V/6-31G*, 8 cores) 3.3 s
+  instead of 13 s. The log has the ``number of unique points`` in the section
+  ``vv10``.
 * **Symmetry is on by default**: ``scf: symmetry`` defaults to ``full``.
   The orbitals then keep the symmetry of the abelian subgroup, so a
   solution of lower symmetry, such as a symmetry-broken UHF state, needs
@@ -826,6 +834,24 @@ Other fixes
   than 12 such swaps do not change, among them all the older ones of the test
   suite and 220 others of small molecules and atoms, 146 of them with a 3d
   metal. A Cu atom with PBE/3-21G still does not converge.
+* **SCFs in which DIIS goes from one saddle point to another.** The SCFs of
+  CuCl2, MnO and CoO with HF/def2-SVP did not converge in 150 iterations,
+  although no orbitals were swapped: the energy went up and down 30 to 100
+  millihartree above that of the states they now converge to. DIIS makes the
+  commutator of the Fock and the density matrix small, which it also is at
+  saddle points. After 25 iterations with an energy more than 1 millihartree
+  above the lowest one so far, the SCF now goes back to the density of the
+  lowest energy, and combines the Fock matrices by the energy (ADIIS) until the
+  largest element of the commutator is below 0.01. If DIIS wanders off again,
+  ADIIS comes back sooner and goes on ten times closer to convergence. The
+  three take 46, 47 and 56 iterations. The energies agree with those of the
+  same solutions in PySCF. That of MnO is the lowest one known, and a minimum
+  by PySCF's stability analysis; CuCl2 and CoO have solutions 8 and 46
+  millihartree lower, with other occupied orbitals or a lower symmetry. Of 230
+  SCFs of small molecules and atoms, 155 of them with a 3d metal, 224
+  converged before, and only one of these changes: NiO with HF/3-21G ends in a
+  state 136 millihartree lower. ADIIS is not used with ROHF, a
+  ``degeneracy_threshold``, nor occupations other than the aufbau ones.
 * **Densities that turn about the axis of a molecule.** Without symmetry
   (``use_input_coords: true`` or ``symmetry: none``) the density of a linear
   molecule or an atom with a partly filled degenerate level can turn at no cost

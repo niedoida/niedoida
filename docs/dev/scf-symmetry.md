@@ -280,8 +280,9 @@ What else to know about the grids:
 * `angular_s_adaptive` compares norms of the lower triangle of the overlap
   matrix, which depend on the order of the atoms, so its first grid is not
   reduced.
-* The grid of VV10 is not reduced: each of its points interacts with all the
-  others.
+* The grid of VV10 has a symmetry of its own, found in the same way. Its
+  double sum goes over pairs of a unique point and any point (see
+  [below](#vv10)).
 * The kernel of the excited states and polarizabilities uses the points
   unique under H (see [below](#the-exchange-correlation-kernel)).
 * The gradients use the unique points, too (see
@@ -291,6 +292,34 @@ The section `molecular grid construction` of the log has the number of
 points of the whole grid (`no_points`), and for a reduced one the number of
 operations (`no_symmetry_operations`) and of the points left
 (`no_unique_points`).
+
+### VV10
+
+The non-local correlation is a double sum over the points of its own grid,
+
+    E = Σ_i w_i ρ_i (β + F_i/2),    F_i = Σ_j w_j ρ_j Φ_ij
+
+F_i is the same for a point and its images, so the sum over i takes the unique
+points with the weights m w, as any other functional does. The sum over j needs
+all the points, but nothing has to be computed for them: `VV10IntegralEngine`
+evaluates the density at the unique points only, and `grid::VV10` gives each of
+their images (`GridSymmetry::other_images`) the same ρ, ω and κ and an equal
+part of the weight. The time falls by the number of operations, not by its
+square.
+
+The derivatives of E with respect to the density, the weight and the
+coordinates of a point include both sums. They are those of the point in the
+whole grid, so the potential and the gradient follow from the unique points
+like those of the rest of the functional, with the same averages. The average
+of the gradient is over the operations of the grid of VV10. They may differ
+from those of the main grid: after a less symmetric first geometry, equivalent
+atoms may have different angular grids in one of the two only.
+`SymmetricXCIntegralEngine` therefore makes its engine again when the
+operations of either grid change.
+
+The section `vv10` of the log has the number of points with a density
+(`number of points`) and of the unique ones among them
+(`number of unique points`).
 
 ## What it gains
 
@@ -353,6 +382,25 @@ exchange-correlation part includes the construction of the grid.
 | coronene B3LYP | 8 | 704190 → 92952 | 90.5 → 12.7 (7.1×) | 109.2 → 31.8 |
 | ferrocene (D5d) B3LYP | 4 | 408260 → 103543 | 39.6 → 10.5 (3.8×) | 42.6 → 13.1 |
 | C60 PBE | 24 | 1073244 → 45286 | 438.4 → 22.1 (19.9×) | 514.1 → 100.8 |
+
+VV10 on the unique points, against VV10 on its whole grid with the rest of
+the functional on the unique points in both: 6-31G* on 4 cores of a Xeon Silver
+4310 (8 cores for the last four molecules), `full`. The energies are the same to
+all the digits printed.
+
+| Molecule | Operations | Points | VV10, s | Run, s |
+|---|---|---|---|---|
+| water ωB97X-V | 4 | 9883 → 2837 | 0.37 → 0.14 (2.6×) | 1.3 → 1.1 |
+| ammonia B97M-V | 2 | 12761 → 6734 | 0.49 → 0.25 (2.0×) | 1.6 → 1.3 |
+| methane ωB97M-V | 24 | 15636 → 1029 | 0.75 → 0.08 (9.4×) | 1.6 → 1.0 |
+| SF6 ωB97X-V | 48 | 21556 → 796 | 1.96 → 0.17 (11.5×) | 3.0 → 1.4 |
+| benzene ωB97X-V | 8 | 38928 → 5557 | 4.2 → 0.7 (6.3×) | 5.6 → 2.1 |
+| ferrocene (D5d) ωB97X-V | 4 | 69262 → 17807 | 11.4 → 3.1 (3.7×) | 16.5 → 8.1 |
+| adamantane B97M-V | 24 | 76894 → 4094 | 10.5 → 0.8 (13.9×) | 13.1 → 3.3 |
+| decane B97M-V | 4 | 99316 → 25882 | 17.8 → 4.7 (3.8×) | 24.3 → 11.5 |
+| coronene B97M-V | 8 | 113984 → 15890 | 21.5 → 3.1 (6.9×) | 34.2 → 15.2 |
+
+Only the points with a density are counted.
 
 ## After the SCF
 
@@ -431,7 +479,7 @@ the time is that of the excited part of the gradient with all its integrals.
 | benzene B3LYP/6-31G* | 8 | 0.76 → 0.07 | 2.6 → 1.9 |
 | the same, optimization in 4 steps | 8 | 7.84 → 0.85 | 17.1 → 9.5 |
 | benzene cation B3LYP/6-31G* | 8 | 2.89 → 0.34 | 8.2 → 5.0 |
-| benzene wB97X-V/6-31G* | 8, VV10 all points | 1.45 → 0.68 | 7.8 → 7.2 |
+| benzene ωB97X-V/6-31G*, with VV10 | 8 | 1.44 → 0.19 | 8.9 → 3.3 |
 | adamantane PBE/6-31G* | 24 | 3.44 → 0.14 | 10.5 → 6.6 |
 | SF6 PBE/6-31G* | 48 | 1.27 → 0.04 | 5.1 → 3.4 |
 | coronene PBE/6-31G* | 8 | 6.53 → 0.83 | 39.6 → 33.2 |
@@ -703,4 +751,3 @@ the pair energies become faster, 0.36 → 0.22 s of 1.5 s for coronene.
 * The elements that map a shell onto itself, such as the plane of a
   planar molecule, save nothing: that needs integrals over symmetry
   orbitals within the shells.
-* The grid of VV10 is not reduced to its unique points.

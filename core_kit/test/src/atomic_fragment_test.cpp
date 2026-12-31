@@ -4,7 +4,8 @@
 
 // The atoms of a promolecule: the convergence of their SCF calculations to
 // the thresholds, the same density in every run, and the spherical symmetry;
-// and the DIIS extrapolation with linearly dependent error vectors.
+// and the DIIS extrapolation with linearly dependent error vectors, and ADIIS
+// where DIIS does not converge.
 
 #include <boost/test/unit_test.hpp>
 
@@ -339,6 +340,77 @@ namespace {
         BOOST_CHECK_SMALL(
             apply(7, last_coupling)(0, 0) - (c * 7 + (1 - c) * 5.6), 1e-7);
     }
+
+    // DIIS that stays above the lowest energy goes on with ADIIS, from the
+    // density of this energy.  Here F = h + k P for one electron of each spin
+    // in two orbitals, so that the energy is known for every P.
+    void test_adiis()
+    {
+        const Eigen::MatrixXd S = Eigen::MatrixXd::Identity(2, 2);
+        const Eigen::MatrixXd h{{0.0, 0.3}, {0.3, 1.0}};
+        const double k = 2;
+
+        const auto density = [](double angle) -> Eigen::MatrixXd {
+            const Eigen::Vector2d c(std::cos(angle), std::sin(angle));
+            return c * c.transpose();
+        };
+        const auto fock = [&](const Eigen::MatrixXd& P) -> Eigen::MatrixXd {
+            return h + k * P;
+        };
+        const auto apply = [&](scf::DIIS& diis, double angle, double E) {
+            const Eigen::MatrixXd P = density(angle);
+            const Eigen::MatrixXd g = k * P;
+            return diis.apply(S, h, g, P, g, P, E).first;
+        };
+
+        const double lowest = 0.6;
+        const auto wander = [&](scf::DIIS& diis, unsigned n, double E) {
+            for (unsigned i = 0; i < n; ++i)
+                apply(diis, 0.8 + 0.1 * i, E);
+        };
+
+        // not without being asked to, nor for energies that are hardly higher
+        for (const bool adiis : {false, true}) {
+            scf::DIIS diis(0.5, Eigen::MatrixXd(), adiis);
+            apply(diis, lowest, -1);
+            wander(diis,
+                   2 * scf::DIIS::max_no_high,
+                   adiis ? -1 + 0.5 * scf::DIIS::high : -0.9);
+            BOOST_CHECK(!diis.adiis_active());
+        }
+
+        scf::DIIS diis(0.5, Eigen::MatrixXd(), true);
+        apply(diis, 1.1, -0.5);
+        apply(diis, lowest, -1);
+        wander(diis, scf::DIIS::max_no_high - 1, -0.9);
+        BOOST_CHECK(!diis.adiis_active());
+
+        const Eigen::MatrixXd P_0 = density(lowest);
+        BOOST_CHECK_SMALL(
+            (apply(diis, 0.2, -0.9) - fock(P_0)).cwiseAbs().maxCoeff(), 1e-12);
+        BOOST_CHECK(diis.adiis_active());
+
+        // the lowest energy on the line between two density matrices
+        const double angle = -1.0;
+        const Eigen::MatrixXd dP = density(angle) - P_0;
+        const double c =
+            -dP.cwiseProduct(fock(P_0)).sum() / (k * dP.squaredNorm());
+        BOOST_REQUIRE(c > 0.1 && c < 0.9);
+        BOOST_CHECK_SMALL((apply(diis, angle, -0.9) - fock(P_0 + c * dP))
+                              .cwiseAbs()
+                              .maxCoeff(),
+                          1e-12);
+        BOOST_CHECK(diis.adiis_active());
+
+        // the lowest orbital of h is one of F, too
+        apply(diis, 0.5 * std::atan2(0.6, -1.0) - std::acos(-1.0) / 2, -1.1);
+        BOOST_CHECK(!diis.adiis_active());
+
+        diis.reset();
+        apply(diis, lowest, -1);
+        wander(diis, scf::DIIS::max_no_high - 1, -0.9);
+        BOOST_CHECK(!diis.adiis_active());
+    }
 }
 
 test_suite* test_atomic_fragment_suite()
@@ -346,6 +418,7 @@ test_suite* test_atomic_fragment_suite()
     test_suite* ts = BOOST_TEST_SUITE("atomic_fragment");
 
     ts->add(BOOST_TEST_CASE(&test_diis_dependent_vectors));
+    ts->add(BOOST_TEST_CASE(&test_adiis));
     ts->add(BOOST_TEST_CASE(&test_convergence));
     ts->add(BOOST_TEST_CASE(&test_no_solution));
 

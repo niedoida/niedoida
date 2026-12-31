@@ -435,6 +435,19 @@ SCF
       * *diis* (default) - Pulay’s direct inversion in the iterative subspace
         :cite:`pulay1982`
 
+      DIIS looks for any stationary point of the energy, also a saddle point. In
+      molecules of transition metals with *hf* it may go from one to another
+      for ever, far above the ground state. So after 25 iterations with an
+      energy more than 1 millihartree above the lowest one so far, *diis* goes
+      back to the density of the lowest energy, and goes on with ADIIS
+      :cite:`hu2010`, which makes the energy small, until the SCF is close to
+      convergence; the log says ``convergence accelerator: ADIIS``. This takes
+      about 50 iterations altogether, so set :yml:item:`max_no_iterations` to
+      *100* or more. The result need not be the state of the lowest energy: for
+      CuCl\ :sub:`2` with HF/def2-SVP it is 8 millihartree above it. ADIIS is
+      not used with *rohf*, a :yml:item:`degeneracy_threshold`, nor
+      :yml:item:`occupations` other than *aufbau*.
+
    .. yml:item:: shift_1:value
 
       Level shift: a positive *value*, in hartree, added to the energies of some

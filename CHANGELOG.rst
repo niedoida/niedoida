@@ -669,8 +669,17 @@ New features
   coronene 32 s instead of 109 s and that of adamantane 4.0 s instead of
   41 s. The numbers of operations and of points left are in the log as
   ``no_symmetry_operations`` and ``no_unique_points``; ``no_points`` is
-  still the size of the whole grid. Gradients, excited states and
-  polarizabilities use the whole grid.
+  still the size of the whole grid. Gradients use the whole grid.
+* **Fewer grid points for excited states and polarizabilities**: the
+  exchange-correlation kernel is integrated over the points of the grid that
+  are distinct under the abelian subgroup, 2 (Cs) to 8 (D2h) times fewer. This
+  holds for TDA and TDDFT, closed and open shells, the coupled-perturbed
+  equations of the polarizabilities, and in the gradients of excited states for
+  the excitation energies and the Z-vector. The results are the same to all
+  the digits printed. The kernel takes 4 (D2, C2h) to 7 (D2h) times less
+  time: 6 singlets and 6 triplets of benzene (TD-B3LYP/6-31G*, 4 cores) take
+  7.7 s instead of 29 s with the SCF, and the gradient of an excited state 17 s
+  instead of 35 s. Without symmetry nothing changes.
 * **Symmetry is on by default**: ``scf: symmetry`` defaults to ``full``.
   The orbitals then keep the symmetry of the abelian subgroup, so a
   solution of lower symmetry, such as a symmetry-broken UHF state, needs

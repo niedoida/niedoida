@@ -12,6 +12,8 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <functional>
+#include <optional>
 #include <stdexcept>
 #include "misc_kit/linear_algebra.hpp"
 
@@ -171,7 +173,7 @@ namespace niedoida {
 
         XCMultiKernelGenerator::XCMultiKernelGenerator(
             std::shared_ptr<const core::System> system,
-            std::unique_ptr<core::Grid> grid,
+            std::shared_ptr<const grid::GridFactory> grid_factory,
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
             xc::XCFunctional xc_functional,
@@ -180,26 +182,52 @@ namespace niedoida {
             GridIntegralImplementation(system,
                                        ao_value_engine_factory->make(system)),
             m_system(system),
-            m_grid(std::move(grid)),
+            m_grid_factory(grid_factory),
+            m_grid_symmetry(
+                grid_factory->symmetry(*system, core::Reduction::subgroup)),
             m_ao_value_engine_factory(ao_value_engine_factory),
             m_xc_functional(xc_functional),
             m_grid_response(grid_response),
             m_perturbation(Perturbation::SINGLET),
-            m_cache(max_cache_size)
+            m_max_cache_size(max_cache_size)
         {
+            // the one that most calls need
+            integration_grid(m_grid_symmetry != nullptr);
+
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
                 m_integrators.emplace_back(*this,
                                    system,
-                                   *m_grid,
                                    xc_functional,
                                    ao_value_engine_factory->make(system),
                                    m_P,
                                    m_fake_P,
-                                   m_ground_states,
-                                   m_cache,
                                    m_queue,
                                    m_result);
+        }
+
+        XCMultiKernelGenerator::IntegrationGrid&
+        XCMultiKernelGenerator::integration_grid(bool unique_points) const
+        {
+            assert(!unique_points || m_grid_symmetry);
+
+            std::unique_ptr<IntegrationGrid>& g =
+                unique_points ? m_unique_points : m_whole_grid;
+            if (!g)
+                g = std::make_unique<IntegrationGrid>(
+                    m_grid_factory->make(
+                        m_system, unique_points ? m_grid_symmetry : nullptr),
+                    m_max_cache_size);
+            return *g;
+        }
+
+        bool XCMultiKernelGenerator::use_unique_points(
+            bool densities_have_irreps) const
+        {
+            return m_grid_symmetry && m_ground_state_is_invariant &&
+                   boost::mpi::all_reduce(boost::mpi::communicator(),
+                                          densities_have_irreps,
+                                          std::logical_and<bool>());
         }
 
         void XCMultiKernelGenerator::set_ground_state(
@@ -223,8 +251,16 @@ namespace niedoida {
                 la::slice(m_P, core::SPIN_BETA) == P_beta;
 
             if (!same_ground_state) {
-                m_ground_states.clear();
-                m_ground_states.resize(m_grid->no_blocks());
+                for (IntegrationGrid* g :
+                     {m_unique_points.get(), m_whole_grid.get()})
+                    if (g)
+                        g->ground_states.clear();
+
+                m_ground_state_is_invariant =
+                    core::choose_reduction(m_system->scf_symmetry.get(),
+                                           {&P_alpha, &P_beta},
+                                           boost::mpi::communicator()) !=
+                    core::Reduction::none;
 
                 m_P.resize(P_alpha.rows(), P_alpha.cols(), 2);
                 la::slice(m_P, core::SPIN_ALPHA) = P_alpha;
@@ -250,16 +286,45 @@ namespace niedoida {
             const std::vector<la::Tensor3>& fake_P,
             Perturbation perturbation)
         {
-            io::Log::Section section("grid integration");
-
             set_ground_state(P_alpha, P_beta, perturbation);
             m_transitions.reset();
             m_fake_P = fake_P;
             reset_potentials();
 
-            update();
+            const std::vector<std::size_t> irreps = density_irreps();
+            IntegrationGrid& g =
+                integration_grid(use_unique_points(!irreps.empty()));
+
+            io::Log::Section section("grid integration");
+
+            update(g);
             reduce();
-            log_statistics();
+
+            if (m_used_unique_points)
+                for (la::Tensor3& t : m_result.potentials)
+                    for (Eigen::Index n = 0; n < t.dimension(2); ++n)
+                        la::slice(t, n) = m_system->scf_symmetry->project(
+                            irreps[std::size_t(n)], la::slice(t, n));
+
+            reduce_statistics(g);
+            log_statistics(g);
+        }
+
+        std::vector<std::size_t> XCMultiKernelGenerator::density_irreps() const
+        {
+            if (!m_grid_symmetry || !m_ground_state_is_invariant)
+                return {};
+
+            std::vector<std::optional<std::size_t>> irreps;
+            for (Eigen::Index n = 0; n < m_fake_P.front().dimension(2); ++n) {
+                std::array<Eigen::MatrixXd, 2> P;
+                for (std::size_t s = 0; s < m_result.potentials.size(); ++s)
+                    P[s] = la::symmatl(la::slice(m_fake_P[s], n));
+                irreps.push_back(
+                    m_system->scf_symmetry->common_irrep({&P[0], &P[1]}));
+            }
+
+            return core::agreed_irreps(irreps, boost::mpi::communicator());
         }
 
         std::vector<la::Tensor3> XCMultiKernelGenerator::response(
@@ -269,8 +334,6 @@ namespace niedoida {
             const std::vector<la::Tensor3>& X,
             Perturbation perturbation)
         {
-            io::Log::Section section("grid integration");
-
             set_ground_state(P_alpha, P_beta, perturbation);
 
             const std::size_t no_spins = is_spin_resolved(perturbation) ? 2 : 1;
@@ -280,7 +343,13 @@ namespace niedoida {
                 m_system->scf_symmetry.get(), orbitals, X);
             m_matrices_ready = false;
 
-            update();
+            IntegrationGrid& g =
+                integration_grid(
+                    use_unique_points(m_transitions->uses_symmetry()));
+
+            io::Log::Section section("grid integration");
+
+            update(g);
 
             boost::mpi::communicator comm;
 
@@ -295,12 +364,7 @@ namespace niedoida {
                             i.transitions()->potentials(), s, v);
 
                 if (m_matrices_ready)
-                    for (Eigen::Index n = 0; n < v.dimension(2); ++n)
-                        // the integrators fill the lower triangle
-                        la::slice(v, n) +=
-                            orbitals[s].occ.transpose() *
-                            la::symmatl(la::slice(m_result.potentials[s], n)) *
-                            orbitals[s].virt;
+                    m_transitions->add_matrices(m_result.potentials[s], s, v);
 
                 result.push_back(v);
                 boost::mpi::all_reduce(comm,
@@ -310,8 +374,8 @@ namespace niedoida {
                                        std::plus<double>());
             }
 
-            reduce_statistics();
-            log_statistics();
+            reduce_statistics(g);
+            log_statistics(g);
 
             return result;
         }
@@ -332,10 +396,12 @@ namespace niedoida {
             m_matrices_ready = true;
         }
 
-        void XCMultiKernelGenerator::log_statistics() const
+        void XCMultiKernelGenerator::log_statistics(
+            const IntegrationGrid& grid) const
         {
-            io::Log::instance().write(
-                io::Logger::DEBUG, "ao_cache_hit_ratio", m_cache.hit_ratio());
+            io::Log::instance().write(io::Logger::DEBUG,
+                                      "ao_cache_hit_ratio",
+                                      grid.cache.hit_ratio());
 
             const std::size_t no_electrons = m_system->no_electrons();
             const double d = m_result.density_integral - no_electrons;
@@ -348,14 +414,18 @@ namespace niedoida {
                                       -std::log10(std::abs(d) / no_electrons));
         }
 
-        void XCMultiKernelGenerator::update()
+        void XCMultiKernelGenerator::update(IntegrationGrid& grid)
         {
+            m_used_unique_points = &grid == m_unique_points.get();
+            grid.no_passes += 1;
+            grid.ground_states.resize(grid.grid->no_blocks());
+
             for (Integrator& i : m_integrators)
-                i.reset(m_perturbation);
+                i.reset(m_perturbation, grid);
 
             {
                 std::unique_ptr<misc::Dispatcher> d(
-                    misc::dispatcher(m_grid->no_blocks()));
+                    misc::dispatcher(grid.grid->no_blocks()));
 
                 while (const misc::Dispatcher::TaskInfo task_info =
                            d->get_task()) {
@@ -388,11 +458,9 @@ namespace niedoida {
                 boost::mpi::all_reduce(
                     comm, tmp.data(), tmp.size(), t.data(), std::plus<double>());
             }
-
-            reduce_statistics();
         }
 
-        void XCMultiKernelGenerator::reduce_statistics()
+        void XCMultiKernelGenerator::reduce_statistics(IntegrationGrid& grid)
         {
             boost::mpi::communicator comm;
 
@@ -402,10 +470,11 @@ namespace niedoida {
                                    m_result.density_integral,
                                    std::plus<double>());
 
-            m_cache.total_no_hits = boost::mpi::all_reduce(
-                comm, m_cache.no_hits.load(), std::plus<unsigned long>());
-            m_cache.total_no_misses = boost::mpi::all_reduce(
-                comm, m_cache.no_misses.load(), std::plus<unsigned long>());
+            Cache& cache = grid.cache;
+            cache.total_no_hits = boost::mpi::all_reduce(
+                comm, cache.no_hits.load(), std::plus<unsigned long>());
+            cache.total_no_misses = boost::mpi::all_reduce(
+                comm, cache.no_misses.load(), std::plus<unsigned long>());
         }
 
         Eigen::Map<const Eigen::MatrixXd>
@@ -417,16 +486,15 @@ namespace niedoida {
         }
 
         void XCMultiKernelGenerator::Integrator::reset(
-            Perturbation perturbation)
+            Perturbation perturbation, IntegrationGrid& grid)
         {
+            _grid = &grid;
             _perturbation = perturbation;
             _no_spins = is_spin_resolved(perturbation) ? 2 : 1;
 
             _block_data.fake_P.resize(_no_spins);
             _block_data.potentials.resize(_no_spins);
             _transitions.reset();
-
-            _cycle += 1;
         }
 
         void XCMultiKernelGenerator::Integrator::run()
@@ -448,7 +516,8 @@ namespace niedoida {
         void XCMultiKernelGenerator::Integrator::update_block(std::size_t b)
         {
             // initialize block-specific data
-            std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
+            std::shared_ptr<const core::Grid::Block> block =
+                _grid->grid->get_block(b);
 
             // retrieve AO data
             std::shared_ptr<const BlockAOData> data = get_block_data(b, block);
@@ -466,7 +535,7 @@ namespace niedoida {
             // ground state in this call, and the calls are separated by
             // waiting for the thread pool (update()): no lock is needed.
             std::unique_ptr<const BlockGroundState>& ground_state =
-                _ground_states[b];
+                _grid->ground_states[b];
 
             if (!ground_state) {
                 _block_data.P.resize(la::idx(no_block_contractions),
@@ -848,35 +917,37 @@ namespace niedoida {
             const double threshold = grid::xc_ao_threshold(
                 block->no_atom_points, xc_kernel_ao_error);
 
-            // fast path for all cycles except the first one
-            if (_cycle > 1) {
+            Cache& cache = _grid->cache;
+
+            // fast path for all passes except the first one
+            if (_grid->no_passes > 1) {
                 // retrieve or create block AO data, do not try to put it to the
                 // cache
                 const BlockAODataCache::const_iterator i =
-                    _cache.data.find(block_idx);
+                    cache.data.find(block_idx);
 
-                if (i != _cache.data.end()) {
-                    _cache.no_hits += 1;
+                if (i != cache.data.end()) {
+                    cache.no_hits += 1;
                     return std::shared_ptr<
                         const grid::GridIntegralImplementation::BlockAOData>(
                         (*i).second);
                 }
 
-                _cache.no_misses += 1;
+                cache.no_misses += 1;
                 return block_ao_data(
                     *block, threshold, _xc_functional.needs_gradient() ? 1 : 0);
             }
 
             // slow path with synchronization and an attempt to cache new data
             {
-                std::unique_lock<std::mutex> lock(_cache.mutex);
+                std::unique_lock<std::mutex> lock(cache.mutex);
 
                 // retrieve or create block AO data
                 const BlockAODataCache::const_iterator i =
-                    _cache.data.find(block_idx);
+                    cache.data.find(block_idx);
 
-                if (i != _cache.data.end()) {
-                    _cache.no_hits += 1;
+                if (i != cache.data.end()) {
+                    cache.no_hits += 1;
                     return std::shared_ptr<
                         const grid::GridIntegralImplementation::BlockAOData>(
                         (*i).second);
@@ -894,12 +965,12 @@ namespace niedoida {
 
             // put the data to cache if possible
             {
-                std::unique_lock<std::mutex> lock(_cache.mutex);
-                _cache.no_misses += 1;
+                std::unique_lock<std::mutex> lock(cache.mutex);
+                cache.no_misses += 1;
 
-                if (_cache.size + n < _cache.max_size) {
-                    _cache.data.insert(std::make_pair(block_idx, data));
-                    _cache.size += n;
+                if (cache.size + n < cache.max_size) {
+                    cache.data.insert(std::make_pair(block_idx, data));
+                    cache.size += n;
                 }
             }
 

@@ -3,8 +3,9 @@ from cclib.parser import utils
 from niedoida_test_case import NiedoidaTestCase
 
 
-# Ammonia, B3LYP/cc-pVDZ, with Cs, the subgroup of C3v used: the grid is not
-# invariant under Cs, and the exchange-correlation potential is averaged.
+# Ammonia, B3LYP/cc-pVDZ, with Cs, the subgroup of C3v used: the
+# exchange-correlation potential comes from the points of the grid unique
+# under Cs, averaged over Cs or C3v.
 class NiedoidaSmokeCaseSymmetryB3lypNh3(NiedoidaTestCase):
 
     @classmethod

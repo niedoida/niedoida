@@ -72,22 +72,7 @@ namespace {
         if (kept.size() == block->size)
             return;
 
-        std::shared_ptr<core::Grid::Block> diet_block(
-            new core::Grid::Block(kept.size()));
-        diet_block->atom = block->atom;
-        for (std::size_t k = 0; k < kept.size(); ++k) {
-            diet_block->coords.col(k) = block->coords.col(kept[k]);
-            diet_block->weights(k) = block->weights(kept[k]);
-        }
-
-        diet_block->set_shells(block->shells);
-        for (std::size_t i = 0; i < no_shells; ++i)
-            for (std::size_t k = 0; k < kept.size(); ++k)
-                if (block->in_range(i, kept[k]))
-                    diet_block->set_in_range(i, k);
-        diet_block->drop_empty_shells();
-
-        block = diet_block;
+        block = block->subset(kept);
     }
 
     constexpr std::size_t no_slot = std::numeric_limits<std::size_t>::max();
@@ -294,6 +279,9 @@ namespace niedoida {
             // make_atomic_grid runs for one atom at a time.
             std::mutex make_mutex;
             auto build_atom = [&](std::size_t a) {
+                if (_symmetry && _symmetry->unique_atom(a) != a)
+                    return;
+
                 std::vector<std::shared_ptr<Block>> shells;
                 {
                     std::unique_lock<std::mutex> lock(make_mutex,
@@ -315,6 +303,15 @@ namespace niedoida {
                 const double min_weight =
                     xc_ao_threshold(no_points) /
                     (margin * _max_ao_value * _max_ao_value);
+
+                // Only the points that stand for others are kept. Their
+                // weights are multiplied at the end, so that they and
+                // their images are dropped below as from the whole grid.
+                if (_symmetry)
+                    for (const std::shared_ptr<Block>& block : shells)
+                        for (std::size_t p = 0; p < block->size; ++p)
+                            if (!_symmetry->multiplicity(a, block->coords.col(p)))
+                                block->weights(p) = 0;
 
                 // The points where no shell is significant and those with a
                 // negligible weight are dropped before the partitioning,
@@ -339,7 +336,15 @@ namespace niedoida {
 
                 no_points = 0;
                 for (const std::shared_ptr<Block>& block : shells)
-                    no_points += block->size;
+                    if (!_symmetry)
+                        no_points += block->size;
+                    else
+                        for (std::size_t p = 0; p < block->size; ++p) {
+                            const std::size_t m =
+                                _symmetry->multiplicity(a, block->coords.col(p));
+                            no_points += m;
+                            block->weights(p) *= double(m * _symmetry->no_images(a));
+                        }
 
                 const std::size_t no_subgrids =
                     shells.empty()
@@ -366,7 +371,17 @@ namespace niedoida {
 
             misc::GlobalThreadPool::instance().run(n, build_atom);
 
+            // the points of the whole grid
+            std::size_t no_grid_points = 0;
+
             for (std::size_t a = 0; a < n; ++a) {
+                if (_symmetry && _symmetry->unique_atom(a) != a)
+                    continue;
+
+                if (!atom_blocks[a].empty())
+                    no_grid_points += atom_blocks[a].front()->no_atom_points *
+                                      (_symmetry ? _symmetry->no_images(a) : 1);
+
                 std::size_t no_points = 0;
 
                 double no_block_shells = 0;
@@ -398,6 +413,11 @@ namespace niedoida {
                 }
             }
 
+            if (_symmetry)
+                for (std::size_t a = 0; a < n; ++a)
+                    if (const std::size_t b = _symmetry->unique_atom(a); b != a)
+                        image_of_atom(a, b);
+
             grid_built();
 
             double nss = 0;
@@ -411,7 +431,15 @@ namespace niedoida {
                 nss += no_shell_points(block);
             }
 
-            io::Log::instance().write(io::Logger::TERSE, "no_points", np);
+            io::Log::instance().write(
+                io::Logger::TERSE, "no_points", no_grid_points);
+            if (_symmetry) {
+                io::Log::instance().write(io::Logger::TERSE,
+                                          "no_symmetry_operations",
+                                          _symmetry->order());
+                io::Log::instance().write(
+                    io::Logger::TERSE, "no_unique_points", np);
+            }
             io::Log::instance().write(
                 io::Logger::TERSE, "no_blocks", _blocks->size());
             if (np != 0) {

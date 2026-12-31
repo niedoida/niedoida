@@ -109,9 +109,12 @@ If ``E`` and ``dPMax`` jump up and down, the reason is usually a small gap betwe
 occupied and the virtual orbitals, as in molecules of transition metals: the orbitals
 which are filled change from one iteration to the next. After 12 such iterations niedoida
 holds the occupied orbitals, see :yml:item:`scf.occupations`, and writes ``occupations:
-held by a level shift`` in the log. Try, in this order:
+held by a level shift`` in the log. If instead the energy stays above a value it has
+already had, also when no orbitals change places, it goes on with another method, see
+:yml:item:`scf.convergence_accelerator`, and writes ``convergence accelerator: ADIIS``.
+Try, in this order:
 
-1. More iterations, since those after the orbitals are held may be too few::
+1. More iterations, since those after either of the two may be too few::
 
       scf:
         max_no_iterations: 200

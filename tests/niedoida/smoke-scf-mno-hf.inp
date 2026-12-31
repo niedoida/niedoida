@@ -1,0 +1,20 @@
+# MnO with Hartree-Fock: DIIS goes from one saddle point of the energy to
+# another, 30 to 90 millihartree above the ground state
+title: MnO, HF
+
+run_type: single_point
+basis_set: def2-svp
+theory: hf
+multiplicity: 6
+
+scf:
+  method: uhf
+  max_no_iterations: 100
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - Mn  0  0  0
+ - O   0  0  1.65

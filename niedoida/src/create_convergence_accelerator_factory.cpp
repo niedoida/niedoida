@@ -17,7 +17,15 @@ namespace niedoida {
             break;
 
         case InputData::SCFParams::DIIS_CONVERGENCE_ACCELERATOR:
-            ca_factory.reset(new scf::DIISFactory(0.5));
+            // ADIIS makes the energy small, which has to be that of the Fock
+            // matrices, and would leave a state chosen by its overlap
+            ca_factory.reset(new scf::DIISFactory(
+                0.5,
+                input_data.scf_params.method !=
+                        InputData::SCFParams::METHOD_ROHF &&
+                    input_data.scf_params.occupations ==
+                        InputData::SCFParams::OCCUPATIONS_AUFBAU &&
+                    !input_data.scf_params.degeneracy_threshold));
             break;
         }
 

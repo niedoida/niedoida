@@ -246,7 +246,7 @@ What depends on the reference:
    * - MP2
      - yes
      - yes
-     - no [2]_
+     - no
    * - MP2 with density fitting
      - yes
      - no [2]_
@@ -256,8 +256,7 @@ What depends on the reference:
      - no
      - no
 
-.. [2] Not rejected: with *rohf* the energy is wrong, and with *uhf* and density
-   fitting the program crashes.
+.. [2] Not rejected, but the program crashes.
 
 Moreover:
 
@@ -267,8 +266,8 @@ Moreover:
   single-point calculations.
 * MP2 on the orbitals of a functional other than a double hybrid is not rejected,
   but its energy has no use.
-* :yml:item:`external_charges` and :yml:item:`external_electric_field` are ignored
-  in geometry optimizations.
+* Geometry optimizations do not work with :yml:item:`external_charges` and
+  :yml:item:`external_electric_field`.
 
 Time and memory
 ---------------

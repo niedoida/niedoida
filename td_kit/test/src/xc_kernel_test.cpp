@@ -921,6 +921,54 @@ namespace {
         }
     }
 
+    // The gradient of ethylene from the unique points of the grid, on all
+    // the atoms and on some of them, against the whole grid, which it takes
+    // when a density has not the symmetry
+    void test_excitation_gradient_with_symmetry()
+    {
+        const auto system = create_symmetric_system();
+        const core::SymmetryData& symmetry = *system->scf_symmetry;
+        const std::vector<unsigned> atoms = {0, 1, 2, 3, 4, 5};
+        const std::vector<unsigned> some = {4, 0};
+
+        for (const auto& f : functionals_with_excitation_terms())
+            for (const bool grid_response : {false, true}) {
+                const Setup s(f.xc_functional, grid_response, system);
+                const std::string what =
+                    f.name + " excitation_gradient" +
+                    (grid_response ? " with the grid response, " : ", ");
+                const Eigen::MatrixXd D = 2 * s.density(8);
+                const Eigen::MatrixXd P = s.difference_density(0.6);
+                const Eigen::MatrixXd PH = symmetry.symmetrize(P);
+                const Eigen::MatrixXd X = s.transition_density(8, 1.3);
+
+                const auto kernel = s.kernel_generator();
+                const auto reference = s.kernel_generator_without_symmetry();
+                const auto compare = [&](const std::string& densities,
+                                         const Eigen::MatrixXd& P,
+                                         const Eigen::MatrixXd& X,
+                                         bool unique_points) {
+                    const Eigen::MatrixXd g =
+                        kernel->excitation_gradient(D, P, X, atoms);
+                    BOOST_CHECK_EQUAL(kernel->used_unique_points(), unique_points);
+                    check(what + densities, g,
+                          reference->excitation_gradient(D, P, X, atoms),
+                          unique_points ? 1e-8 : 1e-11);
+                    BOOST_CHECK(!reference->used_unique_points());
+                    check(what + densities + ", two atoms",
+                          kernel->excitation_gradient(D, P, X, some),
+                          g(some, Eigen::all), 1e-13);
+                };
+
+                for (const std::size_t irrep : {0, 3, 6})
+                    compare("irrep " + std::to_string(irrep), PH,
+                            symmetry.project(irrep, X), true);
+                compare("no irrep", PH, X, false);
+                compare("asymmetric difference density", P,
+                        symmetry.project(3, X), false);
+            }
+    }
+
     // excitation_gradient(D, P, X) is the derivative in the nuclear
     // coordinates, with D, P and X fixed, of w + dE(D + e P)/de, that is
     // tr(X K_D[X]) + tr(P V_alpha(D/2, D/2)); with the grid response, on
@@ -1115,6 +1163,7 @@ test_suite* test_xc_kernel_suite()
     ts->add(BOOST_TEST_CASE(&test_excitation_potential));
     ts->add(BOOST_TEST_CASE(&test_excitation_potential_with_symmetry));
     ts->add(BOOST_TEST_CASE(&test_excitation_gradient));
+    ts->add(BOOST_TEST_CASE(&test_excitation_gradient_with_symmetry));
     ts->add(BOOST_TEST_CASE(&test_excitation_terms_of_mgga));
     ts->add(BOOST_TEST_CASE(&test_excitation_gradient_grid_response));
     ts->add(BOOST_TEST_CASE(&test_cutoffs_and_number_of_points));

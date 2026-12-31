@@ -669,7 +669,7 @@ New features
   coronene 32 s instead of 109 s and that of adamantane 4.0 s instead of
   41 s. The numbers of operations and of points left are in the log as
   ``no_symmetry_operations`` and ``no_unique_points``; ``no_points`` is
-  still the size of the whole grid. Gradients use the whole grid.
+  still the size of the whole grid.
 * **Fewer grid points for excited states and polarizabilities**: the
   exchange-correlation kernel is integrated over the points of the grid that
   are distinct under the abelian subgroup, 2 (Cs) to 8 (D2h) times fewer. This
@@ -680,6 +680,14 @@ New features
   time: 6 singlets and 6 triplets of benzene (TD-B3LYP/6-31G*, 4 cores) take
   7.7 s instead of 29 s with the SCF, and the gradient of an excited state 17 s
   instead of 35 s. Without symmetry nothing changes.
+* **Fewer grid points for gradients**: the exchange-correlation part of the
+  gradient comes from the same distinct points, those of the SCF for the ground
+  state and those of the abelian subgroup for an excited state. The gradients
+  are the same to all the digits printed. This part takes 8 to 10 times less
+  time for benzene and coronene and 25 times less for adamantane, and the
+  whole-grid points are no longer made for it: the optimization of benzene
+  (B3LYP/6-31G*, 4 steps, 4 cores) takes 9.5 s instead of 17 s, and the
+  gradient of an excited state 4.8 s instead of 7.1 s with the SCF.
 * **Symmetry is on by default**: ``scf: symmetry`` defaults to ``full``.
   The orbitals then keep the symmetry of the abelian subgroup, so a
   solution of lower symmetry, such as a symmetry-broken UHF state, needs

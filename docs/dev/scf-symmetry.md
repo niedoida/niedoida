@@ -33,7 +33,8 @@ the same order.
 | a group of point operations acting on the AOs (H by signed permutations, G by Wigner blocks per shell) | `core_kit/ao_group_action.hpp` |
 | the orthonormal basis in symmetry blocks | `core_kit/orthonormal_basis.hpp`, `niedoida::prepare_scf_basis` |
 | the blocked diagonalization | `scf_kit/diagonalize_fock_matrix.hpp` (`LinIndDiagonalizeFockMatrix`) |
-| the exchange-correlation potential averaged over H | `core::symmetrize_xc`, called by the Kohn-Sham Fock builders |
+| the unique points of the integration grid | `grid_kit/grid_symmetry.hpp`, `grid::GridFactory::symmetry` |
+| the exchange-correlation energy and potential from them, averaged over G or H | `gto_kit/symmetric_xc_integral_engine.hpp`, made by `gto::XCIntegralEngineFactory` |
 | the shell pairs in orbits and the distinct quartets, for H and G; the choice of the group per build | `core_kit/symmetric_shell_pairs.hpp` (`ReducedShellPairs`), `core::choose_reduction` |
 | the skeleton J and K | `StandardJMatrixGenerator`, `StandardKMatrixGenerator`, `CombinedJKMatrixGenerator` |
 | the initial guess averaged over H | `niedoida::initial_density_matrices` |
@@ -198,10 +199,10 @@ quartet once, for C3v, D3h, Td, D3d, D5h, D6h, D4h, Oh and Ih.
 `ReducedShellPairs` holds the pairs of H and of G. Each build takes G if
 its densities (and their changes) are invariant under G, H if they are
 invariant under H only, and all the quartets otherwise. The exchange-
-correlation potential is averaged the same way (`symmetrize_xc`), and the
-initial guess over G: a potential averaged only over H would break G by
-the grid error, about 1e-6, and every build from the second on would
-fall back to H.
+correlation potential is averaged over the same group (see [The integration
+grid](#the-integration-grid)), and the initial guess over G: a potential
+averaged only over H would break G by the grid error, about 1e-6, and every
+build from the second on would fall back to H.
 
 The orbitals are made in the blocks of H, and the members of a level of G
 come from different blocks, so the density has the symmetry of G only up to
@@ -225,6 +226,70 @@ blocks of H) is occupied, the alpha density is invariant under D2h only,
 and the builds from the second on use D2h. The SCF is the same as with
 `abelian` then, except for the first build.
 
+## The integration grid
+
+The angular grids are all oriented along the axes of the standard frame, and
+the weights of the partitioning depend on distances only. An operation of
+the molecule that takes the angular grids into themselves therefore takes
+the points of each atom to those of its image, with the same weights. The
+Lebedev grids have the symmetry of the cube, so these are the operations
+that only permute the axes and reverse some of them: all of H, and of G the
+subgroup K = G ∩ Oh, with Oh along the axes of the frame. K is all of Td, Oh
+and D4h (24, 48 and 16 elements), Th in Ih (24 of 120), D2h in D6h (8 of 24)
+and H in the groups with an axis of odd order, such as C3v and D5d. The
+Gauss-Legendre grids allow only the reversals, so there K is H.
+
+`GridSymmetry` holds these operations and gives the points a multiplicity:
+the size of the orbit for one point of each orbit, 0 for the others. For
+densities invariant under G,
+
+    E_xc = Σ_u m_u w_u e(u),    V_xc = Π_G( Σ_u m_u w_u v(u) ),
+
+with u over the unique points. The points of K give the average of the
+whole grid's V over K, and the average over G ⊇ K of that is the average
+over G of V itself. So the energy and the potential are those that the
+whole grid gave, to rounding: no result depends on whether the grid is
+reduced. With all of G in place of K they would: the elements outside K do
+not take the grid into itself, and the energy would change by the error of
+the grid.
+
+`SymmetricXCIntegralEngine` chooses the group in each iteration as the J and
+K builders do, with `core::choose_reduction`:
+
+| The densities are invariant under | Points | V averaged over |
+|---|---|---|
+| G | unique under K | G |
+| H only | unique under H | H |
+| neither | all | nothing |
+
+It averages the densities over the group first, so that the unique points see
+exactly symmetric ones, and makes a new grid only when the operations change
+(H and K are often the same).
+
+What else to know about the grids:
+
+* Points are left out for their small weights by the same rule as in the
+  whole grid, before the multiplication with m, so the unique points are
+  those of the same grid.
+* The types that adapt the angular grids choose them for the unique atoms
+  only, and the other atoms get those of their unique atom.
+* Later geometries use the angular grids of the first one again. If the
+  first geometry had less symmetry, equivalent atoms may have different
+  angular grids. The operations that relate such atoms are left out.
+* `angular_s_adaptive` compares norms of the lower triangle of the overlap
+  matrix, which depend on the order of the atoms, so its first grid is not
+  reduced.
+* The grid of VV10 is not reduced: each of its points interacts with all the
+  others.
+* Everything outside the SCF energy and potential uses the whole grid: the
+  gradients, the kernel of the excited states and polarizabilities, and the
+  properties.
+
+The section `molecular grid construction` of the log has the number of
+points of the whole grid (`no_points`), and for a reduced one the number of
+operations (`no_symmetry_operations`) and of the points left
+(`no_unique_points`).
+
 ## What it gains
 
 The quartets fall by up to |H|, but a symmetry plane that holds the whole
@@ -242,8 +307,8 @@ printed and the same number of iterations:
 | adamantane B3LYP/cc-pVDZ | D2 | 8.3 → 2.1 (4.0×) | 12.3 → 6.6 |
 | C60 HF/6-31G*, 5 iterations | D2h | 177.9 → 25.9 (6.9×) | 179.9 → 27.4 |
 
-The exchange-correlation part is unchanged: its grid is not symmetric, so
-the potential is computed on the whole grid and averaged over H.
+These times are from before the grid was reduced; for the exchange-
+correlation part see the end of this section.
 
 With `full` the quartets fall by up to |G| (by up to |G|/2 for planar
 molecules), and fewer quartets also find more of their integrals in the
@@ -269,6 +334,23 @@ were separate jobs on the same node. The
 checks of invariance cost 0.03-0.3 s and the projections 0.15-2.9 s
 (C60) over a whole SCF. Naphthalene has no symmetry beyond D2h, so `full`
 is `abelian` there.
+
+The unique points of the grid, against the whole grid with the potential
+averaged, both with `full`: 6-31G* on 4 cores (Xeon X3460), the same
+energies to 1e-8 hartree and the same iterations. The time of the
+exchange-correlation part includes the construction of the grid.
+
+| Molecule | Operations | Points | Exchange-correlation, s | SCF, s |
+|---|---|---|---|---|
+| water B3LYP | 4 | 63631 → 17131 | 0.7 → 0.3 (2.6×) | 1.1 → 0.8 |
+| ammonia B3LYP | 2 | 74004 → 38143 | 0.8 → 0.5 (1.5×) | 1.3 → 0.9 |
+| methane TPSS | 24 | 98554 → 5393 | 2.1 → 0.2 (9.5×) | 2.5 → 0.7 |
+| SF6 PBE | 48 | 142824 → 4072 | 4.7 → 0.2 (20.6×) | 5.4 → 1.0 |
+| benzene B3LYP | 8 | 224364 → 30145 | 7.2 → 1.0 (7.5×) | 8.2 → 1.8 |
+| adamantane B3LYP | 24 | 502658 → 23783 | 39.2 → 2.0 (19.6×) | 41.3 → 4.0 |
+| coronene B3LYP | 8 | 704190 → 92952 | 90.5 → 12.7 (7.1×) | 109.2 → 31.8 |
+| ferrocene (D5d) B3LYP | 4 | 408260 → 103543 | 39.6 → 10.5 (3.8×) | 42.6 → 13.1 |
+| C60 PBE | 24 | 1073244 → 45286 | 438.4 → 22.1 (19.9×) | 514.1 → 100.8 |
 
 ## After the SCF
 
@@ -521,5 +603,6 @@ the pair energies become faster, 0.36 → 0.22 s of 1.5 s for coronene.
 * The elements that map a shell onto itself, such as the plane of a
   planar molecule, save nothing: that needs integrals over symmetry
   orbitals within the shells.
-* The grid of the exchange-correlation potential is not reduced to its
-  symmetry-unique part.
+* The grid is reduced to its unique points only for the energy and the
+  potential of the SCF, not for the gradients, the exchange-correlation
+  kernel and VV10.

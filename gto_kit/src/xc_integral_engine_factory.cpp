@@ -6,6 +6,7 @@
 
 #include "core_kit/core_utils.hpp"
 #include "core_kit/grid.hpp"
+#include "gto_kit/symmetric_xc_integral_engine.hpp"
 #include "gto_kit/vv10_integral_engine.hpp"
 #include "gto_kit/xc_integral_engine.hpp"
 
@@ -34,8 +35,26 @@ namespace niedoida {
         XCIntegralEngineFactory::Product XCIntegralEngineFactory::make(
             std::shared_ptr<const core::System> system) const
         {
-            std::unique_ptr<core::Grid> grid(_grid_factory->make(system));
+            if (!system->scf_symmetry)
+                return make(system, nullptr);
 
+            // the engine may outlive this factory
+            return std::make_unique<SymmetricXCIntegralEngine>(
+                system,
+                _grid_factory,
+                [factory = *this, system](
+                    std::shared_ptr<const grid::GridSymmetry> symmetry) {
+                    return factory.make(system, symmetry);
+                });
+        }
+
+        XCIntegralEngineFactory::Product XCIntegralEngineFactory::make(
+            std::shared_ptr<const core::System> system,
+            std::shared_ptr<const grid::GridSymmetry> symmetry) const
+        {
+            std::unique_ptr<core::Grid> grid(_grid_factory->make(system, symmetry));
+
+            // its double sum over the points takes the whole grid
             std::unique_ptr<core::QuasiOneElectronIntegralEngine> vv10;
             if (_vv10) {
                 io::Log::Section section("vv10");

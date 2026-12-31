@@ -9,6 +9,7 @@ set (HDRS
     include/grid_kit/grid_factory.hpp
     include/grid_kit/grid_integral_implementation.hpp
     include/grid_kit/grid_kit.hpp
+    include/grid_kit/grid_symmetry.hpp
     include/grid_kit/grid_utils.hpp
     include/grid_kit/ll_spherical_grid.hpp
     include/grid_kit/partition_function.hpp
@@ -33,6 +34,7 @@ set (SRCS
     src/grid_factory.cpp
     src/grid_integral_implementation.cpp
     src/grid_orientation.cpp
+    src/grid_symmetry.cpp
     src/koester_radial_grid.cpp
     src/lebedev_tables.cpp
     src/lindh_radial_grid.cpp

@@ -97,6 +97,8 @@ namespace niedoida {
             auto shell = [&](std::size_t i) {
                 std::shared_ptr<Grid::Block> block =
                     sg(a, r, i, _accuracy / 1e3);
+                if (symmetry())
+                    block = symmetry()->unique_points(a, *block);
                 pf(a, block->size, block->coords.data(), block->weights.data());
                 block->weights *= r2;
                 return block;

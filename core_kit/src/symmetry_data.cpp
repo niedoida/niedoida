@@ -578,22 +578,5 @@ namespace niedoida {
                 return nullptr;
             }
         }
-
-        void symmetrize_xc(const SymmetryData* symmetry,
-                           const Eigen::MatrixXd& P_alpha,
-                           const Eigen::MatrixXd& P_beta,
-                           Eigen::MatrixXd V[2])
-        {
-            if (!symmetry)
-                return;
-            const AOGroupAction* group = reduction_group(
-                symmetry,
-                reduction(*symmetry, asymmetries(*symmetry, {&P_alpha, &P_beta}), 1e-10));
-            if (!group)
-                return;
-            const bool closed_shell = V[1] == V[0];
-            V[0] = group->symmetrize(V[0]);
-            V[1] = closed_shell ? V[0] : group->symmetrize(V[1]);
-        }
     }
 }

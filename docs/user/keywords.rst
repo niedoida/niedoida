@@ -569,6 +569,15 @@ SCF
         a molecule whose point group is abelian, *full* is the same as
         *abelian*.
 
+      With a functional and *abelian* or *full* the exchange-correlation
+      energy and potential are computed only at the grid points that are
+      distinct under the operations of the group that permute or reverse the
+      axes of the standard frame (all of those of the subgroup, and the whole
+      group for methane or SF6). The energy is the same as from the whole
+      grid. The log gives the number of these operations as
+      ``no_symmetry_operations``, that of the distinct points as
+      ``no_unique_points`` and the size of the whole grid as ``no_points``.
+
       With *abelian* or *full* the excited states (:yml:section:`td`) and the
       coupled-perturbed equations of the polarizabilities are solved for each
       irreducible representation of the subgroup separately, with the shell

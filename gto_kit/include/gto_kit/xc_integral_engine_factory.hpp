@@ -32,9 +32,16 @@ namespace niedoida {
                 bool grid_response = true,
                 std::optional<NonLocalCorrelation> vv10 = std::nullopt);
 
+            // With a symmetry of the SCF (core::System::scf_symmetry) an
+            // engine that uses it (SymmetricXCIntegralEngine).
             Product make(std::shared_ptr<const core::System>) const;
 
         private:
+            // the engine for the unique points of a symmetry of the grid, or
+            // for the whole grid
+            Product make(std::shared_ptr<const core::System>,
+                         std::shared_ptr<const grid::GridSymmetry>) const;
+
             std::shared_ptr<const grid::GridFactory> _grid_factory;
             std::shared_ptr<const core::AOValueEngineFactory> _ao_value_engine_factory;
             xc::XCFunctional _xc_functional;

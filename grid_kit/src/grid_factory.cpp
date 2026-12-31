@@ -132,10 +132,66 @@ namespace niedoida {
         GridFactory::Product
         GridFactory::make(std::shared_ptr<const core::System> system) const
         {
+            return make(system, nullptr);
+        }
+
+        std::shared_ptr<const GridSymmetry>
+        GridFactory::symmetry(const core::System& system,
+                              core::Reduction reduction) const
+        {
+            const core::SymmetryData* const data = system.scf_symmetry.get();
+            const core::AOGroupAction* const group =
+                data ? core::reduction_group(data, reduction) : nullptr;
+            if (!group)
+                return nullptr;
+
+            // the angular grids of the first geometry, if they are to be
+            // used again: they need not have the symmetry of this one
+            const auto i = _layouts.find(layout_key(system));
+            const AngularLayout* const layout =
+                i != _layouts.end() && i->second->complete ? i->second.get()
+                                                           : nullptr;
+
+            // The other grids choose the same angular grids for equivalent
+            // atoms, by the integrals of scalar functions or the element.
+            // This one looks at a norm of the lower triangle of the overlap
+            // matrix, which depends on the order of the atoms.
+            if (_grid_type == ANGULAR_S_ADAPTIVE_GRID && !layout)
+                return nullptr;
+
+            const auto grid_has = [&](const GridSymmetry::Operation& o) {
+                // The Lebedev grids have all the symmetry of a cube. The
+                // Gauss-Legendre grids are rings of an even number of
+                // points about the z axis, the first at y = 0: they go
+                // into themselves when axes are reversed, but not when
+                // they are permuted.
+                if (_angular_grid_type == GAUSS_LEGENDRE_ANGULAR_GRID &&
+                    o.matrix.diagonal().cwiseAbs().sum() != 3)
+                    return false;
+                if (layout)
+                    for (std::size_t a = 0; a < o.atom_image.size(); ++a)
+                        if (layout->angular_indices[a] !=
+                            layout->angular_indices[o.atom_image[a]])
+                            return false;
+                return true;
+            };
+
+            const std::shared_ptr<const GridSymmetry> symmetry =
+                std::make_shared<GridSymmetry>(system, *group, grid_has);
+            return symmetry->order() > 1 ? symmetry : nullptr;
+        }
+
+        GridFactory::Product
+        GridFactory::make(std::shared_ptr<const core::System> system,
+                          std::shared_ptr<const GridSymmetry> symmetry) const
+        {
+            const std::size_t order = symmetry ? symmetry->order() : 1;
+
             const SystemGridMap::const_iterator i = _sg_map.find(system);
             if (i != _sg_map.end()) {
-                std::unique_ptr<core::Grid> proxy(new GridProxy((*i).second));
-                return proxy;
+                const auto j = i->second.find(order);
+                if (j != i->second.end())
+                    return std::make_unique<GridProxy>(j->second);
             }
             std::shared_ptr<ProductGrid> product_grid;
 
@@ -319,17 +375,20 @@ namespace niedoida {
                 layout = std::make_shared<AngularLayout>();
             }
             product_grid->set_angular_layout(layout);
+            product_grid->set_symmetry(symmetry);
 
             // keep the grids of the last few systems
-            if (_sg_map.size() > 3) {
-                _sg_map.erase(_sg_order.front());
-                _sg_order.pop_front();
+            if (i == _sg_map.end()) {
+                if (_sg_map.size() > 3) {
+                    _sg_map.erase(_sg_order.front());
+                    _sg_order.pop_front();
+                }
+                _sg_order.push_back(system);
             }
 
-            _sg_map[system] = product_grid;
-            _sg_order.push_back(system);
+            _sg_map[system][order] = product_grid;
 
-            return make(system);
+            return std::make_unique<GridProxy>(product_grid);
         }
     }
 }

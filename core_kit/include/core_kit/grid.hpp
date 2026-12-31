@@ -86,6 +86,27 @@ namespace niedoida {
                     shell_points.resize(k * nw);
                 }
 
+                // The block of some of the points, and the shells with one of
+                // them in range.
+                std::shared_ptr<Block>
+                subset(const std::vector<std::size_t>& points) const
+                {
+                    const std::shared_ptr<Block> b =
+                        std::make_shared<Block>(points.size());
+                    b->atom = atom;
+                    for (std::size_t k = 0; k < points.size(); ++k) {
+                        b->coords.col(k) = coords.col(points[k]);
+                        b->weights(k) = weights(points[k]);
+                    }
+                    b->set_shells(shells);
+                    for (std::size_t i = 0; i < shells.size(); ++i)
+                        for (std::size_t k = 0; k < points.size(); ++k)
+                            if (in_range(i, points[k]))
+                                b->set_in_range(i, k);
+                    b->drop_empty_shells();
+                    return b;
+                }
+
                 std::size_t size;
                 Eigen::MatrixXd coords;
                 Eigen::VectorXd weights;

@@ -627,8 +627,8 @@ New features
   of orbitals of each irreducible representation, or why symmetry is not
   used (external charges, an electric field, ``use_input_coords``, no
   element besides E, or different basis sets on equivalent atoms). The
-  exchange-correlation potential, whose integration grid is not symmetric,
-  is averaged over the subgroup. ``simple`` is the same as ``abelian``.
+  exchange-correlation potential is averaged over the subgroup. ``simple``
+  is the same as ``abelian``.
 * **The whole point group in the SCF** (``scf: symmetry: full``): the
   orbitals keep the blocks of the abelian subgroup, but the Coulomb and
   exchange matrices are built from one shell quartet of each orbit of the
@@ -650,6 +650,19 @@ New features
   ``SCF symmetry`` section and in each build (``symmetry: D6h``). For a
   molecule with an abelian point group, ``full`` is the same as
   ``abelian``.
+* **Fewer grid points by symmetry**: the exchange-correlation energy and
+  potential of the SCF are computed at one point of each set of equivalent
+  points of the integration grid. The operations used are those of the
+  molecule that take the grid into itself: those that permute or reverse the
+  axes, which are all of Td, Oh and D4h, 24 of Ih, 8 of D6h and those of
+  the abelian subgroup otherwise. That leaves 2 (Cs) to 35 (Oh) times fewer
+  points, and the energies are the same to all the digits printed. The SCF
+  of benzene (B3LYP/6-31G*, 4 cores) takes 1.8 s instead of 8.2 s, that of
+  coronene 32 s instead of 109 s and that of adamantane 4.0 s instead of
+  41 s. The numbers of operations and of points left are in the log as
+  ``no_symmetry_operations`` and ``no_unique_points``; ``no_points`` is
+  still the size of the whole grid. Gradients, excited states and
+  polarizabilities use the whole grid.
 * **Symmetry is on by default**: ``scf: symmetry`` defaults to ``full``.
   The orbitals then keep the symmetry of the abelian subgroup, so a
   solution of lower symmetry, such as a symmetry-broken UHF state, needs

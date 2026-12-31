@@ -12,7 +12,9 @@
 //   energies as the plain one for an invariant Fock matrix, and orbitals
 //   that each belong to one irrep;
 // - the cases where symmetry must not be used are refused;
-// - core::symmetrize_xc averages only for invariant densities.
+// - the images of the unique points of a grid are its points, and the
+//   exchange-correlation energies and matrices from them those of the whole
+//   grid, for densities invariant under G, H or neither.
 // - core::restore_symmetry removes the rounding errors of a density, not a
 //   broken symmetry.
 // - core::SymmetricShellPairs closes the significant shell pairs under the
@@ -25,8 +27,8 @@
 //   orthogonal representation that leaves S and T invariant, and its
 //   average by the cosets of H is the plain average;
 // - the pairs, the distinct quartets and the skeleton J and K work for G
-//   as for H, and the builders and core::symmetrize_xc reduce with G, H
-//   or nothing, as the densities allow.
+//   as for H, and the builders reduce with G, H or nothing, as the
+//   densities allow.
 // - core::ao_rotation turns the overlap and kinetic-energy matrices with
 //   the molecule.
 // - scf::SCF::mo_irreps gives the irrep of each MO of an SCF.
@@ -47,6 +49,8 @@
 #include <set>
 #include <map>
 #include <memory>
+#include <numeric>
+#include <optional>
 #include <random>
 #include <sstream>
 #include <string>
@@ -65,15 +69,21 @@
 #include "core_kit/basis_set_info.hpp"
 #include "core_kit/fock_matrix_generator.hpp"
 #include "core_kit/significant_shell_quartet_index_generator.hpp"
+#include "grid_kit/grid_factory.hpp"
 #include "gto_kit/default_integral_engines.hpp"
+#include "gto_kit/gto_utils.hpp"
+#include "gto_kit/gto_value_engine.hpp"
 #include "gto_kit/os1_integral_engine.hpp"
 #include "gto_kit/os1_integral_engine_factory.hpp"
+#include "gto_kit/symmetric_xc_integral_engine.hpp"
+#include "gto_kit/xc_integral_engine_factory.hpp"
 #include "scf_kit/convergence_accelerators.hpp"
 #include "scf_kit/diagonalize_fock_matrix.hpp"
 #include "scf_kit/rhf.hpp"
 #include "scf_kit/uhf.hpp"
 #include "symmetry_kit/symmetry_info.hpp"
 #include "test_systems.hpp"
+#include "xc_kit/xc_methods.hpp"
 
 using namespace boost::unit_test;
 using namespace niedoida;
@@ -541,46 +551,322 @@ namespace {
         BOOST_TEST(why.find("input frame") != std::string::npos);
     }
 
-    void test_symmetrize_xc()
+    std::shared_ptr<const grid::GridFactory>
+    grid_factory(grid::GridFactory::AngularGridType angular_grid_type,
+                 const std::string& method = "svwn",
+                 grid::GridFactory::GridType type = grid::GridFactory::PRUNED_GRID,
+                 unsigned no_radial_points = 20)
+    {
+        return std::make_shared<const grid::GridFactory>(
+            std::make_shared<gto::GTOValueEngineFactory>(),
+            &gto::gto_shell_range,
+            xc::find_xc_method(method)->functional,
+            type,
+            angular_grid_type,
+            1e-4,
+            no_radial_points,
+            200);
+    }
+
+    // The points of grids, found by their coordinates.
+    class PointFinder {
+    public:
+        explicit PointFinder(const core::Grid& grid)
+        {
+            for (std::size_t b = 0; b < grid.no_blocks(); ++b) {
+                const std::shared_ptr<const core::Grid::Block> block = grid.get_block(b);
+                for (std::size_t p = 0; p < block->size; ++p) {
+                    const Eigen::Vector3d r = block->coords.col(p);
+                    m_cells[cell(r)].push_back({r, block->weights(p), block->atom,
+                                                block->no_atom_points});
+                    m_size += 1;
+                }
+            }
+        }
+
+        struct Point {
+            Eigen::Vector3d r;
+            double w;
+            std::size_t atom;
+            std::size_t no_atom_points;
+        };
+
+        std::size_t size() const { return m_size; }
+
+        // the points of the atom within 1e-9 of r
+        std::vector<Point> find(const Eigen::Vector3d& r, std::size_t atom) const
+        {
+            std::vector<Point> found;
+            const std::array<long, 3> c = cell(r);
+            for (long x = c[0] - 1; x <= c[0] + 1; ++x)
+                for (long y = c[1] - 1; y <= c[1] + 1; ++y)
+                    for (long z = c[2] - 1; z <= c[2] + 1; ++z) {
+                        const auto i = m_cells.find({x, y, z});
+                        if (i == m_cells.end())
+                            continue;
+                        for (const Point& q : i->second)
+                            if (q.atom == atom && (q.r - r).norm() < 1e-9)
+                                found.push_back(q);
+                    }
+            return found;
+        }
+
+    private:
+        static std::array<long, 3> cell(const Eigen::Vector3d& r)
+        {
+            return {std::lround(r(0) * 1e6), std::lround(r(1) * 1e6),
+                    std::lround(r(2) * 1e6)};
+        }
+
+        std::map<std::array<long, 3>, std::vector<Point>> m_cells;
+        std::size_t m_size = 0;
+    };
+
+    // The images of the unique points of a grid under the operations of its
+    // symmetry are the points of the whole grid, each once, with an equal
+    // share of the weight.
+    void test_unique_points()
+    {
+        using core::Reduction;
+        std::vector<Molecule> ms = molecules();
+        for (const Molecule& m : more_molecules())
+            ms.push_back(m);
+        // the operations of G that permute the axes and reverse them
+        const std::map<std::string, std::size_t> orders = {
+            {"water", 4}, {"ammonia", 2}, {"BF3", 4}, {"methane", 24}, {"ethylene", 8},
+            {"benzene", 8}, {"CO2", 16}, {"SF6", 48}, {"ethane", 4}, {"Fe(C5)2", 4},
+            {"C20", 24}};
+
+        for (const Molecule& m : ms) {
+            const std::shared_ptr<core::System> system = create_system(m);
+            system->scf_symmetry =
+                core::SymmetryData::create(*system, core::SymmetryData::Level::full);
+            BOOST_REQUIRE(system->scf_symmetry);
+            const std::size_t h = system->scf_symmetry->order();
+
+            for (const bool lebedev : {true, false}) {
+                const std::shared_ptr<const grid::GridFactory> factory = grid_factory(
+                    lebedev ? grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID
+                            : grid::GridFactory::GAUSS_LEGENDRE_ANGULAR_GRID);
+                BOOST_TEST(!factory->symmetry(*system, Reduction::none));
+                const std::unique_ptr<core::Grid> whole = factory->make(system);
+                const PointFinder points(*whole);
+
+                for (const Reduction r : {Reduction::subgroup, Reduction::full}) {
+                    // no G where it is H
+                    if (!core::reduction_group(system->scf_symmetry.get(), r))
+                        continue;
+                    BOOST_TEST_CONTEXT(m.name << (lebedev ? ", Lebedev" : ", Gauss-Legendre")
+                                              << (r == Reduction::full ? ", G" : ", H"))
+                    {
+                        const std::shared_ptr<const grid::GridSymmetry> symmetry =
+                            factory->symmetry(*system, r);
+                        BOOST_REQUIRE(symmetry);
+                        const std::size_t order = symmetry->order();
+                        BOOST_TEST(order == (r == Reduction::full && lebedev
+                                                 ? orders.at(m.name)
+                                                 : h));
+
+                        const std::unique_ptr<core::Grid> unique =
+                            factory->make(system, symmetry);
+                        std::size_t no_images = 0, no_unique = 0, no_wrong = 0;
+                        for (std::size_t b = 0; b < unique->no_blocks(); ++b) {
+                            const auto block = unique->get_block(b);
+                            for (std::size_t p = 0; p < block->size; ++p) {
+                                no_unique += 1;
+                                // the distinct images
+                                std::vector<std::pair<Eigen::Vector3d, std::size_t>> images;
+                                for (const auto& o : symmetry->operations()) {
+                                    const Eigen::Vector3d x = o.matrix * block->coords.col(p);
+                                    const std::size_t a = o.atom_image[block->atom];
+                                    if (std::none_of(images.begin(), images.end(),
+                                                     [&](const auto& i) {
+                                                         return i.second == a &&
+                                                                (i.first - x).norm() < 1e-9;
+                                                     }))
+                                        images.emplace_back(x, a);
+                                }
+                                no_images += images.size();
+                                const double w = block->weights(p) / double(images.size());
+                                for (const auto& [x, a] : images) {
+                                    const auto found = points.find(x, a);
+                                    no_wrong += found.size() != 1 ||
+                                                // small ones by cancellation in the partitioning
+                                                std::abs(found[0].w - w) > 1e-10 * w + 1e-14 ||
+                                                found[0].no_atom_points !=
+                                                    block->no_atom_points;
+                                }
+                            }
+                        }
+                        BOOST_TEST(no_wrong == 0u);
+                        BOOST_TEST(no_images == points.size());
+                        BOOST_TEST_MESSAGE(m.name << ": " << order << " operations, "
+                                                  << points.size() << " points, "
+                                                  << no_unique << " unique");
+                        BOOST_TEST(no_unique < 1.6 * points.size() / order);
+                    }
+                }
+            }
+        }
+    }
+
+    // a density matrix with the symmetry of the group, or none if it is
+    // null, that gives a positive density: S^-1 and a random part
+    Eigen::MatrixXd positive_density(const core::System& system,
+                                     const Eigen::MatrixXd& S,
+                                     const core::AOGroupAction* group,
+                                     std::mt19937& rng)
+    {
+        const double n = 0.5 * system.no_electrons();
+        const Eigen::MatrixXd R = 0.02 * random_symmetric(S.rows(), rng);
+        return n / double(S.rows()) *
+               (Eigen::MatrixXd(S.inverse()) + (group ? group->symmetrize(R) : R));
+    }
+
+    // The energies and matrices from the unique points are those of the
+    // whole grid: with densities invariant under G (then the average of the
+    // matrix over G), under H, and under neither, in turn with one engine.
+    void test_symmetric_xc()
     {
         std::mt19937 rng(3);
-        // methane: G = Td, H = D2
-        const std::shared_ptr<core::System> system = create_system(molecules()[3]);
-        const std::shared_ptr<const core::SymmetryData> sd =
-            core::SymmetryData::create(*system, core::SymmetryData::Level::full);
-        BOOST_REQUIRE(sd);
-        BOOST_REQUIRE(sd->full_group());
-        const core::AOGroupAction& G = *sd->full_group();
-        const std::size_t n = sd->no_aos();
-        const Eigen::MatrixXd A = random_symmetric(n, rng);
-        const Eigen::MatrixXd P = G.symmetrize(random_symmetric(n, rng));
-        const Eigen::MatrixXd Q = sd->symmetrize(random_symmetric(n, rng));
+        const auto difference = [](const Eigen::MatrixXd& X, const Eigen::MatrixXd& Y) {
+            return (X - Y).cwiseAbs().maxCoeff();
+        };
+        const std::vector<Molecule> ms = molecules();
 
-        // invariant under G: the average over G
-        Eigen::MatrixXd V[2] = {A, 2 * A};
-        core::symmetrize_xc(sd.get(), P, P, V);
-        BOOST_TEST((V[0] - G.symmetrize(A)).cwiseAbs().maxCoeff() < 1e-15);
-        BOOST_TEST((V[1] - G.symmetrize(2 * A)).cwiseAbs().maxCoeff() < 1e-15);
+        // ammonia (C3v, whose threefold axis the grid does not have),
+        // methane (Td, all of which it has) and CO2 (D4h)
+        for (const std::size_t i : {std::size_t(1), std::size_t(3), std::size_t(6)})
+            for (const std::string method : {"svwn", "blyp", "tpss", "wb97x-v"}) {
+                BOOST_TEST_CONTEXT(ms[i].name << ", " << method)
+                {
+                    const std::shared_ptr<core::System> plain = create_system(ms[i]);
+                    const std::shared_ptr<core::System> system = create_system(ms[i]);
+                    system->scf_symmetry =
+                        core::SymmetryData::create(*system, core::SymmetryData::Level::full);
+                    BOOST_REQUIRE(system->scf_symmetry->full_group());
+                    const core::AOGroupAction& G = *system->scf_symmetry->full_group();
+                    const core::AOGroupAction& H = system->scf_symmetry->subgroup();
+                    const Eigen::MatrixXd S =
+                        gto::OS1OneElectronIntegralEngineFactory(1e-14).make(system)->overlap_matrix();
 
-        // one spin invariant under H only: the average over H
-        Eigen::MatrixXd U[2] = {A, 2 * A};
-        core::symmetrize_xc(sd.get(), P, Q, U);
-        BOOST_TEST((U[0] - sd->symmetrize(A)).cwiseAbs().maxCoeff() < 1e-15);
-        BOOST_TEST((U[1] - sd->symmetrize(2 * A)).cwiseAbs().maxCoeff() < 1e-15);
+                    const auto grids = grid_factory(
+                        grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID, method);
+                    std::optional<gto::XCIntegralEngineFactory::NonLocalCorrelation> vv10;
+                    if (xc::find_xc_method(method)->vv10)
+                        vv10 = {*xc::find_xc_method(method)->vv10, grids};
+                    const gto::XCIntegralEngineFactory factory(
+                        grids, std::make_shared<gto::GTOValueEngineFactory>(),
+                        xc::find_xc_method(method)->functional, 64 << 20, true, vv10);
+                    const auto whole = factory.make(plain);
+                    const auto unique = factory.make(system);
+                    BOOST_TEST(!dynamic_cast<gto::SymmetricXCIntegralEngine*>(whole.get()));
+                    BOOST_TEST(dynamic_cast<gto::SymmetricXCIntegralEngine*>(unique.get()));
 
-        // the abelian level: the average over H
-        const std::shared_ptr<const core::SymmetryData> sh = core::SymmetryData::abelian(*system);
-        Eigen::MatrixXd X[2] = {A, A};
-        core::symmetrize_xc(sh.get(), P, P, X);
-        BOOST_TEST((X[0] - sh->symmetrize(A)).cwiseAbs().maxCoeff() < 1e-15);
-        BOOST_TEST((X[1] - X[0]).cwiseAbs().maxCoeff() == 0.0);
+                    const Eigen::MatrixXd PG = positive_density(*system, S, &G, rng);
+                    const Eigen::MatrixXd PH = positive_density(*system, S, &H, rng);
+                    const Eigen::MatrixXd PN = positive_density(*system, S, nullptr, rng);
 
-        // a density that is not invariant, or no symmetry: unchanged
-        Eigen::MatrixXd W[2] = {A, A};
-        core::symmetrize_xc(sd.get(), P, A, W);
-        BOOST_TEST((W[0] - A).cwiseAbs().maxCoeff() == 0.0);
-        core::symmetrize_xc(nullptr, P, P, W);
-        BOOST_TEST((W[1] - A).cwiseAbs().maxCoeff() == 0.0);
+                    struct Case {
+                        Eigen::MatrixXd a, b;
+                        const core::AOGroupAction* group;
+                    };
+                    for (const Case& c : {Case{PG, PG, &G}, Case{PG, 0.5 * PG, &G},
+                                          Case{PH, PH, &H}, Case{PG, 0.5 * PH, &H},
+                                          Case{PN, PN, nullptr}, Case{PG, PN, nullptr},
+                                          Case{PG, PG, &G}}) {
+                        whole->set_density_matrix(c.a, c.b);
+                        unique->set_density_matrix(c.a, c.b);
+                        BOOST_TEST(std::abs(whole->energy() - unique->energy()) < 1e-10);
+                        for (const core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
+                            const Eigen::MatrixXd& V = whole->integrals(s);
+                            // the whole grid has all of H
+                            BOOST_TEST(difference(V, c.group ? H.symmetrize(V) : V) < 1e-10);
+                            BOOST_TEST(difference(c.group ? c.group->symmetrize(V) : V,
+                                                  unique->integrals(s)) < 1e-10);
+                        }
+                    }
+
+                    // the gradient, and what the last densities gave is kept
+                    std::vector<unsigned> atoms(system->atoms.size());
+                    std::iota(atoms.begin(), atoms.end(), 0);
+                    BOOST_TEST(difference(whole->energy_gradient(PG, PG, atoms),
+                                          unique->energy_gradient(PG, PG, atoms)) < 1e-10);
+                    BOOST_TEST(std::abs(whole->energy() - unique->energy()) < 1e-10);
+                    unique->set_density_matrix(PG, PG);
+                    BOOST_TEST(std::abs(whole->energy() - unique->energy()) < 1e-10);
+                }
+            }
+    }
+
+    // The angular grids of the first geometry, which later geometries use
+    // again: those of the atoms that have no unique points are recorded as
+    // well, and if they do not have the symmetry of a later geometry, its
+    // grid has only the operations that they have.
+    void test_symmetry_of_frozen_grids()
+    {
+        using core::Reduction;
+        const Molecule co2 = molecules()[6];
+        const auto symmetric = [&co2] {
+            const std::shared_ptr<core::System> system = create_system(co2);
+            system->scf_symmetry =
+                core::SymmetryData::create(*system, core::SymmetryData::Level::full);
+            return system;
+        };
+        // one oxygen atom moved along its bond
+        const auto displaced = [&co2](double d) {
+            const std::shared_ptr<core::System> system = create_system(co2);
+            system->atoms[1]->coords *= 1 + d;
+            return system;
+        };
+        const auto sum_of_weights = [](const core::Grid& grid) {
+            double sum = 0;
+            std::size_t n = 0;
+            for (std::size_t b = 0; b < grid.no_blocks(); ++b) {
+                sum += grid.get_block(b)->weights.sum();
+                n += grid.get_block(b)->size;
+            }
+            return std::make_pair(n, sum);
+        };
+
+        // unique points first: the whole grid of the next geometry is that
+        // after a whole grid
+        const auto lebedev = grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID;
+        const auto f1 = grid_factory(lebedev), f2 = grid_factory(lebedev);
+        const std::shared_ptr<core::System> s = symmetric(), moved = displaced(1e-3);
+        const auto symmetry = f1->symmetry(*s, Reduction::full);
+        BOOST_REQUIRE(symmetry);
+        BOOST_TEST(symmetry->order() == 16u);
+        f1->make(s, symmetry)->no_blocks();
+        f2->make(s)->no_blocks();
+        const auto w1 = sum_of_weights(*f1->make(moved));
+        const auto w2 = sum_of_weights(*f2->make(moved));
+        BOOST_TEST(w1.first == w2.first);
+        BOOST_TEST(std::abs(w1.second / w2.second - 1) < 1e-14);
+
+        // The symmetric geometry later: the operations that leave the
+        // oxygen atoms in their places are left. The grids that adapt to
+        // the overlap have no known symmetry before the first is made.
+        const auto f3 = grid_factory(
+            lebedev, "svwn", grid::GridFactory::ANGULAR_S_ADAPTIVE_GRID, 30);
+        const std::shared_ptr<core::System> t = symmetric();
+        BOOST_TEST(!f3->symmetry(*t, Reduction::full));
+        f3->make(displaced(0.4))->no_blocks();
+        const auto left = f3->symmetry(*t, Reduction::full);
+        const auto left_h = f3->symmetry(*t, Reduction::subgroup);
+        BOOST_REQUIRE(left);
+        BOOST_REQUIRE(left_h);
+        BOOST_TEST(left->order() == 8u);
+        BOOST_TEST(left_h->order() == 4u);
+        for (const auto& o : left->operations())
+            BOOST_TEST(o.atom_image[1] == 1u);
+        const auto whole = sum_of_weights(*f3->make(t));
+        for (const auto& l : {left, left_h}) {
+            const auto unique = sum_of_weights(*f3->make(t, l));
+            // many points lie on the planes through the axis
+            BOOST_TEST(unique.first < 2.5 * whole.first / l->order());
+            BOOST_TEST(std::abs(unique.second / whole.second - 1) < 1e-12);
+        }
     }
 
     // The rounding errors of a density are averaged out over the largest
@@ -1557,7 +1843,9 @@ test_suite* test_symmetry_data_suite()
     ts->add(BOOST_TEST_CASE(&test_other_basis_set));
     ts->add(BOOST_TEST_CASE(&test_blocked_diagonalization));
     ts->add(BOOST_TEST_CASE(&test_refusals));
-    ts->add(BOOST_TEST_CASE(&test_symmetrize_xc));
+    ts->add(BOOST_TEST_CASE(&test_unique_points));
+    ts->add(BOOST_TEST_CASE(&test_symmetric_xc));
+    ts->add(BOOST_TEST_CASE(&test_symmetry_of_frozen_grids));
     ts->add(BOOST_TEST_CASE(&test_restore_symmetry));
     ts->add(BOOST_TEST_CASE(&test_symmetric_shell_pairs));
     ts->add(BOOST_TEST_CASE(&test_skeleton_jk));

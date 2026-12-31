@@ -434,6 +434,14 @@ noted.
   when one of them ends up above a virtual one, as in singlet O2 with PBE,
   whose orbital energies agree with PySCF within 1e-6 hartree. The SCF energy
   does not change.
+* **Unsupported combinations that gave wrong results.** These calculations
+  ended normally, and now stop with an error before the SCF:
+
+  - MP2, also that of double hybrids, from an ROHF reference of an open
+    shell. The unpaired electrons were counted as pairs; use UHF.
+  - Geometry optimizations with ``external_charges`` or an
+    ``external_electric_field``. Every step, and the final single point,
+    computed the molecule alone.
 * **Occupation numbers with a level shift.** ``scf: occupations: fermi``, and
   ``aufbau`` with a ``degeneracy_threshold``, took the occupation numbers from
   orbital energies that contained the shift of ``scf: shift_1`` and
@@ -869,6 +877,10 @@ Other fixes
 * TDA with an LDA functional (``slater``, ``svwn``, ``hfvwn``) stopped with
   "std::get: wrong index for variant", and TDA with a functional crashed when
   only triplets were requested (``multiplicity: 2``). Both work now.
+* Inputs that crashed the program are rejected with a message before the SCF:
+  MP2 and double hybrids with ``posthf_aux_basis_set`` and a UHF reference,
+  the Laplace types of ``moller_plesset`` without density fitting, and a
+  ``fragments`` section.
 * Inputs the excited-state code cannot handle are rejected with a message
   before the SCF instead of crashing or giving wrong results: an ROHF
   reference, dressing with ``type: rpa`` or a UHF reference, and
@@ -1375,15 +1387,15 @@ Known issues
 * The symmetry of the molecule is found without regard to the external
   charges and the external electric field; where they break it, the labels
   of the irreducible representations are those of the molecule alone.
-* Geometry optimizations leave out the external charges and the external
-  electric field: every step, and the final single point, computes the
-  molecule alone.
-* The ``fragments`` input key does not work.
+* Geometry optimizations cannot have external charges or an external
+  electric field.
+* The ``fragments`` input key does not work; an input with it is rejected.
 * Laplace-transformed MP2 is not available. The types ``laplace_mo``,
-  ``laplace_ao`` and ``laplace_ao_ls`` of ``moller_plesset`` are ignored with
-  density fitting and crash without it.
-* MP2 energies from an ROHF reference are wrong: the unpaired electrons are
-  counted as pairs.
+  ``laplace_ao``, ``laplace_ao_ls`` and ``laplace_cholesky_df`` of
+  ``moller_plesset`` are ignored with density fitting or a UHF reference and
+  rejected otherwise.
+* MP2 of open shells needs a UHF reference, not ROHF, and cannot use density
+  fitting.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.
 * Excited states cannot be computed from an ROHF reference, and geometry

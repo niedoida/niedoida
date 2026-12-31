@@ -139,8 +139,8 @@ Molecule
    interaction energy with the nuclei, with the external electric field and
    with one another is included in the total energy. The charges are not taken
    into account when the symmetry of the molecule is detected (see
-   :yml:item:`tol_dist`). A geometry optimization takes neither them nor the
-   external electric field into account.
+   :yml:item:`tol_dist`). A geometry optimization with them or with an external
+   electric field is rejected.
 
 .. yml:item:: tol_dist:value
 
@@ -369,7 +369,7 @@ Method and basis set
    Specifies the auxiliary basis set of density fitting in the MP2 calculation,
    e.g. *cc-pvdz-ri* for *cc-pvdz*. If it is not specified, no density fitting
    is performed. MP2 with density fitting needs a closed-shell *rhf* reference;
-   with a *uhf* one the calculation crashes.
+   a *uhf* one is rejected.
 
 .. yml:item:: poisson_basis_set:name
 
@@ -892,9 +892,8 @@ Møller-Plesset
    correlation energy and ``total_mp2_energy``, the sum of it and of the SCF
    energy, in hartree.
 
-   The reference should be a closed-shell *rhf* or a *uhf* one. An *rohf*
-   reference is accepted, but the unpaired electrons are then counted as pairs
-   and the MP2 energy is wrong.
+   The reference is a closed-shell *rhf* or a *uhf* one. An open-shell *rohf*
+   reference is rejected, also with a double hybrid.
 
    If the SCF uses symmetry (:yml:item:`scf.symmetry`), so do MP2 with density
    fitting, the default *sec_imp* and MP2 with a *uhf* reference: the
@@ -970,10 +969,8 @@ Møller-Plesset
       with a *uhf* reference, which have one implementation each.
 
       Laplace-transformed MP2 is not available. Its types *laplace_mo*,
-      *laplace_ao*, *laplace_ao_ls* and *laplace_cholesky_df* are still
-      accepted: with density fitting they are ignored like the others, so the
-      result is that of the usual density-fitted MP2, and without it the
-      calculation crashes.
+      *laplace_ao*, *laplace_ao_ls* and *laplace_cholesky_df* are rejected,
+      except where the type is ignored: there they give the usual MP2 energy.
 
    .. yml:item:: memory_pool:value
 
@@ -1452,7 +1449,8 @@ Geometry optimization
    The analytic gradient needs an RHF or a UHF reference (with DFT, RKS or
    UKS); an ROHF reference, whose energy in the Longuet-Higgins and Pople
    approximation is not stationary in all orbital rotations, is rejected. So
-   is :yml:item:`scf.occupations` *maximum_overlap*.
+   are :yml:item:`scf.occupations` *maximum_overlap*,
+   :yml:item:`external_charges` and :yml:item:`external_electric_field`.
    Basis sets with f or higher functions, such as *cc-pvtz*, stop the
    optimization with an error; :ref:`basis-sets` lists those without them.
 
@@ -1469,8 +1467,7 @@ Geometry optimization
      :yml:item:`dispersion` correction are left out of the forces. They are
      only added to the energy at the optimized geometry. The log has a warning
      about the dispersion correction, but none about MP2.
-   * :yml:item:`external_charges`, :yml:item:`external_electric_field` and
-     :yml:item:`threshold_linear_independence` are ignored in the whole run,
+   * :yml:item:`threshold_linear_independence` is ignored in the whole run,
      the final single-point calculation included, without a warning.
 
    The density of one component of a degenerate excited state, or of an open
@@ -1854,4 +1851,4 @@ Keywords of missing features
 .. yml:section:: cdft:
 
    Accepted and ignored: there is no constrained DFT. The *fragments* section is
-   not available either, and an input with it crashes the program.
+   not available either, and an input with it is rejected.

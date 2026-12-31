@@ -249,14 +249,12 @@ What depends on the reference:
      - no
    * - MP2 with density fitting
      - yes
-     - no [2]_
+     - no
      - no
    * - CCSD, CCSD(T)
      - yes
      - no
      - no
-
-.. [2] Not rejected, but the program crashes.
 
 Moreover:
 

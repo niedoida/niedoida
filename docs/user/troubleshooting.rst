@@ -239,6 +239,13 @@ MP2 and coupled clusters
 ``mp2 and double hybrids of open shells need a uhf reference, not rohf``
    Set :yml:item:`scf.method` to *uhf*.
 
+``mp2 and double hybrids with density fitting (posthf_aux_basis_set) need a closed-shell rhf reference``
+   For an open shell use *uhf* and leave out :yml:item:`posthf_aux_basis_set`. The
+   MP2 calculation will take longer.
+
+``laplace-transformed mp2 is not available, use another type of moller_plesset``
+   Leave out :yml:item:`moller_plesset.type`: the default one is the fastest.
+
 ``the energy of the dressed state depends on the choice of the degenerate orbitals ...``
    In an optimization with doubly excited configurations: use
    :yml:item:`dress_method` *linear*, and give in :yml:item:`dress_double` all the
@@ -310,9 +317,6 @@ The program did not have a chance to write why it stopped.
   :yml:item:`integration_params.cache_size` and
   :yml:item:`moller_plesset.memory_pool`. For coupled clusters use a smaller basis
   set, see :yml:section:`coupled_cluster` for the memory they need.
-* The input has one of the combinations which crash: MP2 with
-  :yml:item:`posthf_aux_basis_set` and *uhf*, one of the Laplace types of
-  :yml:item:`moller_plesset.type`, or a section *fragments*.
 * With MPI, one of the other processes was killed or crashed; look at the messages on
   the terminal.
 

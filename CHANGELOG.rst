@@ -855,6 +855,10 @@ Other fixes
 * TDA with an LDA functional (``slater``, ``svwn``, ``hfvwn``) stopped with
   "std::get: wrong index for variant", and TDA with a functional crashed when
   only triplets were requested (``multiplicity: 2``). Both work now.
+* Inputs that crashed the program are rejected with a message before the SCF:
+  MP2 and double hybrids with ``posthf_aux_basis_set`` and a UHF reference,
+  the Laplace types of ``moller_plesset`` without density fitting, and a
+  ``fragments`` section.
 * Inputs the excited-state code cannot handle are rejected with a message
   before the SCF instead of crashing or giving wrong results: an ROHF
   reference, dressing with ``type: rpa`` or a UHF reference, and
@@ -1363,11 +1367,13 @@ Known issues
   of the irreducible representations are those of the molecule alone.
 * Geometry optimizations cannot have external charges or an external
   electric field.
-* The ``fragments`` input key does not work.
+* The ``fragments`` input key does not work; an input with it is rejected.
 * Laplace-transformed MP2 is not available. The types ``laplace_mo``,
-  ``laplace_ao`` and ``laplace_ao_ls`` of ``moller_plesset`` are ignored with
-  density fitting and crash without it.
-* MP2 of open shells needs a UHF reference, not ROHF.
+  ``laplace_ao``, ``laplace_ao_ls`` and ``laplace_cholesky_df`` of
+  ``moller_plesset`` are ignored with density fitting or a UHF reference and
+  rejected otherwise.
+* MP2 of open shells needs a UHF reference, not ROHF, and cannot use density
+  fitting.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.
 * Excited states cannot be computed from an ROHF reference, and geometry

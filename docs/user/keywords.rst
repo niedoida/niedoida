@@ -369,7 +369,7 @@ Method and basis set
    Specifies the auxiliary basis set of density fitting in the MP2 calculation,
    e.g. *cc-pvdz-ri* for *cc-pvdz*. If it is not specified, no density fitting
    is performed. MP2 with density fitting needs a closed-shell *rhf* reference;
-   with a *uhf* one the calculation crashes.
+   a *uhf* one is rejected.
 
 .. yml:item:: poisson_basis_set:name
 
@@ -957,10 +957,8 @@ Møller-Plesset
       with a *uhf* reference, which have one implementation each.
 
       Laplace-transformed MP2 is not available. Its types *laplace_mo*,
-      *laplace_ao*, *laplace_ao_ls* and *laplace_cholesky_df* are still
-      accepted: with density fitting they are ignored like the others, so the
-      result is that of the usual density-fitted MP2, and without it the
-      calculation crashes.
+      *laplace_ao*, *laplace_ao_ls* and *laplace_cholesky_df* are rejected,
+      except where the type is ignored: there they give the usual MP2 energy.
 
    .. yml:item:: memory_pool:value
 
@@ -1841,4 +1839,4 @@ Keywords of missing features
 .. yml:section:: cdft:
 
    Accepted and ignored: there is no constrained DFT. The *fragments* section is
-   not available either, and an input with it crashes the program.
+   not available either, and an input with it is rejected.

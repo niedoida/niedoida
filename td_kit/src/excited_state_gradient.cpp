@@ -4,13 +4,12 @@
 
 #include "td_kit/excited_state_gradient.hpp"
 
+#include "core_kit/ao_group_action.hpp"
 #include "core_kit/basis_set_info.hpp"
+#include "core_kit/gradient_quartets.hpp"
+#include "core_kit/gradient_symmetry.hpp"
 #include "core_kit/os1_integral_gradient_engine.hpp"
-#include "core_kit/parallel_shell_quartets.hpp"
 #include "core_kit/pseudo_fock_matrix_generator.hpp"
-#include "core_kit/schwartz_estimator.hpp"
-#include "core_kit/significant_shell_pairs_generator.hpp"
-#include "core_kit/significant_shell_quartet_index_generator.hpp"
 #include "io_kit/log.hpp"
 #include "misc_kit/linear_algebra.hpp"
 #include "scf_kit/scf_utils.hpp"
@@ -21,6 +20,7 @@
 #include <cmath>
 #include <format>
 #include <map>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -390,25 +390,15 @@ namespace niedoida {
                               const std::vector<unsigned>& atoms,
                               const std::vector<DensityProduct>& terms,
                               double threshold,
-                              const core::TwoElectronOperator& op)
+                              const core::TwoElectronOperator& op,
+                              const core::AOGroupAction* group)
         {
+            io::Log::Section section("two-electron gradient");
+
             const core::BasisSetInfo bs_info(system->basis_set);
-            const core::SchwartzEstimator& schwartz =
-                *(system->basis_set.schwartz_estimator);
             const std::size_t no_shells = bs_info.m_shell_sizes.size();
-
-            std::vector<std::size_t> shell_atom;
-            for (std::size_t A = 0; A < system->atoms.size(); ++A) {
-                const core::AtomicBasisSet& Abs =
-                    *system->basis_set.atomic_basis_sets()[A];
-                for (std::size_t s = 0; s < Abs.valence_shells().size(); ++s)
-                    shell_atom.push_back(A);
-            }
-            assert(shell_atom.size() == no_shells);
-
-            std::vector<int> atom_position(system->atoms.size(), -1);
-            for (std::size_t k = 0; k < atoms.size(); ++k)
-                atom_position[atoms[k]] = int(k);
+            const core::GradientQuartets quartets(
+                system, bs_info, threshold * 0.01, group, atoms);
 
             // Coulomb terms see only the symmetric parts of a and b
             std::vector<DensityProduct> t = terms;
@@ -438,55 +428,25 @@ namespace niedoida {
                 }
             max_shells = max_shells.cwiseMax(max_shells.transpose()).eval();
 
-            core::OS1TwoElectronIntegralGradientEngine engine(system, op);
+            quartets.orbit_max(max_shells);
 
-            const core::SignificantShellPairsGenerator sspg(
-                no_shells, schwartz, threshold * 0.01);
-            const core::SignificantShellQuartetIndexGenerator q_begin(sspg);
-            const core::SignificantShellQuartetIndexGenerator q_end =
-                q_begin.make_end();
+            const core::OS1TwoElectronIntegralGradientEngine engine(system, op);
 
-            // each process goes through its share of the quartets, and each
-            // of its tasks adds to a gradient of its own
-            const boost::mpi::communicator comm;
-            std::vector<Eigen::MatrixXd> task_gradient(
-                core::no_shell_quartet_tasks(), Eigen::MatrixXd::Zero(atoms.size(), 3));
-
-            core::for_each_shell_quartet(q_begin, q_end, [&](const core::ShellQuartetIndex& q,
-                                                             const std::size_t task) {
-                Eigen::MatrixXd& gradient = task_gradient[task];
+            return quartets.sum([&](const core::GradientQuartets::Quartet& quartet,
+                                    Eigen::MatrixXd& gradient) {
                 thread_local std::vector<double> g, gx, gy, gz, w;
 
-                const std::size_t I = q[0];
-                const std::size_t J = q[1];
-                const std::size_t K = q[2];
-                const std::size_t L = q[3];
+                const std::size_t I = quartet.shells[0];
+                const std::size_t J = quartet.shells[1];
+                const std::size_t K = quartet.shells[2];
+                const std::size_t L = quartet.shells[3];
 
                 const double max_density =
                     std::max({max_shells(I, J) * max_shells(K, L),
                               max_shells(I, K) * max_shells(J, L),
                               max_shells(I, L) * max_shells(J, K)});
-                if (8 * sum_coefficients * max_density *
-                        schwartz.max_integral(q) <
+                if (8 * sum_coefficients * max_density * quartet.max_integral <
                     threshold)
-                    return;
-
-                // the atoms of the quartet whose gradient is wanted
-                std::vector<std::size_t> quartet_atoms;
-                for (std::size_t s : {I, J, K, L}) {
-                    const std::size_t A = shell_atom[s];
-                    if (atom_position[A] >= 0 &&
-                        std::find(quartet_atoms.begin(),
-                                  quartet_atoms.end(),
-                                  A) == quartet_atoms.end())
-                        quartet_atoms.push_back(A);
-                }
-                // all four functions on one atom: zero by translational
-                // invariance
-                if (quartet_atoms.empty() ||
-                    (shell_atom[I] == shell_atom[J] &&
-                     shell_atom[J] == shell_atom[K] &&
-                     shell_atom[K] == shell_atom[L]))
                     return;
 
                 const std::size_t bI = bs_info.m_first_contraction_in_shell[I];
@@ -542,7 +502,8 @@ namespace niedoida {
                 g.resize(12 * size);
                 engine.calc(I, J, K, L, g.data());
 
-                for (std::size_t A : quartet_atoms) {
+                for (std::size_t n = 0; n < quartet.no_atoms; ++n) {
+                    const std::size_t A = quartet.atoms[n];
                     gx.assign(size, 0);
                     gy.assign(size, 0);
                     gz.assign(size, 0);
@@ -555,14 +516,11 @@ namespace niedoida {
                         sz += gz[m] * w[m];
                     }
 
-                    const int r = atom_position[A];
-                    gradient(r, 0) += sx;
-                    gradient(r, 1) += sy;
-                    gradient(r, 2) += sz;
+                    gradient(A, 0) += quartet.weight * sx;
+                    gradient(A, 1) += quartet.weight * sy;
+                    gradient(A, 2) += quartet.weight * sz;
                 }
-            }, core::shell_quartet_share(comm));
-
-            return core::sum_shares(comm, task_gradient);
+            });
         }
 
         Eigen::MatrixXd excitation_energy_gradient(
@@ -608,7 +566,7 @@ namespace niedoida {
             const Eigen::VectorXd ev = eps.tail(nv);
 
             const Eigen::MatrixXd P0 = scf::density_matrix(mo_coeffs, no);
-            const Eigen::MatrixXd D = 2 * P0;
+            Eigen::MatrixXd D = 2 * P0;
 
             // the response builds screen the integrals more tightly than
             // the excitation energies need
@@ -787,19 +745,54 @@ namespace niedoida {
             const Eigen::MatrixXd W_vv = 0.25 * (L_vv + L_vv.transpose());
             const Eigen::MatrixXd W_ov = 0.25 * (L_ov + L_vo.transpose());
 
-            const Eigen::MatrixXd W = Co * W_oo * Co.transpose() +
-                                      Cv * W_vv * Cv.transpose() +
-                                      Co * W_ov * Cv.transpose() +
-                                      Cv * W_ov.transpose() * Co.transpose();
+            Eigen::MatrixXd W = Co * W_oo * Co.transpose() +
+                                Cv * W_vv * Cv.transpose() +
+                                Co * W_ov * Cv.transpose() +
+                                Cv * W_ov.transpose() * Co.transpose();
 
             // the relaxed difference density
-            const Eigen::MatrixXd P = T + Zs;
+            Eigen::MatrixXd P = T + Zs;
 
             // that of the terms without the XC energy, i.e. with the Fock
             // matrix of the couplings too
             Eigen::MatrixXd P_all = P;
             if (couplings)
                 P_all += couplings->P;
+
+            // The operations of the symmetry of the SCF that leave these
+            // densities unchanged, and the transition densities of each
+            // state, and the two matrices of each product of the couplings,
+            // either unchanged or turned into their negatives. They do so to
+            // the errors of the amplitudes and of the Z-vector, which are
+            // removed: then all the terms of the gradient have the symmetry,
+            // and it is the average over the operations.
+            std::unique_ptr<const core::AOGroupAction> group;
+            if (system->scf_symmetry) {
+                std::vector<std::vector<Eigen::MatrixXd*>> up_to_sign;
+                for (std::size_t n = 0; n < terms.states.size(); ++n)
+                    up_to_sign.push_back({&transition_densities[2 * n],
+                                          &transition_densities[2 * n + 1]});
+                if (couplings)
+                    for (DensityProduct& p : couplings->products)
+                        up_to_sign.push_back({&p.a, &p.b});
+
+                std::vector<std::vector<const Eigen::MatrixXd*>> tested;
+                for (const std::vector<Eigen::MatrixXd*>& m : up_to_sign)
+                    tested.emplace_back(m.begin(), m.end());
+                group = core::GradientSymmetry(
+                            *system, {&D, &P, &P_all, &W}, tested)
+                            .scf_group(*system);
+
+                if (group) {
+                    for (Eigen::MatrixXd* m : {&D, &P, &P_all, &W})
+                        *m = group->symmetrize(*m);
+                    // P_all - P
+                    if (couplings)
+                        couplings->P = group->symmetrize(couplings->P);
+                    for (const std::vector<Eigen::MatrixXd*>& m : up_to_sign)
+                        core::restore_symmetry(*group, m);
+                }
+            }
 
             Eigen::MatrixXd gradient = Eigen::MatrixXd::Zero(atoms.size(), 3);
 
@@ -861,13 +854,15 @@ namespace niedoida {
                 exchange_products.clear();
             }
 
-            gradient += two_electron_gradient(system, atoms, products, threshold);
+            gradient += two_electron_gradient(
+                system, atoms, products, threshold, {}, group.get());
             if (!exchange_products.empty())
                 gradient += two_electron_gradient(system,
                                                   atoms,
                                                   exchange_products,
                                                   threshold,
-                                                  exchange_operator);
+                                                  exchange_operator,
+                                                  group.get());
 
             // XC terms: d/dx of dE_xc[D + e P]/de and, for each state, of
             // 2 d^2E_xc[D + e Xps]/de^2 (singlets) at e = 0.  The former is

@@ -76,6 +76,9 @@ namespace niedoida {
         // a SpinMutex (see core_kit/shell_quartet_blocks.hpp).  Not to be called
         // from a task of the global thread pool, whose run() would then
         // wait for its caller.
+        //
+        // An iterator may also give something else than a ShellQuartetIndex,
+        // such as a quartet with its weight: body gets its value_type.
         template <typename Iterator, typename Body>
         void for_each_shell_quartet(Iterator first,
                                     const Iterator last,
@@ -83,10 +86,12 @@ namespace niedoida {
                                     const ShellQuartetShare& share = {},
                                     const std::size_t chunk_size = 16)
         {
+            using Quartet = typename Iterator::value_type;
+
             const std::size_t no_tasks = no_shell_quartet_tasks();
 
             // the next chunk of the share, empty if there are no more
-            const auto take_chunk = [&](std::vector<ShellQuartetIndex>& chunk) {
+            const auto take_chunk = [&](std::vector<Quartet>& chunk) {
                 chunk.clear();
                 for (; first != last && chunk.size() < chunk_size; ++first)
                     chunk.push_back(*first);
@@ -98,10 +103,10 @@ namespace niedoida {
                 first += share.share * chunk_size;
 
             if (no_tasks == 1) {
-                std::vector<ShellQuartetIndex> chunk;
+                std::vector<Quartet> chunk;
                 chunk.reserve(chunk_size);
                 for (take_chunk(chunk); !chunk.empty(); take_chunk(chunk))
-                    for (const ShellQuartetIndex& sq : chunk)
+                    for (const Quartet& sq : chunk)
                         body(sq, std::size_t(0));
                 return;
             }
@@ -109,7 +114,7 @@ namespace niedoida {
             std::mutex mutex;
 
             const auto task = [&](const std::size_t t) {
-                std::vector<ShellQuartetIndex> chunk;
+                std::vector<Quartet> chunk;
                 chunk.reserve(chunk_size);
                 for (;;) {
                     {
@@ -118,7 +123,7 @@ namespace niedoida {
                     }
                     if (chunk.empty())
                         return;
-                    for (const ShellQuartetIndex& sq : chunk)
+                    for (const Quartet& sq : chunk)
                         body(sq, t);
                 }
             };

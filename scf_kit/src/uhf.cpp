@@ -29,6 +29,7 @@ namespace niedoida {
             m_incremental_builds(incremental, density_threshold),
             m_occupation_hold{OccupationHold(hold_occupations),
                               OccupationHold(hold_occupations)},
+            m_free_rotations(*s),
             m_S(*(s->basis_set.overlap_matrix)),
             m_B(*(s->basis_set.the_basis)),
             m_h(*(s->basis_set.kinetic_matrix) +
@@ -83,8 +84,12 @@ namespace niedoida {
                 m_K[s] =
                     m_fock_matrix_generator->exchange_matrix(core::Spin(s));
                 m_g[s] = m_J + m_K[s];
-                m_F[s] = m_h + m_g[s];
             }
+            m_free_rotations.remove_torque(
+                {{m_g[core::SPIN_ALPHA], m_P[core::SPIN_ALPHA]},
+                 {m_g[core::SPIN_BETA], m_P[core::SPIN_BETA]}});
+            for (int s = core::SPIN_ALPHA; s <= core::SPIN_BETA; ++s)
+                m_F[s] = m_h + m_g[s];
         }
 
         void UHF::hold_occupations()
@@ -101,16 +106,29 @@ namespace niedoida {
 
         bool UHF::next_iteration()
         {
-            const bool converged = do_next_iteration(!m_first_iteration);
+            bool converged = do_next_iteration(!m_first_iteration);
 
             m_first_iteration = false;
 
             // the energy of an incremental build is not accurate enough to
             // stop at
             if (converged && m_last_build_incremental)
-                return do_next_iteration(false);
-            else
-                return converged;
+                converged = do_next_iteration(false);
+
+            // the energies of the virtual orbitals contain the level shifts;
+            // m_F, the Fock matrices of the converged density, do not
+            if (converged)
+                for (int s = core::SPIN_ALPHA; s <= core::SPIN_BETA; ++s)
+                    if (s == core::SPIN_ALPHA ? m_shift_1 : m_shift_2)
+                        unshift_orbitals(*m_diagonalize_fock_matrix,
+                                         m_F[s],
+                                         m_S,
+                                         {m_n[s]},
+                                         m_C[s],
+                                         m_epsilons[s],
+                                         m_mo_irreps[s]);
+
+            return converged;
         }
 
         bool UHF::do_next_iteration(bool allow_incremental)
@@ -167,12 +185,22 @@ namespace niedoida {
                 m_occ->occupation_numbers(m_epsilons[core::SPIN_ALPHA],
                                           m_C[core::SPIN_ALPHA],
                                           core::SPIN_ALPHA);
+            sort_by_occupation(m_n[core::SPIN_ALPHA],
+                               m_C[core::SPIN_ALPHA],
+                               m_epsilons[core::SPIN_ALPHA],
+                               m_mo_irreps[core::SPIN_ALPHA],
+                               {&m_n[core::SPIN_ALPHA]});
             m_P[core::SPIN_ALPHA] = scf::density_matrix(m_C[core::SPIN_ALPHA],
                                                         m_n[core::SPIN_ALPHA]);
             m_n[core::SPIN_BETA] =
                 m_occ->occupation_numbers(m_epsilons[core::SPIN_BETA],
                                           m_C[core::SPIN_BETA],
                                           core::SPIN_BETA);
+            sort_by_occupation(m_n[core::SPIN_BETA],
+                               m_C[core::SPIN_BETA],
+                               m_epsilons[core::SPIN_BETA],
+                               m_mo_irreps[core::SPIN_BETA],
+                               {&m_n[core::SPIN_BETA]});
             m_P[core::SPIN_BETA] =
                 scf::density_matrix(m_C[core::SPIN_BETA], m_n[core::SPIN_BETA]);
 
@@ -201,8 +229,12 @@ namespace niedoida {
                 m_K[s] =
                     m_fock_matrix_generator->exchange_matrix(core::Spin(s));
                 m_g[s] = m_J + m_K[s];
-                m_F[s] = m_h + m_g[s];
             }
+            m_free_rotations.remove_torque(
+                {{m_g[core::SPIN_ALPHA], m_P[core::SPIN_ALPHA]},
+                 {m_g[core::SPIN_BETA], m_P[core::SPIN_BETA]}});
+            for (int s = core::SPIN_ALPHA; s <= core::SPIN_BETA; ++s)
+                m_F[s] = m_h + m_g[s];
 
             m_E = m_fock_matrix_generator->energy();
 

@@ -27,6 +27,7 @@ namespace niedoida {
             bool hold_occupations) :
             m_incremental_builds(incremental, density_threshold),
             m_occupation_hold(hold_occupations),
+            m_free_rotations(*s),
             m_S(*(s->basis_set.overlap_matrix)),
             m_B(*(s->basis_set.the_basis)),
             m_h(*(s->basis_set.kinetic_matrix) +
@@ -80,6 +81,9 @@ namespace niedoida {
             m_K[core::SPIN_BETA] =
                 m_fock_matrix_generator->exchange_matrix(core::SPIN_BETA);
             m_g = m_J + 0.5 * (m_K[core::SPIN_ALPHA] + m_K[core::SPIN_BETA]);
+            const Eigen::MatrixXd P =
+                m_P[core::SPIN_ALPHA] + m_P[core::SPIN_BETA];
+            m_free_rotations.remove_torque({{m_g, P}});
             m_F = m_h + m_g;
         }
 
@@ -95,16 +99,28 @@ namespace niedoida {
 
         bool ROHF::next_iteration()
         {
-            const bool converged = do_next_iteration(!m_first_iteration);
+            bool converged = do_next_iteration(!m_first_iteration);
 
             m_first_iteration = false;
 
             // the energy of an incremental build is not accurate enough to
             // stop at
             if (converged && m_last_build_incremental)
-                return do_next_iteration(false);
-            else
-                return converged;
+                converged = do_next_iteration(false);
+
+            // the energies of the singly occupied and the virtual orbitals
+            // contain the level shifts; m_F, the Fock matrix of the converged
+            // density, does not
+            if (converged && m_shift_1)
+                unshift_orbitals(*m_diagonalize_fock_matrix,
+                                 m_F,
+                                 m_S,
+                                 {m_n[core::SPIN_ALPHA], m_n[core::SPIN_BETA]},
+                                 m_C,
+                                 m_epsilons,
+                                 m_mo_irreps);
+
+            return converged;
         }
 
         bool ROHF::do_next_iteration(bool allow_incremental)
@@ -155,10 +171,16 @@ namespace niedoida {
 
             m_n[core::SPIN_ALPHA] =
                 m_occ->occupation_numbers(m_epsilons, m_C, core::SPIN_ALPHA);
-            m_P[core::SPIN_ALPHA] =
-                scf::density_matrix(m_C, m_n[core::SPIN_ALPHA]);
             m_n[core::SPIN_BETA] =
                 m_occ->occupation_numbers(m_epsilons, m_C, core::SPIN_BETA);
+            // the doubly occupied orbitals, the singly occupied, the empty
+            sort_by_occupation(m_n[core::SPIN_ALPHA] + m_n[core::SPIN_BETA],
+                               m_C,
+                               m_epsilons,
+                               m_mo_irreps,
+                               {&m_n[core::SPIN_ALPHA], &m_n[core::SPIN_BETA]});
+            m_P[core::SPIN_ALPHA] =
+                scf::density_matrix(m_C, m_n[core::SPIN_ALPHA]);
             m_P[core::SPIN_BETA] =
                 scf::density_matrix(m_C, m_n[core::SPIN_BETA]);
 
@@ -186,6 +208,9 @@ namespace niedoida {
             m_K[core::SPIN_BETA] =
                 m_fock_matrix_generator->exchange_matrix(core::SPIN_BETA);
             m_g = m_J + 0.5 * (m_K[core::SPIN_ALPHA] + m_K[core::SPIN_BETA]);
+            const Eigen::MatrixXd P =
+                m_P[core::SPIN_ALPHA] + m_P[core::SPIN_BETA];
+            m_free_rotations.remove_torque({{m_g, P}});
             m_F = m_h + m_g;
 
             m_E = m_fock_matrix_generator->energy();
@@ -195,9 +220,9 @@ namespace niedoida {
                           ->apply(m_S,
                                   m_h,
                                   m_g,
-                                  m_P[core::SPIN_ALPHA] + m_P[core::SPIN_BETA],
+                                  P,
                                   m_g,
-                                  m_P[core::SPIN_ALPHA] + m_P[core::SPIN_BETA],
+                                  P,
                                   m_E)
                           .first;
 

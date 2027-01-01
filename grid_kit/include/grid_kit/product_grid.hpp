@@ -86,6 +86,8 @@ namespace niedoida {
             make_atomic_grid(std::size_t a,
                              const PartitionFunction&) const override;
 
+            void image_of_atom(std::size_t a, std::size_t b) const override;
+
             void grid_built() const override;
 
         private:

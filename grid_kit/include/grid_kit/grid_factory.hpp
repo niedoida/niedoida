@@ -8,6 +8,8 @@
 #include "core_kit/ao_value_engine_factory.hpp"
 #include "core_kit/factory.hpp"
 #include "core_kit/grid.hpp"
+#include "core_kit/symmetry_data.hpp"
+#include "grid_kit/grid_symmetry.hpp"
 #include "grid_kit/product_grid.hpp"
 #include "xc_kit/xc_functional.hpp"
 
@@ -56,14 +58,30 @@ namespace niedoida {
                 std::optional<unsigned> max_no_angular_points,
                 RadialMappingType radial_mapping = LOGM_RADIAL_MAPPING);
 
+            // the whole grid
             Product make(std::shared_ptr<const core::System>) const override;
+
+            // The symmetry of the grid of the system that an integral can
+            // use when the densities allow the reduction: its operations
+            // are among those of the group of the reduction. Null when only
+            // the identity is left. The one for subgroup is a subgroup of
+            // the one for full, so they are the same when their orders are.
+            std::shared_ptr<const GridSymmetry>
+            symmetry(const core::System&, core::Reduction) const;
+
+            // One point of each orbit of a symmetry() of the system, with
+            // the weight of the orbit; the whole grid if it is null.
+            Product make(std::shared_ptr<const core::System>,
+                         std::shared_ptr<const GridSymmetry>) const;
 
         private:
             static std::vector<double> layout_key(const core::System&);
 
+            // the grids of a system by the order of their symmetry, 1 for
+            // the whole grid
             typedef std::map<
-                std::shared_ptr<const core::System>, 
-                std::shared_ptr<core::Grid> > SystemGridMap;
+                std::shared_ptr<const core::System>,
+                std::map<std::size_t, std::shared_ptr<core::Grid>>> SystemGridMap;
             std::shared_ptr<const core::AOValueEngineFactory> _aove_factory;
             std::function<double (const core::Shell&, double)> _shell_range;
             xc::XCFunctional _xc_functional;

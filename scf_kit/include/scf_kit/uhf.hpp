@@ -13,6 +13,7 @@
 #include "scf_kit/diagonalize_fock_matrix.hpp"
 #include "scf_kit/convergence_accelerators.hpp"
 #include "scf_kit/incremental_builds.hpp"
+#include "scf_kit/free_rotations.hpp"
 #include "scf_kit/occupation_hold.hpp"
 #include "core_kit/system.hpp"
 #include "core_kit/occupations.hpp"
@@ -66,6 +67,7 @@ namespace niedoida {
 
             IncrementalBuilds m_incremental_builds;
             OccupationHold m_occupation_hold[2];
+            FreeRotations m_free_rotations;
             // whether the last build of the Fock matrix was incremental
             bool m_last_build_incremental = false;
 

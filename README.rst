@@ -110,7 +110,7 @@ From the niedoida source directory:
 
    # once: yacas and libdlfind are not on ConanCenter, so their recipes live in
    # this repository
-   conan create conan/recipes/yacas --version 1.8.0 --build=missing -s compiler.cppstd=23
+   conan create conan/recipes/yacas --version 26.12.0 --build=missing -s compiler.cppstd=23
    conan create conan/recipes/libdlfind --version 0.0.3 --build=missing -s compiler.cppstd=23
 
    # fetch or build the dependencies and generate the CMake toolchain

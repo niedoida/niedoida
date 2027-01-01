@@ -27,6 +27,25 @@ namespace niedoida {
             virtual const std::vector<std::vector< unsigned> >& perm_rep() const = 0;
             virtual const std::vector<unsigned>& unique_atoms() const = 0;
             virtual std::unique_ptr<AbstractSymmetryInfo> clone() const = 0;
+
+            /**
+             * For coordinates given in the standard frame of previous: the
+             * transformation to the standard frame becomes that from the
+             * frame of the coordinates given to previous, first to its
+             * standard frame and then to this one.
+             */
+            virtual void continue_from(const AbstractSymmetryInfo& previous) = 0;
+
+        protected:
+            // r' = R (r - t) after that of previous: R (R0 (r - t0) - t)
+            static void compose(const AbstractSymmetryInfo& previous,
+                                Eigen::MatrixXd& R,
+                                Eigen::VectorXd& t)
+            {
+                const Eigen::MatrixXd& R0 = previous.rotation_to_std_frame();
+                t = (previous.translation_to_std_frame() + R0.transpose() * t).eval();
+                R = (R * R0).eval();
+            }
         };
 
 
@@ -89,6 +108,11 @@ namespace niedoida {
             std::unique_ptr<AbstractSymmetryInfo> clone() const override
             {
                 return std::make_unique<NoneSymmetryInfo>(*this);
+            }
+
+            void continue_from(const AbstractSymmetryInfo& previous) override
+            {
+                compose(previous, _rotation_to_std_frame, _translation_to_std_frame);
             }
 
         private:
@@ -234,6 +258,7 @@ namespace niedoida {
             const std::vector<std::vector< unsigned> >& perm_rep() const override;
             const std::vector<unsigned>& unique_atoms() const override;
             std::unique_ptr<AbstractSymmetryInfo> clone() const override;
+            void continue_from(const AbstractSymmetryInfo& previous) override;
 
             // the symmetry group of the molecule, as found; symmetry_group()
             // unless a lower one was requested

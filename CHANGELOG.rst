@@ -374,6 +374,17 @@ noted.
   state followed is the one whose transition density overlaps most with the
   last one; the amplitudes compared before depend on the signs of the MOs and
   on the combinations within degenerate levels, which vary between steps.
+* **Properties in the input frame after a geometry optimization.** The dipole
+  and quadrupole moments "in inp-frame", of the molecule and of its atoms, the
+  polarizabilities and the matrices of ``atom_atom_10N_mulliken`` and
+  ``atom_atom_10N_lowdin`` were those in the standard frame of the geometry
+  that the optimization started from: water (RHF/6-31G) turned away from it
+  had a dipole moment of (0, 0, -0.984) au instead of (-0.640, -0.519, 0.537),
+  and the moments that depend on the origin, such as the dipole moments of
+  ions, were wrong for a molecule that was only moved. They are now those of a
+  single point at the optimized geometry in the frame of the input. The log
+  gives the rotation and the translation from that frame to the standard frame
+  of the optimized geometry after its coordinates.
 * **Missed excited states.** The excited states were sought from the
   configurations with the ``no_roots`` lowest orbital energy differences. In
   a symmetric molecule a state with no share of these could not be found, and
@@ -410,6 +421,27 @@ noted.
   functional for which no parameters are known the correction was silently
   skipped; the calculation now stops with an error. Parameters are known for
   more functionals, and for Hartree-Fock.
+* **Level shifts.** The energies of the orbitals that ``scf: shift_1`` and
+  ``shift_2`` raise, the virtual ones and in ROHF the singly occupied ones,
+  still contained the shift after the SCF, so everything calculated from them
+  was wrong: MP2 and coupled cluster energies, excitation energies and the
+  gradients of excited states, polarizabilities and the orbital energies in
+  the output. For water with HF/6-31G, ``shift_1: 0.5`` raised the MP2 energy
+  by 0.028 hartree and the lowest TDA singlet from 9.50 to 23.10 eV. The
+  orbitals and their energies are now those of the converged Fock matrix
+  without the shift, and the results agree with those without a shift within
+  the thresholds of the SCF. The occupied orbitals stay the first ones even
+  when one of them ends up above a virtual one, as in singlet O2 with PBE,
+  whose orbital energies agree with PySCF within 1e-6 hartree. The SCF energy
+  does not change.
+* **Unsupported combinations that gave wrong results.** These calculations
+  ended normally, and now stop with an error before the SCF:
+
+  - MP2, also that of double hybrids, from an ROHF reference of an open
+    shell. The unpaired electrons were counted as pairs; use UHF.
+  - Geometry optimizations with ``external_charges`` or an
+    ``external_electric_field``. Every step, and the final single point,
+    computed the molecule alone.
 * **Occupation numbers with a level shift.** ``scf: occupations: fermi``, and
   ``aufbau`` with a ``degeneracy_threshold``, took the occupation numbers from
   orbital energies that contained the shift of ``scf: shift_1`` and
@@ -603,8 +635,8 @@ New features
   of orbitals of each irreducible representation, or why symmetry is not
   used (external charges, an electric field, ``use_input_coords``, no
   element besides E, or different basis sets on equivalent atoms). The
-  exchange-correlation potential, whose integration grid is not symmetric,
-  is averaged over the subgroup. ``simple`` is the same as ``abelian``.
+  exchange-correlation potential is averaged over the subgroup. ``simple``
+  is the same as ``abelian``.
 * **The whole point group in the SCF** (``scf: symmetry: full``): the
   orbitals keep the blocks of the abelian subgroup, but the Coulomb and
   exchange matrices are built from one shell quartet of each orbit of the
@@ -626,6 +658,44 @@ New features
   ``SCF symmetry`` section and in each build (``symmetry: D6h``). For a
   molecule with an abelian point group, ``full`` is the same as
   ``abelian``.
+* **Fewer grid points by symmetry**: the exchange-correlation energy and
+  potential of the SCF are computed at one point of each set of equivalent
+  points of the integration grid. The operations used are those of the
+  molecule that take the grid into itself: those that permute or reverse the
+  axes, which are all of Td, Oh and D4h, 24 of Ih, 8 of D6h and those of
+  the abelian subgroup otherwise. That leaves 2 (Cs) to 35 (Oh) times fewer
+  points, and the energies are the same to all the digits printed. The SCF
+  of benzene (B3LYP/6-31G*, 4 cores) takes 1.8 s instead of 8.2 s, that of
+  coronene 32 s instead of 109 s and that of adamantane 4.0 s instead of
+  41 s. The numbers of operations and of points left are in the log as
+  ``no_symmetry_operations`` and ``no_unique_points``; ``no_points`` is
+  still the size of the whole grid.
+* **Fewer grid points for excited states and polarizabilities**: the
+  exchange-correlation kernel is integrated over the points of the grid that
+  are distinct under the abelian subgroup, 2 (Cs) to 8 (D2h) times fewer. This
+  holds for TDA and TDDFT, closed and open shells, the coupled-perturbed
+  equations of the polarizabilities, and in the gradients of excited states for
+  the excitation energies and the Z-vector. The results are the same to all
+  the digits printed. The kernel takes 4 (D2, C2h) to 7 (D2h) times less
+  time: 6 singlets and 6 triplets of benzene (TD-B3LYP/6-31G*, 4 cores) take
+  7.7 s instead of 29 s with the SCF, and the gradient of an excited state 17 s
+  instead of 35 s. Without symmetry nothing changes.
+* **Fewer grid points for gradients**: the exchange-correlation part of the
+  gradient comes from the same distinct points, those of the SCF for the ground
+  state and those of the abelian subgroup for an excited state. The gradients
+  are the same to all the digits printed. This part takes 8 to 10 times less
+  time for benzene and coronene and 25 times less for adamantane, and the
+  whole-grid points are no longer made for it: the optimization of benzene
+  (B3LYP/6-31G*, 4 steps, 4 cores) takes 9.5 s instead of 17 s, and the
+  gradient of an excited state 4.8 s instead of 7.1 s with the SCF.
+* **Faster VV10 by symmetry**: the outer one of the two sums over the grid of
+  the non-local correlation (B97M-V, ωB97X-V, ωB97M-V) takes one point of each
+  set of equivalent points, in the SCF and in the gradient. The energies and
+  gradients are the same to all the digits printed. VV10 takes 2 (Cs) to 14
+  (Td) times less time: the SCF of benzene (ωB97X-V/6-31G*, 4 cores) 2.1 s
+  instead of 5.6 s and that of adamantane (B97M-V/6-31G*, 8 cores) 3.3 s
+  instead of 13 s. The log has the ``number of unique points`` in the section
+  ``vv10``.
 * **Symmetry is on by default**: ``scf: symmetry`` defaults to ``full``.
   The orbitals then keep the symmetry of the abelian subgroup, so a
   solution of lower symmetry, such as a symmetry-broken UHF state, needs
@@ -661,6 +731,11 @@ New features
   the dressed one, whatever ``state_of_interest``. The log of any
   excited-state optimization has a warning when the excitation energy is
   negative.
+* **Avogadro 2.** A plugin of Avogadro 2.1 or newer, in
+  ``tools/avogadro-niedoida``, prepares inputs for the molecule on the screen
+  and opens the logs: the geometry, the steps of an optimization, the energies,
+  the charges, the dipole moment and the spectrum. The new chapter *Avogadro* of
+  the manual tells how to install and use it.
 
 Other fixes
 ~~~~~~~~~~~
@@ -680,7 +755,15 @@ Other fixes
   - when linearly dependent basis functions are left out, the orbitals have
     the coefficients of all the basis functions, not only of as many as there
     are orbitals;
-  - the numbers have more digits.
+  - the numbers have more digits;
+  - Avogadro 2 reads it. It had the atoms 1.9 times too far apart, no energies
+    and no electrons, and wrong orbitals with f functions and with generally
+    contracted basis sets. The unit of the coordinates is in capitals
+    (``[Atoms] AU``) and there is a space after ``Ene=`` and the like, as in the
+    description of the format, the keyword of spherical functions is ``[5D7F]``
+    instead of ``[5D]``, which means the same, and the primitives that a
+    contraction does not have are left out instead of being written with the
+    coefficient 0.
 * **Antimony.** An input with ``Sb`` stopped with *Isotope not found: Sb* unless
   the mass number was given (``121 Sb``), as the table of default isotopes had
   its entry under the symbol of lead. It was the only such element. The energy
@@ -744,6 +827,39 @@ Other fixes
   than 12 such swaps do not change, among them all the older ones of the test
   suite and 220 others of small molecules and atoms, 146 of them with a 3d
   metal. A Cu atom with PBE/3-21G still does not converge.
+* **SCFs in which DIIS goes from one saddle point to another.** The SCFs of
+  CuCl2, MnO and CoO with HF/def2-SVP did not converge in 150 iterations,
+  although no orbitals were swapped: the energy went up and down 30 to 100
+  millihartree above that of the states they now converge to. DIIS makes the
+  commutator of the Fock and the density matrix small, which it also is at
+  saddle points. After 25 iterations with an energy more than 1 millihartree
+  above the lowest one so far, the SCF now goes back to the density of the
+  lowest energy, and combines the Fock matrices by the energy (ADIIS) until the
+  largest element of the commutator is below 0.01. If DIIS wanders off again,
+  ADIIS comes back sooner and goes on ten times closer to convergence. The
+  three take 46, 47 and 56 iterations. The energies agree with those of the
+  same solutions in PySCF. That of MnO is the lowest one known, and a minimum
+  by PySCF's stability analysis; CuCl2 and CoO have solutions 8 and 46
+  millihartree lower, with other occupied orbitals or a lower symmetry. Of 230
+  SCFs of small molecules and atoms, 155 of them with a 3d metal, 224
+  converged before, and only one of these changes: NiO with HF/3-21G ends in a
+  state 136 millihartree lower. ADIIS is not used with ROHF, a
+  ``degeneracy_threshold``, nor occupations other than the aufbau ones.
+* **Densities that turn about the axis of a molecule.** Without symmetry
+  (``use_input_coords: true`` or ``symmetry: none``) the density of a linear
+  molecule or an atom with a partly filled degenerate level can turn at no cost
+  in energy. The integration grid, which is not symmetric about the axis, kept
+  turning it, and DIIS made the turns larger: the energy converged, but the
+  density did not. This torque is now left out of the Fock matrix, and the
+  density stays at the angle at which it is. With thresholds of 1e-9 hartree
+  and 1e-7 for the density, CuCl2/def2-SVP takes 13 iterations with r2SCAN (160
+  before, or no convergence in 200 on other grids) and 16 with M06-2X (50 or
+  more), as many as with symmetry; OH takes 10 with PBE (41), NO 12 (61), and
+  an F atom, which did not converge in 150, 8. The energy is no longer that of
+  the angle the grid prefers, so it changes by the error of the grid: by 1e-7
+  hartree or less in most cases, 1e-6 for CuCl2 with M06-2X and for CuO, and
+  5e-6 for CuCl2 with SCAN. Calculations with symmetry, the default, do not
+  change.
 * **The frame of the steps of a geometry optimization.** Each step moves
   the molecule to a standard orientation, and its SCF starts from the
   density matrix of the step before. A symmetric top has several standard
@@ -765,12 +881,40 @@ Other fixes
   coordinates are not symmetrized and it is treated as C1, also in geometry
   optimizations, which before moved it to the standard orientation in the
   first step.
+* **Properties in the standard frame with** ``use_input_coords: true``. The
+  dipole and quadrupole moments "in std-frame", of the molecule and of its
+  atoms, were those in the frame of the input, and the dipole moment of the
+  molecule was that of the electrons alone, which is the total only if the
+  origin is at the centre of the nuclear charge: water (RHF/6-31G) moved away
+  from there had a dipole moment of (-9.449, -5.669, -0.983) au instead of
+  (0, 0, -0.984). They are now the same as without ``use_input_coords``, also
+  for ions, whose dipole moment depends on the origin, and the log gives the
+  rotation and the translation to the standard frame with them. No release is
+  affected, as 26.12.0 stops with ``use_input_coords: true``. The properties
+  "in inp-frame" were right.
 * The grids of all the geometries of a geometry optimization or a
   finite-difference calculation were kept in memory to the end of the run;
   at most four are kept now.
+* **Occupations by the maximum overlap.** ``scf: occupations:
+  maximum_overlap`` ended in a segmentation fault before the first SCF
+  iteration, with RHF, UHF and ROHF and with every initial guess, in all
+  earlier releases: it needed the orbitals of an initial guess read from a
+  file, which is not implemented. The orbitals to compare with are now the
+  occupied ones of the first diagonalization of the SCF. The energies agree
+  with PySCF to 1e-8 hartree: for water in its ground state, and for a state
+  of N2 4.58 hartree above it, which is that of the orbitals of the core
+  Hamiltonian. There an occupied orbital is higher in energy than some empty
+  ones; the occupied orbitals come first in the log, and MP2, the excited
+  states, the polarizabilities and the level shift take them for the occupied
+  ones. Geometry optimizations with ``maximum_overlap`` are rejected with a
+  message, as the state could change from one step to the next.
 * TDA with an LDA functional (``slater``, ``svwn``, ``hfvwn``) stopped with
   "std::get: wrong index for variant", and TDA with a functional crashed when
   only triplets were requested (``multiplicity: 2``). Both work now.
+* Inputs that crashed the program are rejected with a message before the SCF:
+  MP2 and double hybrids with ``posthf_aux_basis_set`` and a UHF reference,
+  the Laplace types of ``moller_plesset`` without density fitting, and a
+  ``fragments`` section.
 * Inputs the excited-state code cannot handle are rejected with a message
   before the SCF instead of crashing or giving wrong results: an ROHF
   reference, dressing with ``type: rpa`` or a UHF reference, and
@@ -788,6 +932,16 @@ Other fixes
   scientific notation, not as 0.000000.
 * Dressed CIS (``max_no_dressing_iterations`` with ``theory: hf``) works: it
   crashed in the first dressing iteration, in all earlier releases.
+* **Natural transition orbitals.** The holes (``h coeffs``) and the electrons
+  (``e coeffs``) were computed separately, so when two pairs of a state had
+  equal contributions, as in the excitations between degenerate orbitals of
+  benzene, the hole of one could be printed with the electron of the other,
+  or with a mixture of both, and the sign of an electron relative to its hole
+  was arbitrary in every state. All earlier releases are affected. They now
+  come from one singular value decomposition, and the pairs, multiplied by the
+  square roots of their contributions, add up to the transition density. The
+  contributions were right and do not change, nor do the energies and
+  oscillator strengths.
 * The threshold of the Davidson diagonalization of the ``td`` section is now
   spelled ``diagonalization_threshold``; the old ``dress_davidson_threshold``
   still works and gives a deprecation warning.
@@ -934,6 +1088,40 @@ Other fixes
   polarizability of naphthalene 6.6 s instead of 81 s. With B3LYP, where most
   of the time is the exchange-correlation kernel on the grid, which symmetry
   does not reduce, 8 states of naphthalene take 258 s instead of 420 s.
+* **Many response densities at a time.** The Coulomb and exchange matrices of
+  many densities, which the excited states and now also the coupled-perturbed
+  equations need, are built with the elements of all the densities next to
+  each other in memory, and with 6 instead of 16 updates per integral for
+  symmetric densities (10 otherwise). The calculation of 12 CIS states of
+  benzene (6-31G*), SCF included, takes 3.9 s instead of 16.4 s, that with
+  TD-B3LYP 141 s instead of 175 s (4 cores of a Xeon X3460). The results do
+  not change.
+* **Coupled-perturbed equations solved together.** The equations of all the
+  perturbations of ``polarizability``, ``atom_atom_10N_mulliken`` and
+  ``atom_atom_10N_lowdin`` are solved at the same time, those of an
+  irreducible representation in a common subspace, instead of one after
+  another. One pass over the integrals and the grid serves all of them, and
+  fewer response densities are needed: 476 instead of 728 for the 10N matrix
+  of benzene (PBE0/6-31G*), which takes 124 s instead of 345 s, and with
+  Hartree-Fock 3.3 s instead of 14.9 s (4 cores of a Xeon X3460); it needs
+  600 MB of memory instead of 270 MB. The polarizability of benzene takes
+  13.2 s instead of 14.7 s. The polarizabilities change by up to 1e-4 au,
+  which was the error of the former solver; that of the new one is about
+  1e-8 au.
+* **Response of the exchange-correlation potential from orbitals.** The
+  excited states (TDA, TDDFT, dressed and unrestricted) and the
+  coupled-perturbed equations integrate the kernel of the functional with the
+  occupied orbitals and the response of each of them, instead of with density
+  matrices in atomic orbitals, and when the SCF uses symmetry, with the
+  symmetry orbitals of the irreducible representations that can contribute.
+  Whole calculations for benzene with 6-31G*, SCF included, on 4 cores of a
+  Xeon Silver 4310: 12 singlets and 12 triplets with TD-B3LYP take 15.1 s
+  instead of 38.1 s, 6 and 6 with TDA and TPSS 14.1 s instead of 39.5 s, and
+  the 10N matrix with PBE0 12.5 s instead of 32.8 s. Without symmetry the gain
+  is smaller, 43.6 s instead of 62.0 s for TD-B3LYP. In long molecules such as
+  decane, where each part of the grid has few basis functions but all the
+  occupied orbitals, both ways cost about the same, the cheaper one is taken
+  for each part, and the time hardly changes. The energies do not change.
 * **Symmetry in coupled cluster.** When the SCF uses symmetry, the integrals
   and amplitudes of CCSD and CCSD(T) are stored and multiplied by irreducible
   representations of its abelian subgroup, without those that are zero by
@@ -1089,6 +1277,15 @@ Other fixes
   - the basis set *eht*, which has no functions for the core electrons, gave
     meaningless energies with a theory other than *eh*. Molecules with any of
     the elements B-F now stop with a message.
+* **DIIS with linearly dependent basis functions.** SCFs in which ``scf:
+  threshold_linear_independence`` left combinations of basis functions out
+  converged slowly or not at all, unless the threshold was small: the error
+  that DIIS minimizes contained the coupling of the orbitals with these
+  combinations, which does not vanish. It is now that of the functions left.
+  Water in 6-31G with a threshold of 0.1 now converges in 10 iterations, where
+  100 were not enough. Benzene in aug-cc-pVDZ with a threshold of 1e-3 needs 10
+  iterations instead of 20, and 11 with ``density_threshold: 1e-8``, where 60
+  were not enough. SCFs in which nothing is left out do not change.
 * **PBE and PW91 correlation where the density gradient is small.** Where
   grad rho_a = -grad rho_b, as at the centre of a broken-symmetry singlet, the
   total density gradient vanishes while the spin gradients do not. There the
@@ -1203,10 +1400,20 @@ Build and dependencies
   of each section.
 * The built-in functionals are generated as a graph of their
   subexpressions, shared by the energy and all its derivatives. Generating
-  each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes at most 2
+  each of them (``NIEDOIDA_GENERATE_XC_FUNCTIONALS``) takes a few
   seconds instead of up to 1 h 40 min (PW91 correlation), and the code of
   the correlation functionals is 10 to 30 times smaller. The generated
   functionals are rebuilt when the generator scripts change.
+* The code generators use yacas 26.12.0 instead of 1.8.0: run
+  ``conan create conan/recipes/yacas --version 26.12.0 --build=missing -s
+  compiler.cppstd=23`` once before the next ``conan install``. This version has
+  what niedoida's own yacas scripts added to the old one, the derivatives of the
+  inverse hyperbolic functions, ``CppForm``, and code generation with common
+  subexpressions, so those scripts are gone. All generated code was made
+  again. Constants in it are right to the last bit; some of the
+  normalization factors of d to h functions on the grid were off by up to
+  1e-14 relative. The gradients of the one-electron integrals take 0.9 MB
+  of source instead of 1.7 MB. Results change by rounding errors only.
 
 Known issues
 ~~~~~~~~~~~~
@@ -1214,15 +1421,15 @@ Known issues
 * The symmetry of the molecule is found without regard to the external
   charges and the external electric field; where they break it, the labels
   of the irreducible representations are those of the molecule alone.
-* Geometry optimizations leave out the external charges and the external
-  electric field: every step, and the final single point, computes the
-  molecule alone.
-* The ``fragments`` input key does not work.
+* Geometry optimizations cannot have external charges or an external
+  electric field.
+* The ``fragments`` input key does not work; an input with it is rejected.
 * Laplace-transformed MP2 is not available. The types ``laplace_mo``,
-  ``laplace_ao`` and ``laplace_ao_ls`` of ``moller_plesset`` are ignored with
-  density fitting and crash without it.
-* MP2 energies from an ROHF reference are wrong: the unpaired electrons are
-  counted as pairs.
+  ``laplace_ao``, ``laplace_ao_ls`` and ``laplace_cholesky_df`` of
+  ``moller_plesset`` are ignored with density fitting or a UHF reference and
+  rejected otherwise.
+* MP2 of open shells needs a UHF reference, not ROHF, and cannot use density
+  fitting.
 * h functions cannot be used: the basis set readers stop at g, and the
   built-in integrals over h functions are wrong.
 * Excited states cannot be computed from an ROHF reference, and geometry
@@ -1234,10 +1441,6 @@ Known issues
   fitting and runs in single-point calculations only. All integrals over the
   active orbitals are kept in memory, the four-virtual block among them
   (about 0.4 GB for 100 virtual orbitals), which the MPI processes share.
-* The virtual orbital energies keep the level shift of ``scf: shift_1`` and
-  ``shift_2`` after the SCF, so MP2, coupled-cluster and excitation energies
-  and polarizabilities calculated with a level shift are wrong. Only with
-  ``occupations: fermi`` and with a ``degeneracy_threshold`` they do not.
 * With MPI, excited states need nodes with processors of the same kind.
   Where OpenBLAS uses different kernels, the orbitals of the processes differ
   by rounding, and the excited-state solver, which magnifies the difference,

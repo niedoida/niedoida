@@ -62,11 +62,9 @@ jobs:
       CCACHE_MAXSIZE: 400M
       # Tests that already failed when the CI was set up, left out so that a
       # red build means a new failure.  Remove an entry once its test is fixed.
-      #   test17, test18      extended Hueckel runs: cclib's niedoida parser
-      #                       finds no SCF energies in their output
       #   test31, test33      niedoida exits with an error on these inputs
       # (The legacy testNN cases are only registered by the full suite.)
-      KNOWN_FAILURES: '^(regression\.test(17|18|31|33))$'
+      KNOWN_FAILURES: '^(regression\.test(31|33))$'
 
     steps:
       - uses: actions/checkout@v4
@@ -123,7 +121,7 @@ jobs:
 
       - name: Build dependencies
         run: |
-          conan create conan/recipes/yacas --version 1.8.0 --build=missing -s compiler.cppstd=23
+          conan create conan/recipes/yacas --version 26.12.0 --build=missing -s compiler.cppstd=23
           conan create conan/recipes/libdlfind --version 0.0.3 --build=missing -s compiler.cppstd=23
           conan install . --build=missing -s build_type=Release -s compiler.cppstd=23
           conan cache clean "*" --source --build --download --temp
@@ -285,7 +283,7 @@ jobs:
       - name: Build dependencies
         run: |
           conan export conan/recipes/openblas --version 0.3.34
-          conan create conan/recipes/yacas --version 1.8.0 --build=missing -s compiler.cppstd=23
+          conan create conan/recipes/yacas --version 26.12.0 --build=missing -s compiler.cppstd=23
           conan create conan/recipes/libdlfind --version 0.0.3 --build=missing -s compiler.cppstd=23
           conan install . --build=missing -s build_type=Release -s compiler.cppstd=23
           conan cache clean "*" --source --build --download --temp

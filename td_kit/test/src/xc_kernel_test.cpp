@@ -13,6 +13,8 @@
 //  - its spin-resolved response potentials, against the change of V_alpha
 //    and V_beta for independent alpha and beta perturbations, of an
 //    open-shell and of a closed-shell ground state;
+//  - its response to densities between occupied and virtual orbitals,
+//    against the matrix elements of the same potentials;
 //  - kernel_damping and kernel_variables, the changes the kernel makes where
 //    the density is low;
 //  - excitation_potential, against central differences of the singlet
@@ -35,10 +37,12 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
 
+#include "core_kit/symmetry_data.hpp"
 #include "core_kit/system.hpp"
 #include "grid_kit/grid_factory.hpp"
 #include "gto_kit/gto_utils.hpp"
@@ -132,6 +136,43 @@ namespace {
         return create_simple_system(symbols, coords, labels, basis);
     }
 
+    // ethylene (bohr), D2h, with the symmetry of the SCF
+    std::shared_ptr<core::System> create_symmetric_system()
+    {
+        std::stringstream basis("BASIS=\"test\" \n"
+                                "C     0 \n"
+                                "S   1   1.00 \n"
+                                "      3.5000000              1.0000000 \n"
+                                "SP   1   1.00 \n"
+                                "      0.6000000              1.0000000 "
+                                "             1.0000000 \n"
+                                "D   1   1.00 \n"
+                                "      0.9000000              1.0000000 \n"
+                                "****\n"
+                                "H     0 \n"
+                                "S   1   1.00 \n"
+                                "      0.6000000              1.0000000 \n"
+                                "P   1   1.00 \n"
+                                "      0.7000000              1.0000000 \n"
+                                "****\n");
+        const auto system = create_simple_system(
+            {"C", "C", "H", "H", "H", "H"},
+            {Eigen::VectorXd{{0, 0, 1.26}},
+             Eigen::VectorXd{{0, 0, -1.26}},
+             Eigen::VectorXd{{0, 1.75, 2.33}},
+             Eigen::VectorXd{{0, -1.75, 2.33}},
+             Eigen::VectorXd{{0, 1.75, -2.33}},
+             Eigen::VectorXd{{0, -1.75, -2.33}}},
+            {"C1", "C2", "H1", "H2", "H3", "H4"},
+            basis);
+        for (std::size_t a = 0; a < system->atoms.size(); ++a)
+            for (unsigned j = 0; j < 3; ++j)
+                system->atoms[a]->coords[j] =
+                    system->symmetry_info->symmetrized_coords()(a, j);
+        system->scf_symmetry = core::SymmetryData::abelian(*system);
+        return system;
+    }
+
     // irregular numbers in [-1, 1]
     Eigen::MatrixXd pseudo_random(Eigen::Index rows, Eigen::Index cols,
                                   double seed)
@@ -168,8 +209,9 @@ namespace {
         // grid_response: that of the kernel generators, i.e. of
         // excitation_gradient
         explicit Setup(const xc::XCFunctional& xc_functional,
-                       bool grid_response = false):
-            system(create_system()),
+                       bool grid_response = false,
+                       std::shared_ptr<core::System> molecule = create_system()):
+            system(std::move(molecule)),
             m_aove_factory(std::make_shared<gto::GTOValueEngineFactory>()),
             m_xc_functional(xc_functional),
             m_grid_response(grid_response)
@@ -276,6 +318,17 @@ namespace {
             return m_kernel_factory->make(system);
         }
 
+        // One that takes the system for unsymmetric. It looks for the
+        // symmetry of the grid when it is made.
+        std::unique_ptr<td::XCMultiKernelGenerator>
+        kernel_generator_without_symmetry() const
+        {
+            const auto symmetry = std::exchange(system->scf_symmetry, nullptr);
+            auto kernel = m_kernel_factory->make(system);
+            system->scf_symmetry = symmetry;
+            return kernel;
+        }
+
         std::shared_ptr<core::System> system;
         Eigen::MatrixXd orbitals;
 
@@ -376,6 +429,195 @@ namespace {
                           f.tolerance);
                 }
             }
+        }
+    }
+
+    // The response to X between no_occ[s] occupied orbitals of each spin and
+    // the others, against the elements of the potentials of the matrices
+    // C_o X C_v^T + C_v X^T C_o^T; irreps[n], if any, is that of the density
+    // n, and X and the response have elements in it only. With symmetry, both
+    // against the potentials integrated without it, over the whole grid.
+    // dP_ground is added to the densities of the ground state.
+    void check_response(const std::string& what,
+                        const Setup& s,
+                        const std::vector<Eigen::Index>& no_occ,
+                        Eigen::Index no_densities,
+                        const std::vector<std::size_t>& irreps,
+                        Perturbation perturbation,
+                        const Eigen::MatrixXd* dP_ground = nullptr)
+    {
+        const Eigen::Index n = s.orbitals.rows();
+
+        std::vector<td::OrbitalSpaces> orbitals;
+        std::vector<la::Tensor3> X, dP;
+        // 1 for the elements in the irrep of the density, 0 for the others
+        std::vector<la::Tensor3> mask;
+
+        for (std::size_t spin = 0; spin < no_occ.size(); ++spin) {
+            const Eigen::Index no = no_occ[spin];
+            const Eigen::Index nv = s.orbitals.cols() - no;
+            const Eigen::MatrixXd Co = s.orbitals.leftCols(no);
+            const Eigen::MatrixXd Cv = s.orbitals.rightCols(nv);
+            orbitals.push_back({Co, Cv});
+            X.emplace_back(no, nv, no_densities);
+            mask.emplace_back(no, nv, no_densities);
+            mask.back().setConstant(1);
+            dP.emplace_back(n, n, no_densities);
+
+            if (!irreps.empty()) {
+                const core::SymmetryData& sd = *s.system->scf_symmetry;
+                const auto mo = sd.orbital_irreps(s.orbitals);
+                BOOST_REQUIRE_EQUAL(mo.size(), std::size_t(no + nv));
+                for (Eigen::Index k = 0; k < no_densities; ++k)
+                    for (Eigen::Index i = 0; i < no; ++i)
+                        for (Eigen::Index a = 0; a < nv; ++a)
+                            mask.back()(i, a, k) =
+                                sd.irrep_product(mo[std::size_t(i)],
+                                                 mo[std::size_t(no + a)]) ==
+                                irreps[std::size_t(k)];
+            }
+
+            for (Eigen::Index k = 0; k < no_densities; ++k) {
+                la::slice(X.back(), k) =
+                    pseudo_random(no, nv, 0.7 * double(k) + 2.1 * double(spin))
+                        .cwiseProduct(la::slice(mask.back(), k));
+                const Eigen::MatrixXd p =
+                    Co * la::slice(X.back(), k) * Cv.transpose();
+                la::slice(dP.back(), k) = p + p.transpose();
+            }
+        }
+
+        Eigen::MatrixXd Pa = s.density(no_occ.front());
+        Eigen::MatrixXd Pb = s.density(no_occ.back());
+        if (dP_ground) {
+            Pa += *dP_ground;
+            Pb += *dP_ground;
+        }
+
+        const bool unique_points = !irreps.empty() && !dP_ground;
+
+        const auto kernel = s.kernel_generator();
+        const std::vector<la::Tensor3> r =
+            kernel->response(Pa, Pb, orbitals, X, perturbation);
+        BOOST_REQUIRE_EQUAL(r.size(), no_occ.size());
+        BOOST_CHECK_EQUAL(kernel->used_unique_points(), unique_points);
+
+        kernel->set_density_matrix(Pa, Pb, dP, perturbation);
+        BOOST_CHECK_EQUAL(kernel->used_unique_points(), unique_points);
+
+        const auto reference = s.kernel_generator_without_symmetry();
+        if (s.system->scf_symmetry) {
+            reference->set_density_matrix(Pa, Pb, dP, perturbation);
+            BOOST_CHECK(!reference->used_unique_points());
+        }
+
+        for (std::size_t spin = 0; spin < no_occ.size(); ++spin)
+            for (Eigen::Index k = 0; k < no_densities; ++k) {
+                if (no_occ[spin] == 0) {
+                    BOOST_CHECK_EQUAL(r[spin].dimension(0), 0);
+                    continue;
+                }
+                const std::string density = what + ", density " +
+                                            std::to_string(k) + ", spin " +
+                                            std::to_string(spin);
+                const Eigen::MatrixXd V = kernel->response_potential(
+                    std::size_t(k), core::Spin(spin));
+                const Eigen::MatrixXd V_ov = orbitals[spin].occ.transpose() * V *
+                                             orbitals[spin].virt;
+                check(density,
+                      la::slice(r[spin], k),
+                      V_ov.cwiseProduct(la::slice(mask[spin], k)),
+                      1e-11);
+
+                if (!s.system->scf_symmetry)
+                    continue;
+
+                // All the elements are the same, except those in other
+                // irreps, which the unique points give as zero. The blocks
+                // of the unique points have fewer points and drop more of
+                // the functions as negligible (xc_kernel_ao_error), which
+                // changes the elements by up to 4e-8; with nothing dropped
+                // they are the same to 1e-11.
+                const Eigen::MatrixXd V_whole = reference->response_potential(
+                    std::size_t(k), core::Spin(spin));
+                check(density + ", matrix from the whole grid",
+                      V,
+                      unique_points
+                          ? s.system->scf_symmetry->project(
+                                irreps[std::size_t(k)], V_whole)
+                          : V_whole,
+                      unique_points ? 1e-7 : 1e-11);
+                check(density + ", from the whole grid",
+                      la::slice(r[spin], k),
+                      (orbitals[spin].occ.transpose() * V_whole *
+                       orbitals[spin].virt)
+                          .cwiseProduct(la::slice(mask[spin], k)),
+                      unique_points ? 1e-7 : 1e-11);
+            }
+    }
+
+    // The numbers of occupied orbitals are such that each of the ways to
+    // integrate a block is used: with the gradients of the half-transformed
+    // orbitals (few of them, or a meta-GGA functional), without (5), and with
+    // the matrices (half of the orbitals).
+    void test_response()
+    {
+        for (const auto& f : functionals()) {
+            const Setup s(f.xc_functional);
+
+            for (const Eigen::Index no : {1, 5, 15})
+                for (const auto perturbation :
+                     {Perturbation::SINGLET, Perturbation::TRIPLET,
+                      Perturbation::GROUND_STATE})
+                    check_response(f.name + ", " + std::to_string(no) +
+                                       " occupied orbitals",
+                                   s, {no}, 5, {}, perturbation);
+
+            for (const std::vector<Eigen::Index>& no :
+                 {std::vector<Eigen::Index>{5, 4}, {1, 0}})
+                for (const auto perturbation :
+                     {Perturbation::SPIN_RESOLVED,
+                      Perturbation::GROUND_STATE_SPIN_RESOLVED})
+                    check_response(f.name + ", " + std::to_string(no[0]) +
+                                       " alpha and " + std::to_string(no[1]) +
+                                       " beta electrons",
+                                   s, no, 3, {}, perturbation);
+        }
+    }
+
+    // By the irreps of the symmetry of the SCF, from the unique points of the
+    // grid: densities of all of the irreps, in no order, one alone, and one
+    // with so many occupied orbitals that blocks are integrated with the
+    // matrices. Then from the whole grid: densities that belong to no irrep,
+    // and a ground state without the symmetry.
+    void test_response_with_symmetry()
+    {
+        const auto system = create_symmetric_system();
+        BOOST_REQUIRE(system->scf_symmetry);
+        const std::size_t no_irreps = system->scf_symmetry->no_irreps();
+        BOOST_REQUIRE_EQUAL(no_irreps, 8);
+
+        std::vector<std::size_t> irreps;
+        for (std::size_t k = 0; k < 11; ++k)
+            irreps.push_back((3 * k + 1) % no_irreps);
+
+        for (const auto& f : functionals()) {
+            const Setup s(f.xc_functional, false, system);
+            const std::string what = f.name + ", ethylene";
+            check_response(what, s, {8}, 11, irreps, Perturbation::SINGLET);
+            check_response(what + ", one irrep", s, {8}, 1, {5},
+                           Perturbation::TRIPLET);
+            check_response(what + ", 20 occupied orbitals", s, {20}, 1, {3},
+                           Perturbation::GROUND_STATE);
+            check_response(what + ", no irreps", s, {8}, 2, {},
+                           Perturbation::SINGLET);
+            check_response(what + ", 9 alpha and 7 beta electrons", s, {9, 7},
+                           11, irreps, Perturbation::SPIN_RESOLVED);
+
+            // it is so small that the density stays positive
+            const Eigen::MatrixXd dP = 1e-4 * s.difference_density(0.4);
+            check_response(what + ", ground state without symmetry", s, {8}, 2,
+                           {5, 2}, Perturbation::SINGLET, &dP);
         }
     }
 
@@ -645,6 +887,88 @@ namespace {
         }
     }
 
+    // the same from the unique points of the grid as from the whole grid, for
+    // a transition density of an irrep, and exactly symmetric
+    void test_excitation_potential_with_symmetry()
+    {
+        const auto system = create_symmetric_system();
+        const core::SymmetryData& symmetry = *system->scf_symmetry;
+
+        for (const auto& f : functionals_with_excitation_terms()) {
+            const Setup s(f.xc_functional, false, system);
+            const Eigen::MatrixXd D = 2 * s.density(8);
+            const Eigen::MatrixXd X = s.transition_density(8, 0.9);
+
+            const auto kernel = s.kernel_generator();
+            const auto reference = s.kernel_generator_without_symmetry();
+
+            for (const std::size_t irrep : {0, 3, 6}) {
+                const Eigen::MatrixXd Xi = symmetry.project(irrep, X);
+                const Eigen::MatrixXd V = kernel->excitation_potential(D, Xi);
+                // the tolerance is that of check_response, for third
+                // derivatives that are differences of second ones
+                check(f.name + " excitation_potential, irrep " +
+                          std::to_string(irrep),
+                      V, reference->excitation_potential(D, Xi), 1e-6);
+                BOOST_CHECK_SMALL(symmetry.asymmetry(V),
+                                  1e-14 * V.cwiseAbs().maxCoeff());
+            }
+
+            // a density of several irreps, over the whole grid
+            check(f.name + " excitation_potential, no irrep",
+                  kernel->excitation_potential(D, X),
+                  reference->excitation_potential(D, X), 1e-11);
+        }
+    }
+
+    // The gradient of ethylene from the unique points of the grid, on all
+    // the atoms and on some of them, against the whole grid, which it takes
+    // when a density has not the symmetry
+    void test_excitation_gradient_with_symmetry()
+    {
+        const auto system = create_symmetric_system();
+        const core::SymmetryData& symmetry = *system->scf_symmetry;
+        const std::vector<unsigned> atoms = {0, 1, 2, 3, 4, 5};
+        const std::vector<unsigned> some = {4, 0};
+
+        for (const auto& f : functionals_with_excitation_terms())
+            for (const bool grid_response : {false, true}) {
+                const Setup s(f.xc_functional, grid_response, system);
+                const std::string what =
+                    f.name + " excitation_gradient" +
+                    (grid_response ? " with the grid response, " : ", ");
+                const Eigen::MatrixXd D = 2 * s.density(8);
+                const Eigen::MatrixXd P = s.difference_density(0.6);
+                const Eigen::MatrixXd PH = symmetry.symmetrize(P);
+                const Eigen::MatrixXd X = s.transition_density(8, 1.3);
+
+                const auto kernel = s.kernel_generator();
+                const auto reference = s.kernel_generator_without_symmetry();
+                const auto compare = [&](const std::string& densities,
+                                         const Eigen::MatrixXd& P,
+                                         const Eigen::MatrixXd& X,
+                                         bool unique_points) {
+                    const Eigen::MatrixXd g =
+                        kernel->excitation_gradient(D, P, X, atoms);
+                    BOOST_CHECK_EQUAL(kernel->used_unique_points(), unique_points);
+                    check(what + densities, g,
+                          reference->excitation_gradient(D, P, X, atoms),
+                          unique_points ? 1e-8 : 1e-11);
+                    BOOST_CHECK(!reference->used_unique_points());
+                    check(what + densities + ", two atoms",
+                          kernel->excitation_gradient(D, P, X, some),
+                          g(some, Eigen::all), 1e-13);
+                };
+
+                for (const std::size_t irrep : {0, 3, 6})
+                    compare("irrep " + std::to_string(irrep), PH,
+                            symmetry.project(irrep, X), true);
+                compare("no irrep", PH, X, false);
+                compare("asymmetric difference density", P,
+                        symmetry.project(3, X), false);
+            }
+    }
+
     // excitation_gradient(D, P, X) is the derivative in the nuclear
     // coordinates, with D, P and X fixed, of w + dE(D + e P)/de, that is
     // tr(X K_D[X]) + tr(P V_alpha(D/2, D/2)); with the grid response, on
@@ -788,13 +1112,13 @@ namespace {
         // derivative term along the ground-state density
         auto terms = [&](unsigned no_radial_points,
                          unsigned no_angular_points) -> Eigen::Vector3d {
-            const grid::GridFactory factory(
+            const auto factory = std::make_shared<grid::GridFactory>(
                 aove_factory, &gto::gto_shell_range, functional,
                 grid::GridFactory::SIMPLE_GRID,
                 grid::GridFactory::LEBEDEV_LAIKOV_ANGULAR_GRID, 1e-6,
                 no_radial_points, no_angular_points);
-            td::XCMultiKernelGenerator kernel(atom, factory.make(atom),
-                                              aove_factory, functional, 0);
+            td::XCMultiKernelGenerator kernel(atom, factory, aove_factory,
+                                              functional, 0);
             const auto term = [&](Perturbation perturbation) {
                 kernel.set_density_matrix(P, P, perturbations({X}, {X}),
                                           perturbation);
@@ -833,9 +1157,13 @@ test_suite* test_xc_kernel_suite()
     ts->add(BOOST_TEST_CASE(&test_kernel_variables));
     ts->add(BOOST_TEST_CASE(&test_closed_shell_kernel));
     ts->add(BOOST_TEST_CASE(&test_spin_resolved_kernel));
+    ts->add(BOOST_TEST_CASE(&test_response));
+    ts->add(BOOST_TEST_CASE(&test_response_with_symmetry));
     ts->add(BOOST_TEST_CASE(&test_repeated_calls));
     ts->add(BOOST_TEST_CASE(&test_excitation_potential));
+    ts->add(BOOST_TEST_CASE(&test_excitation_potential_with_symmetry));
     ts->add(BOOST_TEST_CASE(&test_excitation_gradient));
+    ts->add(BOOST_TEST_CASE(&test_excitation_gradient_with_symmetry));
     ts->add(BOOST_TEST_CASE(&test_excitation_terms_of_mgga));
     ts->add(BOOST_TEST_CASE(&test_excitation_gradient_grid_response));
     ts->add(BOOST_TEST_CASE(&test_cutoffs_and_number_of_points));

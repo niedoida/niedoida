@@ -70,8 +70,7 @@ namespace niedoida {
         const InputData& );
     std::shared_ptr<const core::OccupationsFactory> create_occupations_factory(
         const Config& /*config*/,
-        const InputData& input_data,
-        const std::shared_ptr<const core::InitialGuessFactory> initial_guess_factory );
+        const InputData& input_data );
 
     // the operator of the exact exchange of the method: that of its fraction at
     // short range and, for a range-separated hybrid, what is added at long range
@@ -256,9 +255,16 @@ namespace niedoida {
 
     std::shared_ptr<core::System> create_system( const Config& config,
             const InputData& input_data );
-    // requested: the symmetry group to use, a subgroup of that of the
-    // molecule, or nullptr for that of the molecule; frame: which standard
-    // orientation the molecule is moved to
+    // The symmetry of the molecule and its standard frame; the atoms stay
+    // where they are. requested: the symmetry group to use, a subgroup of
+    // that of the molecule, or nullptr for that of the molecule; frame: which
+    // standard orientation to take
+    symmetry::SymmetryInfo detect_symmetry(
+        const core::System& system, const symmetry::SymmetryTolerances& tol,
+        const symmetry::SymmetryGroup* requested = nullptr,
+        symmetry::SymmetryInfo::FrameChoice frame =
+            symmetry::SymmetryInfo::CONVENTIONAL_FRAME );
+    // detect_symmetry(), and moves the molecule to its standard frame
     void update_symmetry_info( core::System& system, double eps,
                                const symmetry::SymmetryGroup* requested = nullptr,
                                symmetry::SymmetryInfo::FrameChoice frame =

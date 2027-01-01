@@ -208,7 +208,7 @@ jobs:
           # ConanCenter stops at OpenBLAS 0.3.30; Windows uses 0.3.34
           # (see conan/recipes/openblas)
           conan export conan/recipes/openblas --version 0.3.34
-          conan create conan/recipes/yacas --version 1.8.0 --build=missing -s compiler.cppstd=23
+          conan create conan/recipes/yacas --version 26.12.0 --build=missing -s compiler.cppstd=23
           conan create conan/recipes/libdlfind --version 0.0.3 --build=missing -s compiler.cppstd=23
           if [[ "${{ matrix.variant }}" == libint-libxc ]]; then
             conan create conan/recipes/libint --version 2.12.0 --build=missing -s compiler.cppstd=23

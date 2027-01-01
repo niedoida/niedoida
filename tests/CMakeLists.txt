@@ -21,6 +21,10 @@
 #
 # Requirements:  Python 3 and a cclib that can parse niedoida output (the
 # `niedoida` branch of https://github.com/grzegorzmazur/cclib).
+#
+# The tests of the Avogadro plugin in tools/avogadro-niedoida, which run
+# niedoida on inputs the plugin makes and read the logs with it, are the test
+# avogadro_plugin with the label smoke.  They need only Python, 3.11 or newer.
 
 option (NIEDOIDA_ENABLE_REGRESSION_TESTS
     "Register the regression tests in tests/niedoida with CTest" ON)
@@ -45,6 +49,20 @@ find_package (Python3 COMPONENTS Interpreter)
 if (NOT Python3_Interpreter_FOUND)
     message (WARNING "Python 3 not found: the regression tests are not registered")
     return ()
+endif ()
+
+if (Python3_VERSION VERSION_LESS 3.11)
+    message (WARNING
+        "Python ${Python3_VERSION} is older than 3.11: the tests of the Avogadro plugin are not registered")
+else ()
+    add_test (NAME avogadro_plugin
+        COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover -v -s tests
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/tools/avogadro-niedoida")
+    set_tests_properties (avogadro_plugin PROPERTIES
+        ENVIRONMENT "NIEDOIDA=$<TARGET_FILE:niedoida>"
+        LABELS smoke
+        TIMEOUT "${NIEDOIDA_REGRESSION_TIMEOUT}"
+        RUN_SERIAL TRUE)
 endif ()
 
 execute_process (

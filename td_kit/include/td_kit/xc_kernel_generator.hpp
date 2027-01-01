@@ -17,9 +17,11 @@
 #include "grid_kit/grid_integral_implementation.hpp"
 #include "core_kit/system.hpp"
 #include "core_kit/grid.hpp"
+#include "td_kit/transition_densities.hpp"
 #include "xc_kit/xc_functional.hpp"
 
 #include <condition_variable>
+#include <initializer_list>
 #include <map>
 #include <atomic>
 #include <mutex>
@@ -79,12 +81,25 @@ namespace niedoida {
         xc::XCVariables kernel_variables(const xc::XCFunctional& functional,
                                          xc::XCVariables x);
 
+        // The integrals over the exchange-correlation kernel.
+        //
+        // The potential of a density that belongs to an irrep of the
+        // subgroup H of the symmetry of the SCF belongs to the same irrep, if
+        // the ground state is invariant under H. The operations of H take the
+        // grid into itself (grid::GridSymmetry), so the potentials of such
+        // densities are integrated over the symmetry-unique points only: the
+        // elements between functions of the right irreps are those of the
+        // whole grid, and the others are zero. Where a density of a call
+        // belongs to no irrep, or the ground state is not invariant, all of
+        // them are integrated over the whole grid. excitation_gradient always
+        // is.
         class XCMultiKernelGenerator: 
             private grid::GridIntegralImplementation {
         public:
+            // the atoms must stay where they are as long as it is used
             XCMultiKernelGenerator(
                 std::shared_ptr<const core::System> system,
-                std::unique_ptr<core::Grid> grid,
+                std::shared_ptr<const grid::GridFactory> grid_factory,
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 xc::XCFunctional xc_functional,
                 std::size_t max_cache_size,
@@ -128,6 +143,9 @@ namespace niedoida {
              * equal to P_beta) and use only fake_P[SPIN_ALPHA], the change of the
              * alpha density.  dV_alpha is then f_aa + f_ab or, for TRIPLET,
              * f_aa - f_ab applied to it.
+             *
+             * Only the lower triangles of the matrices, which are symmetric,
+             * are used.
              */
             void set_density_matrix(
                 const Eigen::MatrixXd& P_alpha,
@@ -139,6 +157,34 @@ namespace niedoida {
             // of spin-resolved ones, as it is -dV_alpha for TRIPLET and
             // dV_alpha for the others
             Eigen::Map<const Eigen::MatrixXd> response_potential(std::size_t, core::Spin) const;
+
+            // whether the last potentials or gradient are from the
+            // symmetry-unique points of the grid
+            bool used_unique_points() const { return m_used_unique_points; }
+
+            /*
+             * The same for perturbation densities between occupied and
+             * virtual orbitals,
+             *
+             *   dP_s = C_o,s X_s C_v,s^T + C_v,s X_s^T C_o,s^T,
+             *
+             * and only the matrix elements of the potentials between these
+             * orbitals, C_o,s^T dV_s C_v,s: orbitals and X have an element
+             * for the alpha spin and, for spin-resolved perturbations, one
+             * for beta, and so has the result; X[s] and the result are
+             * n_o x n_v x (number of perturbations).
+             *
+             * Faster than set_density_matrix in most cases, above all when each
+             * perturbation belongs to an irrep of the symmetry of the SCF,
+             * see TransitionDensities; the elements in other irreps are then
+             * zero.
+             */
+            std::vector<la::Tensor3> response(
+                const Eigen::MatrixXd& P_alpha,
+                const Eigen::MatrixXd& P_beta,
+                const std::vector<OrbitalSpaces>& orbitals,
+                const std::vector<la::Tensor3>& X,
+                Perturbation perturbation);
 
             /*
              * The exchange-correlation terms of the gradient of the
@@ -163,7 +209,10 @@ namespace niedoida {
              *
              * P the relaxed difference density; one row per atom.
              *
-             * Both are integrated point by point on the grid.  The third
+             * Both are integrated point by point on the grid, on its
+             * symmetry-unique points when D and P are invariant under the
+             * subgroup of the symmetry of the SCF and X belongs to one of its
+             * irreps.  The third
              * derivatives of the functional are central differences of its
              * analytic second derivatives in the ground-state density and
              * its gradient, with steps relative to their values at each
@@ -188,8 +237,34 @@ namespace niedoida {
                                                 const std::vector<unsigned>& atoms) const;
 
         protected:
-            void update();
+            struct IntegrationGrid;
+
+            // the symmetry-unique points or the whole grid, made at the first
+            // call for it
+            IntegrationGrid& integration_grid(bool unique_points) const;
+
+            // whether to integrate over the unique points: if there are any,
+            // the ground state is invariant and the densities have irreps
+            // on all the processes
+            bool use_unique_points(bool densities_have_irreps) const;
+
+            // keeps what is known of the ground state if it is the same
+            void set_ground_state(const Eigen::MatrixXd& P_alpha,
+                                  const Eigen::MatrixXd& P_beta,
+                                  Perturbation perturbation);
+            // the irreps of the perturbation densities m_fake_P; empty if one
+            // of them has none, or without unique points
+            std::vector<std::size_t> density_irreps() const;
+            // zero potentials of the perturbation densities m_fake_P
+            void reset_potentials();
+            void update(IntegrationGrid& grid);
             void reduce();
+            void reduce_statistics(IntegrationGrid& grid);
+            void log_statistics(const IntegrationGrid& grid) const;
+            // Gives the integrators the matrices of m_transitions, for the
+            // blocks where these are faster; does nothing after the first
+            // call for the same densities.
+            void prepare_matrices();
 
             typedef std::map<std::size_t, 
                              std::shared_ptr<const BlockAOData> 
@@ -226,26 +301,41 @@ namespace niedoida {
             };
 
             std::shared_ptr<const core::System> m_system;
-            std::unique_ptr<core::Grid> m_grid;
+            std::shared_ptr<const grid::GridFactory> m_grid_factory;
+            // of the unique points, null if there are none
+            std::shared_ptr<const grid::GridSymmetry> m_grid_symmetry;
             std::shared_ptr<const core::AOValueEngineFactory> m_ao_value_engine_factory;
             xc::XCFunctional m_xc_functional;
             bool m_grid_response;
+
+            // whether excitation_* can use the unique points, on all the
+            // processes
+            bool excitation_terms_are_invariant(
+                std::initializer_list<const Eigen::MatrixXd*> densities,
+                const Eigen::MatrixXd& X) const;
 
             // the potential (P null) or the gradient of excitation_*
             void excitation_terms(const Eigen::MatrixXd& D,
                                   const Eigen::MatrixXd* P,
                                   const Eigen::MatrixXd& X,
                                   const std::vector<unsigned>& atoms,
+                                  bool unique_points,
                                   Eigen::MatrixXd& result) const;
 
             Perturbation m_perturbation;
-            Cache m_cache;
             Queue m_queue;
 
-            std::size_t m_no_matrices;
-
             la::Tensor3 m_P;
+            // whether m_P is invariant under H, on all the processes
+            bool m_ground_state_is_invariant = false;
             std::vector<la::Tensor3> m_fake_P;
+
+            // the perturbation densities of response(), null in
+            // set_density_matrix()
+            std::unique_ptr<const TransitionDensities> m_transitions;
+            // whether m_fake_P and the potentials of m_result are used, too
+            std::mutex m_matrices_mutex;
+            bool m_matrices_ready = false;
 
             // What the potentials need of the ground state at the points of
             // a block (a row per point): 1, 7 or 10 numbers per point for a
@@ -274,12 +364,32 @@ namespace niedoida {
                 Eigen::MatrixXd damping;
             };
 
-            // The ground state in each block of the grid, or null where this
-            // process has not needed it yet.  The iterations of the solvers
-            // differ in the perturbation densities only, so it is kept until
-            // m_P or m_perturbation change.
-            std::vector<std::unique_ptr<const BlockGroundState>>
-                m_ground_states;
+            // a grid and what is kept for its blocks
+            struct IntegrationGrid {
+                IntegrationGrid(std::unique_ptr<core::Grid> g,
+                                std::size_t max_cache_size) :
+                    grid(std::move(g)), cache(max_cache_size) {}
+
+                std::unique_ptr<core::Grid> grid;
+                Cache cache;
+
+                // The ground state in each block, or null where this process
+                // has not needed it yet; empty before the first pass.  The
+                // iterations of the solvers differ in the perturbation
+                // densities only, so it is kept until m_P or m_perturbation
+                // change.
+                std::vector<std::unique_ptr<const BlockGroundState>>
+                    ground_states;
+
+                // how many times it was integrated over; only the first pass
+                // puts blocks into the cache
+                unsigned no_passes = 0;
+            };
+
+            std::size_t m_max_cache_size;
+            mutable std::unique_ptr<IntegrationGrid> m_unique_points;
+            mutable std::unique_ptr<IntegrationGrid> m_whole_grid;
+            mutable bool m_used_unique_points = false;
 
             struct BlockData {
                 BlockData(std::size_t no_contractions):
@@ -303,63 +413,74 @@ namespace niedoida {
             class Integrator: private GridIntegralImplementation {
             public:
                 Integrator(
+                    XCMultiKernelGenerator& generator,
                     std::shared_ptr<const core::System> system, 
-                    const core::Grid& grid,
                     xc::XCFunctional xc_functional,
                     std::unique_ptr<core::AOValueEngine> ao_value_engine,
                     const la::Tensor3& P,
                     const std::vector<la::Tensor3>& fake_P,
-                    std::vector<std::unique_ptr<const BlockGroundState>>&
-                        ground_states,
-                    Cache& cache,
                     Queue& queue,
                     Result& result):
                     grid::GridIntegralImplementation(system, std::move(ao_value_engine)),
-                    _grid(grid),
+                    _generator(generator),
                     _xc_functional(xc_functional),
                     _block_data(m_bs_info.m_no_contractions),
-                    _cache(cache),
                     _queue(queue),
                     _result(result),
                     _P(P),
-                    _fake_P(fake_P),
-                    _ground_states(ground_states),
-                    _cycle(0) {}
+                    _fake_P(fake_P) {}
 
-                void reset(Perturbation perturbation);
+                // for a pass over the grid
+                void reset(Perturbation perturbation, IntegrationGrid& grid);
                 void run();
-                
+
+                // of the transition densities, none if this integrator had
+                // no blocks
+                const TransitionDensityIntegrator* transitions() const
+                {
+                    return _transitions.get();
+                }
+
             private:
                 void update_block(std::size_t b);
+
+                // the potentials of a perturbation from its densities, those
+                // of each spin with a density of its own (which are changed),
+                // at the points of the block from first_point on
+                void potentials(const BlockGroundState& ground_state,
+                                Eigen::Index first_point,
+                                PointDensity* density,
+                                PointPotential* potential) const;
+
+                // with the perturbation densities in _block_data
+                void integrate_matrices(const BlockAOData& data,
+                                        const BlockGroundState& ground_state);
+                // with the transition densities
+                void integrate_transitions(
+                    const BlockAOData& data,
+                    const BlockGroundState& ground_state);
 
                 // from the density matrix in _block_data
                 std::unique_ptr<const BlockGroundState> make_ground_state(
                     const core::Grid::Block& block,
                     const BlockAOData& data) const;
 
-                void integrate_block(
-                    const BlockAOData& data,
-                    const BlockGroundState& ground_state);
-
                 std::shared_ptr<const grid::GridIntegralImplementation::BlockAOData> get_block_data(
                     std::size_t block_idx,
                     std::shared_ptr<const core::Grid::Block> block);
 
-                const core::Grid& _grid;
+                XCMultiKernelGenerator& _generator;
+                std::unique_ptr<TransitionDensityIntegrator> _transitions;
+                IntegrationGrid* _grid = nullptr;
                 xc::XCFunctional _xc_functional;
                 BlockData _block_data;
-                Cache& _cache;
                 Queue& _queue;
                 Result& _result;
 
                 const la::Tensor3& _P;
                 const std::vector<la::Tensor3>& _fake_P;
-                std::vector<std::unique_ptr<const BlockGroundState>>&
-                    _ground_states;
                 Perturbation _perturbation;
                 std::size_t _no_spins; // with a density of their own
-                unsigned _cycle;
-                std::size_t _no_matrices;
             };
 
             std::deque<Integrator> m_integrators;

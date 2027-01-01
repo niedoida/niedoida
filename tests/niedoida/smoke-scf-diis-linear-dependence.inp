@@ -1,0 +1,25 @@
+# water with 12 orbitals: 1 of the 13 combinations of functions is left out
+title: water
+
+run_type: single_point
+theory: hf
+
+units:
+  length: angstrom
+  energy: hartree
+
+basis_set: 6-31g
+multiplicity: 1
+
+scf:
+  method: rhf
+  convergence_accelerator: diis
+  max_no_iterations: 20
+  energy_threshold: 1e-9
+  density_threshold: 1e-7
+  threshold_linear_independence: 0.1
+
+atoms:
+ - O 0 0 0.1173
+ - H 0 0.7572 -0.4692
+ - H 0 -0.7572 -0.4692

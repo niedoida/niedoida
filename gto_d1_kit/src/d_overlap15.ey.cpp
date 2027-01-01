@@ -22,1558 +22,1000 @@ void overlap_gradient_33(double ae,
                          std::size_t Ai,
                          std::size_t Bi)
 {
-    const double C26108 = ae + be;
-    const double C26110 = Pi / C26108;
-    const double C26111 = std::sqrt(C26110);
-    const double C26114 = std::pow(C26108, 2);
-    const double C26113 = be * xAB;
-    const double C26117 = 2. * C26108;
-    const double C26116 = std::pow(C26113, 2);
-    const double C26119 = C26111 / C26117;
-    const double C26118 = C26111 * C26116;
-    const double C26120 = C26118 / C26114;
-    const double C26121 = C26120 + C26119;
-    const double C26127 = ae * xAB;
-    const double C26126 = C26121 * C26113;
-    const double C26125 = 2. * C26114;
-    const double C26124 = C26111 * C26113;
-    const double C26129 = C26126 / C26108;
-    const double C26128 = -2. * C26124;
-    const double C26130 = C26128 / C26125;
-    const double C26131 = C26130 - C26129;
-    const double C26137 = C26121 * C26127;
-    const double C26136 = 3. * C26121;
-    const double C26135 = C26131 * C26127;
-    const double C26140 = C26137 / C26108;
-    const double C26139 = C26136 / C26117;
-    const double C26138 = C26135 / C26108;
-    const double C26142 = C26140 + C26130;
-    const double C26141 = C26138 + C26139;
-    const double C26146 = ae * yAB;
-    const double C26150 = ae * zAB;
-    const double C26156 = be * yAB;
-    const double C26161 = std::pow(C26156, 2);
-    const double C26160 = C26111 * C26156;
-    const double C26163 = C26111 * C26161;
-    const double C26162 = -2. * C26160;
-    const double C26165 = C26163 / C26114;
-    const double C26164 = C26162 / C26125;
-    const double C26166 = C26165 + C26119;
-    const double C26169 = C26166 * C26146;
-    const double C26168 = 3. * C26166;
-    const double C26167 = C26166 * C26156;
-    const double C26172 = C26169 / C26108;
-    const double C26171 = C26168 / C26117;
-    const double C26170 = C26167 / C26108;
-    const double C26174 = C26172 + C26164;
-    const double C26173 = C26164 - C26170;
-    const double C26175 = C26173 * C26146;
-    const double C26176 = C26175 / C26108;
-    const double C26177 = C26176 + C26171;
-    const double C26182 = be * zAB;
-    const double C26186 = std::pow(C26182, 2);
-    const double C26185 = C26111 * C26182;
-    const double C26188 = C26111 * C26186;
-    const double C26187 = -2. * C26185;
-    const double C26190 = C26188 / C26114;
-    const double C26189 = C26187 / C26125;
-    const double C26191 = C26190 + C26119;
-    const double C26194 = C26191 * C26150;
-    const double C26193 = 3. * C26191;
-    const double C26192 = C26191 * C26182;
-    const double C26197 = C26194 / C26108;
-    const double C26196 = C26193 / C26117;
-    const double C26195 = C26192 / C26108;
-    const double C26199 = C26197 + C26189;
-    const double C26198 = C26189 - C26195;
-    const double C26200 = C26198 * C26150;
-    const double C26201 = C26200 / C26108;
-    const double C26202 = C26201 + C26196;
-    const double C26209 = C26127 * C26124;
-    const double C26210 = C26209 / C26114;
-    const double C26211 = C26119 - C26210;
-    const double C26213 = C26146 * C26160;
-    const double C26214 = C26213 / C26114;
-    const double C26215 = C26119 - C26214;
-    const double C26219 = C26150 * C26185;
-    const double C26220 = C26219 / C26114;
-    const double C26221 = C26119 - C26220;
-    const double C26261 = 2 * C26221;
-    const double C26260 = C26185 / C26108;
-    const double C26259 = C26221 * C26150;
-    const double C26258 = 2 * C26215;
-    const double C26257 = C26160 / C26108;
-    const double C26256 = C26215 * C26146;
-    const double C26255 = C26124 / C26108;
-    const double C26254 = C26211 * C26127;
-    const double C26253 = 2 * C26211;
-    const double C26252 = C26199 * C26150;
-    const double C26251 = 3 * C26199;
-    const double C26250 = C26202 * C26150;
-    const double C26249 = std::pow(C26182, 2);
-    const double C26248 = C26174 * C26146;
-    const double C26247 = 3 * C26174;
-    const double C26246 = C26177 * C26146;
-    const double C26245 = std::pow(C26156, 2);
-    const double C26244 = std::pow(C26127, 2);
-    const double C26243 = C26111 * C26127;
-    const double C26242 = C26111 * C26150;
-    const double C26241 = std::pow(C26150, 2);
-    const double C26240 = C26111 * C26146;
-    const double C26239 = std::pow(C26146, 2);
-    const double C26238 = C26127 * C26124;
-    const double C26237 = C26142 * C26127;
-    const double C26236 = 3. * C26121;
-    const double C26235 = ae * xAB;
-    const double C26234 = 2. * C26114;
-    const double C26233 = C26111 * C26113;
-    const double C26232 = 2. * C26108;
-    const double C26231 = be * xAB;
-    const double C26285 = C26261 + C26191;
-    const double C26284 = C26258 + C26166;
-    const double C26283 = C26259 / C26108;
-    const double C26282 = C26256 / C26108;
-    const double C26281 = C26254 / C26108;
-    const double C26280 = C26252 / C26108;
-    const double C26279 = C26251 + C26198;
-    const double C26278 = C26250 / C26108;
-    const double C26277 = C26111 * C26249;
-    const double C26276 = C26248 / C26108;
-    const double C26275 = C26247 + C26173;
-    const double C26274 = C26246 / C26108;
-    const double C26273 = C26111 * C26245;
-    const double C26272 = C26111 * C26244;
-    const double C26271 = C26243 / C26108;
-    const double C26270 = C26242 / C26108;
-    const double C26269 = C26111 * C26241;
-    const double C26268 = C26240 / C26108;
-    const double C26267 = C26111 * C26239;
-    const double C26266 = C26238 / C26114;
-    const double C26265 = C26237 / C26108;
-    const double C26264 = C26236 / C26117;
-    const double C26263 = -2. * C26233;
-    const double C26262 = C26111 / C26232;
-    const double C26299 = C26285 / C26117;
-    const double C26298 = C26284 / C26117;
-    const double C26297 = C26270 - C26260;
-    const double C26296 = C26268 - C26257;
-    const double C26295 = C26271 - C26255;
-    const double C26294 = C26279 / C26117;
-    const double C26293 = C26277 / C26114;
-    const double C26292 = C26275 / C26117;
-    const double C26291 = C26273 / C26114;
-    const double C26290 = C26272 / C26114;
-    const double C26289 = C26269 / C26114;
-    const double C26288 = C26267 / C26114;
-    const double C26287 = C26119 - C26266;
-    const double C26286 = C26263 / C26234;
-    const double C26312 = C26280 + C26299;
-    const double C26311 = C26276 + C26298;
-    const double C26310 = C26297 / C26117;
-    const double C26309 = C26296 / C26117;
-    const double C26308 = C26295 / C26117;
-    const double C26307 = C26278 + C26294;
-    const double C26306 = C26293 + C26119;
-    const double C26305 = C26274 + C26292;
-    const double C26304 = C26291 + C26119;
-    const double C26303 = C26290 + C26119;
-    const double C26302 = C26289 + C26119;
-    const double C26301 = C26288 + C26119;
-    const double C26300 = 2 * C26287;
-    const double C26316 = C26283 + C26310;
-    const double C26315 = C26282 + C26309;
-    const double C26314 = C26281 + C26308;
-    const double C26313 = C26300 + C26121;
-    const double C26317 = C26313 / C26117;
-    const double C26318 = C26265 + C26317;
-    const double C25685 = std::sqrt(Pi / (ae + be));
-    const double C25686 = -(std::sqrt(Pi / C26108) * C26231) / C26108;
-    const double C25687 =
-        (C26111 * std::pow(C26231, 2)) / std::pow(C26108, 2) + C26262;
-    const double C25688 =
-        C26286 -
-        (((C26111 * std::pow(C26113, 2)) / C26114 + C26262) * C26113) / C26108;
-    const double C25689 =
-        ((C26286 - (C26121 * C26113) / C26108) * C26235) / C26108 + C26264;
-    const double C25690 = (C26121 * C26235) / C26108 + C26286;
-    const double C25691 =
-        (((C26131 * C26127) / C26108 + C26264) * C26127) / C26108 +
-        (3 * ((C26121 * C26127) / C26108 + C26130) + C26131) / C26117;
-    const double C25694 =
-        (((C26141 * C26127) / C26108 + (3 * C26142 + C26131) / C26117) *
-         C26127) /
-            C26108 +
-        (3 * C26318 + 2 * C26141) / C26117;
-    const double C25695 = -(C26111 * be * yAB) / C26108;
-    const double C25696 = -(C26111 * be * zAB) / C26108;
-    const double C25744 = (C26301 * C26146) / C26108 + (2. * C26240) / C26125;
-    const double C25759 = (C26302 * C26150) / C26108 + (2. * C26242) / C26125;
-    const double C25790 =
-        (-2. * C26111 * C26156) / C26125 - (C26304 * C26156) / C26108;
-    const double C25791 = (C26303 * C26127) / C26108 + (2. * C26243) / C26125;
-    const double C25812 =
-        (C26305 * C26146) / C26108 +
-        (3 * (C26276 +
-              (2 * (C26119 - (C26146 * C26160) / C26114) + C26166) / C26117) +
-         2 * C26177) /
-            C26117;
-    const double C25866 =
-        (-2. * C26111 * C26182) / C26125 - (C26306 * C26182) / C26108;
-    const double C25882 =
-        (C26307 * C26150) / C26108 +
-        (3 * (C26280 +
-              (2 * (C26119 - (C26150 * C26185) / C26114) + C26191) / C26117) +
-         2 * C26202) /
-            C26117;
-    const double C25936 =
-        ((C26265 + (C26253 + C26121) / C26117) * C26127) / C26108 +
-        (2 * C26314 + 2 * C26142) / C26117;
-    const double C25945 =
-        (C26315 * C26146) / C26108 + (C26301 + C26258) / C26117;
-    const double C25976 =
-        (C26316 * C26150) / C26108 + (C26302 + C26261) / C26117;
-    const double C26003 =
-        (C26311 * C26146) / C26108 + (2 * C26315 + 2 * C26174) / C26117;
-    const double C26024 =
-        (C26314 * C26127) / C26108 + (C26303 + C26253) / C26117;
-    const double C26049 =
-        (C26312 * C26150) / C26108 + (2 * C26316 + 2 * C26199) / C26117;
-    const double C25705 = ae * C25687;
-    const double C25704 = ae * C25688;
-    const double C25703 = ae * xAB;
-    const double C25702 = be * C25686;
-    const double C25701 = be * C25687;
-    const double C25700 = be * xAB;
-    const double C25699 = ae * C25686;
-    const double C25698 = ae + be;
-    const double C25697 = be * C25685;
-    const double C25713 = 2 * C25705;
-    const double C25712 = 2 * C25704;
-    const double C25711 = 2 * C25702;
-    const double C25710 = 2 * C25699;
-    const double C25709 = 2 * C25701;
-    const double C25708 = C25699 * C25700;
-    const double C25707 = 2. * C25698;
-    const double C25706 = 2 * C25697;
-    const double C25716 = C25710 - C25711;
-    const double C25715 = 2 * C25708;
-    const double C25714 = -C25706;
-    const double C25719 = C25716 / C25707;
-    const double C25718 = C25715 / C25698;
-    const double C25717 = C25714 / C25707;
-    const double C25720 = C25717 - C25718;
-    const double C25722 = C25720 * C25700;
-    const double C25721 = 2 * C25720;
-    const double C25725 = C25721 + C25713;
-    const double C25724 = C25722 / C25698;
-    const double C25723 = C25721 - C25709;
-    const double C25728 = C25725 / C25707;
-    const double C25727 = C25719 - C25724;
-    const double C25726 = C25723 / C25707;
-    const double C25731 = C25727 * C25703;
-    const double C25730 = 3 * C25727;
-    const double C25729 = C25727 * C25700;
-    const double C25734 = C25731 / C25698;
-    const double C25733 = C25730 + C25712;
-    const double C25732 = C25729 / C25698;
-    const double C25737 = C25734 + C25728;
-    const double C25736 = C25733 / C25707;
-    const double C25735 = C25726 - C25732;
-    const double C25738 = C25735 * C25703;
-    const double C25739 = C25738 / C25698;
-    const double C25740 = C25739 + C25736;
-    const double C25749 = ae * C26111;
-    const double C25748 = ae * yAB;
-    const double C25747 = ae * C25695;
-    const double C25751 = 2. * C25749;
-    const double C25750 = C25747 * C25748;
-    const double C25753 = C25751 / C25707;
-    const double C25752 = 2 * C25750;
-    const double C25754 = C25752 / C25698;
-    const double C25755 = C25754 + C25753;
-    const double C25764 = ae * C26111;
-    const double C25763 = ae * zAB;
-    const double C25762 = ae * C25696;
-    const double C25766 = 2. * C25764;
-    const double C25765 = C25762 * C25763;
-    const double C25768 = C25766 / C25707;
-    const double C25767 = 2 * C25765;
-    const double C25769 = C25767 / C25698;
-    const double C25770 = C25769 + C25768;
-    const double C25796 = be * yAB;
-    const double C25795 = be * C26111;
-    const double C25794 = ae * C25685;
-    const double C25793 = C25699 * C25703;
-    const double C25800 = C25747 * C25796;
-    const double C25799 = 2 * C25795;
-    const double C25798 = 2. * C25794;
-    const double C25797 = 2 * C25793;
-    const double C25804 = 2 * C25800;
-    const double C25803 = -C25799;
-    const double C25802 = C25798 / C25707;
-    const double C25801 = C25797 / C25698;
-    const double C25807 = C25804 / C25698;
-    const double C25806 = C25803 / C25707;
-    const double C25805 = C25801 + C25802;
-    const double C25808 = C25806 - C25807;
-    const double C25822 = ae * C26304;
-    const double C25821 = ae * C25790;
-    const double C25820 = C25808 * C25796;
-    const double C25819 = be * C25695;
-    const double C25818 = 2 * C25747;
-    const double C25817 = be * C26304;
-    const double C25816 = 2 * C25808;
-    const double C25827 = 2 * C25822;
-    const double C25826 = 2 * C25821;
-    const double C25825 = C25820 / C25698;
-    const double C25824 = 2 * C25819;
-    const double C25823 = 2 * C25817;
-    const double C25830 = C25816 + C25827;
-    const double C25829 = C25818 - C25824;
-    const double C25828 = C25816 - C25823;
-    const double C25833 = C25830 / C25707;
-    const double C25832 = C25829 / C25707;
-    const double C25831 = C25828 / C25707;
-    const double C25834 = C25832 - C25825;
-    const double C25837 = C25834 * C25748;
-    const double C25836 = 3 * C25834;
-    const double C25835 = C25834 * C25796;
-    const double C25840 = C25837 / C25698;
-    const double C25839 = C25836 + C25826;
-    const double C25838 = C25835 / C25698;
-    const double C25843 = C25840 + C25833;
-    const double C25842 = C25839 / C25707;
-    const double C25841 = C25831 - C25838;
-    const double C25844 = C25841 * C25748;
-    const double C25845 = C25844 / C25698;
-    const double C25846 = C25845 + C25842;
-    const double C25869 = be * zAB;
-    const double C25868 = be * C26111;
-    const double C25871 = C25762 * C25869;
-    const double C25870 = 2 * C25868;
-    const double C25873 = 2 * C25871;
-    const double C25872 = -C25870;
-    const double C25875 = C25873 / C25698;
-    const double C25874 = C25872 / C25707;
-    const double C25876 = C25874 - C25875;
-    const double C25892 = ae * C26306;
-    const double C25891 = ae * C25866;
-    const double C25890 = C25876 * C25869;
-    const double C25889 = be * C25696;
-    const double C25888 = 2 * C25762;
-    const double C25887 = be * C26306;
-    const double C25886 = 2 * C25876;
-    const double C25897 = 2 * C25892;
-    const double C25896 = 2 * C25891;
-    const double C25895 = C25890 / C25698;
-    const double C25894 = 2 * C25889;
-    const double C25893 = 2 * C25887;
-    const double C25900 = C25886 + C25897;
-    const double C25899 = C25888 - C25894;
-    const double C25898 = C25886 - C25893;
-    const double C25903 = C25900 / C25707;
-    const double C25902 = C25899 / C25707;
-    const double C25901 = C25898 / C25707;
-    const double C25904 = C25902 - C25895;
-    const double C25907 = C25904 * C25763;
-    const double C25906 = 3 * C25904;
-    const double C25905 = C25904 * C25869;
-    const double C25910 = C25907 / C25698;
-    const double C25909 = C25906 + C25896;
-    const double C25908 = C25905 / C25698;
-    const double C25913 = C25910 + C25903;
-    const double C25912 = C25909 / C25707;
-    const double C25911 = C25901 - C25908;
-    const double C25914 = C25911 * C25763;
-    const double C25915 = C25914 / C25698;
-    const double C25916 = C25915 + C25912;
-    const double C25938 = 4. * C25699;
-    const double C25937 = C25720 * C25703;
-    const double C25940 = C25938 / C25707;
-    const double C25939 = C25937 / C25698;
-    const double C25941 = C25939 + C25940;
-    const double C25949 = 4. * C25747;
-    const double C25948 = C25808 * C25748;
-    const double C25951 = C25949 / C25707;
-    const double C25950 = C25948 / C25698;
-    const double C25952 = C25950 + C25951;
-    const double C25980 = 4. * C25762;
-    const double C25979 = C25876 * C25763;
-    const double C25982 = C25980 / C25707;
-    const double C25981 = C25979 / C25698;
-    const double C25983 = C25981 + C25982;
-    const double C26370 = ae * C26312;
-    const double C26369 = 2 * C25913;
-    const double C26368 = ae * C26314;
-    const double C26367 = ae * C26311;
-    const double C26366 = 2 * C25843;
-    const double C26365 = ae * C26316;
-    const double C26364 = ae * C26221;
-    const double C26363 = C25770 + C25876;
-    const double C26362 = C25983 * C25763;
-    const double C26361 = ae * C26315;
-    const double C26360 = ae * C26215;
-    const double C26359 = C25755 + C25808;
-    const double C26358 = C25952 * C25748;
-    const double C26357 = ae * C26318;
-    const double C26356 = 2 * C25737;
-    const double C26355 = ae * C26287;
-    const double C26354 = C25805 + C25720;
-    const double C26353 = C25941 * C25703;
-    const double C26352 = ae * C26199;
-    const double C26351 = 2 * C25983;
-    const double C26350 = C25913 * C25763;
-    const double C26349 = ae * C26202;
-    const double C26348 = 3 * C25913;
-    const double C26347 = C25916 * C25763;
-    const double C26346 = ae * C26174;
-    const double C26345 = 2 * C25952;
-    const double C26344 = C25843 * C25748;
-    const double C26343 = ae * C26177;
-    const double C26342 = 3 * C25843;
-    const double C26341 = C25846 * C25748;
-    const double C26340 = ae * C26303;
-    const double C26339 = 2 * C25805;
-    const double C26338 = ae * C26271;
-    const double C26337 = C25805 * C25703;
-    const double C26336 = ae * C26302;
-    const double C26335 = 2 * C25770;
-    const double C26334 = ae * C26270;
-    const double C26333 = C25770 * C25763;
-    const double C26332 = ae * C26301;
-    const double C26331 = 2 * C25755;
-    const double C26330 = ae * C26268;
-    const double C26329 = C25755 * C25748;
-    const double C26328 = ae * C25690;
-    const double C26327 = 2 * C25941;
-    const double C26326 = C25737 * C25703;
-    const double C26325 = ae * C25689;
-    const double C26324 = 3 * C25737;
-    const double C26323 = C25740 * C25703;
-    const double C26409 = 2 * C26370;
-    const double C26408 = 2 * C26368;
-    const double C26407 = 2 * C26367;
-    const double C26406 = 2 * C26365;
-    const double C26405 = 2 * C26364;
-    const double C26404 = C26362 / C25698;
-    const double C26403 = 2 * C26361;
-    const double C26402 = 2 * C26360;
-    const double C26401 = C26358 / C25698;
-    const double C26400 = 2 * C26357;
-    const double C26399 = 2 * C26355;
-    const double C26398 = C26353 / C25698;
-    const double C26397 = 2 * C26352;
-    const double C26396 = C26351 + C25904;
-    const double C26395 = C26350 / C25698;
-    const double C26394 = 2 * C26349;
-    const double C26393 = C26348 + C25911;
-    const double C26392 = C26347 / C25698;
-    const double C26391 = 2 * C26346;
-    const double C26390 = C26345 + C25834;
-    const double C26389 = C26344 / C25698;
-    const double C26388 = 2 * C26343;
-    const double C26387 = C26342 + C25841;
-    const double C26386 = C26341 / C25698;
-    const double C26385 = 2 * C26340;
-    const double C26384 = 2 * C26338;
-    const double C26383 = C26337 / C25698;
-    const double C26382 = 2 * C26336;
-    const double C26381 = 2 * C26334;
-    const double C26380 = C26333 / C25698;
-    const double C26379 = 2 * C26332;
-    const double C26378 = 2 * C26330;
-    const double C26377 = C26329 / C25698;
-    const double C26376 = 2 * C26328;
-    const double C26375 = C26327 + C25727;
-    const double C26374 = C26326 / C25698;
-    const double C26373 = 2 * C26325;
-    const double C26372 = C26324 + C25735;
-    const double C26371 = C26323 / C25698;
-    const double C26424 = C26363 + C26405;
-    const double C26423 = C26359 + C26402;
-    const double C26422 = C26354 + C26399;
-    const double C26421 = C26396 + C26397;
-    const double C26420 = C26393 + C26394;
-    const double C26419 = C26390 + C26391;
-    const double C26418 = C26387 + C26388;
-    const double C26417 = C26339 + C26385;
-    const double C26416 = C25710 + C26384;
-    const double C26415 = C26335 + C26382;
-    const double C26414 = C25888 + C26381;
-    const double C26413 = C26331 + C26379;
-    const double C26412 = C25818 + C26378;
-    const double C26411 = C26375 + C26376;
-    const double C26410 = C26372 + C26373;
-    const double C26439 = C26424 / C25707;
-    const double C26438 = C26423 / C25707;
-    const double C26437 = C26422 / C25707;
-    const double C26436 = C26421 / C25707;
-    const double C26435 = C26420 / C25707;
-    const double C26434 = C26419 / C25707;
-    const double C26433 = C26418 / C25707;
-    const double C26432 = C26417 / C25707;
-    const double C26431 = C26416 / C25707;
-    const double C26430 = C26415 / C25707;
-    const double C26429 = C26414 / C25707;
-    const double C26428 = C26413 / C25707;
-    const double C26427 = C26412 / C25707;
-    const double C26426 = C26411 / C25707;
-    const double C26425 = C26410 / C25707;
-    const double C26451 = C26404 + C26439;
-    const double C26450 = C26401 + C26438;
-    const double C26449 = C26398 + C26437;
-    const double C26448 = C26395 + C26436;
-    const double C26447 = C26392 + C26435;
-    const double C26446 = C26389 + C26434;
-    const double C26445 = C26386 + C26433;
-    const double C26444 = C26383 + C26431;
-    const double C26443 = C26380 + C26429;
-    const double C26442 = C26377 + C26427;
-    const double C26441 = C26374 + C26426;
-    const double C26440 = C26371 + C26425;
-    const double C26466 = 2 * C26451;
-    const double C26465 = C26448 * C25763;
-    const double C26464 = C26444 + C26327;
-    const double C26463 = C26449 * C25703;
-    const double C26462 = 2 * C26450;
-    const double C26461 = C26446 * C25748;
-    const double C26460 = C26443 + C26351;
-    const double C26459 = C26451 * C25763;
-    const double C26458 = C26442 + C26345;
-    const double C26457 = C26450 * C25748;
-    const double C26456 = 2 * C26449;
-    const double C26455 = C26441 * C25703;
-    const double C26454 = C26444 * C25703;
-    const double C26453 = C26443 * C25763;
-    const double C26452 = C26442 * C25748;
-    const double C26481 = C26466 + C26369;
-    const double C26480 = C26465 / C25698;
-    const double C26479 = C26464 + C26408;
-    const double C26478 = C26463 / C25698;
-    const double C26477 = C26462 + C26366;
-    const double C26476 = C26461 / C25698;
-    const double C26475 = C26460 + C26406;
-    const double C26474 = C26459 / C25698;
-    const double C26473 = C26458 + C26403;
-    const double C26472 = C26457 / C25698;
-    const double C26471 = C26456 + C26356;
-    const double C26470 = C26455 / C25698;
-    const double C26469 = C26454 / C25698;
-    const double C26468 = C26453 / C25698;
-    const double C26467 = C26452 / C25698;
-    const double C26490 = C26481 + C26409;
-    const double C26489 = C26479 / C25707;
-    const double C26488 = C26477 + C26407;
-    const double C26487 = C26475 / C25707;
-    const double C26486 = C26473 / C25707;
-    const double C26485 = C26471 + C26400;
-    const double C26484 = C26469 + C26432;
-    const double C26483 = C26468 + C26430;
-    const double C26482 = C26467 + C26428;
-    const double C26496 = C26490 / C25707;
-    const double C26495 = C26478 + C26489;
-    const double C26494 = C26488 / C25707;
-    const double C26493 = C26474 + C26487;
-    const double C26492 = C26472 + C26486;
-    const double C26491 = C26485 / C25707;
-    const double C26499 = C26480 + C26496;
-    const double C26498 = C26476 + C26494;
-    const double C26497 = C26470 + C26491;
+    const double c1 = ae + be;
+    const double c2 = std::sqrt(Pi / c1);
+    const double c3 = 2. * c1;
+    const double c4 = (-2. * be * c2) / c3;
+    const double c5 = be * xAB;
+    const double c6 = c2 * c5;
+    const double c7 = ae * c6;
+    const double c8 = std::pow(c1, 2);
+    const double c9 = c4 - (-2. * c7 * c5) / c8;
+    const double c10 = 2. * c9;
+    const double c11 = c2 / c3;
+    const double c12 = (c2 * std::pow(c5, 2)) / c8 + c11;
+    const double c13 = -2. * c7;
+    const double c14 = (c13 / c1 - (-2. * be * c6) / c1) / c3 - (c9 * c5) / c1;
+    const double c15 = (c10 - 2. * be * c12) / c3 - (c14 * c5) / c1;
+    const double c16 = ae * xAB;
+    const double c17 = 2. * c8;
+    const double c18 = (-2. * c6) / c17;
+    const double c19 = c18 - (c12 * c5) / c1;
+    const double c20 = (c15 * c16) / c1 + (3. * c14 + 2. * ae * c19) / c3;
+    const double c21 = (c14 * c16) / c1 + (c10 + 2. * ae * c12) / c3;
+    const double c22 = (c19 * c16) / c1 + (3. * c12) / c3;
+    const double c23 = (c20 * c16) / c1 + (3. * c21 + c15 + 2. * ae * c22) / c3;
+    const double c24 = (c9 * c16) / c1 + (-4. * c7) / c17;
+    const double c25 = 2. * c24;
+    const double c26 = (c12 * c16) / c1 + c18;
+    const double c27 = (c21 * c16) / c1 + (c25 + c14 + 2. * ae * c26) / c3;
+    const double c28 = (c22 * c16) / c1 + (3. * c26 + c19) / c3;
+    const double c29 = ae * yAB;
+    const double c30 = (c2 * std::pow(c29, 2)) / c8 + c11;
+    const double c31 = c2 * c29;
+    const double c32 = (c30 * c29) / c1 + (2. * c31) / c17;
+    const double c33 = ae * zAB;
+    const double c34 = (c2 * std::pow(c33, 2)) / c8 + c11;
+    const double c35 = c2 * c33;
+    const double c36 = (c34 * c33) / c1 + (2. * c35) / c17;
+    const double c37 = (2. * ae * c2) / c3;
+    const double c38 = (c16 * c13) / c8 + c37;
+    const double c39 = c2 * c16;
+    const double c40 = (c38 * c16) / c1 + (c13 + 2. * ae * c39) / c17;
+    const double c41 = (c2 * std::pow(c16, 2)) / c8 + c11;
+    const double c42 = (c40 * c16) / c1 + (2. * c38 + 2. * ae * c41) / c3;
+    const double c43 = be * yAB;
+    const double c44 = c2 * c43;
+    const double c45 = (-2. * c44) / c17;
+    const double c46 = (c2 * std::pow(c43, 2)) / c8 + c11;
+    const double c47 = c45 - (c46 * c43) / c1;
+    const double c48 = (c47 * c29) / c1 + (3. * c46) / c3;
+    const double c49 = (c46 * c29) / c1 + c45;
+    const double c50 = (c48 * c29) / c1 + (3. * c49 + c47) / c3;
+    const double c51 = c11 - (c29 * c44) / c8;
+    const double c52 = 2. * c51;
+    const double c53 = (c49 * c29) / c1 + (c52 + c46) / c3;
+    const double c54 = (c50 * c29) / c1 + (3. * c53 + 2. * c48) / c3;
+    const double c55 = be * zAB;
+    const double c56 = c2 * c55;
+    const double c57 = (-2. * c56) / c17;
+    const double c58 = (c2 * std::pow(c55, 2)) / c8 + c11;
+    const double c59 = c57 - (c58 * c55) / c1;
+    const double c60 = (c59 * c33) / c1 + (3. * c58) / c3;
+    const double c61 = (c58 * c33) / c1 + c57;
+    const double c62 = (c60 * c33) / c1 + (3. * c61 + c59) / c3;
+    const double c63 = c11 - (c33 * c56) / c8;
+    const double c64 = 2. * c63;
+    const double c65 = (c61 * c33) / c1 + (c64 + c58) / c3;
+    const double c66 = (c62 * c33) / c1 + (3. * c65 + 2. * c60) / c3;
+    const double c67 = c11 - (c16 * c6) / c8;
+    const double c68 = (c24 * c16) / c1 + (c38 + c9 + 2. * ae * c67) / c3;
+    const double c69 = 2. * c67;
+    const double c70 = (c26 * c16) / c1 + (c69 + c12) / c3;
+    const double c71 =
+        (c27 * c16) / c1 + (2. * c68 + 2. * c21 + 2. * ae * c70) / c3;
+    const double c72 = (c51 * c29) / c1 + (c31 / c1 - c44 / c1) / c3;
+    const double c73 = (c72 * c29) / c1 + (c30 + c52) / c3;
+    const double c74 = (c63 * c33) / c1 + (c35 / c1 - c56 / c1) / c3;
+    const double c75 = (c74 * c33) / c1 + (c34 + c64) / c3;
+    const double c76 = (c53 * c29) / c1 + (2. * c72 + 2. * c49) / c3;
+    const double c77 = (c67 * c16) / c1 + (c39 / c1 - c6 / c1) / c3;
+    const double c78 = (c68 * c16) / c1 + (c40 + c25 + 2. * ae * c77) / c3;
+    const double c79 = (c65 * c33) / c1 + (2. * c74 + 2. * c61) / c3;
     const double gx300300 =
-        ((C26440 * C25703) / C25698 +
-         (3 * C26441 + 2 * C25740 + 2 * ae * C25691) / C25707) *
-        std::pow(C26111, 2);
-    const double gx300030 = C25735 * C25744 * C26111;
-    const double gx300003 = C25735 * C26111 * C25759;
-    const double gx300210 = C26440 * C26268 * C26111;
-    const double gx300201 = C26440 * C26111 * C26270;
-    const double gx300021 = C25735 * C26301 * C26270;
-    const double gx300120 = C25740 * C26301 * C26111;
-    const double gx300102 = C25740 * C26111 * C26302;
-    const double gx300012 = C25735 * C26268 * C26302;
-    const double gx300111 = C25740 * C26268 * C26270;
-    const double gx030300 = C26484 * C25790 * C26111;
-    const double gx030030 = 2 * C25699 * C25812 * C26111;
-    const double gx030003 = 2 * C25699 * C25790 * C25759;
-    const double gx030210 = C26444 * C26177 * C26111;
-    const double gx030201 = C26444 * C25790 * C26270;
-    const double gx030021 = 2 * C25699 * C26305 * C26270;
-    const double gx030120 = C25805 * C26305 * C26111;
-    const double gx030102 = C25805 * C25790 * C26302;
-    const double gx030012 = 2 * C25699 * C26177 * C26302;
-    const double gx030111 = C25805 * C26177 * C26270;
-    const double gx003300 = C26484 * C26111 * C25866;
-    const double gx003030 = 2 * C25699 * C25744 * C25866;
-    const double gx003003 = 2 * C25699 * C26111 * C25882;
-    const double gx003210 = C26444 * C26268 * C25866;
-    const double gx003201 = C26444 * C26111 * C26202;
-    const double gx003021 = 2 * C25699 * C26301 * C26202;
-    const double gx003120 = C25805 * C26301 * C25866;
-    const double gx003102 = C25805 * C26111 * C26307;
-    const double gx003012 = 2 * C25699 * C26268 * C26307;
-    const double gx003111 = C25805 * C26268 * C26202;
-    const double gx210300 = C26497 * C25695 * C26111;
-    const double gx210030 = C25727 * C25945 * C26111;
-    const double gx210003 = C25727 * C25695 * C25759;
-    const double gx210210 = C26441 * C26215 * C26111;
-    const double gx210201 = C26441 * C25695 * C26270;
-    const double gx210021 = C25727 * C26315 * C26270;
-    const double gx210120 = C25737 * C26315 * C26111;
-    const double gx210102 = C25737 * C25695 * C26302;
-    const double gx210012 = C25727 * C26215 * C26302;
-    const double gx210111 = C25737 * C26215 * C26270;
-    const double gx201300 = C26497 * C26111 * C25696;
-    const double gx201030 = C25727 * C25744 * C25696;
-    const double gx201003 = C25727 * C26111 * C25976;
-    const double gx201210 = C26441 * C26268 * C25696;
-    const double gx201201 = C26441 * C26111 * C26221;
-    const double gx201021 = C25727 * C26301 * C26221;
-    const double gx201120 = C25737 * C26301 * C25696;
-    const double gx201102 = C25737 * C26111 * C26316;
-    const double gx201012 = C25727 * C26268 * C26316;
-    const double gx201111 = C25737 * C26268 * C26221;
-    const double gx021300 = C26484 * C26304 * C25696;
-    const double gx021030 = 2 * C25699 * C26003 * C25696;
-    const double gx021003 = 2 * C25699 * C26304 * C25976;
-    const double gx021210 = C26444 * C26174 * C25696;
-    const double gx021201 = C26444 * C26304 * C26221;
-    const double gx021021 = 2 * C25699 * C26311 * C26221;
-    const double gx021120 = C25805 * C26311 * C25696;
-    const double gx021102 = C25805 * C26304 * C26316;
-    const double gx021012 = 2 * C25699 * C26174 * C26316;
-    const double gx021111 = C25805 * C26174 * C26221;
-    const double gx120300 = C26495 * C26304 * C26111;
-    const double gx120030 = C25720 * C26003 * C26111;
-    const double gx120003 = C25720 * C26304 * C25759;
-    const double gx120210 = C26449 * C26174 * C26111;
-    const double gx120201 = C26449 * C26304 * C26270;
-    const double gx120021 = C25720 * C26311 * C26270;
-    const double gx120120 = C25941 * C26311 * C26111;
-    const double gx120102 = C25941 * C26304 * C26302;
-    const double gx120012 = C25720 * C26174 * C26302;
-    const double gx120111 = C25941 * C26174 * C26270;
-    const double gx102300 = C26495 * C26111 * C26306;
-    const double gx102030 = C25720 * C25744 * C26306;
-    const double gx102003 = C25720 * C26111 * C26049;
-    const double gx102210 = C26449 * C26268 * C26306;
-    const double gx102201 = C26449 * C26111 * C26199;
-    const double gx102021 = C25720 * C26301 * C26199;
-    const double gx102120 = C25941 * C26301 * C26306;
-    const double gx102102 = C25941 * C26111 * C26312;
-    const double gx102012 = C25720 * C26268 * C26312;
-    const double gx102111 = C25941 * C26268 * C26199;
-    const double gx012300 = C26484 * C25695 * C26306;
-    const double gx012030 = 2 * C25699 * C25945 * C26306;
-    const double gx012003 = 2 * C25699 * C25695 * C26049;
-    const double gx012210 = C26444 * C26215 * C26306;
-    const double gx012201 = C26444 * C25695 * C26199;
-    const double gx012021 = 2 * C25699 * C26315 * C26199;
-    const double gx012120 = C25805 * C26315 * C26306;
-    const double gx012102 = C25805 * C25695 * C26312;
-    const double gx012012 = 2 * C25699 * C26215 * C26312;
-    const double gx012111 = C25805 * C26215 * C26199;
-    const double gx111300 = C26495 * C25695 * C25696;
-    const double gx111030 = C25720 * C25945 * C25696;
-    const double gx111003 = C25720 * C25695 * C25976;
-    const double gx111210 = C26449 * C26215 * C25696;
-    const double gx111201 = C26449 * C25695 * C26221;
-    const double gx111021 = C25720 * C26315 * C26221;
-    const double gx111120 = C25941 * C26315 * C25696;
-    const double gx111102 = C25941 * C25695 * C26316;
-    const double gx111012 = C25720 * C26215 * C26316;
-    const double gx111111 = C25941 * C26215 * C26221;
+        (((c23 * c16) / c1 + (3. * c27 + 2. * c20 + 2. * ae * c28) / c3) * Pi) /
+        c1;
+    const double gx300030 = c15 * c32 * c2;
+    const double gx300003 = c15 * c2 * c36;
+    const double gx300210 = (c2 * c23 * c31) / c1;
+    const double gx300201 = (c23 * c2 * c35) / c1;
+    const double gx300021 = (c15 * c30 * c35) / c1;
+    const double gx300120 = c20 * c30 * c2;
+    const double gx300102 = c20 * c2 * c34;
+    const double gx300012 = (c34 * c15 * c31) / c1;
+    const double gx300111 = (c20 * c31 * c35) / c8;
+    const double gx030300 = c42 * c47 * c2;
+    const double gx030030 = (c2 * c54 * c13) / c1;
+    const double gx030003 = (c36 * c47 * c13) / c1;
+    const double gx030210 = c40 * c48 * c2;
+    const double gx030201 = (c40 * c47 * c35) / c1;
+    const double gx030021 = (c50 * c13 * c35) / c8;
+    const double gx030120 = c38 * c50 * c2;
+    const double gx030102 = c38 * c47 * c34;
+    const double gx030012 = (c34 * c48 * c13) / c1;
+    const double gx030111 = (c38 * c48 * c35) / c1;
+    const double gx003300 = c42 * c2 * c59;
+    const double gx003030 = (c59 * c32 * c13) / c1;
+    const double gx003003 = (c66 * c2 * c13) / c1;
+    const double gx003210 = (c59 * c40 * c31) / c1;
+    const double gx003201 = c40 * c2 * c60;
+    const double gx003021 = (c60 * c30 * c13) / c1;
+    const double gx003120 = c38 * c30 * c59;
+    const double gx003102 = c38 * c2 * c62;
+    const double gx003012 = (c62 * -2. * c7 * c31) / c8;
+    const double gx003111 = (c60 * c38 * c31) / c1;
+    const double gx210300 = -(c2 * c71 * c44) / c1;
+    const double gx210030 = c14 * c73 * c2;
+    const double gx210003 = -(c36 * c14 * c44) / c1;
+    const double gx210210 = c27 * c51 * c2;
+    const double gx210201 = (-(c35 * c27 * c44) / c1) / c1;
+    const double gx210021 = (c14 * c72 * c35) / c1;
+    const double gx210120 = c21 * c72 * c2;
+    const double gx210102 = -(c34 * c21 * c44) / c1;
+    const double gx210012 = c14 * c51 * c34;
+    const double gx210111 = (c21 * c51 * c35) / c1;
+    const double gx201300 = -(c71 * c2 * c56) / c1;
+    const double gx201030 = -(c14 * c32 * c56) / c1;
+    const double gx201003 = c14 * c2 * c75;
+    const double gx201210 = (-(c27 * c31 * c56) / c1) / c1;
+    const double gx201201 = c27 * c2 * c63;
+    const double gx201021 = c14 * c30 * c63;
+    const double gx201120 = -(c21 * c30 * c56) / c1;
+    const double gx201102 = c21 * c2 * c74;
+    const double gx201012 = (c74 * c14 * c31) / c1;
+    const double gx201111 = (c63 * c21 * c31) / c1;
+    const double gx021300 = -(c42 * c46 * c56) / c1;
+    const double gx021030 = (-(c76 * c13 * c56) / c1) / c1;
+    const double gx021003 = (c75 * c46 * c13) / c1;
+    const double gx021210 = -(c40 * c49 * c56) / c1;
+    const double gx021201 = c40 * c46 * c63;
+    const double gx021021 = (c63 * c53 * c13) / c1;
+    const double gx021120 = -(c38 * c53 * c56) / c1;
+    const double gx021102 = c38 * c46 * c74;
+    const double gx021012 = (c74 * c49 * c13) / c1;
+    const double gx021111 = c38 * c49 * c63;
+    const double gx120300 = c78 * c46 * c2;
+    const double gx120030 = c9 * c76 * c2;
+    const double gx120003 = c9 * c46 * c36;
+    const double gx120210 = c68 * c49 * c2;
+    const double gx120201 = (c68 * c46 * c35) / c1;
+    const double gx120021 = (c9 * c53 * c35) / c1;
+    const double gx120120 = c24 * c53 * c2;
+    const double gx120102 = c24 * c46 * c34;
+    const double gx120012 = c9 * c49 * c34;
+    const double gx120111 = (c24 * c49 * c35) / c1;
+    const double gx102300 = c78 * c2 * c58;
+    const double gx102030 = c9 * c32 * c58;
+    const double gx102003 = c9 * c2 * c79;
+    const double gx102210 = (c58 * c68 * c31) / c1;
+    const double gx102201 = c68 * c2 * c61;
+    const double gx102021 = c9 * c30 * c61;
+    const double gx102120 = c24 * c30 * c58;
+    const double gx102102 = c24 * c2 * c65;
+    const double gx102012 = (c65 * c9 * c31) / c1;
+    const double gx102111 = (c61 * c24 * c31) / c1;
+    const double gx012300 = -(c58 * c42 * c44) / c1;
+    const double gx012030 = (c58 * c73 * c13) / c1;
+    const double gx012003 = (-(c79 * -2. * c7 * c44) / c1) / c1;
+    const double gx012210 = c40 * c51 * c58;
+    const double gx012201 = -(c61 * c40 * c44) / c1;
+    const double gx012021 = (c61 * c72 * c13) / c1;
+    const double gx012120 = c38 * c72 * c58;
+    const double gx012102 = -(c65 * c38 * c44) / c1;
+    const double gx012012 = (c65 * c51 * c13) / c1;
+    const double gx012111 = c38 * c51 * c61;
+    const double gx111300 = (c78 * c44 * c56) / c8;
+    const double gx111030 = -(c9 * c73 * c56) / c1;
+    const double gx111003 = -(c75 * c9 * c44) / c1;
+    const double gx111210 = -(c68 * c51 * c56) / c1;
+    const double gx111201 = -(c63 * c68 * c44) / c1;
+    const double gx111021 = c9 * c72 * c63;
+    const double gx111120 = -(c24 * c72 * c56) / c1;
+    const double gx111102 = -(c74 * c24 * c44) / c1;
+    const double gx111012 = c9 * c51 * c74;
+    const double gx111111 = c24 * c51 * c63;
     gx[(Ai + 0) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(25. / 64.) * gx030030 - std::sqrt(225. / 64.) * gx030210 -
-         std::sqrt(225. / 64.) * gx210030 + std::sqrt(2025. / 64.) * gx210210);
+        cc * (std::sqrt(0.390625) * gx030030 - std::sqrt(3.515625) * gx030210 -
+              std::sqrt(3.515625) * gx210030 + std::sqrt(31.640625) * gx210210);
     gx[(Ai + 0) * matrix_size + Bi + 1] +=
-        cc *
-        (std::sqrt(675. / 8.0) * gx210111 - std::sqrt(75. / 8.0) * gx030111);
+        cc * (std::sqrt(84.375) * gx210111 - std::sqrt(9.375) * gx030111);
     gx[(Ai + 0) * matrix_size + Bi + 2] +=
-        cc *
-        (std::sqrt(15. / 64.) * gx030030 + std::sqrt(15. / 64.) * gx030210 -
-         std::sqrt(30. / 8.0) * gx030012 - std::sqrt(135. / 64.) * gx210030 -
-         std::sqrt(135. / 64.) * gx210210 + std::sqrt(270. / 8.0) * gx210012);
+        cc * (std::sqrt(0.234375) * gx030030 + std::sqrt(0.234375) * gx030210 -
+              std::sqrt(3.75) * gx030012 - std::sqrt(2.109375) * gx210030 -
+              std::sqrt(2.109375) * gx210210 + std::sqrt(33.75) * gx210012);
     gx[(Ai + 0) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(11.25 / 8.0) * gx030201 - std::sqrt(5.0 / 8.0) * gx030003 +
-         std::sqrt(11.25 / 8.0) * gx030021 + std::sqrt(45. / 8.0) * gx210003 -
-         std::sqrt(101.25 / 8.0) * gx210201 -
-         std::sqrt(101.25 / 8.0) * gx210021);
+        cc * (std::sqrt(1.40625) * gx030201 - std::sqrt(0.625) * gx030003 +
+              std::sqrt(1.40625) * gx030021 + std::sqrt(5.625) * gx210003 -
+              std::sqrt(12.65625) * gx210201 - std::sqrt(12.65625) * gx210021);
     gx[(Ai + 0) * matrix_size + Bi + 4] +=
-        cc *
-        (std::sqrt(15. / 64.) * gx030300 + std::sqrt(15. / 64.) * gx030120 -
-         std::sqrt(30. / 8.0) * gx030102 - std::sqrt(135. / 64.) * gx210300 -
-         std::sqrt(135. / 64.) * gx210120 + std::sqrt(270. / 8.0) * gx210102);
+        cc * (std::sqrt(0.234375) * gx030300 + std::sqrt(0.234375) * gx030120 -
+              std::sqrt(3.75) * gx030102 - std::sqrt(2.109375) * gx210300 -
+              std::sqrt(2.109375) * gx210120 + std::sqrt(33.75) * gx210102);
     gx[(Ai + 0) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(75. / 32.) * gx030021 - std::sqrt(75. / 32.) * gx030201 +
-         std::sqrt(675. / 32.) * gx210201 - std::sqrt(675. / 32.) * gx210021);
+        cc * (std::sqrt(2.34375) * gx030021 - std::sqrt(2.34375) * gx030201 +
+              std::sqrt(21.09375) * gx210201 - std::sqrt(21.09375) * gx210021);
     gx[(Ai + 0) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(225. / 64.) * gx030120 - std::sqrt(25. / 64.) * gx030300 +
-         std::sqrt(225. / 64.) * gx210300 - std::sqrt(2025. / 64.) * gx210120);
+        cc * (std::sqrt(3.515625) * gx030120 - std::sqrt(0.390625) * gx030300 +
+              std::sqrt(3.515625) * gx210300 - std::sqrt(31.640625) * gx210120);
     gx[(Ai + 1) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(675. / 8.0) * gx111210 - std::sqrt(75. / 8.0) * gx111030);
+        cc * (std::sqrt(84.375) * gx111210 - std::sqrt(9.375) * gx111030);
     gx[(Ai + 1) * matrix_size + Bi + 1] += cc * std::sqrt(225.) * gx111111;
     gx[(Ai + 1) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(90.) * gx111012 - (std::sqrt(45. / 8.0) * gx111210 +
-                                           std::sqrt(45. / 8.0) * gx111030));
+        cc * (std::sqrt(90.) * gx111012 -
+              (std::sqrt(5.625) * gx111210 + std::sqrt(5.625) * gx111030));
     gx[(Ai + 1) * matrix_size + Bi + 3] +=
         cc * (std::sqrt(15.0) * gx111003 - std::sqrt(33.75) * gx111201 -
               std::sqrt(33.75) * gx111021);
     gx[(Ai + 1) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(90.) * gx111102 - (std::sqrt(45. / 8.0) * gx111120 +
-                                           std::sqrt(45. / 8.0) * gx111300));
+        cc * (std::sqrt(90.) * gx111102 -
+              (std::sqrt(5.625) * gx111120 + std::sqrt(5.625) * gx111300));
     gx[(Ai + 1) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(225. / 4.) * gx111201 - std::sqrt(225. / 4.) * gx111021);
+        cc * (std::sqrt(56.25) * gx111201 - std::sqrt(56.25) * gx111021);
     gx[(Ai + 1) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(75. / 8.0) * gx111300 - std::sqrt(675. / 8.0) * gx111120);
+        cc * (std::sqrt(9.375) * gx111300 - std::sqrt(84.375) * gx111120);
     gx[(Ai + 2) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(15. / 64.) * gx030030 - std::sqrt(135. / 64.) * gx030210 +
-         std::sqrt(15. / 64.) * gx210030 - std::sqrt(135. / 64.) * gx210210 -
-         std::sqrt(30. / 8.0) * gx012030 + std::sqrt(270. / 8.0) * gx012210);
+        cc * (std::sqrt(0.234375) * gx030030 - std::sqrt(2.109375) * gx030210 +
+              std::sqrt(0.234375) * gx210030 - std::sqrt(2.109375) * gx210210 -
+              std::sqrt(3.75) * gx012030 + std::sqrt(33.75) * gx012210);
     gx[(Ai + 2) * matrix_size + Bi + 1] +=
-        cc * (std::sqrt(90.) * gx012111 - (std::sqrt(45. / 8.0) * gx210111 +
-                                           std::sqrt(45. / 8.0) * gx030111));
+        cc * (std::sqrt(90.) * gx012111 -
+              (std::sqrt(5.625) * gx210111 + std::sqrt(5.625) * gx030111));
     gx[(Ai + 2) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(9. / 64.) * gx030030 + std::sqrt(9. / 64.) * gx030210 -
-              std::sqrt(18. / 8.0) * gx030012 + std::sqrt(9. / 64.) * gx210030 +
-              std::sqrt(9. / 64.) * gx210210 - std::sqrt(18. / 8.0) * gx210012 -
-              std::sqrt(18. / 8.0) * gx012030 -
-              std::sqrt(18. / 8.0) * gx012210 + std::sqrt(36.) * gx012012);
+        cc * (std::sqrt(0.140625) * gx030030 + std::sqrt(0.140625) * gx030210 -
+              std::sqrt(2.25) * gx030012 + std::sqrt(0.140625) * gx210030 +
+              std::sqrt(0.140625) * gx210210 - std::sqrt(2.25) * gx210012 -
+              std::sqrt(2.25) * gx012030 - std::sqrt(2.25) * gx012210 +
+              std::sqrt(36.) * gx012012);
     gx[(Ai + 2) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(6.75 / 8.0) * gx030201 - std::sqrt(3.0 / 8.0) * gx030003 +
-         std::sqrt(6.75 / 8.0) * gx030021 - std::sqrt(3.0 / 8.0) * gx210003 +
-         std::sqrt(6.75 / 8.0) * gx210201 + std::sqrt(6.75 / 8.0) * gx210021 +
-         std::sqrt(6.0) * gx012003 - std::sqrt(13.5) * gx012201 -
-         std::sqrt(13.5) * gx012021);
+        cc * (std::sqrt(0.84375) * gx030201 - std::sqrt(0.375) * gx030003 +
+              std::sqrt(0.84375) * gx030021 - std::sqrt(0.375) * gx210003 +
+              std::sqrt(0.84375) * gx210201 + std::sqrt(0.84375) * gx210021 +
+              std::sqrt(6.0) * gx012003 - std::sqrt(13.5) * gx012201 -
+              std::sqrt(13.5) * gx012021);
     gx[(Ai + 2) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(9. / 64.) * gx030300 + std::sqrt(9. / 64.) * gx030120 -
-              std::sqrt(18. / 8.0) * gx030102 + std::sqrt(9. / 64.) * gx210300 +
-              std::sqrt(9. / 64.) * gx210120 - std::sqrt(18. / 8.0) * gx210102 -
-              std::sqrt(18. / 8.0) * gx012300 -
-              std::sqrt(18. / 8.0) * gx012120 + std::sqrt(36.) * gx012102);
+        cc * (std::sqrt(0.140625) * gx030300 + std::sqrt(0.140625) * gx030120 -
+              std::sqrt(2.25) * gx030102 + std::sqrt(0.140625) * gx210300 +
+              std::sqrt(0.140625) * gx210120 - std::sqrt(2.25) * gx210102 -
+              std::sqrt(2.25) * gx012300 - std::sqrt(2.25) * gx012120 +
+              std::sqrt(36.) * gx012102);
     gx[(Ai + 2) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(45. / 32.) * gx030021 - std::sqrt(45. / 32.) * gx030201 -
-         std::sqrt(45. / 32.) * gx210201 + std::sqrt(45. / 32.) * gx210021 +
-         std::sqrt(90. / 4.) * gx012201 - std::sqrt(90. / 4.) * gx012021);
+        cc * (std::sqrt(1.40625) * gx030021 - std::sqrt(1.40625) * gx030201 -
+              std::sqrt(1.40625) * gx210201 + std::sqrt(1.40625) * gx210021 +
+              std::sqrt(22.5) * gx012201 - std::sqrt(22.5) * gx012021);
     gx[(Ai + 2) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(135. / 64.) * gx030120 - std::sqrt(15. / 64.) * gx030300 -
-         std::sqrt(15. / 64.) * gx210300 + std::sqrt(135. / 64.) * gx210120 +
-         std::sqrt(30. / 8.0) * gx012300 - std::sqrt(270. / 8.0) * gx012120);
+        cc * (std::sqrt(2.109375) * gx030120 - std::sqrt(0.234375) * gx030300 -
+              std::sqrt(0.234375) * gx210300 + std::sqrt(2.109375) * gx210120 +
+              std::sqrt(3.75) * gx012300 - std::sqrt(33.75) * gx012120);
     gx[(Ai + 3) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(45. / 8.0) * gx003210 - std::sqrt(5.0 / 8.0) * gx003030 +
-         std::sqrt(11.25 / 8.0) * gx201030 -
-         std::sqrt(101.25 / 8.0) * gx201210 +
-         std::sqrt(11.25 / 8.0) * gx021030 -
-         std::sqrt(101.25 / 8.0) * gx021210);
+        cc * (std::sqrt(5.625) * gx003210 - std::sqrt(0.625) * gx003030 +
+              std::sqrt(1.40625) * gx201030 - std::sqrt(12.65625) * gx201210 +
+              std::sqrt(1.40625) * gx021030 - std::sqrt(12.65625) * gx021210);
     gx[(Ai + 3) * matrix_size + Bi + 1] +=
         cc * (std::sqrt(15.0) * gx003111 - std::sqrt(33.75) * gx201111 -
               std::sqrt(33.75) * gx021111);
     gx[(Ai + 3) * matrix_size + Bi + 2] +=
-        cc *
-        (std::sqrt(6.0) * gx003012 -
-         (std::sqrt(3.0 / 8.0) * gx003210 + std::sqrt(3.0 / 8.0) * gx003030) +
-         std::sqrt(6.75 / 8.0) * gx201030 + std::sqrt(6.75 / 8.0) * gx201210 -
-         std::sqrt(13.5) * gx201012 + std::sqrt(6.75 / 8.0) * gx021030 +
-         std::sqrt(6.75 / 8.0) * gx021210 - std::sqrt(13.5) * gx021012);
+        cc * (std::sqrt(6.0) * gx003012 -
+              (std::sqrt(0.375) * gx003210 + std::sqrt(0.375) * gx003030) +
+              std::sqrt(0.84375) * gx201030 + std::sqrt(0.84375) * gx201210 -
+              std::sqrt(13.5) * gx201012 + std::sqrt(0.84375) * gx021030 +
+              std::sqrt(0.84375) * gx021210 - std::sqrt(13.5) * gx021012);
     gx[(Ai + 3) * matrix_size + Bi + 3] +=
         cc * (gx003003 - 1.5 * gx003201 - 1.5 * gx003021 - 1.5 * gx201003 +
               2.25 * gx201201 + 2.25 * gx201021 - 1.5 * gx021003 +
               2.25 * gx021201 + 2.25 * gx021021);
     gx[(Ai + 3) * matrix_size + Bi + 4] +=
-        cc *
-        (std::sqrt(6.0) * gx003102 -
-         (std::sqrt(3.0 / 8.0) * gx003120 + std::sqrt(3.0 / 8.0) * gx003300) +
-         std::sqrt(6.75 / 8.0) * gx201300 + std::sqrt(6.75 / 8.0) * gx201120 -
-         std::sqrt(13.5) * gx201102 + std::sqrt(6.75 / 8.0) * gx021300 +
-         std::sqrt(6.75 / 8.0) * gx021120 - std::sqrt(13.5) * gx021102);
+        cc * (std::sqrt(6.0) * gx003102 -
+              (std::sqrt(0.375) * gx003120 + std::sqrt(0.375) * gx003300) +
+              std::sqrt(0.84375) * gx201300 + std::sqrt(0.84375) * gx201120 -
+              std::sqrt(13.5) * gx201102 + std::sqrt(0.84375) * gx021300 +
+              std::sqrt(0.84375) * gx021120 - std::sqrt(13.5) * gx021102);
     gx[(Ai + 3) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(15.0 / 4.) * gx003201 - std::sqrt(15.0 / 4.) * gx003021 -
-         std::sqrt(33.75 / 4.) * gx201201 + std::sqrt(33.75 / 4.) * gx201021 -
-         std::sqrt(33.75 / 4.) * gx021201 + std::sqrt(33.75 / 4.) * gx021021);
+        cc * (std::sqrt(3.75) * gx003201 - std::sqrt(3.75) * gx003021 -
+              std::sqrt(8.4375) * gx201201 + std::sqrt(8.4375) * gx201021 -
+              std::sqrt(8.4375) * gx021201 + std::sqrt(8.4375) * gx021021);
     gx[(Ai + 3) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(5.0 / 8.0) * gx003300 - std::sqrt(45.0 / 8.0) * gx003120 -
-         std::sqrt(11.25 / 8.0) * gx201300 +
-         std::sqrt(101.25 / 8.0) * gx201120 -
-         std::sqrt(11.25 / 8.0) * gx021300 +
-         std::sqrt(101.25 / 8.0) * gx021120);
+        cc * (std::sqrt(0.625) * gx003300 - std::sqrt(5.625) * gx003120 -
+              std::sqrt(1.40625) * gx201300 + std::sqrt(12.65625) * gx201120 -
+              std::sqrt(1.40625) * gx021300 + std::sqrt(12.65625) * gx021120);
     gx[(Ai + 4) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(15. / 64.) * gx300030 - std::sqrt(135. / 64.) * gx300210 +
-         std::sqrt(15. / 64.) * gx120030 - std::sqrt(135. / 64.) * gx120210 -
-         std::sqrt(30. / 8.0) * gx102030 + std::sqrt(270. / 8.0) * gx102210);
+        cc * (std::sqrt(0.234375) * gx300030 - std::sqrt(2.109375) * gx300210 +
+              std::sqrt(0.234375) * gx120030 - std::sqrt(2.109375) * gx120210 -
+              std::sqrt(3.75) * gx102030 + std::sqrt(33.75) * gx102210);
     gx[(Ai + 4) * matrix_size + Bi + 1] +=
-        cc * (std::sqrt(90.) * gx102111 - (std::sqrt(45. / 8.0) * gx120111 +
-                                           std::sqrt(45. / 8.0) * gx300111));
+        cc * (std::sqrt(90.) * gx102111 -
+              (std::sqrt(5.625) * gx120111 + std::sqrt(5.625) * gx300111));
     gx[(Ai + 4) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(9. / 64.) * gx300030 + std::sqrt(9. / 64.) * gx300210 -
-              std::sqrt(18. / 8.0) * gx300012 + std::sqrt(9. / 64.) * gx120030 +
-              std::sqrt(9. / 64.) * gx120210 - std::sqrt(18. / 8.0) * gx120012 -
-              std::sqrt(18. / 8.0) * gx102030 -
-              std::sqrt(18. / 8.0) * gx102210 + std::sqrt(36.) * gx102012);
+        cc * (std::sqrt(0.140625) * gx300030 + std::sqrt(0.140625) * gx300210 -
+              std::sqrt(2.25) * gx300012 + std::sqrt(0.140625) * gx120030 +
+              std::sqrt(0.140625) * gx120210 - std::sqrt(2.25) * gx120012 -
+              std::sqrt(2.25) * gx102030 - std::sqrt(2.25) * gx102210 +
+              std::sqrt(36.) * gx102012);
     gx[(Ai + 4) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(6.75 / 8.0) * gx300201 - std::sqrt(3.0 / 8.0) * gx300003 +
-         std::sqrt(6.75 / 8.0) * gx300021 - std::sqrt(3.0 / 8.0) * gx120003 +
-         std::sqrt(6.75 / 8.0) * gx120201 + std::sqrt(6.75 / 8.0) * gx120021 +
-         std::sqrt(6.0) * gx102003 - std::sqrt(13.5) * gx102201 -
-         std::sqrt(13.5) * gx102021);
+        cc * (std::sqrt(0.84375) * gx300201 - std::sqrt(0.375) * gx300003 +
+              std::sqrt(0.84375) * gx300021 - std::sqrt(0.375) * gx120003 +
+              std::sqrt(0.84375) * gx120201 + std::sqrt(0.84375) * gx120021 +
+              std::sqrt(6.0) * gx102003 - std::sqrt(13.5) * gx102201 -
+              std::sqrt(13.5) * gx102021);
     gx[(Ai + 4) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(9. / 64.) * gx300300 + std::sqrt(9. / 64.) * gx300120 -
-              std::sqrt(18. / 8.0) * gx300102 + std::sqrt(9. / 64.) * gx120300 +
-              std::sqrt(9. / 64.) * gx120120 - std::sqrt(18. / 8.0) * gx120102 -
-              std::sqrt(18. / 8.0) * gx102300 -
-              std::sqrt(18. / 8.0) * gx102120 + std::sqrt(36.) * gx102102);
+        cc * (std::sqrt(0.140625) * gx300300 + std::sqrt(0.140625) * gx300120 -
+              std::sqrt(2.25) * gx300102 + std::sqrt(0.140625) * gx120300 +
+              std::sqrt(0.140625) * gx120120 - std::sqrt(2.25) * gx120102 -
+              std::sqrt(2.25) * gx102300 - std::sqrt(2.25) * gx102120 +
+              std::sqrt(36.) * gx102102);
     gx[(Ai + 4) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(45. / 32.) * gx300021 - std::sqrt(45. / 32.) * gx300201 -
-         std::sqrt(45. / 32.) * gx120201 + std::sqrt(45. / 32.) * gx120021 +
-         std::sqrt(90. / 4.) * gx102201 - std::sqrt(90. / 4.) * gx102021);
+        cc * (std::sqrt(1.40625) * gx300021 - std::sqrt(1.40625) * gx300201 -
+              std::sqrt(1.40625) * gx120201 + std::sqrt(1.40625) * gx120021 +
+              std::sqrt(22.5) * gx102201 - std::sqrt(22.5) * gx102021);
     gx[(Ai + 4) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(135. / 64.) * gx300120 - std::sqrt(15. / 64.) * gx300300 -
-         std::sqrt(15. / 64.) * gx120300 + std::sqrt(135. / 64.) * gx120120 +
-         std::sqrt(30. / 8.0) * gx102300 - std::sqrt(270. / 8.0) * gx102120);
+        cc * (std::sqrt(2.109375) * gx300120 - std::sqrt(0.234375) * gx300300 -
+              std::sqrt(0.234375) * gx120300 + std::sqrt(2.109375) * gx120120 +
+              std::sqrt(3.75) * gx102300 - std::sqrt(33.75) * gx102120);
     gx[(Ai + 5) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(675. / 32.) * gx201210 - std::sqrt(75. / 32.) * gx201030 +
-         std::sqrt(75. / 32.) * gx021030 - std::sqrt(675. / 32.) * gx021210);
+        cc * (std::sqrt(21.09375) * gx201210 - std::sqrt(2.34375) * gx201030 +
+              std::sqrt(2.34375) * gx021030 - std::sqrt(21.09375) * gx021210);
     gx[(Ai + 5) * matrix_size + Bi + 1] +=
-        cc *
-        (std::sqrt(225. / 4.) * gx201111 - std::sqrt(225. / 4.) * gx021111);
+        cc * (std::sqrt(56.25) * gx201111 - std::sqrt(56.25) * gx021111);
     gx[(Ai + 5) * matrix_size + Bi + 2] +=
-        cc *
-        (std::sqrt(90. / 4.) * gx201012 -
-         (std::sqrt(45. / 32.) * gx201210 + std::sqrt(45. / 32.) * gx201030) +
-         std::sqrt(45. / 32.) * gx021030 + std::sqrt(45. / 32.) * gx021210 -
-         std::sqrt(90. / 4.) * gx021012);
+        cc * (std::sqrt(22.5) * gx201012 -
+              (std::sqrt(1.40625) * gx201210 + std::sqrt(1.40625) * gx201030) +
+              std::sqrt(1.40625) * gx021030 + std::sqrt(1.40625) * gx021210 -
+              std::sqrt(22.5) * gx021012);
     gx[(Ai + 5) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(15.0 / 4.) * gx201003 - std::sqrt(33.75 / 4.) * gx201201 -
-         std::sqrt(33.75 / 4.) * gx201021 - std::sqrt(15.0 / 4.) * gx021003 +
-         std::sqrt(33.75 / 4.) * gx021201 + std::sqrt(33.75 / 4.) * gx021021);
+        cc * (std::sqrt(3.75) * gx201003 - std::sqrt(8.4375) * gx201201 -
+              std::sqrt(8.4375) * gx201021 - std::sqrt(3.75) * gx021003 +
+              std::sqrt(8.4375) * gx021201 + std::sqrt(8.4375) * gx021021);
     gx[(Ai + 5) * matrix_size + Bi + 4] +=
-        cc *
-        (std::sqrt(90. / 4.) * gx201102 -
-         (std::sqrt(45. / 32.) * gx201120 + std::sqrt(45. / 32.) * gx201300) +
-         std::sqrt(45. / 32.) * gx021300 + std::sqrt(45. / 32.) * gx021120 -
-         std::sqrt(90. / 4.) * gx021102);
+        cc * (std::sqrt(22.5) * gx201102 -
+              (std::sqrt(1.40625) * gx201120 + std::sqrt(1.40625) * gx201300) +
+              std::sqrt(1.40625) * gx021300 + std::sqrt(1.40625) * gx021120 -
+              std::sqrt(22.5) * gx021102);
     gx[(Ai + 5) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(225. / 16.) * gx201201 - std::sqrt(225. / 16.) * gx201021 -
-         std::sqrt(225. / 16.) * gx021201 + std::sqrt(225. / 16.) * gx021021);
+        cc * (std::sqrt(14.0625) * gx201201 - std::sqrt(14.0625) * gx201021 -
+              std::sqrt(14.0625) * gx021201 + std::sqrt(14.0625) * gx021021);
     gx[(Ai + 5) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(75. / 32.) * gx201300 - std::sqrt(675. / 32.) * gx201120 -
-         std::sqrt(75. / 32.) * gx021300 + std::sqrt(675. / 32.) * gx021120);
+        cc * (std::sqrt(2.34375) * gx201300 - std::sqrt(21.09375) * gx201120 -
+              std::sqrt(2.34375) * gx021300 + std::sqrt(21.09375) * gx021120);
     gx[(Ai + 6) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(225. / 64.) * gx300210 - std::sqrt(25. / 64.) * gx300030 +
-         std::sqrt(225. / 64.) * gx120030 - std::sqrt(2025. / 64.) * gx120210);
+        cc * (std::sqrt(3.515625) * gx300210 - std::sqrt(0.390625) * gx300030 +
+              std::sqrt(3.515625) * gx120030 - std::sqrt(31.640625) * gx120210);
     gx[(Ai + 6) * matrix_size + Bi + 1] +=
-        cc *
-        (std::sqrt(75. / 8.0) * gx300111 - std::sqrt(675. / 8.0) * gx120111);
+        cc * (std::sqrt(9.375) * gx300111 - std::sqrt(84.375) * gx120111);
     gx[(Ai + 6) * matrix_size + Bi + 2] +=
         cc *
-        (std::sqrt(30. / 8.0) * gx300012 -
-         (std::sqrt(15. / 64.) * gx300210 + std::sqrt(15. / 64.) * gx300030) +
-         std::sqrt(135. / 64.) * gx120030 + std::sqrt(135. / 64.) * gx120210 -
-         std::sqrt(270. / 8.0) * gx120012);
+        (std::sqrt(3.75) * gx300012 -
+         (std::sqrt(0.234375) * gx300210 + std::sqrt(0.234375) * gx300030) +
+         std::sqrt(2.109375) * gx120030 + std::sqrt(2.109375) * gx120210 -
+         std::sqrt(33.75) * gx120012);
     gx[(Ai + 6) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(5.0 / 8.0) * gx300003 - std::sqrt(11.25 / 8.0) * gx300201 -
-         std::sqrt(11.25 / 8.0) * gx300021 - std::sqrt(45.0 / 8.0) * gx120003 +
-         std::sqrt(101.25 / 8.0) * gx120201 +
-         std::sqrt(101.25 / 8.0) * gx120021);
+        cc * (std::sqrt(0.625) * gx300003 - std::sqrt(1.40625) * gx300201 -
+              std::sqrt(1.40625) * gx300021 - std::sqrt(5.625) * gx120003 +
+              std::sqrt(12.65625) * gx120201 + std::sqrt(12.65625) * gx120021);
     gx[(Ai + 6) * matrix_size + Bi + 4] +=
         cc *
-        (std::sqrt(30. / 8.0) * gx300102 -
-         (std::sqrt(15. / 64.) * gx300120 + std::sqrt(15. / 64.) * gx300300) +
-         std::sqrt(135. / 64.) * gx120300 + std::sqrt(135. / 64.) * gx120120 -
-         std::sqrt(270. / 8.0) * gx120102);
+        (std::sqrt(3.75) * gx300102 -
+         (std::sqrt(0.234375) * gx300120 + std::sqrt(0.234375) * gx300300) +
+         std::sqrt(2.109375) * gx120300 + std::sqrt(2.109375) * gx120120 -
+         std::sqrt(33.75) * gx120102);
     gx[(Ai + 6) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(75. / 32.) * gx300201 - std::sqrt(75. / 32.) * gx300021 -
-         std::sqrt(675. / 32.) * gx120201 + std::sqrt(675. / 32.) * gx120021);
+        cc * (std::sqrt(2.34375) * gx300201 - std::sqrt(2.34375) * gx300021 -
+              std::sqrt(21.09375) * gx120201 + std::sqrt(21.09375) * gx120021);
     gx[(Ai + 6) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(25. / 64.) * gx300300 - std::sqrt(225. / 64.) * gx300120 -
-         std::sqrt(225. / 64.) * gx120300 + std::sqrt(2025. / 64.) * gx120120);
-    const double gy300300 = C25694 * C25818 * C26111;
-    const double gy300030 = C25688 * C26482 * C26111;
-    const double gy300003 = C25688 * C25818 * C25759;
-    const double gy300210 = C25691 * C25755 * C26111;
-    const double gy300201 = C25691 * C25818 * C26270;
-    const double gy300021 = C25688 * C26442 * C26270;
-    const double gy300120 = C25689 * C26442 * C26111;
-    const double gy300102 = C25689 * C25818 * C26302;
-    const double gy300012 = C25688 * C25755 * C26302;
-    const double gy300111 = C25689 * C25755 * C26270;
-    const double gy030300 = C25791 * C25841 * C26111;
+        cc * (std::sqrt(0.390625) * gx300300 - std::sqrt(3.515625) * gx300120 -
+              std::sqrt(3.515625) * gx120300 + std::sqrt(31.640625) * gx120120);
+    const double c80 = (c28 * c16) / c1 + (3. * c70 + 2. * c22) / c3;
+    const double c81 = ae * c44;
+    const double c82 = -2. * c81;
+    const double c83 = (c29 * c82) / c8 + c37;
+    const double c84 = (c83 * c29) / c1 + (c82 + 2. * ae * c31) / c17;
+    const double c85 = (c84 * c29) / c1 + (2. * c83 + 2. * ae * c30) / c3;
+    const double c86 = (c41 * c16) / c1 + (2. * c39) / c17;
+    const double c87 = c4 - (-2. * c81 * c43) / c8;
+    const double c88 = 2. * c87;
+    const double c89 =
+        (c82 / c1 - (-2. * be * c44) / c1) / c3 - (c87 * c43) / c1;
+    const double c90 = (c88 - 2. * be * c46) / c3 - (c89 * c43) / c1;
+    const double c91 = (c90 * c29) / c1 + (3. * c89 + 2. * ae * c47) / c3;
+    const double c92 = (c89 * c29) / c1 + (c88 + 2. * ae * c46) / c3;
+    const double c93 = (c91 * c29) / c1 + (3. * c92 + c90 + 2. * ae * c48) / c3;
+    const double c94 = (c87 * c29) / c1 + (-4. * c81) / c17;
+    const double c95 = 2. * c94;
+    const double c96 = (c92 * c29) / c1 + (c95 + c89 + 2. * ae * c49) / c3;
+    const double c97 = (c70 * c16) / c1 + (2. * c77 + 2. * c26) / c3;
+    const double c98 = (c94 * c29) / c1 + (c83 + c87 + 2. * ae * c51) / c3;
+    const double c99 = (c98 * c29) / c1 + (c84 + c95 + 2. * ae * c72) / c3;
+    const double c100 =
+        (c96 * c29) / c1 + (2. * c98 + 2. * c92 + 2. * ae * c53) / c3;
+    const double c101 = (c77 * c16) / c1 + (c41 + c69) / c3;
+    const double gy300300 = (c2 * c80 * c82) / c1;
+    const double gy300030 = c19 * c85 * c2;
+    const double gy300003 = (c36 * c19 * c82) / c1;
+    const double gy300210 = c28 * c83 * c2;
+    const double gy300201 = (c28 * c82 * c35) / c8;
+    const double gy300021 = (c19 * c84 * c35) / c1;
+    const double gy300120 = c22 * c84 * c2;
+    const double gy300102 = (c34 * c22 * c82) / c1;
+    const double gy300012 = c19 * c83 * c34;
+    const double gy300111 = (c22 * c83 * c35) / c1;
+    const double gy030300 = c86 * c90 * c2;
     const double gy030030 =
-        C25685 *
-        ((C26445 * C25748) / C25698 +
-         (3 * C26446 + 2 * C25846 + 2 * ae * C26305) / C25707) *
-        C26111;
-    const double gy030003 = C25685 * C25841 * C25759;
-    const double gy030210 = C26303 * C25846 * C26111;
-    const double gy030201 = C26303 * C25841 * C26270;
-    const double gy030021 = C25685 * C26445 * C26270;
-    const double gy030120 = C26271 * C26445 * C26111;
-    const double gy030102 = C26271 * C25841 * C26302;
-    const double gy030012 = C25685 * C25846 * C26302;
-    const double gy030111 = C26271 * C25846 * C26270;
-    const double gy003300 = C25791 * C25818 * C25866;
-    const double gy003030 = C25685 * C26482 * C25866;
-    const double gy003003 = C25685 * C25818 * C25882;
-    const double gy003210 = C26303 * C25755 * C25866;
-    const double gy003201 = C26303 * C25818 * C26202;
-    const double gy003021 = C25685 * C26442 * C26202;
-    const double gy003120 = C26271 * C26442 * C25866;
-    const double gy003102 = C26271 * C25818 * C26307;
-    const double gy003012 = C25685 * C25755 * C26307;
-    const double gy003111 = C26271 * C25755 * C26202;
-    const double gy210300 = C25936 * C25808 * C26111;
-    const double gy210030 = C25687 * C26492 * C26111;
-    const double gy210003 = C25687 * C25808 * C25759;
-    const double gy210210 = C26318 * C25952 * C26111;
-    const double gy210201 = C26318 * C25808 * C26270;
-    const double gy210021 = C25687 * C26450 * C26270;
-    const double gy210120 = C25690 * C26450 * C26111;
-    const double gy210102 = C25690 * C25808 * C26302;
-    const double gy210012 = C25687 * C25952 * C26302;
-    const double gy210111 = C25690 * C25952 * C26270;
-    const double gy201300 = C25936 * C25818 * C25696;
-    const double gy201030 = C25687 * C26482 * C25696;
-    const double gy201003 = C25687 * C25818 * C25976;
-    const double gy201210 = C26318 * C25755 * C25696;
-    const double gy201201 = C26318 * C25818 * C26221;
-    const double gy201021 = C25687 * C26442 * C26221;
-    const double gy201120 = C25690 * C26442 * C25696;
-    const double gy201102 = C25690 * C25818 * C26316;
-    const double gy201012 = C25687 * C25755 * C26316;
-    const double gy201111 = C25690 * C25755 * C26221;
-    const double gy021300 = C25791 * C25834 * C25696;
-    const double gy021030 = C25685 * C26498 * C25696;
-    const double gy021003 = C25685 * C25834 * C25976;
-    const double gy021210 = C26303 * C25843 * C25696;
-    const double gy021201 = C26303 * C25834 * C26221;
-    const double gy021021 = C25685 * C26446 * C26221;
-    const double gy021120 = C26271 * C26446 * C25696;
-    const double gy021102 = C26271 * C25834 * C26316;
-    const double gy021012 = C25685 * C25843 * C26316;
-    const double gy021111 = C26271 * C25843 * C26221;
-    const double gy120300 = C26024 * C25834 * C26111;
-    const double gy120030 = C25686 * C26498 * C26111;
-    const double gy120003 = C25686 * C25834 * C25759;
-    const double gy120210 = C26314 * C25843 * C26111;
-    const double gy120201 = C26314 * C25834 * C26270;
-    const double gy120021 = C25686 * C26446 * C26270;
-    const double gy120120 = C26287 * C26446 * C26111;
-    const double gy120102 = C26287 * C25834 * C26302;
-    const double gy120012 = C25686 * C25843 * C26302;
-    const double gy120111 = C26287 * C25843 * C26270;
-    const double gy102300 = C26024 * C25818 * C26306;
-    const double gy102030 = C25686 * C26482 * C26306;
-    const double gy102003 = C25686 * C25818 * C26049;
-    const double gy102210 = C26314 * C25755 * C26306;
-    const double gy102201 = C26314 * C25818 * C26199;
-    const double gy102021 = C25686 * C26442 * C26199;
-    const double gy102120 = C26287 * C26442 * C26306;
-    const double gy102102 = C26287 * C25818 * C26312;
-    const double gy102012 = C25686 * C25755 * C26312;
-    const double gy102111 = C26287 * C25755 * C26199;
-    const double gy012300 = C25791 * C25808 * C26306;
-    const double gy012030 = C25685 * C26492 * C26306;
-    const double gy012003 = C25685 * C25808 * C26049;
-    const double gy012210 = C26303 * C25952 * C26306;
-    const double gy012201 = C26303 * C25808 * C26199;
-    const double gy012021 = C25685 * C26450 * C26199;
-    const double gy012120 = C26271 * C26450 * C26306;
-    const double gy012102 = C26271 * C25808 * C26312;
-    const double gy012012 = C25685 * C25952 * C26312;
-    const double gy012111 = C26271 * C25952 * C26199;
-    const double gy111300 = C26024 * C25808 * C25696;
-    const double gy111030 = C25686 * C26492 * C25696;
-    const double gy111003 = C25686 * C25808 * C25976;
-    const double gy111210 = C26314 * C25952 * C25696;
-    const double gy111201 = C26314 * C25808 * C26221;
-    const double gy111021 = C25686 * C26450 * C26221;
-    const double gy111120 = C26287 * C26450 * C25696;
-    const double gy111102 = C26287 * C25808 * C26316;
-    const double gy111012 = C25686 * C25952 * C26316;
-    const double gy111111 = C26287 * C25952 * C26221;
+        (((c93 * c29) / c1 + (3. * c96 + 2. * c91 + 2. * ae * c50) / c3) * Pi) /
+        c1;
+    const double gy030003 = c2 * c90 * c36;
+    const double gy030210 = c41 * c91 * c2;
+    const double gy030201 = (c41 * c90 * c35) / c1;
+    const double gy030021 = (c2 * c93 * c35) / c1;
+    const double gy030120 = (c2 * c93 * c39) / c1;
+    const double gy030102 = (c34 * c90 * c39) / c1;
+    const double gy030012 = c2 * c91 * c34;
+    const double gy030111 = (c91 * c39 * c35) / c8;
+    const double gy003300 = (c59 * c86 * c82) / c1;
+    const double gy003030 = c2 * c85 * c59;
+    const double gy003003 = (c66 * c2 * c82) / c1;
+    const double gy003210 = c41 * c83 * c59;
+    const double gy003201 = (c60 * c41 * c82) / c1;
+    const double gy003021 = c2 * c84 * c60;
+    const double gy003120 = (c59 * c84 * c39) / c1;
+    const double gy003102 = (c62 * c39 * c82) / c8;
+    const double gy003012 = c2 * c83 * c62;
+    const double gy003111 = (c60 * c83 * c39) / c1;
+    const double gy210300 = c97 * c87 * c2;
+    const double gy210030 = c12 * c99 * c2;
+    const double gy210003 = c12 * c87 * c36;
+    const double gy210210 = c70 * c94 * c2;
+    const double gy210201 = (c70 * c87 * c35) / c1;
+    const double gy210021 = (c12 * c98 * c35) / c1;
+    const double gy210120 = c26 * c98 * c2;
+    const double gy210102 = c26 * c87 * c34;
+    const double gy210012 = c12 * c94 * c34;
+    const double gy210111 = (c26 * c94 * c35) / c1;
+    const double gy201300 = (-(c97 * c82 * c56) / c1) / c1;
+    const double gy201030 = -(c12 * c85 * c56) / c1;
+    const double gy201003 = (c75 * c12 * c82) / c1;
+    const double gy201210 = -(c70 * c83 * c56) / c1;
+    const double gy201201 = (c63 * c70 * c82) / c1;
+    const double gy201021 = c12 * c84 * c63;
+    const double gy201120 = -(c26 * c84 * c56) / c1;
+    const double gy201102 = (c74 * c26 * c82) / c1;
+    const double gy201012 = c12 * c83 * c74;
+    const double gy201111 = c26 * c83 * c63;
+    const double gy021300 = -(c86 * c89 * c56) / c1;
+    const double gy021030 = -(c2 * c100 * c56) / c1;
+    const double gy021003 = c2 * c89 * c75;
+    const double gy021210 = -(c41 * c92 * c56) / c1;
+    const double gy021201 = c41 * c89 * c63;
+    const double gy021021 = c2 * c96 * c63;
+    const double gy021120 = (-(c96 * c39 * c56) / c1) / c1;
+    const double gy021102 = (c74 * c89 * c39) / c1;
+    const double gy021012 = c2 * c92 * c74;
+    const double gy021111 = (c63 * c92 * c39) / c1;
+    const double gy120300 = c101 * c89 * c2;
+    const double gy120030 = -(c2 * c100 * c6) / c1;
+    const double gy120003 = -(c36 * c89 * c6) / c1;
+    const double gy120210 = c77 * c92 * c2;
+    const double gy120201 = (c77 * c89 * c35) / c1;
+    const double gy120021 = (-(c35 * c96 * c6) / c1) / c1;
+    const double gy120120 = c67 * c96 * c2;
+    const double gy120102 = c67 * c89 * c34;
+    const double gy120012 = -(c34 * c92 * c6) / c1;
+    const double gy120111 = (c67 * c92 * c35) / c1;
+    const double gy102300 = (c58 * c101 * c82) / c1;
+    const double gy102030 = -(c58 * c85 * c6) / c1;
+    const double gy102003 = (-(c79 * -2. * c81 * c6) / c1) / c1;
+    const double gy102210 = c77 * c83 * c58;
+    const double gy102201 = (c61 * c77 * c82) / c1;
+    const double gy102021 = -(c61 * c84 * c6) / c1;
+    const double gy102120 = c67 * c84 * c58;
+    const double gy102102 = (c65 * c67 * c82) / c1;
+    const double gy102012 = -(c65 * c83 * c6) / c1;
+    const double gy102111 = c67 * c83 * c61;
+    const double gy012300 = c86 * c87 * c58;
+    const double gy012030 = c2 * c99 * c58;
+    const double gy012003 = c2 * c87 * c79;
+    const double gy012210 = c41 * c94 * c58;
+    const double gy012201 = c41 * c87 * c61;
+    const double gy012021 = c2 * c98 * c61;
+    const double gy012120 = (c58 * c98 * c39) / c1;
+    const double gy012102 = (c65 * c87 * c39) / c1;
+    const double gy012012 = c2 * c94 * c65;
+    const double gy012111 = (c61 * c94 * c39) / c1;
+    const double gy111300 = -(c101 * c87 * c56) / c1;
+    const double gy111030 = (c99 * c6 * c56) / c8;
+    const double gy111003 = -(c75 * c87 * c6) / c1;
+    const double gy111210 = -(c77 * c94 * c56) / c1;
+    const double gy111201 = c77 * c87 * c63;
+    const double gy111021 = -(c63 * c98 * c6) / c1;
+    const double gy111120 = -(c67 * c98 * c56) / c1;
+    const double gy111102 = c67 * c87 * c74;
+    const double gy111012 = -(c74 * c94 * c6) / c1;
+    const double gy111111 = c67 * c94 * c63;
     gy[(Ai + 0) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(25. / 64.) * gy030030 - std::sqrt(225. / 64.) * gy030210 -
-         std::sqrt(225. / 64.) * gy210030 + std::sqrt(2025. / 64.) * gy210210);
+        cc * (std::sqrt(0.390625) * gy030030 - std::sqrt(3.515625) * gy030210 -
+              std::sqrt(3.515625) * gy210030 + std::sqrt(31.640625) * gy210210);
     gy[(Ai + 0) * matrix_size + Bi + 1] +=
-        cc *
-        (std::sqrt(675. / 8.0) * gy210111 - std::sqrt(75. / 8.0) * gy030111);
+        cc * (std::sqrt(84.375) * gy210111 - std::sqrt(9.375) * gy030111);
     gy[(Ai + 0) * matrix_size + Bi + 2] +=
-        cc *
-        (std::sqrt(15. / 64.) * gy030030 + std::sqrt(15. / 64.) * gy030210 -
-         std::sqrt(30. / 8.0) * gy030012 - std::sqrt(135. / 64.) * gy210030 -
-         std::sqrt(135. / 64.) * gy210210 + std::sqrt(270. / 8.0) * gy210012);
+        cc * (std::sqrt(0.234375) * gy030030 + std::sqrt(0.234375) * gy030210 -
+              std::sqrt(3.75) * gy030012 - std::sqrt(2.109375) * gy210030 -
+              std::sqrt(2.109375) * gy210210 + std::sqrt(33.75) * gy210012);
     gy[(Ai + 0) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(11.25 / 8.0) * gy030201 - std::sqrt(5.0 / 8.0) * gy030003 +
-         std::sqrt(11.25 / 8.0) * gy030021 + std::sqrt(45. / 8.0) * gy210003 -
-         std::sqrt(101.25 / 8.0) * gy210201 -
-         std::sqrt(101.25 / 8.0) * gy210021);
+        cc * (std::sqrt(1.40625) * gy030201 - std::sqrt(0.625) * gy030003 +
+              std::sqrt(1.40625) * gy030021 + std::sqrt(5.625) * gy210003 -
+              std::sqrt(12.65625) * gy210201 - std::sqrt(12.65625) * gy210021);
     gy[(Ai + 0) * matrix_size + Bi + 4] +=
-        cc *
-        (std::sqrt(15. / 64.) * gy030300 + std::sqrt(15. / 64.) * gy030120 -
-         std::sqrt(30. / 8.0) * gy030102 - std::sqrt(135. / 64.) * gy210300 -
-         std::sqrt(135. / 64.) * gy210120 + std::sqrt(270. / 8.0) * gy210102);
+        cc * (std::sqrt(0.234375) * gy030300 + std::sqrt(0.234375) * gy030120 -
+              std::sqrt(3.75) * gy030102 - std::sqrt(2.109375) * gy210300 -
+              std::sqrt(2.109375) * gy210120 + std::sqrt(33.75) * gy210102);
     gy[(Ai + 0) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(75. / 32.) * gy030021 - std::sqrt(75. / 32.) * gy030201 +
-         std::sqrt(675. / 32.) * gy210201 - std::sqrt(675. / 32.) * gy210021);
+        cc * (std::sqrt(2.34375) * gy030021 - std::sqrt(2.34375) * gy030201 +
+              std::sqrt(21.09375) * gy210201 - std::sqrt(21.09375) * gy210021);
     gy[(Ai + 0) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(225. / 64.) * gy030120 - std::sqrt(25. / 64.) * gy030300 +
-         std::sqrt(225. / 64.) * gy210300 - std::sqrt(2025. / 64.) * gy210120);
+        cc * (std::sqrt(3.515625) * gy030120 - std::sqrt(0.390625) * gy030300 +
+              std::sqrt(3.515625) * gy210300 - std::sqrt(31.640625) * gy210120);
     gy[(Ai + 1) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(675. / 8.0) * gy111210 - std::sqrt(75. / 8.0) * gy111030);
+        cc * (std::sqrt(84.375) * gy111210 - std::sqrt(9.375) * gy111030);
     gy[(Ai + 1) * matrix_size + Bi + 1] += cc * std::sqrt(225.) * gy111111;
     gy[(Ai + 1) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(90.) * gy111012 - (std::sqrt(45. / 8.0) * gy111210 +
-                                           std::sqrt(45. / 8.0) * gy111030));
+        cc * (std::sqrt(90.) * gy111012 -
+              (std::sqrt(5.625) * gy111210 + std::sqrt(5.625) * gy111030));
     gy[(Ai + 1) * matrix_size + Bi + 3] +=
         cc * (std::sqrt(15.0) * gy111003 - std::sqrt(33.75) * gy111201 -
               std::sqrt(33.75) * gy111021);
     gy[(Ai + 1) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(90.) * gy111102 - (std::sqrt(45. / 8.0) * gy111120 +
-                                           std::sqrt(45. / 8.0) * gy111300));
+        cc * (std::sqrt(90.) * gy111102 -
+              (std::sqrt(5.625) * gy111120 + std::sqrt(5.625) * gy111300));
     gy[(Ai + 1) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(225. / 4.) * gy111201 - std::sqrt(225. / 4.) * gy111021);
+        cc * (std::sqrt(56.25) * gy111201 - std::sqrt(56.25) * gy111021);
     gy[(Ai + 1) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(75. / 8.0) * gy111300 - std::sqrt(675. / 8.0) * gy111120);
+        cc * (std::sqrt(9.375) * gy111300 - std::sqrt(84.375) * gy111120);
     gy[(Ai + 2) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(15. / 64.) * gy030030 - std::sqrt(135. / 64.) * gy030210 +
-         std::sqrt(15. / 64.) * gy210030 - std::sqrt(135. / 64.) * gy210210 -
-         std::sqrt(30. / 8.0) * gy012030 + std::sqrt(270. / 8.0) * gy012210);
+        cc * (std::sqrt(0.234375) * gy030030 - std::sqrt(2.109375) * gy030210 +
+              std::sqrt(0.234375) * gy210030 - std::sqrt(2.109375) * gy210210 -
+              std::sqrt(3.75) * gy012030 + std::sqrt(33.75) * gy012210);
     gy[(Ai + 2) * matrix_size + Bi + 1] +=
-        cc * (std::sqrt(90.) * gy012111 - (std::sqrt(45. / 8.0) * gy210111 +
-                                           std::sqrt(45. / 8.0) * gy030111));
+        cc * (std::sqrt(90.) * gy012111 -
+              (std::sqrt(5.625) * gy210111 + std::sqrt(5.625) * gy030111));
     gy[(Ai + 2) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(9. / 64.) * gy030030 + std::sqrt(9. / 64.) * gy030210 -
-              std::sqrt(18. / 8.0) * gy030012 + std::sqrt(9. / 64.) * gy210030 +
-              std::sqrt(9. / 64.) * gy210210 - std::sqrt(18. / 8.0) * gy210012 -
-              std::sqrt(18. / 8.0) * gy012030 -
-              std::sqrt(18. / 8.0) * gy012210 + std::sqrt(36.) * gy012012);
+        cc * (std::sqrt(0.140625) * gy030030 + std::sqrt(0.140625) * gy030210 -
+              std::sqrt(2.25) * gy030012 + std::sqrt(0.140625) * gy210030 +
+              std::sqrt(0.140625) * gy210210 - std::sqrt(2.25) * gy210012 -
+              std::sqrt(2.25) * gy012030 - std::sqrt(2.25) * gy012210 +
+              std::sqrt(36.) * gy012012);
     gy[(Ai + 2) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(6.75 / 8.0) * gy030201 - std::sqrt(3.0 / 8.0) * gy030003 +
-         std::sqrt(6.75 / 8.0) * gy030021 - std::sqrt(3.0 / 8.0) * gy210003 +
-         std::sqrt(6.75 / 8.0) * gy210201 + std::sqrt(6.75 / 8.0) * gy210021 +
-         std::sqrt(6.0) * gy012003 - std::sqrt(13.5) * gy012201 -
-         std::sqrt(13.5) * gy012021);
+        cc * (std::sqrt(0.84375) * gy030201 - std::sqrt(0.375) * gy030003 +
+              std::sqrt(0.84375) * gy030021 - std::sqrt(0.375) * gy210003 +
+              std::sqrt(0.84375) * gy210201 + std::sqrt(0.84375) * gy210021 +
+              std::sqrt(6.0) * gy012003 - std::sqrt(13.5) * gy012201 -
+              std::sqrt(13.5) * gy012021);
     gy[(Ai + 2) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(9. / 64.) * gy030300 + std::sqrt(9. / 64.) * gy030120 -
-              std::sqrt(18. / 8.0) * gy030102 + std::sqrt(9. / 64.) * gy210300 +
-              std::sqrt(9. / 64.) * gy210120 - std::sqrt(18. / 8.0) * gy210102 -
-              std::sqrt(18. / 8.0) * gy012300 -
-              std::sqrt(18. / 8.0) * gy012120 + std::sqrt(36.) * gy012102);
+        cc * (std::sqrt(0.140625) * gy030300 + std::sqrt(0.140625) * gy030120 -
+              std::sqrt(2.25) * gy030102 + std::sqrt(0.140625) * gy210300 +
+              std::sqrt(0.140625) * gy210120 - std::sqrt(2.25) * gy210102 -
+              std::sqrt(2.25) * gy012300 - std::sqrt(2.25) * gy012120 +
+              std::sqrt(36.) * gy012102);
     gy[(Ai + 2) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(45. / 32.) * gy030021 - std::sqrt(45. / 32.) * gy030201 -
-         std::sqrt(45. / 32.) * gy210201 + std::sqrt(45. / 32.) * gy210021 +
-         std::sqrt(90. / 4.) * gy012201 - std::sqrt(90. / 4.) * gy012021);
+        cc * (std::sqrt(1.40625) * gy030021 - std::sqrt(1.40625) * gy030201 -
+              std::sqrt(1.40625) * gy210201 + std::sqrt(1.40625) * gy210021 +
+              std::sqrt(22.5) * gy012201 - std::sqrt(22.5) * gy012021);
     gy[(Ai + 2) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(135. / 64.) * gy030120 - std::sqrt(15. / 64.) * gy030300 -
-         std::sqrt(15. / 64.) * gy210300 + std::sqrt(135. / 64.) * gy210120 +
-         std::sqrt(30. / 8.0) * gy012300 - std::sqrt(270. / 8.0) * gy012120);
+        cc * (std::sqrt(2.109375) * gy030120 - std::sqrt(0.234375) * gy030300 -
+              std::sqrt(0.234375) * gy210300 + std::sqrt(2.109375) * gy210120 +
+              std::sqrt(3.75) * gy012300 - std::sqrt(33.75) * gy012120);
     gy[(Ai + 3) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(45. / 8.0) * gy003210 - std::sqrt(5.0 / 8.0) * gy003030 +
-         std::sqrt(11.25 / 8.0) * gy201030 -
-         std::sqrt(101.25 / 8.0) * gy201210 +
-         std::sqrt(11.25 / 8.0) * gy021030 -
-         std::sqrt(101.25 / 8.0) * gy021210);
+        cc * (std::sqrt(5.625) * gy003210 - std::sqrt(0.625) * gy003030 +
+              std::sqrt(1.40625) * gy201030 - std::sqrt(12.65625) * gy201210 +
+              std::sqrt(1.40625) * gy021030 - std::sqrt(12.65625) * gy021210);
     gy[(Ai + 3) * matrix_size + Bi + 1] +=
         cc * (std::sqrt(15.0) * gy003111 - std::sqrt(33.75) * gy201111 -
               std::sqrt(33.75) * gy021111);
     gy[(Ai + 3) * matrix_size + Bi + 2] +=
-        cc *
-        (std::sqrt(6.0) * gy003012 -
-         (std::sqrt(3.0 / 8.0) * gy003210 + std::sqrt(3.0 / 8.0) * gy003030) +
-         std::sqrt(6.75 / 8.0) * gy201030 + std::sqrt(6.75 / 8.0) * gy201210 -
-         std::sqrt(13.5) * gy201012 + std::sqrt(6.75 / 8.0) * gy021030 +
-         std::sqrt(6.75 / 8.0) * gy021210 - std::sqrt(13.5) * gy021012);
+        cc * (std::sqrt(6.0) * gy003012 -
+              (std::sqrt(0.375) * gy003210 + std::sqrt(0.375) * gy003030) +
+              std::sqrt(0.84375) * gy201030 + std::sqrt(0.84375) * gy201210 -
+              std::sqrt(13.5) * gy201012 + std::sqrt(0.84375) * gy021030 +
+              std::sqrt(0.84375) * gy021210 - std::sqrt(13.5) * gy021012);
     gy[(Ai + 3) * matrix_size + Bi + 3] +=
         cc * (gy003003 - 1.5 * gy003201 - 1.5 * gy003021 - 1.5 * gy201003 +
               2.25 * gy201201 + 2.25 * gy201021 - 1.5 * gy021003 +
               2.25 * gy021201 + 2.25 * gy021021);
     gy[(Ai + 3) * matrix_size + Bi + 4] +=
-        cc *
-        (std::sqrt(6.0) * gy003102 -
-         (std::sqrt(3.0 / 8.0) * gy003120 + std::sqrt(3.0 / 8.0) * gy003300) +
-         std::sqrt(6.75 / 8.0) * gy201300 + std::sqrt(6.75 / 8.0) * gy201120 -
-         std::sqrt(13.5) * gy201102 + std::sqrt(6.75 / 8.0) * gy021300 +
-         std::sqrt(6.75 / 8.0) * gy021120 - std::sqrt(13.5) * gy021102);
+        cc * (std::sqrt(6.0) * gy003102 -
+              (std::sqrt(0.375) * gy003120 + std::sqrt(0.375) * gy003300) +
+              std::sqrt(0.84375) * gy201300 + std::sqrt(0.84375) * gy201120 -
+              std::sqrt(13.5) * gy201102 + std::sqrt(0.84375) * gy021300 +
+              std::sqrt(0.84375) * gy021120 - std::sqrt(13.5) * gy021102);
     gy[(Ai + 3) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(15.0 / 4.) * gy003201 - std::sqrt(15.0 / 4.) * gy003021 -
-         std::sqrt(33.75 / 4.) * gy201201 + std::sqrt(33.75 / 4.) * gy201021 -
-         std::sqrt(33.75 / 4.) * gy021201 + std::sqrt(33.75 / 4.) * gy021021);
+        cc * (std::sqrt(3.75) * gy003201 - std::sqrt(3.75) * gy003021 -
+              std::sqrt(8.4375) * gy201201 + std::sqrt(8.4375) * gy201021 -
+              std::sqrt(8.4375) * gy021201 + std::sqrt(8.4375) * gy021021);
     gy[(Ai + 3) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(5.0 / 8.0) * gy003300 - std::sqrt(45.0 / 8.0) * gy003120 -
-         std::sqrt(11.25 / 8.0) * gy201300 +
-         std::sqrt(101.25 / 8.0) * gy201120 -
-         std::sqrt(11.25 / 8.0) * gy021300 +
-         std::sqrt(101.25 / 8.0) * gy021120);
+        cc * (std::sqrt(0.625) * gy003300 - std::sqrt(5.625) * gy003120 -
+              std::sqrt(1.40625) * gy201300 + std::sqrt(12.65625) * gy201120 -
+              std::sqrt(1.40625) * gy021300 + std::sqrt(12.65625) * gy021120);
     gy[(Ai + 4) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(15. / 64.) * gy300030 - std::sqrt(135. / 64.) * gy300210 +
-         std::sqrt(15. / 64.) * gy120030 - std::sqrt(135. / 64.) * gy120210 -
-         std::sqrt(30. / 8.0) * gy102030 + std::sqrt(270. / 8.0) * gy102210);
+        cc * (std::sqrt(0.234375) * gy300030 - std::sqrt(2.109375) * gy300210 +
+              std::sqrt(0.234375) * gy120030 - std::sqrt(2.109375) * gy120210 -
+              std::sqrt(3.75) * gy102030 + std::sqrt(33.75) * gy102210);
     gy[(Ai + 4) * matrix_size + Bi + 1] +=
-        cc * (std::sqrt(90.) * gy102111 - (std::sqrt(45. / 8.0) * gy120111 +
-                                           std::sqrt(45. / 8.0) * gy300111));
+        cc * (std::sqrt(90.) * gy102111 -
+              (std::sqrt(5.625) * gy120111 + std::sqrt(5.625) * gy300111));
     gy[(Ai + 4) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(9. / 64.) * gy300030 + std::sqrt(9. / 64.) * gy300210 -
-              std::sqrt(18. / 8.0) * gy300012 + std::sqrt(9. / 64.) * gy120030 +
-              std::sqrt(9. / 64.) * gy120210 - std::sqrt(18. / 8.0) * gy120012 -
-              std::sqrt(18. / 8.0) * gy102030 -
-              std::sqrt(18. / 8.0) * gy102210 + std::sqrt(36.) * gy102012);
+        cc * (std::sqrt(0.140625) * gy300030 + std::sqrt(0.140625) * gy300210 -
+              std::sqrt(2.25) * gy300012 + std::sqrt(0.140625) * gy120030 +
+              std::sqrt(0.140625) * gy120210 - std::sqrt(2.25) * gy120012 -
+              std::sqrt(2.25) * gy102030 - std::sqrt(2.25) * gy102210 +
+              std::sqrt(36.) * gy102012);
     gy[(Ai + 4) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(6.75 / 8.0) * gy300201 - std::sqrt(3.0 / 8.0) * gy300003 +
-         std::sqrt(6.75 / 8.0) * gy300021 - std::sqrt(3.0 / 8.0) * gy120003 +
-         std::sqrt(6.75 / 8.0) * gy120201 + std::sqrt(6.75 / 8.0) * gy120021 +
-         std::sqrt(6.0) * gy102003 - std::sqrt(13.5) * gy102201 -
-         std::sqrt(13.5) * gy102021);
+        cc * (std::sqrt(0.84375) * gy300201 - std::sqrt(0.375) * gy300003 +
+              std::sqrt(0.84375) * gy300021 - std::sqrt(0.375) * gy120003 +
+              std::sqrt(0.84375) * gy120201 + std::sqrt(0.84375) * gy120021 +
+              std::sqrt(6.0) * gy102003 - std::sqrt(13.5) * gy102201 -
+              std::sqrt(13.5) * gy102021);
     gy[(Ai + 4) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(9. / 64.) * gy300300 + std::sqrt(9. / 64.) * gy300120 -
-              std::sqrt(18. / 8.0) * gy300102 + std::sqrt(9. / 64.) * gy120300 +
-              std::sqrt(9. / 64.) * gy120120 - std::sqrt(18. / 8.0) * gy120102 -
-              std::sqrt(18. / 8.0) * gy102300 -
-              std::sqrt(18. / 8.0) * gy102120 + std::sqrt(36.) * gy102102);
+        cc * (std::sqrt(0.140625) * gy300300 + std::sqrt(0.140625) * gy300120 -
+              std::sqrt(2.25) * gy300102 + std::sqrt(0.140625) * gy120300 +
+              std::sqrt(0.140625) * gy120120 - std::sqrt(2.25) * gy120102 -
+              std::sqrt(2.25) * gy102300 - std::sqrt(2.25) * gy102120 +
+              std::sqrt(36.) * gy102102);
     gy[(Ai + 4) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(45. / 32.) * gy300021 - std::sqrt(45. / 32.) * gy300201 -
-         std::sqrt(45. / 32.) * gy120201 + std::sqrt(45. / 32.) * gy120021 +
-         std::sqrt(90. / 4.) * gy102201 - std::sqrt(90. / 4.) * gy102021);
+        cc * (std::sqrt(1.40625) * gy300021 - std::sqrt(1.40625) * gy300201 -
+              std::sqrt(1.40625) * gy120201 + std::sqrt(1.40625) * gy120021 +
+              std::sqrt(22.5) * gy102201 - std::sqrt(22.5) * gy102021);
     gy[(Ai + 4) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(135. / 64.) * gy300120 - std::sqrt(15. / 64.) * gy300300 -
-         std::sqrt(15. / 64.) * gy120300 + std::sqrt(135. / 64.) * gy120120 +
-         std::sqrt(30. / 8.0) * gy102300 - std::sqrt(270. / 8.0) * gy102120);
+        cc * (std::sqrt(2.109375) * gy300120 - std::sqrt(0.234375) * gy300300 -
+              std::sqrt(0.234375) * gy120300 + std::sqrt(2.109375) * gy120120 +
+              std::sqrt(3.75) * gy102300 - std::sqrt(33.75) * gy102120);
     gy[(Ai + 5) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(675. / 32.) * gy201210 - std::sqrt(75. / 32.) * gy201030 +
-         std::sqrt(75. / 32.) * gy021030 - std::sqrt(675. / 32.) * gy021210);
+        cc * (std::sqrt(21.09375) * gy201210 - std::sqrt(2.34375) * gy201030 +
+              std::sqrt(2.34375) * gy021030 - std::sqrt(21.09375) * gy021210);
     gy[(Ai + 5) * matrix_size + Bi + 1] +=
-        cc *
-        (std::sqrt(225. / 4.) * gy201111 - std::sqrt(225. / 4.) * gy021111);
+        cc * (std::sqrt(56.25) * gy201111 - std::sqrt(56.25) * gy021111);
     gy[(Ai + 5) * matrix_size + Bi + 2] +=
-        cc *
-        (std::sqrt(90. / 4.) * gy201012 -
-         (std::sqrt(45. / 32.) * gy201210 + std::sqrt(45. / 32.) * gy201030) +
-         std::sqrt(45. / 32.) * gy021030 + std::sqrt(45. / 32.) * gy021210 -
-         std::sqrt(90. / 4.) * gy021012);
+        cc * (std::sqrt(22.5) * gy201012 -
+              (std::sqrt(1.40625) * gy201210 + std::sqrt(1.40625) * gy201030) +
+              std::sqrt(1.40625) * gy021030 + std::sqrt(1.40625) * gy021210 -
+              std::sqrt(22.5) * gy021012);
     gy[(Ai + 5) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(15.0 / 4.) * gy201003 - std::sqrt(33.75 / 4.) * gy201201 -
-         std::sqrt(33.75 / 4.) * gy201021 - std::sqrt(15.0 / 4.) * gy021003 +
-         std::sqrt(33.75 / 4.) * gy021201 + std::sqrt(33.75 / 4.) * gy021021);
+        cc * (std::sqrt(3.75) * gy201003 - std::sqrt(8.4375) * gy201201 -
+              std::sqrt(8.4375) * gy201021 - std::sqrt(3.75) * gy021003 +
+              std::sqrt(8.4375) * gy021201 + std::sqrt(8.4375) * gy021021);
     gy[(Ai + 5) * matrix_size + Bi + 4] +=
-        cc *
-        (std::sqrt(90. / 4.) * gy201102 -
-         (std::sqrt(45. / 32.) * gy201120 + std::sqrt(45. / 32.) * gy201300) +
-         std::sqrt(45. / 32.) * gy021300 + std::sqrt(45. / 32.) * gy021120 -
-         std::sqrt(90. / 4.) * gy021102);
+        cc * (std::sqrt(22.5) * gy201102 -
+              (std::sqrt(1.40625) * gy201120 + std::sqrt(1.40625) * gy201300) +
+              std::sqrt(1.40625) * gy021300 + std::sqrt(1.40625) * gy021120 -
+              std::sqrt(22.5) * gy021102);
     gy[(Ai + 5) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(225. / 16.) * gy201201 - std::sqrt(225. / 16.) * gy201021 -
-         std::sqrt(225. / 16.) * gy021201 + std::sqrt(225. / 16.) * gy021021);
+        cc * (std::sqrt(14.0625) * gy201201 - std::sqrt(14.0625) * gy201021 -
+              std::sqrt(14.0625) * gy021201 + std::sqrt(14.0625) * gy021021);
     gy[(Ai + 5) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(75. / 32.) * gy201300 - std::sqrt(675. / 32.) * gy201120 -
-         std::sqrt(75. / 32.) * gy021300 + std::sqrt(675. / 32.) * gy021120);
+        cc * (std::sqrt(2.34375) * gy201300 - std::sqrt(21.09375) * gy201120 -
+              std::sqrt(2.34375) * gy021300 + std::sqrt(21.09375) * gy021120);
     gy[(Ai + 6) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(225. / 64.) * gy300210 - std::sqrt(25. / 64.) * gy300030 +
-         std::sqrt(225. / 64.) * gy120030 - std::sqrt(2025. / 64.) * gy120210);
+        cc * (std::sqrt(3.515625) * gy300210 - std::sqrt(0.390625) * gy300030 +
+              std::sqrt(3.515625) * gy120030 - std::sqrt(31.640625) * gy120210);
     gy[(Ai + 6) * matrix_size + Bi + 1] +=
-        cc *
-        (std::sqrt(75. / 8.0) * gy300111 - std::sqrt(675. / 8.0) * gy120111);
+        cc * (std::sqrt(9.375) * gy300111 - std::sqrt(84.375) * gy120111);
     gy[(Ai + 6) * matrix_size + Bi + 2] +=
         cc *
-        (std::sqrt(30. / 8.0) * gy300012 -
-         (std::sqrt(15. / 64.) * gy300210 + std::sqrt(15. / 64.) * gy300030) +
-         std::sqrt(135. / 64.) * gy120030 + std::sqrt(135. / 64.) * gy120210 -
-         std::sqrt(270. / 8.0) * gy120012);
+        (std::sqrt(3.75) * gy300012 -
+         (std::sqrt(0.234375) * gy300210 + std::sqrt(0.234375) * gy300030) +
+         std::sqrt(2.109375) * gy120030 + std::sqrt(2.109375) * gy120210 -
+         std::sqrt(33.75) * gy120012);
     gy[(Ai + 6) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(5.0 / 8.0) * gy300003 - std::sqrt(11.25 / 8.0) * gy300201 -
-         std::sqrt(11.25 / 8.0) * gy300021 - std::sqrt(45.0 / 8.0) * gy120003 +
-         std::sqrt(101.25 / 8.0) * gy120201 +
-         std::sqrt(101.25 / 8.0) * gy120021);
+        cc * (std::sqrt(0.625) * gy300003 - std::sqrt(1.40625) * gy300201 -
+              std::sqrt(1.40625) * gy300021 - std::sqrt(5.625) * gy120003 +
+              std::sqrt(12.65625) * gy120201 + std::sqrt(12.65625) * gy120021);
     gy[(Ai + 6) * matrix_size + Bi + 4] +=
         cc *
-        (std::sqrt(30. / 8.0) * gy300102 -
-         (std::sqrt(15. / 64.) * gy300120 + std::sqrt(15. / 64.) * gy300300) +
-         std::sqrt(135. / 64.) * gy120300 + std::sqrt(135. / 64.) * gy120120 -
-         std::sqrt(270. / 8.0) * gy120102);
+        (std::sqrt(3.75) * gy300102 -
+         (std::sqrt(0.234375) * gy300120 + std::sqrt(0.234375) * gy300300) +
+         std::sqrt(2.109375) * gy120300 + std::sqrt(2.109375) * gy120120 -
+         std::sqrt(33.75) * gy120102);
     gy[(Ai + 6) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(75. / 32.) * gy300201 - std::sqrt(75. / 32.) * gy300021 -
-         std::sqrt(675. / 32.) * gy120201 + std::sqrt(675. / 32.) * gy120021);
+        cc * (std::sqrt(2.34375) * gy300201 - std::sqrt(2.34375) * gy300021 -
+              std::sqrt(21.09375) * gy120201 + std::sqrt(21.09375) * gy120021);
     gy[(Ai + 6) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(25. / 64.) * gy300300 - std::sqrt(225. / 64.) * gy300120 -
-         std::sqrt(225. / 64.) * gy120300 + std::sqrt(2025. / 64.) * gy120120);
-    const double gz300300 = C25694 * C26111 * C25888;
-    const double gz300030 = C25688 * C25744 * C25888;
-    const double gz300003 = C25688 * C26111 * C26483;
-    const double gz300210 = C25691 * C26268 * C25888;
-    const double gz300201 = C25691 * C26111 * C25770;
-    const double gz300021 = C25688 * C26301 * C25770;
-    const double gz300120 = C25689 * C26301 * C25888;
-    const double gz300102 = C25689 * C26111 * C26443;
-    const double gz300012 = C25688 * C26268 * C26443;
-    const double gz300111 = C25689 * C26268 * C25770;
-    const double gz030300 = C25791 * C25790 * C25888;
-    const double gz030030 = C25685 * C25812 * C25888;
-    const double gz030003 = C25685 * C25790 * C26483;
-    const double gz030210 = C26303 * C26177 * C25888;
-    const double gz030201 = C26303 * C25790 * C25770;
-    const double gz030021 = C25685 * C26305 * C25770;
-    const double gz030120 = C26271 * C26305 * C25888;
-    const double gz030102 = C26271 * C25790 * C26443;
-    const double gz030012 = C25685 * C26177 * C26443;
-    const double gz030111 = C26271 * C26177 * C25770;
-    const double gz003300 = C25791 * C26111 * C25911;
-    const double gz003030 = C25685 * C25744 * C25911;
+        cc * (std::sqrt(0.390625) * gy300300 - std::sqrt(3.515625) * gy300120 -
+              std::sqrt(3.515625) * gy120300 + std::sqrt(31.640625) * gy120120);
+    const double c102 = ae * c56;
+    const double c103 = -2. * c102;
+    const double c104 = (c33 * c103) / c8 + c37;
+    const double c105 = (c104 * c33) / c1 + (c103 + 2. * ae * c35) / c17;
+    const double c106 = (c105 * c33) / c1 + (2. * c104 + 2. * ae * c34) / c3;
+    const double c107 = c4 - (-2. * c102 * c55) / c8;
+    const double c108 = 2. * c107;
+    const double c109 =
+        (c103 / c1 - (-2. * be * c56) / c1) / c3 - (c107 * c55) / c1;
+    const double c110 = (c108 - 2. * be * c58) / c3 - (c109 * c55) / c1;
+    const double c111 = (c110 * c33) / c1 + (3. * c109 + 2. * ae * c59) / c3;
+    const double c112 = (c109 * c33) / c1 + (c108 + 2. * ae * c58) / c3;
+    const double c113 =
+        (c111 * c33) / c1 + (3. * c112 + c110 + 2. * ae * c60) / c3;
+    const double c114 = (c107 * c33) / c1 + (-4. * c102) / c17;
+    const double c115 = 2. * c114;
+    const double c116 = (c112 * c33) / c1 + (c115 + c109 + 2. * ae * c61) / c3;
+    const double c117 = (c114 * c33) / c1 + (c104 + c107 + 2. * ae * c63) / c3;
+    const double c118 = (c117 * c33) / c1 + (c105 + c115 + 2. * ae * c74) / c3;
+    const double c119 =
+        (c116 * c33) / c1 + (2. * c117 + 2. * c112 + 2. * ae * c65) / c3;
+    const double gz300300 = (c80 * c2 * c103) / c1;
+    const double gz300030 = (c19 * c32 * c103) / c1;
+    const double gz300003 = c19 * c2 * c106;
+    const double gz300210 = (c28 * c31 * c103) / c8;
+    const double gz300201 = c28 * c2 * c104;
+    const double gz300021 = c19 * c30 * c104;
+    const double gz300120 = (c22 * c30 * c103) / c1;
+    const double gz300102 = c22 * c2 * c105;
+    const double gz300012 = (c105 * c19 * c31) / c1;
+    const double gz300111 = (c104 * c22 * c31) / c1;
+    const double gz030300 = (c86 * c47 * c103) / c1;
+    const double gz030030 = (c2 * c54 * c103) / c1;
+    const double gz030003 = c2 * c47 * c106;
+    const double gz030210 = (c41 * c48 * c103) / c1;
+    const double gz030201 = c41 * c47 * c104;
+    const double gz030021 = c2 * c50 * c104;
+    const double gz030120 = (c50 * c39 * c103) / c8;
+    const double gz030102 = (c105 * c47 * c39) / c1;
+    const double gz030012 = c2 * c48 * c105;
+    const double gz030111 = (c104 * c48 * c39) / c1;
+    const double gz003300 = c86 * c2 * c110;
+    const double gz003030 = c2 * c32 * c110;
     const double gz003003 =
-        C25685 * C26111 *
-        ((C26447 * C25763) / C25698 +
-         (3 * C26448 + 2 * C25916 + 2 * ae * C26307) / C25707);
-    const double gz003210 = C26303 * C26268 * C25911;
-    const double gz003201 = C26303 * C26111 * C25916;
-    const double gz003021 = C25685 * C26301 * C25916;
-    const double gz003120 = C26271 * C26301 * C25911;
-    const double gz003102 = C26271 * C26111 * C26447;
-    const double gz003012 = C25685 * C26268 * C26447;
-    const double gz003111 = C26271 * C26268 * C25916;
-    const double gz210300 = C25936 * C25695 * C25888;
-    const double gz210030 = C25687 * C25945 * C25888;
-    const double gz210003 = C25687 * C25695 * C26483;
-    const double gz210210 = C26318 * C26215 * C25888;
-    const double gz210201 = C26318 * C25695 * C25770;
-    const double gz210021 = C25687 * C26315 * C25770;
-    const double gz210120 = C25690 * C26315 * C25888;
-    const double gz210102 = C25690 * C25695 * C26443;
-    const double gz210012 = C25687 * C26215 * C26443;
-    const double gz210111 = C25690 * C26215 * C25770;
-    const double gz201300 = C25936 * C26111 * C25876;
-    const double gz201030 = C25687 * C25744 * C25876;
-    const double gz201003 = C25687 * C26111 * C26493;
-    const double gz201210 = C26318 * C26268 * C25876;
-    const double gz201201 = C26318 * C26111 * C25983;
-    const double gz201021 = C25687 * C26301 * C25983;
-    const double gz201120 = C25690 * C26301 * C25876;
-    const double gz201102 = C25690 * C26111 * C26451;
-    const double gz201012 = C25687 * C26268 * C26451;
-    const double gz201111 = C25690 * C26268 * C25983;
-    const double gz021300 = C25791 * C26304 * C25876;
-    const double gz021030 = C25685 * C26003 * C25876;
-    const double gz021003 = C25685 * C26304 * C26493;
-    const double gz021210 = C26303 * C26174 * C25876;
-    const double gz021201 = C26303 * C26304 * C25983;
-    const double gz021021 = C25685 * C26311 * C25983;
-    const double gz021120 = C26271 * C26311 * C25876;
-    const double gz021102 = C26271 * C26304 * C26451;
-    const double gz021012 = C25685 * C26174 * C26451;
-    const double gz021111 = C26271 * C26174 * C25983;
-    const double gz120300 = C26024 * C26304 * C25888;
-    const double gz120030 = C25686 * C26003 * C25888;
-    const double gz120003 = C25686 * C26304 * C26483;
-    const double gz120210 = C26314 * C26174 * C25888;
-    const double gz120201 = C26314 * C26304 * C25770;
-    const double gz120021 = C25686 * C26311 * C25770;
-    const double gz120120 = C26287 * C26311 * C25888;
-    const double gz120102 = C26287 * C26304 * C26443;
-    const double gz120012 = C25686 * C26174 * C26443;
-    const double gz120111 = C26287 * C26174 * C25770;
-    const double gz102300 = C26024 * C26111 * C25904;
-    const double gz102030 = C25686 * C25744 * C25904;
-    const double gz102003 = C25686 * C26111 * C26499;
-    const double gz102210 = C26314 * C26268 * C25904;
-    const double gz102201 = C26314 * C26111 * C25913;
-    const double gz102021 = C25686 * C26301 * C25913;
-    const double gz102120 = C26287 * C26301 * C25904;
-    const double gz102102 = C26287 * C26111 * C26448;
-    const double gz102012 = C25686 * C26268 * C26448;
-    const double gz102111 = C26287 * C26268 * C25913;
-    const double gz012300 = C25791 * C25695 * C25904;
-    const double gz012030 = C25685 * C25945 * C25904;
-    const double gz012003 = C25685 * C25695 * C26499;
-    const double gz012210 = C26303 * C26215 * C25904;
-    const double gz012201 = C26303 * C25695 * C25913;
-    const double gz012021 = C25685 * C26315 * C25913;
-    const double gz012120 = C26271 * C26315 * C25904;
-    const double gz012102 = C26271 * C25695 * C26448;
-    const double gz012012 = C25685 * C26215 * C26448;
-    const double gz012111 = C26271 * C26215 * C25913;
-    const double gz111300 = C26024 * C25695 * C25876;
-    const double gz111030 = C25686 * C25945 * C25876;
-    const double gz111003 = C25686 * C25695 * C26493;
-    const double gz111210 = C26314 * C26215 * C25876;
-    const double gz111201 = C26314 * C25695 * C25983;
-    const double gz111021 = C25686 * C26315 * C25983;
-    const double gz111120 = C26287 * C26315 * C25876;
-    const double gz111102 = C26287 * C25695 * C26451;
-    const double gz111012 = C25686 * C26215 * C26451;
-    const double gz111111 = C26287 * C26215 * C25983;
+        (((c113 * c33) / c1 + (3. * c116 + 2. * c111 + 2. * ae * c62) / c3) *
+         Pi) /
+        c1;
+    const double gz003210 = (c110 * c41 * c31) / c1;
+    const double gz003201 = c41 * c2 * c111;
+    const double gz003021 = c2 * c30 * c111;
+    const double gz003120 = (c110 * c30 * c39) / c1;
+    const double gz003102 = (c113 * c16 * Pi) / c8;
+    const double gz003012 = (c113 * c29 * Pi) / c8;
+    const double gz003111 = (c111 * c39 * c31) / c8;
+    const double gz210300 = (-(-2. * c102 * c97 * c44) / c1) / c1;
+    const double gz210030 = (c12 * c73 * c103) / c1;
+    const double gz210003 = -(c106 * c12 * c44) / c1;
+    const double gz210210 = (c70 * c51 * c103) / c1;
+    const double gz210201 = -(c104 * c70 * c44) / c1;
+    const double gz210021 = c12 * c72 * c104;
+    const double gz210120 = (c26 * c72 * c103) / c1;
+    const double gz210102 = -(c105 * c26 * c44) / c1;
+    const double gz210012 = c12 * c51 * c105;
+    const double gz210111 = c26 * c51 * c104;
+    const double gz201300 = c97 * c2 * c107;
+    const double gz201030 = c12 * c32 * c107;
+    const double gz201003 = c12 * c2 * c118;
+    const double gz201210 = (c107 * c70 * c31) / c1;
+    const double gz201201 = c70 * c2 * c114;
+    const double gz201021 = c12 * c30 * c114;
+    const double gz201120 = c26 * c30 * c107;
+    const double gz201102 = c26 * c2 * c117;
+    const double gz201012 = (c117 * c12 * c31) / c1;
+    const double gz201111 = (c114 * c26 * c31) / c1;
+    const double gz021300 = c86 * c46 * c107;
+    const double gz021030 = c2 * c76 * c107;
+    const double gz021003 = c2 * c46 * c118;
+    const double gz021210 = c41 * c49 * c107;
+    const double gz021201 = c41 * c46 * c114;
+    const double gz021021 = c2 * c53 * c114;
+    const double gz021120 = (c107 * c53 * c39) / c1;
+    const double gz021102 = (c117 * c46 * c39) / c1;
+    const double gz021012 = c2 * c49 * c117;
+    const double gz021111 = (c114 * c49 * c39) / c1;
+    const double gz120300 = (c101 * c46 * c103) / c1;
+    const double gz120030 = (-(-2. * c102 * c76 * c6) / c1) / c1;
+    const double gz120003 = -(c106 * c46 * c6) / c1;
+    const double gz120210 = (c77 * c49 * c103) / c1;
+    const double gz120201 = c77 * c46 * c104;
+    const double gz120021 = -(c104 * c53 * c6) / c1;
+    const double gz120120 = (c67 * c53 * c103) / c1;
+    const double gz120102 = c67 * c46 * c105;
+    const double gz120012 = -(c105 * c49 * c6) / c1;
+    const double gz120111 = c67 * c49 * c104;
+    const double gz102300 = c101 * c2 * c109;
+    const double gz102030 = -(c109 * c32 * c6) / c1;
+    const double gz102003 = -(c119 * c5 * Pi) / c8;
+    const double gz102210 = (c109 * c77 * c31) / c1;
+    const double gz102201 = c77 * c2 * c112;
+    const double gz102021 = -(c112 * c30 * c6) / c1;
+    const double gz102120 = c67 * c30 * c109;
+    const double gz102102 = c67 * c2 * c116;
+    const double gz102012 = (-(c116 * c31 * c6) / c1) / c1;
+    const double gz102111 = (c112 * c67 * c31) / c1;
+    const double gz012300 = -(c109 * c86 * c44) / c1;
+    const double gz012030 = c2 * c73 * c109;
+    const double gz012003 = -(c119 * c43 * Pi) / c8;
+    const double gz012210 = c41 * c51 * c109;
+    const double gz012201 = -(c112 * c41 * c44) / c1;
+    const double gz012021 = c2 * c72 * c112;
+    const double gz012120 = (c109 * c72 * c39) / c1;
+    const double gz012102 = (-(c116 * c39 * c44) / c1) / c1;
+    const double gz012012 = c2 * c51 * c116;
+    const double gz012111 = (c112 * c51 * c39) / c1;
+    const double gz111300 = -(c107 * c101 * c44) / c1;
+    const double gz111030 = -(c107 * c73 * c6) / c1;
+    const double gz111003 = (c118 * c6 * c44) / c8;
+    const double gz111210 = c77 * c51 * c107;
+    const double gz111201 = -(c114 * c77 * c44) / c1;
+    const double gz111021 = -(c114 * c72 * c6) / c1;
+    const double gz111120 = c67 * c72 * c107;
+    const double gz111102 = -(c117 * c67 * c44) / c1;
+    const double gz111012 = -(c117 * c51 * c6) / c1;
+    const double gz111111 = c67 * c51 * c114;
     gz[(Ai + 0) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(25. / 64.) * gz030030 - std::sqrt(225. / 64.) * gz030210 -
-         std::sqrt(225. / 64.) * gz210030 + std::sqrt(2025. / 64.) * gz210210);
+        cc * (std::sqrt(0.390625) * gz030030 - std::sqrt(3.515625) * gz030210 -
+              std::sqrt(3.515625) * gz210030 + std::sqrt(31.640625) * gz210210);
     gz[(Ai + 0) * matrix_size + Bi + 1] +=
-        cc *
-        (std::sqrt(675. / 8.0) * gz210111 - std::sqrt(75. / 8.0) * gz030111);
+        cc * (std::sqrt(84.375) * gz210111 - std::sqrt(9.375) * gz030111);
     gz[(Ai + 0) * matrix_size + Bi + 2] +=
-        cc *
-        (std::sqrt(15. / 64.) * gz030030 + std::sqrt(15. / 64.) * gz030210 -
-         std::sqrt(30. / 8.0) * gz030012 - std::sqrt(135. / 64.) * gz210030 -
-         std::sqrt(135. / 64.) * gz210210 + std::sqrt(270. / 8.0) * gz210012);
+        cc * (std::sqrt(0.234375) * gz030030 + std::sqrt(0.234375) * gz030210 -
+              std::sqrt(3.75) * gz030012 - std::sqrt(2.109375) * gz210030 -
+              std::sqrt(2.109375) * gz210210 + std::sqrt(33.75) * gz210012);
     gz[(Ai + 0) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(11.25 / 8.0) * gz030201 - std::sqrt(5.0 / 8.0) * gz030003 +
-         std::sqrt(11.25 / 8.0) * gz030021 + std::sqrt(45. / 8.0) * gz210003 -
-         std::sqrt(101.25 / 8.0) * gz210201 -
-         std::sqrt(101.25 / 8.0) * gz210021);
+        cc * (std::sqrt(1.40625) * gz030201 - std::sqrt(0.625) * gz030003 +
+              std::sqrt(1.40625) * gz030021 + std::sqrt(5.625) * gz210003 -
+              std::sqrt(12.65625) * gz210201 - std::sqrt(12.65625) * gz210021);
     gz[(Ai + 0) * matrix_size + Bi + 4] +=
-        cc *
-        (std::sqrt(15. / 64.) * gz030300 + std::sqrt(15. / 64.) * gz030120 -
-         std::sqrt(30. / 8.0) * gz030102 - std::sqrt(135. / 64.) * gz210300 -
-         std::sqrt(135. / 64.) * gz210120 + std::sqrt(270. / 8.0) * gz210102);
+        cc * (std::sqrt(0.234375) * gz030300 + std::sqrt(0.234375) * gz030120 -
+              std::sqrt(3.75) * gz030102 - std::sqrt(2.109375) * gz210300 -
+              std::sqrt(2.109375) * gz210120 + std::sqrt(33.75) * gz210102);
     gz[(Ai + 0) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(75. / 32.) * gz030021 - std::sqrt(75. / 32.) * gz030201 +
-         std::sqrt(675. / 32.) * gz210201 - std::sqrt(675. / 32.) * gz210021);
+        cc * (std::sqrt(2.34375) * gz030021 - std::sqrt(2.34375) * gz030201 +
+              std::sqrt(21.09375) * gz210201 - std::sqrt(21.09375) * gz210021);
     gz[(Ai + 0) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(225. / 64.) * gz030120 - std::sqrt(25. / 64.) * gz030300 +
-         std::sqrt(225. / 64.) * gz210300 - std::sqrt(2025. / 64.) * gz210120);
+        cc * (std::sqrt(3.515625) * gz030120 - std::sqrt(0.390625) * gz030300 +
+              std::sqrt(3.515625) * gz210300 - std::sqrt(31.640625) * gz210120);
     gz[(Ai + 1) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(675. / 8.0) * gz111210 - std::sqrt(75. / 8.0) * gz111030);
+        cc * (std::sqrt(84.375) * gz111210 - std::sqrt(9.375) * gz111030);
     gz[(Ai + 1) * matrix_size + Bi + 1] += cc * std::sqrt(225.) * gz111111;
     gz[(Ai + 1) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(90.) * gz111012 - (std::sqrt(45. / 8.0) * gz111210 +
-                                           std::sqrt(45. / 8.0) * gz111030));
+        cc * (std::sqrt(90.) * gz111012 -
+              (std::sqrt(5.625) * gz111210 + std::sqrt(5.625) * gz111030));
     gz[(Ai + 1) * matrix_size + Bi + 3] +=
         cc * (std::sqrt(15.0) * gz111003 - std::sqrt(33.75) * gz111201 -
               std::sqrt(33.75) * gz111021);
     gz[(Ai + 1) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(90.) * gz111102 - (std::sqrt(45. / 8.0) * gz111120 +
-                                           std::sqrt(45. / 8.0) * gz111300));
+        cc * (std::sqrt(90.) * gz111102 -
+              (std::sqrt(5.625) * gz111120 + std::sqrt(5.625) * gz111300));
     gz[(Ai + 1) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(225. / 4.) * gz111201 - std::sqrt(225. / 4.) * gz111021);
+        cc * (std::sqrt(56.25) * gz111201 - std::sqrt(56.25) * gz111021);
     gz[(Ai + 1) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(75. / 8.0) * gz111300 - std::sqrt(675. / 8.0) * gz111120);
+        cc * (std::sqrt(9.375) * gz111300 - std::sqrt(84.375) * gz111120);
     gz[(Ai + 2) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(15. / 64.) * gz030030 - std::sqrt(135. / 64.) * gz030210 +
-         std::sqrt(15. / 64.) * gz210030 - std::sqrt(135. / 64.) * gz210210 -
-         std::sqrt(30. / 8.0) * gz012030 + std::sqrt(270. / 8.0) * gz012210);
+        cc * (std::sqrt(0.234375) * gz030030 - std::sqrt(2.109375) * gz030210 +
+              std::sqrt(0.234375) * gz210030 - std::sqrt(2.109375) * gz210210 -
+              std::sqrt(3.75) * gz012030 + std::sqrt(33.75) * gz012210);
     gz[(Ai + 2) * matrix_size + Bi + 1] +=
-        cc * (std::sqrt(90.) * gz012111 - (std::sqrt(45. / 8.0) * gz210111 +
-                                           std::sqrt(45. / 8.0) * gz030111));
+        cc * (std::sqrt(90.) * gz012111 -
+              (std::sqrt(5.625) * gz210111 + std::sqrt(5.625) * gz030111));
     gz[(Ai + 2) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(9. / 64.) * gz030030 + std::sqrt(9. / 64.) * gz030210 -
-              std::sqrt(18. / 8.0) * gz030012 + std::sqrt(9. / 64.) * gz210030 +
-              std::sqrt(9. / 64.) * gz210210 - std::sqrt(18. / 8.0) * gz210012 -
-              std::sqrt(18. / 8.0) * gz012030 -
-              std::sqrt(18. / 8.0) * gz012210 + std::sqrt(36.) * gz012012);
+        cc * (std::sqrt(0.140625) * gz030030 + std::sqrt(0.140625) * gz030210 -
+              std::sqrt(2.25) * gz030012 + std::sqrt(0.140625) * gz210030 +
+              std::sqrt(0.140625) * gz210210 - std::sqrt(2.25) * gz210012 -
+              std::sqrt(2.25) * gz012030 - std::sqrt(2.25) * gz012210 +
+              std::sqrt(36.) * gz012012);
     gz[(Ai + 2) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(6.75 / 8.0) * gz030201 - std::sqrt(3.0 / 8.0) * gz030003 +
-         std::sqrt(6.75 / 8.0) * gz030021 - std::sqrt(3.0 / 8.0) * gz210003 +
-         std::sqrt(6.75 / 8.0) * gz210201 + std::sqrt(6.75 / 8.0) * gz210021 +
-         std::sqrt(6.0) * gz012003 - std::sqrt(13.5) * gz012201 -
-         std::sqrt(13.5) * gz012021);
+        cc * (std::sqrt(0.84375) * gz030201 - std::sqrt(0.375) * gz030003 +
+              std::sqrt(0.84375) * gz030021 - std::sqrt(0.375) * gz210003 +
+              std::sqrt(0.84375) * gz210201 + std::sqrt(0.84375) * gz210021 +
+              std::sqrt(6.0) * gz012003 - std::sqrt(13.5) * gz012201 -
+              std::sqrt(13.5) * gz012021);
     gz[(Ai + 2) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(9. / 64.) * gz030300 + std::sqrt(9. / 64.) * gz030120 -
-              std::sqrt(18. / 8.0) * gz030102 + std::sqrt(9. / 64.) * gz210300 +
-              std::sqrt(9. / 64.) * gz210120 - std::sqrt(18. / 8.0) * gz210102 -
-              std::sqrt(18. / 8.0) * gz012300 -
-              std::sqrt(18. / 8.0) * gz012120 + std::sqrt(36.) * gz012102);
+        cc * (std::sqrt(0.140625) * gz030300 + std::sqrt(0.140625) * gz030120 -
+              std::sqrt(2.25) * gz030102 + std::sqrt(0.140625) * gz210300 +
+              std::sqrt(0.140625) * gz210120 - std::sqrt(2.25) * gz210102 -
+              std::sqrt(2.25) * gz012300 - std::sqrt(2.25) * gz012120 +
+              std::sqrt(36.) * gz012102);
     gz[(Ai + 2) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(45. / 32.) * gz030021 - std::sqrt(45. / 32.) * gz030201 -
-         std::sqrt(45. / 32.) * gz210201 + std::sqrt(45. / 32.) * gz210021 +
-         std::sqrt(90. / 4.) * gz012201 - std::sqrt(90. / 4.) * gz012021);
+        cc * (std::sqrt(1.40625) * gz030021 - std::sqrt(1.40625) * gz030201 -
+              std::sqrt(1.40625) * gz210201 + std::sqrt(1.40625) * gz210021 +
+              std::sqrt(22.5) * gz012201 - std::sqrt(22.5) * gz012021);
     gz[(Ai + 2) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(135. / 64.) * gz030120 - std::sqrt(15. / 64.) * gz030300 -
-         std::sqrt(15. / 64.) * gz210300 + std::sqrt(135. / 64.) * gz210120 +
-         std::sqrt(30. / 8.0) * gz012300 - std::sqrt(270. / 8.0) * gz012120);
+        cc * (std::sqrt(2.109375) * gz030120 - std::sqrt(0.234375) * gz030300 -
+              std::sqrt(0.234375) * gz210300 + std::sqrt(2.109375) * gz210120 +
+              std::sqrt(3.75) * gz012300 - std::sqrt(33.75) * gz012120);
     gz[(Ai + 3) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(45. / 8.0) * gz003210 - std::sqrt(5.0 / 8.0) * gz003030 +
-         std::sqrt(11.25 / 8.0) * gz201030 -
-         std::sqrt(101.25 / 8.0) * gz201210 +
-         std::sqrt(11.25 / 8.0) * gz021030 -
-         std::sqrt(101.25 / 8.0) * gz021210);
+        cc * (std::sqrt(5.625) * gz003210 - std::sqrt(0.625) * gz003030 +
+              std::sqrt(1.40625) * gz201030 - std::sqrt(12.65625) * gz201210 +
+              std::sqrt(1.40625) * gz021030 - std::sqrt(12.65625) * gz021210);
     gz[(Ai + 3) * matrix_size + Bi + 1] +=
         cc * (std::sqrt(15.0) * gz003111 - std::sqrt(33.75) * gz201111 -
               std::sqrt(33.75) * gz021111);
     gz[(Ai + 3) * matrix_size + Bi + 2] +=
-        cc *
-        (std::sqrt(6.0) * gz003012 -
-         (std::sqrt(3.0 / 8.0) * gz003210 + std::sqrt(3.0 / 8.0) * gz003030) +
-         std::sqrt(6.75 / 8.0) * gz201030 + std::sqrt(6.75 / 8.0) * gz201210 -
-         std::sqrt(13.5) * gz201012 + std::sqrt(6.75 / 8.0) * gz021030 +
-         std::sqrt(6.75 / 8.0) * gz021210 - std::sqrt(13.5) * gz021012);
+        cc * (std::sqrt(6.0) * gz003012 -
+              (std::sqrt(0.375) * gz003210 + std::sqrt(0.375) * gz003030) +
+              std::sqrt(0.84375) * gz201030 + std::sqrt(0.84375) * gz201210 -
+              std::sqrt(13.5) * gz201012 + std::sqrt(0.84375) * gz021030 +
+              std::sqrt(0.84375) * gz021210 - std::sqrt(13.5) * gz021012);
     gz[(Ai + 3) * matrix_size + Bi + 3] +=
         cc * (gz003003 - 1.5 * gz003201 - 1.5 * gz003021 - 1.5 * gz201003 +
               2.25 * gz201201 + 2.25 * gz201021 - 1.5 * gz021003 +
               2.25 * gz021201 + 2.25 * gz021021);
     gz[(Ai + 3) * matrix_size + Bi + 4] +=
-        cc *
-        (std::sqrt(6.0) * gz003102 -
-         (std::sqrt(3.0 / 8.0) * gz003120 + std::sqrt(3.0 / 8.0) * gz003300) +
-         std::sqrt(6.75 / 8.0) * gz201300 + std::sqrt(6.75 / 8.0) * gz201120 -
-         std::sqrt(13.5) * gz201102 + std::sqrt(6.75 / 8.0) * gz021300 +
-         std::sqrt(6.75 / 8.0) * gz021120 - std::sqrt(13.5) * gz021102);
+        cc * (std::sqrt(6.0) * gz003102 -
+              (std::sqrt(0.375) * gz003120 + std::sqrt(0.375) * gz003300) +
+              std::sqrt(0.84375) * gz201300 + std::sqrt(0.84375) * gz201120 -
+              std::sqrt(13.5) * gz201102 + std::sqrt(0.84375) * gz021300 +
+              std::sqrt(0.84375) * gz021120 - std::sqrt(13.5) * gz021102);
     gz[(Ai + 3) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(15.0 / 4.) * gz003201 - std::sqrt(15.0 / 4.) * gz003021 -
-         std::sqrt(33.75 / 4.) * gz201201 + std::sqrt(33.75 / 4.) * gz201021 -
-         std::sqrt(33.75 / 4.) * gz021201 + std::sqrt(33.75 / 4.) * gz021021);
+        cc * (std::sqrt(3.75) * gz003201 - std::sqrt(3.75) * gz003021 -
+              std::sqrt(8.4375) * gz201201 + std::sqrt(8.4375) * gz201021 -
+              std::sqrt(8.4375) * gz021201 + std::sqrt(8.4375) * gz021021);
     gz[(Ai + 3) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(5.0 / 8.0) * gz003300 - std::sqrt(45.0 / 8.0) * gz003120 -
-         std::sqrt(11.25 / 8.0) * gz201300 +
-         std::sqrt(101.25 / 8.0) * gz201120 -
-         std::sqrt(11.25 / 8.0) * gz021300 +
-         std::sqrt(101.25 / 8.0) * gz021120);
+        cc * (std::sqrt(0.625) * gz003300 - std::sqrt(5.625) * gz003120 -
+              std::sqrt(1.40625) * gz201300 + std::sqrt(12.65625) * gz201120 -
+              std::sqrt(1.40625) * gz021300 + std::sqrt(12.65625) * gz021120);
     gz[(Ai + 4) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(15. / 64.) * gz300030 - std::sqrt(135. / 64.) * gz300210 +
-         std::sqrt(15. / 64.) * gz120030 - std::sqrt(135. / 64.) * gz120210 -
-         std::sqrt(30. / 8.0) * gz102030 + std::sqrt(270. / 8.0) * gz102210);
+        cc * (std::sqrt(0.234375) * gz300030 - std::sqrt(2.109375) * gz300210 +
+              std::sqrt(0.234375) * gz120030 - std::sqrt(2.109375) * gz120210 -
+              std::sqrt(3.75) * gz102030 + std::sqrt(33.75) * gz102210);
     gz[(Ai + 4) * matrix_size + Bi + 1] +=
-        cc * (std::sqrt(90.) * gz102111 - (std::sqrt(45. / 8.0) * gz120111 +
-                                           std::sqrt(45. / 8.0) * gz300111));
+        cc * (std::sqrt(90.) * gz102111 -
+              (std::sqrt(5.625) * gz120111 + std::sqrt(5.625) * gz300111));
     gz[(Ai + 4) * matrix_size + Bi + 2] +=
-        cc * (std::sqrt(9. / 64.) * gz300030 + std::sqrt(9. / 64.) * gz300210 -
-              std::sqrt(18. / 8.0) * gz300012 + std::sqrt(9. / 64.) * gz120030 +
-              std::sqrt(9. / 64.) * gz120210 - std::sqrt(18. / 8.0) * gz120012 -
-              std::sqrt(18. / 8.0) * gz102030 -
-              std::sqrt(18. / 8.0) * gz102210 + std::sqrt(36.) * gz102012);
+        cc * (std::sqrt(0.140625) * gz300030 + std::sqrt(0.140625) * gz300210 -
+              std::sqrt(2.25) * gz300012 + std::sqrt(0.140625) * gz120030 +
+              std::sqrt(0.140625) * gz120210 - std::sqrt(2.25) * gz120012 -
+              std::sqrt(2.25) * gz102030 - std::sqrt(2.25) * gz102210 +
+              std::sqrt(36.) * gz102012);
     gz[(Ai + 4) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(6.75 / 8.0) * gz300201 - std::sqrt(3.0 / 8.0) * gz300003 +
-         std::sqrt(6.75 / 8.0) * gz300021 - std::sqrt(3.0 / 8.0) * gz120003 +
-         std::sqrt(6.75 / 8.0) * gz120201 + std::sqrt(6.75 / 8.0) * gz120021 +
-         std::sqrt(6.0) * gz102003 - std::sqrt(13.5) * gz102201 -
-         std::sqrt(13.5) * gz102021);
+        cc * (std::sqrt(0.84375) * gz300201 - std::sqrt(0.375) * gz300003 +
+              std::sqrt(0.84375) * gz300021 - std::sqrt(0.375) * gz120003 +
+              std::sqrt(0.84375) * gz120201 + std::sqrt(0.84375) * gz120021 +
+              std::sqrt(6.0) * gz102003 - std::sqrt(13.5) * gz102201 -
+              std::sqrt(13.5) * gz102021);
     gz[(Ai + 4) * matrix_size + Bi + 4] +=
-        cc * (std::sqrt(9. / 64.) * gz300300 + std::sqrt(9. / 64.) * gz300120 -
-              std::sqrt(18. / 8.0) * gz300102 + std::sqrt(9. / 64.) * gz120300 +
-              std::sqrt(9. / 64.) * gz120120 - std::sqrt(18. / 8.0) * gz120102 -
-              std::sqrt(18. / 8.0) * gz102300 -
-              std::sqrt(18. / 8.0) * gz102120 + std::sqrt(36.) * gz102102);
+        cc * (std::sqrt(0.140625) * gz300300 + std::sqrt(0.140625) * gz300120 -
+              std::sqrt(2.25) * gz300102 + std::sqrt(0.140625) * gz120300 +
+              std::sqrt(0.140625) * gz120120 - std::sqrt(2.25) * gz120102 -
+              std::sqrt(2.25) * gz102300 - std::sqrt(2.25) * gz102120 +
+              std::sqrt(36.) * gz102102);
     gz[(Ai + 4) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(45. / 32.) * gz300021 - std::sqrt(45. / 32.) * gz300201 -
-         std::sqrt(45. / 32.) * gz120201 + std::sqrt(45. / 32.) * gz120021 +
-         std::sqrt(90. / 4.) * gz102201 - std::sqrt(90. / 4.) * gz102021);
+        cc * (std::sqrt(1.40625) * gz300021 - std::sqrt(1.40625) * gz300201 -
+              std::sqrt(1.40625) * gz120201 + std::sqrt(1.40625) * gz120021 +
+              std::sqrt(22.5) * gz102201 - std::sqrt(22.5) * gz102021);
     gz[(Ai + 4) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(135. / 64.) * gz300120 - std::sqrt(15. / 64.) * gz300300 -
-         std::sqrt(15. / 64.) * gz120300 + std::sqrt(135. / 64.) * gz120120 +
-         std::sqrt(30. / 8.0) * gz102300 - std::sqrt(270. / 8.0) * gz102120);
+        cc * (std::sqrt(2.109375) * gz300120 - std::sqrt(0.234375) * gz300300 -
+              std::sqrt(0.234375) * gz120300 + std::sqrt(2.109375) * gz120120 +
+              std::sqrt(3.75) * gz102300 - std::sqrt(33.75) * gz102120);
     gz[(Ai + 5) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(675. / 32.) * gz201210 - std::sqrt(75. / 32.) * gz201030 +
-         std::sqrt(75. / 32.) * gz021030 - std::sqrt(675. / 32.) * gz021210);
+        cc * (std::sqrt(21.09375) * gz201210 - std::sqrt(2.34375) * gz201030 +
+              std::sqrt(2.34375) * gz021030 - std::sqrt(21.09375) * gz021210);
     gz[(Ai + 5) * matrix_size + Bi + 1] +=
-        cc *
-        (std::sqrt(225. / 4.) * gz201111 - std::sqrt(225. / 4.) * gz021111);
+        cc * (std::sqrt(56.25) * gz201111 - std::sqrt(56.25) * gz021111);
     gz[(Ai + 5) * matrix_size + Bi + 2] +=
-        cc *
-        (std::sqrt(90. / 4.) * gz201012 -
-         (std::sqrt(45. / 32.) * gz201210 + std::sqrt(45. / 32.) * gz201030) +
-         std::sqrt(45. / 32.) * gz021030 + std::sqrt(45. / 32.) * gz021210 -
-         std::sqrt(90. / 4.) * gz021012);
+        cc * (std::sqrt(22.5) * gz201012 -
+              (std::sqrt(1.40625) * gz201210 + std::sqrt(1.40625) * gz201030) +
+              std::sqrt(1.40625) * gz021030 + std::sqrt(1.40625) * gz021210 -
+              std::sqrt(22.5) * gz021012);
     gz[(Ai + 5) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(15.0 / 4.) * gz201003 - std::sqrt(33.75 / 4.) * gz201201 -
-         std::sqrt(33.75 / 4.) * gz201021 - std::sqrt(15.0 / 4.) * gz021003 +
-         std::sqrt(33.75 / 4.) * gz021201 + std::sqrt(33.75 / 4.) * gz021021);
+        cc * (std::sqrt(3.75) * gz201003 - std::sqrt(8.4375) * gz201201 -
+              std::sqrt(8.4375) * gz201021 - std::sqrt(3.75) * gz021003 +
+              std::sqrt(8.4375) * gz021201 + std::sqrt(8.4375) * gz021021);
     gz[(Ai + 5) * matrix_size + Bi + 4] +=
-        cc *
-        (std::sqrt(90. / 4.) * gz201102 -
-         (std::sqrt(45. / 32.) * gz201120 + std::sqrt(45. / 32.) * gz201300) +
-         std::sqrt(45. / 32.) * gz021300 + std::sqrt(45. / 32.) * gz021120 -
-         std::sqrt(90. / 4.) * gz021102);
+        cc * (std::sqrt(22.5) * gz201102 -
+              (std::sqrt(1.40625) * gz201120 + std::sqrt(1.40625) * gz201300) +
+              std::sqrt(1.40625) * gz021300 + std::sqrt(1.40625) * gz021120 -
+              std::sqrt(22.5) * gz021102);
     gz[(Ai + 5) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(225. / 16.) * gz201201 - std::sqrt(225. / 16.) * gz201021 -
-         std::sqrt(225. / 16.) * gz021201 + std::sqrt(225. / 16.) * gz021021);
+        cc * (std::sqrt(14.0625) * gz201201 - std::sqrt(14.0625) * gz201021 -
+              std::sqrt(14.0625) * gz021201 + std::sqrt(14.0625) * gz021021);
     gz[(Ai + 5) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(75. / 32.) * gz201300 - std::sqrt(675. / 32.) * gz201120 -
-         std::sqrt(75. / 32.) * gz021300 + std::sqrt(675. / 32.) * gz021120);
+        cc * (std::sqrt(2.34375) * gz201300 - std::sqrt(21.09375) * gz201120 -
+              std::sqrt(2.34375) * gz021300 + std::sqrt(21.09375) * gz021120);
     gz[(Ai + 6) * matrix_size + Bi + 0] +=
-        cc *
-        (std::sqrt(225. / 64.) * gz300210 - std::sqrt(25. / 64.) * gz300030 +
-         std::sqrt(225. / 64.) * gz120030 - std::sqrt(2025. / 64.) * gz120210);
+        cc * (std::sqrt(3.515625) * gz300210 - std::sqrt(0.390625) * gz300030 +
+              std::sqrt(3.515625) * gz120030 - std::sqrt(31.640625) * gz120210);
     gz[(Ai + 6) * matrix_size + Bi + 1] +=
-        cc *
-        (std::sqrt(75. / 8.0) * gz300111 - std::sqrt(675. / 8.0) * gz120111);
+        cc * (std::sqrt(9.375) * gz300111 - std::sqrt(84.375) * gz120111);
     gz[(Ai + 6) * matrix_size + Bi + 2] +=
         cc *
-        (std::sqrt(30. / 8.0) * gz300012 -
-         (std::sqrt(15. / 64.) * gz300210 + std::sqrt(15. / 64.) * gz300030) +
-         std::sqrt(135. / 64.) * gz120030 + std::sqrt(135. / 64.) * gz120210 -
-         std::sqrt(270. / 8.0) * gz120012);
+        (std::sqrt(3.75) * gz300012 -
+         (std::sqrt(0.234375) * gz300210 + std::sqrt(0.234375) * gz300030) +
+         std::sqrt(2.109375) * gz120030 + std::sqrt(2.109375) * gz120210 -
+         std::sqrt(33.75) * gz120012);
     gz[(Ai + 6) * matrix_size + Bi + 3] +=
-        cc *
-        (std::sqrt(5.0 / 8.0) * gz300003 - std::sqrt(11.25 / 8.0) * gz300201 -
-         std::sqrt(11.25 / 8.0) * gz300021 - std::sqrt(45.0 / 8.0) * gz120003 +
-         std::sqrt(101.25 / 8.0) * gz120201 +
-         std::sqrt(101.25 / 8.0) * gz120021);
+        cc * (std::sqrt(0.625) * gz300003 - std::sqrt(1.40625) * gz300201 -
+              std::sqrt(1.40625) * gz300021 - std::sqrt(5.625) * gz120003 +
+              std::sqrt(12.65625) * gz120201 + std::sqrt(12.65625) * gz120021);
     gz[(Ai + 6) * matrix_size + Bi + 4] +=
         cc *
-        (std::sqrt(30. / 8.0) * gz300102 -
-         (std::sqrt(15. / 64.) * gz300120 + std::sqrt(15. / 64.) * gz300300) +
-         std::sqrt(135. / 64.) * gz120300 + std::sqrt(135. / 64.) * gz120120 -
-         std::sqrt(270. / 8.0) * gz120102);
+        (std::sqrt(3.75) * gz300102 -
+         (std::sqrt(0.234375) * gz300120 + std::sqrt(0.234375) * gz300300) +
+         std::sqrt(2.109375) * gz120300 + std::sqrt(2.109375) * gz120120 -
+         std::sqrt(33.75) * gz120102);
     gz[(Ai + 6) * matrix_size + Bi + 5] +=
-        cc *
-        (std::sqrt(75. / 32.) * gz300201 - std::sqrt(75. / 32.) * gz300021 -
-         std::sqrt(675. / 32.) * gz120201 + std::sqrt(675. / 32.) * gz120021);
+        cc * (std::sqrt(2.34375) * gz300201 - std::sqrt(2.34375) * gz300021 -
+              std::sqrt(21.09375) * gz120201 + std::sqrt(21.09375) * gz120021);
     gz[(Ai + 6) * matrix_size + Bi + 6] +=
-        cc *
-        (std::sqrt(25. / 64.) * gz300300 - std::sqrt(225. / 64.) * gz300120 -
-         std::sqrt(225. / 64.) * gz120300 + std::sqrt(2025. / 64.) * gz120120);
+        cc * (std::sqrt(0.390625) * gz300300 - std::sqrt(3.515625) * gz300120 -
+              std::sqrt(3.515625) * gz120300 + std::sqrt(31.640625) * gz120120);
 }

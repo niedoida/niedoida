@@ -106,7 +106,9 @@ namespace niedoida {
         {
             os << "[Molden Format]\n";
 
-            os << "[Atoms] Au\n";
+            // in capitals, as in the description of the format: Avogadro 2
+            // takes the coordinates to be in angstroms otherwise
+            os << "[Atoms] AU\n";
 
             const std::size_t no_atoms = m_system->atoms.size();
 
@@ -126,6 +128,9 @@ namespace niedoida {
             // shells. The contractions are normalized, as programs that read
             // the file take them to be or make them. The rows of the MO
             // coefficients are ordered and scaled to match, in AOS.
+            // The primitives of the shell that a contraction does not have,
+            // which have the coefficient 0, are left out. Avogadro 2 does not
+            // draw contractions that begin with them.
             std::vector<AO> aos;
             std::size_t ao_index = 0;
             unsigned l_max = 0;
@@ -147,12 +152,13 @@ namespace niedoida {
                         const double norm =
                             std::sqrt(self_overlap(l, exps, coeffs));
 
-                        os << core::l_to_shell_symbol(l) << ' ' << exps.size()
-                           << " 1.00\n";
+                        os << core::l_to_shell_symbol(l) << ' '
+                           << (coeffs.array() != 0.0).count() << " 1.00\n";
                         for (Eigen::Index j = 0; j < exps.size(); ++j)
-                            os << std::format("{:18.10e} {:18.10e}\n",
-                                              exps(j),
-                                              coeffs(j) / norm);
+                            if (coeffs(j) != 0.0)
+                                os << std::format("{:18.10e} {:18.10e}\n",
+                                                  exps(j),
+                                                  coeffs(j) / norm);
 
                         if (l < 2) // s; px, py, pz
                             for (unsigned m = 0; m < 2 * l + 1; ++m)
@@ -177,23 +183,29 @@ namespace niedoida {
             for (double e : m_scf_energies)
                 os << std::format("{:.10f}\n", e);
 
-            // spherical d and f functions; g functions have their own keyword
-            os << "[5D]\n";
+            // spherical d and f functions; g functions have their own keyword.
+            // [5D] is the same, but not to Avogadro 2, which then takes 10 f
+            // functions.
+            os << "[5D7F]\n";
             if (l_max >= 4)
                 os << "[9G]\n";
 
             os << "[MO]\n";
 
+            // The space after "=" is that of the description of the format.
+            // Avogadro 2 needs it: without it the energies and the occupation
+            // numbers it reads are 0.
             const std::size_t no_mo = m_mo_energies[0].size();
 
             // Print one or two MO sets depending on the value of
             // `m_has_two_mo_sets'
             for (int s = 0; s < (m_has_two_mo_sets ? 2 : 1); ++s) {
                 for (std::size_t i = 0; i < no_mo; ++i) {
-                    os << "Sym=A\n";
-                    os << std::format("Ene={:.10f}\n", m_mo_energies[s][i]);
-                    os << "Spin=" << (s == 0 ? "Alpha" : "Beta") << '\n';
-                    os << std::format("Occup={:e}\n",
+                    os << " Sym= A\n";
+                    os << std::format(" Ene= {:.10f}\n",
+                                      m_mo_energies[s][i]);
+                    os << " Spin= " << (s == 0 ? "Alpha" : "Beta") << '\n';
+                    os << std::format(" Occup= {:e}\n",
                                       m_mo_occups[core::Spin(s)][i]);
                     // more than no_mo with linearly dependent functions
                     for (std::size_t j = 0; j < aos.size(); ++j)

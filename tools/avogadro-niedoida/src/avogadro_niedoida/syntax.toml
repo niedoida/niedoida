@@ -1,0 +1,42 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+# Colours of the input in the dialog of the generator.  A later rule
+# overrides the earlier ones.
+
+[[default.rules]]
+format.preset = "property"
+patterns = [
+    { regexp = ':\s+([^\s#].*)$' },
+]
+
+[[default.rules]]
+format.preset = "str_literal"
+patterns = [
+    { regexp = '\b(?:true|false)\b' },
+]
+
+[[default.rules]]
+format.preset = "num_literal"
+patterns = [
+    { regexp = '\s([+-]?\d+(?:\.\d+)?)(?=\s|$)' },
+]
+
+[[default.rules]]
+format.preset = "keyword"
+patterns = [
+    { regexp = '^\s*([A-Za-z_]\w*):' },
+]
+
+[[default.rules]]
+format.preset = "title"
+patterns = [
+    { regexp = '^title:\s+(".*")' },
+]
+
+[[default.rules]]
+format.preset = "comment"
+patterns = [
+    { regexp = '^\s*#.*$' },
+]

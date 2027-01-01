@@ -47,13 +47,13 @@ class NiedoidaSmokeCaseMethodsEh(NiedoidaTestCase):
         """the spins, energies, occupation numbers and coefficients (one
         column for each orbital) of the orbitals in NAME.molden"""
         with open(name + ".molden") as f:
-            orbitals = f.read().split("[MO]\n")[1].split("Sym=A\n")[1:]
+            orbitals = f.read().split("[MO]\n")[1].split(" Sym= A\n")[1:]
         spins, energies, occupations, coefficients = [], [], [], []
         for orbital in orbitals:
             energy, spin, occupation, *rows = orbital.splitlines()
-            energies.append(float(energy.removeprefix("Ene=")))
-            spins.append(spin.removeprefix("Spin="))
-            occupations.append(float(occupation.removeprefix("Occup=")))
+            energies.append(float(energy.removeprefix(" Ene= ")))
+            spins.append(spin.removeprefix(" Spin= "))
+            occupations.append(float(occupation.removeprefix(" Occup= ")))
             coefficients.append([float(row.split()[1]) for row in rows])
         return spins, energies, occupations, numpy.transpose(coefficients)
 

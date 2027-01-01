@@ -6,6 +6,7 @@ set (HDRS
     include/scf_kit/convergence_accelerator_factory.hpp
     include/scf_kit/convergence_accelerators.hpp
     include/scf_kit/diagonalize_fock_matrix.hpp
+    include/scf_kit/free_rotations.hpp
     include/scf_kit/incremental_builds.hpp
     include/scf_kit/occupation_hold.hpp
     include/scf_kit/rhf.hpp
@@ -20,14 +21,17 @@ set (SRCS
     src/density_matrix.cpp
     src/diagonalize_fock_matrix.cpp
     src/diis.cpp
+    src/free_rotations.cpp
     src/nuclear_repulsion.cpp
     src/null_convergence_accelerator.cpp
     src/occupation_hold.cpp
     src/rhf.cpp
     src/rohf.cpp
     src/shift_fock_matrix.cpp
+    src/sort_by_occupation.cpp
     src/sort_by_unshifted_energies.cpp
-    src/uhf.cpp)
+    src/uhf.cpp
+    src/unshift_orbitals.cpp)
 
 add_library (scf_kit ${SRCS} ${HDRS})
 

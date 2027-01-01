@@ -243,6 +243,34 @@ namespace niedoida {
             return true;
         }
 
+        bool svd_econ(Eigen::MatrixXd& u,
+                      Eigen::VectorXd& s,
+                      Eigen::MatrixXd& v,
+                      const Eigen::MatrixXd& a)
+        {
+            const Eigen::Index m = a.rows(), n = a.cols(), k = std::min(m, n);
+            u.resize(m, k);
+            s.resize(k);
+            v.resize(n, k);
+            if (k == 0)
+                return true;
+
+            Eigen::MatrixXd x = a, vt(k, n);
+            lapack_int info = LAPACKE_dgesdd(
+                LAPACK_COL_MAJOR, 'S', to_int(m), to_int(n), x.data(), to_int(m),
+                s.data(), u.data(), to_int(m), vt.data(), to_int(k));
+            if (info != 0) {
+                x = a;
+                Eigen::VectorXd superdiagonal(k);
+                info = LAPACKE_dgesvd(
+                    LAPACK_COL_MAJOR, 'S', 'S', to_int(m), to_int(n), x.data(),
+                    to_int(m), s.data(), u.data(), to_int(m), vt.data(),
+                    to_int(k), superdiagonal.data());
+            }
+            v = vt.transpose();
+            return info == 0;
+        }
+
         Eigen::MatrixXd sqrtmat_sympd(const Eigen::MatrixXd& a)
         {
             if (a.rows() != a.cols())

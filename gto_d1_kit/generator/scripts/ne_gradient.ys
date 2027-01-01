@@ -52,10 +52,10 @@ dxa0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
     integral'j := v @ {{0,0,0}, aa, xa, mb-vector, ab, xb, xc, N, bs},
     integral'jN := v @ {{0,0,0}, aa, xa, mb-vector, ab, xb, xc, N+1, bs},
 
-    partial'j := dxa(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N, bs),
-    partial'j2 := dxa(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N, bs),
-    partial'jN := dxa(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N+1, bs),
-    partial'j2N := dxa(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N+1, bs)
+    partial'j := VneGradientNodes("dxa", v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'j2 := VneGradientNodes("dxa", v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'jN := VneGradientNodes("dxa", v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N+1, bs),
+    partial'j2N := VneGradientNodes("dxa", v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N+1, bs)
 };
 
 300 # dxa(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[1]>0) <--
@@ -146,10 +146,10 @@ dxb0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
     integral'j := v @ {{0,0,0}, aa, xa, mb-vector, ab, xb, xc, N, bs},
     integral'jN := v @ {{0,0,0}, aa, xa, mb-vector, ab, xb, xc, N+1, bs},
 
-    partial'j := dxb(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N, bs),
-    partial'j2 := dxb(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N, bs),
-    partial'jN := dxb(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N+1, bs),
-    partial'j2N := dxb(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N+1, bs)
+    partial'j := VneGradientNodes("dxb", v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'j2 := VneGradientNodes("dxb", v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'jN := VneGradientNodes("dxb", v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N+1, bs),
+    partial'j2N := VneGradientNodes("dxb", v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N+1, bs)
 };
 
 300 # dxb(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[1]>0) <--
@@ -239,10 +239,10 @@ dxb0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
 dxc0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
     integral'jN := v @ {{0,0,0}, aa, xa, mb-vector, ab, xb, xc, N+1, bs},
 	
-    partial'j := dxc(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N, bs),
-    partial'j2 := dxc(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N, bs),
-    partial'jN := dxc(v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N+1, bs),
-    partial'j2N := dxc(v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N+1, bs)
+    partial'j := VneGradientNodes("dxc", v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'j2 := VneGradientNodes("dxc", v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'jN := VneGradientNodes("dxc", v, {0,0,0}, aa, xa, mb-vector, ab, xb, xpb, xpc, xc, N+1, bs),
+    partial'j2N := VneGradientNodes("dxc", v, {0,0,0}, aa, xa, mb-2*vector, ab, xb, xpb, xpc, xc, N+1, bs)
 };
 
 300 # dxc(_v, {0,0,0}, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(mb[1]>0) <--
@@ -327,8 +327,8 @@ dxc0helper(v, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
 ];
 
 dxahelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
-    partial'ij := dxa(v, ma-vector, aa, xa, mb+vector, ab, xb, xpb, xpc, xc, N, bs),
-    partial'i := dxa(v, ma-vector, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs),
+    partial'ij := VneGradientNodes("dxa", v, ma-vector, aa, xa, mb+vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'i := VneGradientNodes("dxa", v, ma-vector, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs),
     integral := v @ {ma-vector, aa, xa, mb, ab, xb, xc, N, bs}
 };
 
@@ -387,8 +387,8 @@ dxahelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
 ];
 
 dxbhelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
-    partial'ij := dxb(v, ma-vector, aa, xa, mb+vector, ab, xb, xpb, xpc, xc, N, bs),
-    partial'i := dxb(v, ma-vector, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs),
+    partial'ij := VneGradientNodes("dxb", v, ma-vector, aa, xa, mb+vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'i := VneGradientNodes("dxb", v, ma-vector, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs),
     integral := v @ {ma-vector, aa, xa, mb, ab, xb, xc, N, bs}
 };
 
@@ -447,8 +447,8 @@ dxbhelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
 ];
 
 dxchelper(v, ma, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs, vector) := {
-    partial'ij := dxc(v, ma-vector, aa, xa, mb+vector, ab, xb, xpb, xpc, xc, N, bs),
-    partial'i := dxc(v, ma-vector, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs)
+    partial'ij := VneGradientNodes("dxc", v, ma-vector, aa, xa, mb+vector, ab, xb, xpb, xpc, xc, N, bs),
+    partial'i := VneGradientNodes("dxc", v, ma-vector, aa, xa, mb, ab, xb, xpb, xpc, xc, N, bs)
 };
 
 400 # dxc(_v, _ma, _aa, _xa, _mb, _ab, _xb, _xpb, _xpc, _xc, _N, _bs)_(ma[1]>0) <--

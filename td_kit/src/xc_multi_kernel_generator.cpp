@@ -12,6 +12,8 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <functional>
+#include <optional>
 #include <stdexcept>
 #include "misc_kit/linear_algebra.hpp"
 
@@ -25,6 +27,7 @@ namespace {
             RowMatrix;
     // a vector per point
     typedef Eigen::Matrix<double, Eigen::Dynamic, 3> PointVectors;
+    typedef td::PointDensity Density;
 
     // the values and the gradients (only for a functional that needs them)
     // of the functions of a block, a row per point
@@ -49,33 +52,29 @@ namespace {
         std::vector<Matrix> D;
     };
 
-    // the density of a matrix, its gradient and its kinetic energy density
-    // at the points, zero beyond what the functional needs
-    struct Density {
-        template <typename Matrix>
-        Density(const Functions& phi,
-                const Matrix& P,
-                const xc::XCFunctional& xc_functional) :
-            grad(PointVectors::Zero(phi.no_points, 3)),
-            tau(Eigen::VectorXd::Zero(phi.no_points))
-        {
-            const RowMatrix G = phi.C * P;
-            rho = G.cwiseProduct(phi.C).rowwise().sum();
-            if (xc_functional.needs_gradient())
-                for (int x = 0; x < 3; ++x)
-                    grad.col(x) =
-                        2 * G.cwiseProduct(phi.D[x]).rowwise().sum();
-            if (xc_functional.needs_tau())
-                for (int x = 0; x < 3; ++x) {
-                    const RowMatrix H = phi.D[x] * P;
-                    tau += 0.5 * H.cwiseProduct(phi.D[x]).rowwise().sum();
-                }
-        }
+    // the density of a matrix at the points
+    template <typename Matrix>
+    Density point_density(const Functions& phi,
+                          const Matrix& P,
+                          const xc::XCFunctional& xc_functional)
+    {
+        Density d{{},
+                  PointVectors::Zero(phi.no_points, 3),
+                  Eigen::VectorXd::Zero(phi.no_points)};
 
-        Eigen::VectorXd rho;
-        PointVectors grad;
-        Eigen::VectorXd tau;
-    };
+        const RowMatrix G = phi.C * P;
+        d.rho = G.cwiseProduct(phi.C).rowwise().sum();
+        if (xc_functional.needs_gradient())
+            for (int x = 0; x < 3; ++x)
+                d.grad.col(x) = 2 * G.cwiseProduct(phi.D[x]).rowwise().sum();
+        if (xc_functional.needs_tau())
+            for (int x = 0; x < 3; ++x) {
+                const RowMatrix H = phi.D[x] * P;
+                d.tau += 0.5 * H.cwiseProduct(phi.D[x]).rowwise().sum();
+            }
+
+        return d;
+    }
 
     // the variables of a functional, in the order of their families: the
     // first 2 for LDA, 5 for GGA, all for meta-GGA
@@ -94,7 +93,8 @@ namespace {
 
     // Per point (row), the product of the symmetric matrix h, stored as its
     // lower triangle row by row, and the vector x.
-    Eigen::MatrixXd product(const Eigen::MatrixXd& h, const Eigen::MatrixXd& x)
+    Eigen::MatrixXd product(const Eigen::Ref<const Eigen::MatrixXd>& h,
+                            const Eigen::MatrixXd& x)
     {
         Eigen::MatrixXd y = Eigen::MatrixXd::Zero(x.rows(), x.cols());
         for (Eigen::Index i = 0, k = 0; i < x.cols(); ++i)
@@ -107,7 +107,8 @@ namespace {
     }
 
     // a . b at the points
-    Eigen::VectorXd dot(const PointVectors& a, const PointVectors& b)
+    Eigen::VectorXd dot(const Eigen::Ref<const PointVectors>& a,
+                        const PointVectors& b)
     {
         return a.cwiseProduct(b).rowwise().sum();
     }
@@ -172,7 +173,7 @@ namespace niedoida {
 
         XCMultiKernelGenerator::XCMultiKernelGenerator(
             std::shared_ptr<const core::System> system,
-            std::unique_ptr<core::Grid> grid,
+            std::shared_ptr<const grid::GridFactory> grid_factory,
             std::shared_ptr<const core::AOValueEngineFactory>
                 ao_value_engine_factory,
             xc::XCFunctional xc_functional,
@@ -181,34 +182,66 @@ namespace niedoida {
             GridIntegralImplementation(system,
                                        ao_value_engine_factory->make(system)),
             m_system(system),
-            m_grid(std::move(grid)),
+            m_grid_factory(grid_factory),
+            m_grid_symmetry(
+                grid_factory->symmetry(*system, core::Reduction::subgroup)),
             m_ao_value_engine_factory(ao_value_engine_factory),
             m_xc_functional(xc_functional),
             m_grid_response(grid_response),
             m_perturbation(Perturbation::SINGLET),
-            m_cache(max_cache_size)
+            m_max_cache_size(max_cache_size)
         {
+            // the one that most calls need
+            integration_grid(m_grid_symmetry != nullptr);
+
             for (std::size_t i = 0; i < misc::GlobalThreadPool::no_threads();
                  ++i)
-                m_integrators.emplace_back(system,
-                                   *m_grid,
+                m_integrators.emplace_back(*this,
+                                   system,
                                    xc_functional,
                                    ao_value_engine_factory->make(system),
                                    m_P,
                                    m_fake_P,
-                                   m_ground_states,
-                                   m_cache,
                                    m_queue,
                                    m_result);
         }
 
-        void XCMultiKernelGenerator::set_density_matrix(
+        XCMultiKernelGenerator::IntegrationGrid&
+        XCMultiKernelGenerator::integration_grid(bool unique_points) const
+        {
+            assert(!unique_points || m_grid_symmetry);
+
+            std::unique_ptr<IntegrationGrid>& g =
+                unique_points ? m_unique_points : m_whole_grid;
+            if (!g)
+                g = std::make_unique<IntegrationGrid>(
+                    m_grid_factory->make(
+                        m_system, unique_points ? m_grid_symmetry : nullptr),
+                    m_max_cache_size);
+            return *g;
+        }
+
+        bool XCMultiKernelGenerator::use_unique_points(
+            bool densities_have_irreps) const
+        {
+            return m_grid_symmetry && m_ground_state_is_invariant &&
+                   boost::mpi::all_reduce(boost::mpi::communicator(),
+                                          densities_have_irreps,
+                                          std::logical_and<bool>());
+        }
+
+        void XCMultiKernelGenerator::set_ground_state(
             const Eigen::MatrixXd& P_alpha,
             const Eigen::MatrixXd& P_beta,
-            const std::vector<la::Tensor3>& fake_P,
             Perturbation perturbation)
         {
-            io::Log::Section section("grid integration");
+            // a singlet or triplet perturbation is that of an unpolarized
+            // ground state
+            if (!is_spin_resolved(perturbation) &&
+                la::norm_inf(P_alpha - P_beta) != 0)
+                throw std::logic_error(
+                    "XCMultiKernelGenerator: a spin-polarized ground state "
+                    "needs the spin-resolved response potentials");
 
             // the solvers call with the same ground state again and again
             const bool same_ground_state =
@@ -218,46 +251,157 @@ namespace niedoida {
                 la::slice(m_P, core::SPIN_BETA) == P_beta;
 
             if (!same_ground_state) {
-                m_ground_states.clear();
-                m_ground_states.resize(m_grid->no_blocks());
+                for (IntegrationGrid* g :
+                     {m_unique_points.get(), m_whole_grid.get()})
+                    if (g)
+                        g->ground_states.clear();
+
+                m_ground_state_is_invariant =
+                    core::choose_reduction(m_system->scf_symmetry.get(),
+                                           {&P_alpha, &P_beta},
+                                           boost::mpi::communicator()) !=
+                    core::Reduction::none;
 
                 m_P.resize(P_alpha.rows(), P_alpha.cols(), 2);
                 la::slice(m_P, core::SPIN_ALPHA) = P_alpha;
                 la::slice(m_P, core::SPIN_BETA) = P_beta;
             }
 
-            m_no_matrices = fake_P[core::SPIN_ALPHA].dimension(2);
+            m_perturbation = perturbation;
+            m_result.density_integral = 0;
+        }
 
-            m_fake_P = fake_P;
-
-            const bool spin_resolved = is_spin_resolved(perturbation);
-
+        void XCMultiKernelGenerator::reset_potentials()
+        {
             m_result.potentials.assign(
-                spin_resolved ? 2 : 1,
+                is_spin_resolved(m_perturbation) ? 2 : 1,
                 la::zeros(m_bs_info.m_no_contractions,
                           m_bs_info.m_no_contractions,
-                          m_no_matrices));
+                          std::size_t(m_fake_P.front().dimension(2))));
+        }
 
-            m_result.density_integral = 0;
+        void XCMultiKernelGenerator::set_density_matrix(
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            const std::vector<la::Tensor3>& fake_P,
+            Perturbation perturbation)
+        {
+            set_ground_state(P_alpha, P_beta, perturbation);
+            m_transitions.reset();
+            m_fake_P = fake_P;
+            reset_potentials();
 
-            // a singlet or triplet perturbation is that of an unpolarized
-            // ground state
-            if (!spin_resolved && la::norm_inf(P_alpha - P_beta) != 0)
-                throw std::logic_error(
-                    "XCMultiKernelGenerator: a spin-polarized ground state "
-                    "needs the spin-resolved response potentials");
+            const std::vector<std::size_t> irreps = density_irreps();
+            IntegrationGrid& g =
+                integration_grid(use_unique_points(!irreps.empty()));
 
-            m_perturbation = perturbation;
+            io::Log::Section section("grid integration");
 
-            for (Integrator& i : m_integrators)
-                i.reset(m_perturbation);
+            update(g);
+            reduce();
 
-            update();
+            if (m_used_unique_points)
+                for (la::Tensor3& t : m_result.potentials)
+                    for (Eigen::Index n = 0; n < t.dimension(2); ++n)
+                        la::slice(t, n) = m_system->scf_symmetry->project(
+                            irreps[std::size_t(n)], la::slice(t, n));
 
-            const double cache_hit_ratio = m_cache.hit_ratio();
+            reduce_statistics(g);
+            log_statistics(g);
+        }
 
-            io::Log::instance().write(
-                io::Logger::DEBUG, "ao_cache_hit_ratio", cache_hit_ratio);
+        std::vector<std::size_t> XCMultiKernelGenerator::density_irreps() const
+        {
+            if (!m_grid_symmetry || !m_ground_state_is_invariant)
+                return {};
+
+            std::vector<std::optional<std::size_t>> irreps;
+            for (Eigen::Index n = 0; n < m_fake_P.front().dimension(2); ++n) {
+                std::array<Eigen::MatrixXd, 2> P;
+                for (std::size_t s = 0; s < m_result.potentials.size(); ++s)
+                    P[s] = la::symmatl(la::slice(m_fake_P[s], n));
+                irreps.push_back(
+                    m_system->scf_symmetry->common_irrep({&P[0], &P[1]}));
+            }
+
+            return core::agreed_irreps(irreps, boost::mpi::communicator());
+        }
+
+        std::vector<la::Tensor3> XCMultiKernelGenerator::response(
+            const Eigen::MatrixXd& P_alpha,
+            const Eigen::MatrixXd& P_beta,
+            const std::vector<OrbitalSpaces>& orbitals,
+            const std::vector<la::Tensor3>& X,
+            Perturbation perturbation)
+        {
+            set_ground_state(P_alpha, P_beta, perturbation);
+
+            const std::size_t no_spins = is_spin_resolved(perturbation) ? 2 : 1;
+            assert(orbitals.size() == no_spins);
+
+            m_transitions = std::make_unique<const TransitionDensities>(
+                m_system->scf_symmetry.get(), orbitals, X);
+            m_matrices_ready = false;
+
+            IntegrationGrid& g =
+                integration_grid(
+                    use_unique_points(m_transitions->uses_symmetry()));
+
+            io::Log::Section section("grid integration");
+
+            update(g);
+
+            boost::mpi::communicator comm;
+
+            std::vector<la::Tensor3> result;
+            for (std::size_t s = 0; s < no_spins; ++s) {
+                la::Tensor3 v(X[s].dimensions());
+                v.setZero();
+
+                for (const Integrator& i : m_integrators)
+                    if (i.transitions())
+                        m_transitions->add_potentials(
+                            i.transitions()->potentials(), s, v);
+
+                if (m_matrices_ready)
+                    m_transitions->add_matrices(m_result.potentials[s], s, v);
+
+                result.push_back(v);
+                boost::mpi::all_reduce(comm,
+                                       v.data(),
+                                       int(v.size()),
+                                       result.back().data(),
+                                       std::plus<double>());
+            }
+
+            reduce_statistics(g);
+            log_statistics(g);
+
+            return result;
+        }
+
+        void XCMultiKernelGenerator::prepare_matrices()
+        {
+            const std::lock_guard<std::mutex> lock(m_matrices_mutex);
+            if (m_matrices_ready)
+                return;
+
+            m_fake_P.clear();
+            for (std::size_t s = 0;
+                 s < (is_spin_resolved(m_perturbation) ? 2 : 1);
+                 ++s)
+                m_fake_P.push_back(m_transitions->matrices(s));
+            reset_potentials();
+
+            m_matrices_ready = true;
+        }
+
+        void XCMultiKernelGenerator::log_statistics(
+            const IntegrationGrid& grid) const
+        {
+            io::Log::instance().write(io::Logger::DEBUG,
+                                      "ao_cache_hit_ratio",
+                                      grid.cache.hit_ratio());
 
             const std::size_t no_electrons = m_system->no_electrons();
             const double d = m_result.density_integral - no_electrons;
@@ -270,11 +414,18 @@ namespace niedoida {
                                       -std::log10(std::abs(d) / no_electrons));
         }
 
-        void XCMultiKernelGenerator::update()
+        void XCMultiKernelGenerator::update(IntegrationGrid& grid)
         {
+            m_used_unique_points = &grid == m_unique_points.get();
+            grid.no_passes += 1;
+            grid.ground_states.resize(grid.grid->no_blocks());
+
+            for (Integrator& i : m_integrators)
+                i.reset(m_perturbation, grid);
+
             {
                 std::unique_ptr<misc::Dispatcher> d(
-                    misc::dispatcher(m_grid->no_blocks()));
+                    misc::dispatcher(grid.grid->no_blocks()));
 
                 while (const misc::Dispatcher::TaskInfo task_info =
                            d->get_task()) {
@@ -292,8 +443,6 @@ namespace niedoida {
                         [&](std::size_t i) { m_integrators[i].run(); });
                 }
             }
-
-            reduce();
         }
 
         void XCMultiKernelGenerator::reduce()
@@ -302,13 +451,18 @@ namespace niedoida {
 
             for (la::Tensor3& t : m_result.potentials) {
                 // the integrators fill the lower triangles
-                for (Eigen::Index n = 0; n < la::idx(m_no_matrices); ++n)
+                for (Eigen::Index n = 0; n < t.dimension(2); ++n)
                     la::slice(t, n) = la::symmatl(la::slice(t, n));
 
                 const la::Tensor3 tmp = t;
                 boost::mpi::all_reduce(
                     comm, tmp.data(), tmp.size(), t.data(), std::plus<double>());
             }
+        }
+
+        void XCMultiKernelGenerator::reduce_statistics(IntegrationGrid& grid)
+        {
+            boost::mpi::communicator comm;
 
             const double partial_density_integral = m_result.density_integral;
             boost::mpi::all_reduce(comm,
@@ -316,10 +470,11 @@ namespace niedoida {
                                    m_result.density_integral,
                                    std::plus<double>());
 
-            m_cache.total_no_hits = boost::mpi::all_reduce(
-                comm, m_cache.no_hits.load(), std::plus<unsigned long>());
-            m_cache.total_no_misses = boost::mpi::all_reduce(
-                comm, m_cache.no_misses.load(), std::plus<unsigned long>());
+            Cache& cache = grid.cache;
+            cache.total_no_hits = boost::mpi::all_reduce(
+                comm, cache.no_hits.load(), std::plus<unsigned long>());
+            cache.total_no_misses = boost::mpi::all_reduce(
+                comm, cache.no_misses.load(), std::plus<unsigned long>());
         }
 
         Eigen::Map<const Eigen::MatrixXd>
@@ -331,16 +486,15 @@ namespace niedoida {
         }
 
         void XCMultiKernelGenerator::Integrator::reset(
-            Perturbation perturbation)
+            Perturbation perturbation, IntegrationGrid& grid)
         {
+            _grid = &grid;
             _perturbation = perturbation;
             _no_spins = is_spin_resolved(perturbation) ? 2 : 1;
 
-            _no_matrices = _fake_P[0].dimension(2);
             _block_data.fake_P.resize(_no_spins);
             _block_data.potentials.resize(_no_spins);
-
-            _cycle += 1;
+            _transitions.reset();
         }
 
         void XCMultiKernelGenerator::Integrator::run()
@@ -362,7 +516,8 @@ namespace niedoida {
         void XCMultiKernelGenerator::Integrator::update_block(std::size_t b)
         {
             // initialize block-specific data
-            std::shared_ptr<const core::Grid::Block> block = _grid.get_block(b);
+            std::shared_ptr<const core::Grid::Block> block =
+                _grid->grid->get_block(b);
 
             // retrieve AO data
             std::shared_ptr<const BlockAOData> data = get_block_data(b, block);
@@ -380,7 +535,7 @@ namespace niedoida {
             // ground state in this call, and the calls are separated by
             // waiting for the thread pool (update()): no lock is needed.
             std::unique_ptr<const BlockGroundState>& ground_state =
-                _ground_states[b];
+                _grid->ground_states[b];
 
             if (!ground_state) {
                 _block_data.P.resize(la::idx(no_block_contractions),
@@ -402,16 +557,37 @@ namespace niedoida {
                 ground_state = make_ground_state(*block, *data);
             }
 
+            if (_generator.m_transitions) {
+                if (!_transitions)
+                    _transitions = std::make_unique<TransitionDensityIntegrator>(
+                        *_generator.m_transitions,
+                        _xc_functional.needs_tau()        ? 2
+                        : _xc_functional.needs_gradient() ? 1
+                                                          : 0);
+
+                if (_transitions->set_block(*data)) {
+                    integrate_transitions(*data, *ground_state);
+
+                    const std::lock_guard<std::mutex> lock(_result.mutex);
+                    _result.density_integral += ground_state->density_integral;
+                    return;
+                }
+
+                _generator.prepare_matrices();
+            }
+
+            const Eigen::Index no_matrices = _fake_P[0].dimension(2);
+
             for (std::size_t s = 0; s < _no_spins; ++s) {
                 la::Tensor3& fake_P = _block_data.fake_P[s];
 
                 fake_P.resize(la::idx(no_block_contractions),
                               la::idx(no_block_contractions),
-                              la::idx(_no_matrices));
+                              no_matrices);
                 _block_data.potentials[s] = la::zeros(
-                    no_block_contractions, no_block_contractions, _no_matrices);
+                    no_block_contractions, no_block_contractions, no_matrices);
 
-                for (Eigen::Index n = 0; n < la::idx(_no_matrices); ++n) {
+                for (Eigen::Index n = 0; n < no_matrices; ++n) {
                     for (std::size_t i = 0; i < no_block_contractions; ++i)
                         for (std::size_t j = 0; j <= i; ++j)
                             fake_P(i, j, n) =
@@ -424,7 +600,7 @@ namespace niedoida {
             }
 
             // calculate the integrals
-            integrate_block(*data, *ground_state);
+            integrate_matrices(*data, *ground_state);
 
             // propagate the block integrals to global matrices
             std::unique_lock<std::mutex> lock(_result.mutex);
@@ -432,7 +608,7 @@ namespace niedoida {
             _result.density_integral += ground_state->density_integral;
 
             for (std::size_t s = 0; s < _no_spins; ++s)
-                for (Eigen::Index n = 0; n < la::idx(_no_matrices); ++n)
+                for (Eigen::Index n = 0; n < no_matrices; ++n)
                     for (std::size_t i = 0; i < no_block_contractions; ++i)
                         for (std::size_t j = 0; j <= i; ++j)
                             _result.potentials[s](_block_data.b2g_map[i],
@@ -486,8 +662,8 @@ namespace niedoida {
 
             std::vector<Density> density;
             for (std::size_t s = 0; s < _no_spins; ++s)
-                density.emplace_back(
-                    phi, la::slice(_block_data.P, s), _xc_functional);
+                density.push_back(point_density(
+                    phi, la::slice(_block_data.P, s), _xc_functional));
             const Density& a = density.front();
             const Density& b = density.back();
 
@@ -570,29 +746,106 @@ namespace niedoida {
             return g;
         }
 
-        // dV_alpha and, spin resolved, dV_beta of each perturbation
-        void XCMultiKernelGenerator::Integrator::integrate_block(
-            const BlockAOData& data, const BlockGroundState& g)
+        void XCMultiKernelGenerator::Integrator::potentials(
+            const BlockGroundState& ground_state,
+            Eigen::Index first_point,
+            PointDensity* d,
+            PointPotential* p) const
         {
             const bool gga = _xc_functional.needs_gradient();
             const bool mgga = _xc_functional.needs_tau();
+            const Eigen::Index np = d[0].rho.size();
 
-            const Functions phi(data, _xc_functional);
-            const Eigen::Index np = phi.no_points;
-            const Eigen::Index nbc = phi.no_functions;
-
-            // what multiplies phi_u phi_v, grad(phi_u phi_v) and
-            // 1/2 grad phi_u . grad phi_v in a potential, times the weights
-            struct Potential {
-                Eigen::VectorXd v;
-                PointVectors u;
-                Eigen::VectorXd t;
+            // of the ground state at these points
+            const auto second = ground_state.second.middleRows(first_point, np);
+            const auto first = [&](int k) {
+                return ground_state.first.col(k).segment(first_point, np);
+            };
+            const auto grad = [&](int s) {
+                return ground_state.grad[std::size_t(s)].middleRows(first_point,
+                                                                    np);
             };
 
-            const auto integrate = [&](const Potential& p,
+            if (!is_spin_resolved(_perturbation)) {
+                Eigen::MatrixXd x(np, mgga ? 3 : gga ? 2 : 1);
+                x.col(0) = d[0].rho;
+                if (gga)
+                    x.col(1) = dot(grad(0), d[0].grad);
+                if (mgga)
+                    x.col(2) = d[0].tau;
+
+                const Eigen::MatrixXd y = product(second, x);
+
+                p[0].v = y.col(0);
+                if (gga)
+                    p[0].u = y.col(1).asDiagonal() * grad(0) +
+                             first(0).asDiagonal() * d[0].grad;
+                if (mgga)
+                    p[0].t = y.col(2);
+
+                return;
+            }
+
+            for (const int s : {0, 1}) {
+                const auto damping = ground_state.damping.col(s)
+                                         .segment(first_point, np)
+                                         .asDiagonal();
+                d[s].rho = damping * d[s].rho;
+                d[s].grad = damping * d[s].grad;
+                d[s].tau = damping * d[s].tau;
+            }
+
+            Eigen::MatrixXd x(np, mgga ? 7 : gga ? 5 : 2);
+            x.col(RHOA) = d[0].rho;
+            x.col(RHOB) = d[1].rho;
+            if (gga) {
+                x.col(GAMMAAA) = 2 * dot(grad(0), d[0].grad);
+                x.col(GAMMAAB) =
+                    dot(grad(0), d[1].grad) + dot(grad(1), d[0].grad);
+                x.col(GAMMABB) = 2 * dot(grad(1), d[1].grad);
+            }
+            if (mgga) {
+                x.col(TAUA) = d[0].tau;
+                x.col(TAUB) = d[1].tau;
+            }
+
+            const Eigen::MatrixXd y = product(second, x);
+
+            for (const int s : {0, 1}) {
+                const int t = 1 - s; // the other spin
+
+                p[s].v = y.col(RHOA + s);
+                if (gga)
+                    p[s].u =
+                        (2 * y.col(GAMMAAA + 2 * s)).asDiagonal() * grad(s) +
+                        y.col(GAMMAAB).asDiagonal() * grad(t) +
+                        (2 * first(2 * s)).asDiagonal() * d[s].grad +
+                        first(1).asDiagonal() * d[t].grad;
+                if (mgga)
+                    p[s].t = y.col(TAUA + s);
+
+                const auto damping = ground_state.damping.col(s)
+                                         .segment(first_point, np)
+                                         .asDiagonal();
+                p[s].v = damping * p[s].v;
+                if (gga)
+                    p[s].u = damping * p[s].u;
+                if (mgga)
+                    p[s].t = damping * p[s].t;
+            }
+        }
+
+        // dV_alpha and, spin resolved, dV_beta of each perturbation
+        void XCMultiKernelGenerator::Integrator::integrate_matrices(
+            const BlockAOData& data, const BlockGroundState& g)
+        {
+            const Functions phi(data, _xc_functional);
+            const Eigen::Index nbc = phi.no_functions;
+
+            const auto integrate = [&](const PointPotential& p,
                                        Eigen::Map<Eigen::MatrixXd> ints) {
                 RowMatrix B = (0.5 * p.v).asDiagonal() * phi.C;
-                if (gga)
+                if (_xc_functional.needs_gradient())
                     for (int x = 0; x < 3; ++x)
                         B += p.u.col(x).asDiagonal() * phi.D[x];
 
@@ -602,7 +855,7 @@ namespace niedoida {
                     for (Eigen::Index i = j; i < nbc; ++i)
                         ints(i, j) = V(i, j) + V(j, i);
 
-                if (mgga)
+                if (_xc_functional.needs_tau())
                     for (int x = 0; x < 3; ++x) {
                         B = (0.5 * p.t).asDiagonal() * phi.D[x];
                         V.noalias() = phi.D[x].transpose() * B;
@@ -610,88 +863,48 @@ namespace niedoida {
                     }
             };
 
-            const auto density = [&](std::size_t s, Eigen::Index k) {
-                return Density(
-                    phi, la::slice(_block_data.fake_P[s], k), _xc_functional);
-            };
-            const auto potential = [&](std::size_t s, Eigen::Index k) {
-                return la::slice(_block_data.potentials[s], k);
-            };
+            std::vector<PointDensity> d(_no_spins);
+            std::vector<PointPotential> p(_no_spins);
 
-            for (Eigen::Index k = 0; k < la::idx(_no_matrices); ++k) {
-                Potential p;
+            for (Eigen::Index k = 0; k < _fake_P[0].dimension(2); ++k) {
+                for (std::size_t s = 0; s < _no_spins; ++s)
+                    d[s] = point_density(
+                        phi, la::slice(_block_data.fake_P[s], k), _xc_functional);
 
-                if (!is_spin_resolved(_perturbation)) {
-                    const Density d = density(core::SPIN_ALPHA, k);
+                potentials(g, 0, d.data(), p.data());
 
-                    Eigen::MatrixXd x(np, mgga ? 3 : gga ? 2 : 1);
-                    x.col(0) = d.rho;
-                    if (gga)
-                        x.col(1) = dot(g.grad[0], d.grad);
-                    if (mgga)
-                        x.col(2) = d.tau;
+                for (std::size_t s = 0; s < _no_spins; ++s)
+                    integrate(p[s], la::slice(_block_data.potentials[s], k));
+            }
+        }
 
-                    const Eigen::MatrixXd y = product(g.second, x);
+        void XCMultiKernelGenerator::Integrator::integrate_transitions(
+            const BlockAOData& data, const BlockGroundState& g)
+        {
+            std::vector<PointDensity> d;
+            std::vector<PointPotential> p;
 
-                    p.v = y.col(0);
-                    if (gga)
-                        p.u = y.col(1).asDiagonal() * g.grad[0] +
-                              g.first.col(0).asDiagonal() * d.grad;
-                    if (mgga)
-                        p.t = y.col(2);
+            const auto& groups = _generator.m_transitions->groups();
+            const Eigen::Index no_points = la::idx(data.no_points);
+            const Eigen::Index max_np = TransitionDensityIntegrator::max_no_points;
 
-                    integrate(p, potential(core::SPIN_ALPHA, k));
+            for (Eigen::Index p0 = 0; p0 < no_points; p0 += max_np) {
+                _transitions->set_points(
+                    data, p0, std::min(max_np, no_points - p0));
 
-                    continue;
-                }
+                for (std::size_t i = 0; i < groups.size(); ++i) {
+                    const Eigen::Index n = la::idx(groups[i].densities.size());
+                    const Eigen::Index chunk = _transitions->chunk_size(i);
 
-                std::array<Density, 2> d = {density(core::SPIN_ALPHA, k),
-                                            density(core::SPIN_BETA, k)};
-                for (const int s : {0, 1}) {
-                    const auto damping = g.damping.col(s).asDiagonal();
-                    d[s].rho = damping * d[s].rho;
-                    d[s].grad = damping * d[s].grad;
-                    d[s].tau = damping * d[s].tau;
-                }
+                    for (Eigen::Index first = 0; first < n; first += chunk) {
+                        const Eigen::Index m = std::min(chunk, n - first);
 
-                Eigen::MatrixXd x(np, mgga ? 7 : gga ? 5 : 2);
-                x.col(RHOA) = d[0].rho;
-                x.col(RHOB) = d[1].rho;
-                if (gga) {
-                    x.col(GAMMAAA) = 2 * dot(g.grad[0], d[0].grad);
-                    x.col(GAMMAAB) =
-                        dot(g.grad[0], d[1].grad) + dot(g.grad[1], d[0].grad);
-                    x.col(GAMMABB) = 2 * dot(g.grad[1], d[1].grad);
-                }
-                if (mgga) {
-                    x.col(TAUA) = d[0].tau;
-                    x.col(TAUB) = d[1].tau;
-                }
-
-                const Eigen::MatrixXd y = product(g.second, x);
-
-                for (const int s : {0, 1}) {
-                    const int t = 1 - s; // the other spin
-
-                    p.v = y.col(RHOA + s);
-                    if (gga)
-                        p.u = (2 * y.col(GAMMAAA + 2 * s)).asDiagonal() *
-                                  g.grad[s] +
-                              y.col(GAMMAAB).asDiagonal() * g.grad[t] +
-                              (2 * g.first.col(2 * s)).asDiagonal() *
-                                  d[s].grad +
-                              g.first.col(1).asDiagonal() * d[t].grad;
-                    if (mgga)
-                        p.t = y.col(TAUA + s);
-
-                    const auto damping = g.damping.col(s).asDiagonal();
-                    p.v = damping * p.v;
-                    if (gga)
-                        p.u = damping * p.u;
-                    if (mgga)
-                        p.t = damping * p.t;
-
-                    integrate(p, potential(std::size_t(s), k));
+                        _transitions->densities(i, first, m, d);
+                        p.resize(d.size());
+                        for (std::size_t k = 0; k < d.size(); k += _no_spins)
+                            potentials(g, p0, &d[k], &p[k]);
+                        _transitions->add_potentials(i, first, m, p);
+                    }
                 }
             }
         }
@@ -704,35 +917,37 @@ namespace niedoida {
             const double threshold = grid::xc_ao_threshold(
                 block->no_atom_points, xc_kernel_ao_error);
 
-            // fast path for all cycles except the first one
-            if (_cycle > 1) {
+            Cache& cache = _grid->cache;
+
+            // fast path for all passes except the first one
+            if (_grid->no_passes > 1) {
                 // retrieve or create block AO data, do not try to put it to the
                 // cache
                 const BlockAODataCache::const_iterator i =
-                    _cache.data.find(block_idx);
+                    cache.data.find(block_idx);
 
-                if (i != _cache.data.end()) {
-                    _cache.no_hits += 1;
+                if (i != cache.data.end()) {
+                    cache.no_hits += 1;
                     return std::shared_ptr<
                         const grid::GridIntegralImplementation::BlockAOData>(
                         (*i).second);
                 }
 
-                _cache.no_misses += 1;
+                cache.no_misses += 1;
                 return block_ao_data(
                     *block, threshold, _xc_functional.needs_gradient() ? 1 : 0);
             }
 
             // slow path with synchronization and an attempt to cache new data
             {
-                std::unique_lock<std::mutex> lock(_cache.mutex);
+                std::unique_lock<std::mutex> lock(cache.mutex);
 
                 // retrieve or create block AO data
                 const BlockAODataCache::const_iterator i =
-                    _cache.data.find(block_idx);
+                    cache.data.find(block_idx);
 
-                if (i != _cache.data.end()) {
-                    _cache.no_hits += 1;
+                if (i != cache.data.end()) {
+                    cache.no_hits += 1;
                     return std::shared_ptr<
                         const grid::GridIntegralImplementation::BlockAOData>(
                         (*i).second);
@@ -750,12 +965,12 @@ namespace niedoida {
 
             // put the data to cache if possible
             {
-                std::unique_lock<std::mutex> lock(_cache.mutex);
-                _cache.no_misses += 1;
+                std::unique_lock<std::mutex> lock(cache.mutex);
+                cache.no_misses += 1;
 
-                if (_cache.size + n < _cache.max_size) {
-                    _cache.data.insert(std::make_pair(block_idx, data));
-                    _cache.size += n;
+                if (cache.size + n < cache.max_size) {
+                    cache.data.insert(std::make_pair(block_idx, data));
+                    cache.size += n;
                 }
             }
 

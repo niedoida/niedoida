@@ -416,7 +416,7 @@ namespace {
         if (xc_method.functional)
             xc_kernel_gen = std::make_shared<td::XCMultiKernelGenerator>(
                 system,
-                grid_factory->make(system),
+                grid_factory,
                 ao_value_engine_factory,
                 xc_method.functional,
                 1024);
@@ -648,7 +648,7 @@ namespace niedoida {
         if (xc_method.functional)
             xc_kernel_gen = std::make_shared<td::XCMultiKernelGenerator>(
                 system,
-                grid_factory->make(system),
+                grid_factory,
                 ao_value_engine_factory,
                 xc_method.functional,
                 1024);

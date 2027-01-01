@@ -17,6 +17,18 @@ namespace {
         std::string message;
     };
 
+    const ErrorInfo* check_fragments(const niedoida::InputData& id,
+                                     const niedoida::Config&)
+    {
+        // their atoms have no isotopes and no coordinates
+        static const ErrorInfo wrong = {
+            true,
+            "the section fragments is not available, give all the atoms in "
+            "the section atoms"};
+
+        return id.fragments.empty() ? 0 : &wrong;
+    }
+
     const ErrorInfo* check_atoms(const niedoida::InputData& id,
                                  const niedoida::Config&)
     {
@@ -270,12 +282,28 @@ namespace {
         static const ErrorInfo rohf = {
             true,
             "geometry optimization needs an rhf or uhf reference, not rohf"};
+        // the SCF of every step takes its reference orbitals from its own
+        // first diagonalization, so the steps can be in different states
+        static const ErrorInfo maximum_overlap = {
+            true,
+            "geometry optimization is not available with occupations "
+            "maximum_overlap"};
+        // neither the energies of the steps nor the gradient have them
+        static const ErrorInfo external_field = {
+            true,
+            "geometry optimization is not available with external_charges "
+            "or external_electric_field"};
 
         if (id.run_type != niedoida::InputData::RUN_TYPE_GEOMETRY_OPTIMIZATION)
             return 0;
 
         if (id.scf_params.method == niedoida::InputData::SCFParams::METHOD_ROHF)
             return &rohf;
+        if (id.scf_params.occupations ==
+            niedoida::InputData::SCFParams::OCCUPATIONS_MAXIMUM_OVERLAP)
+            return &maximum_overlap;
+        if (!id.ext_chrgs.empty() || !id.external_electric_field.isZero(0))
+            return &external_field;
 
         return 0;
     }
@@ -326,6 +354,63 @@ namespace {
             return &rohf;
 
         return 0;
+    }
+
+    const ErrorInfo* check_mp2(const niedoida::InputData& id,
+                               const niedoida::Config&)
+    {
+        // it has one set of orbitals for both spins, like an rhf reference,
+        // so the unpaired electrons would be counted as pairs
+        static const ErrorInfo rohf = {
+            true,
+            "mp2 and double hybrids of open shells need a uhf reference, "
+            "not rohf"};
+
+        // the only implementation is that for a closed shell
+        static const ErrorInfo density_fitting = {
+            true,
+            "mp2 and double hybrids with density fitting "
+            "(posthf_aux_basis_set) need a closed-shell rhf reference"};
+        // no code makes these calculations
+        static const ErrorInfo laplace = {
+            true,
+            "laplace-transformed mp2 is not available, use another type of "
+            "moller_plesset"};
+
+        if (id.theory.is_extended_hueckel())
+            return 0;
+
+        const niedoida::InputData::MollerPlessetParams& mp =
+            id.moller_plesset_params;
+
+        if (mp.order != 2 && id.theory.method().mp2_correlation == 0)
+            return 0;
+
+        const bool uhf = id.scf_params.method ==
+                         niedoida::InputData::SCFParams::METHOD_UHF;
+        const bool open_rohf =
+            id.scf_params.method ==
+                niedoida::InputData::SCFParams::METHOD_ROHF &&
+            id.multiplicity != 1;
+
+        // there is one implementation with density fitting, and one for uhf;
+        // they ignore the type
+        if (!id.posthf_aux_basis_set_name.empty())
+            return uhf || open_rohf ? &density_fitting : 0;
+        if (open_rohf)
+            return &rohf;
+        if (uhf)
+            return 0;
+
+        switch (mp.type) {
+        case niedoida::InputData::MollerPlessetParams::LT_MO_MP2:
+        case niedoida::InputData::MollerPlessetParams::LT_AO_MP2:
+        case niedoida::InputData::MollerPlessetParams::LS_LT_AO_MP2:
+        case niedoida::InputData::MollerPlessetParams::LT_CD_DF_MP2:
+            return &laplace;
+        default:
+            return 0;
+        }
     }
 
     const ErrorInfo* check_coupled_cluster(const niedoida::InputData& id,
@@ -419,6 +504,7 @@ namespace {
 
     const ErrorInfo* (*_checks[])(const niedoida::InputData&,
                                   const niedoida::Config&) = {
+        &check_fragments,
         &check_atoms,
         &check_excessive_charge,
         &check_multiplicity,
@@ -427,6 +513,7 @@ namespace {
         &check_td,
         &check_geometry_optimization,
         &check_properties,
+        &check_mp2,
         &check_coupled_cluster,
         &check_basis_set,
         &check_thresholds,

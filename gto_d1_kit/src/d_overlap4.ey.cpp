@@ -22,41 +22,34 @@ void overlap_gradient_10(double ae,
                          std::size_t Ai,
                          std::size_t Bi)
 {
-    const double C736 = ae + be;
-    const double C742 = Pi / C736;
-    const double C743 = std::sqrt(C742);
-    const double C721 = std::sqrt(Pi / (ae + be));
-    const double C722 = -(C743 * be * xAB) / C736;
-    const double C725 = -(C743 * be * yAB) / C736;
-    const double C726 = -(C743 * be * zAB) / C736;
-    const double C727 = ae + be;
-    const double C752 = be * C743;
-    const double C751 = ae * C726;
-    const double C750 = ae * C725;
-    const double C749 = ae * C722;
-    const double C748 = 2. * C727;
-    const double C755 = 2 * C752;
-    const double C754 = 2 * C751;
-    const double C753 = 2 * C750;
-    const double C756 = -C755;
-    const double C757 = C756 / C748;
-    const double gx100000 =
-        ((-2 * be * C721) / C748 - (2 * C749 * be * xAB) / C727) *
-        std::pow(C743, 2);
-    const double gx010000 = 2 * C749 * C725 * C743;
-    const double gx001000 = 2 * C749 * C743 * C726;
+    const double c1 = ae + be;
+    const double c2 = std::sqrt(Pi / c1);
+    const double c3 = (-2. * be * c2) / (2. * c1);
+    const double c4 = be * xAB;
+    const double c5 = c2 * c4;
+    const double c6 = ae * c5;
+    const double c7 = std::pow(c1, 2);
+    const double c8 = be * yAB;
+    const double c9 = c2 * c8;
+    const double c10 = be * zAB;
+    const double c11 = c2 * c10;
+    const double gx100000 = ((c3 - (-2. * c6 * c4) / c7) * Pi) / c1;
+    const double gx010000 = (-(c2 * -2. * c6 * c9) / c1) / c1;
+    const double gx001000 = (-(c2 * -2. * c6 * c11) / c1) / c1;
     gx[(Ai + 0) * matrix_size + Bi + 0] += cc * gx100000;
     gx[(Ai + 1) * matrix_size + Bi + 0] += cc * gx010000;
     gx[(Ai + 2) * matrix_size + Bi + 0] += cc * gx001000;
-    const double gy100000 = C722 * C753 * C743;
-    const double gy010000 = C721 * (C757 - (2 * C750 * be * yAB) / C727) * C743;
-    const double gy001000 = C721 * C753 * C726;
+    const double c12 = ae * c9;
+    const double gy100000 = (-(c2 * -2. * c12 * c5) / c1) / c1;
+    const double gy010000 = ((c3 - (-2. * c12 * c8) / c7) * Pi) / c1;
+    const double gy001000 = (-(c2 * -2. * c12 * c11) / c1) / c1;
     gy[(Ai + 0) * matrix_size + Bi + 0] += cc * gy100000;
     gy[(Ai + 1) * matrix_size + Bi + 0] += cc * gy010000;
     gy[(Ai + 2) * matrix_size + Bi + 0] += cc * gy001000;
-    const double gz100000 = C722 * C743 * C754;
-    const double gz010000 = C721 * C725 * C754;
-    const double gz001000 = C721 * C743 * (C757 - (2 * C751 * be * zAB) / C727);
+    const double c13 = ae * c11;
+    const double gz100000 = (-(-2. * c13 * c4 * Pi) / c7) / c1;
+    const double gz010000 = (-(-2. * c13 * c8 * Pi) / c7) / c1;
+    const double gz001000 = ((c3 - (-2. * c13 * c10) / c7) * Pi) / c1;
     gz[(Ai + 0) * matrix_size + Bi + 0] += cc * gz100000;
     gz[(Ai + 1) * matrix_size + Bi + 0] += cc * gz010000;
     gz[(Ai + 2) * matrix_size + Bi + 0] += cc * gz001000;

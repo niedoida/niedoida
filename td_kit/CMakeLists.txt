@@ -19,6 +19,7 @@ set (HDRS
     include/td_kit/tdks_linear_dressed_tda.hpp
     include/td_kit/tdks_rpa.hpp
     include/td_kit/tdks_tda.hpp
+    include/td_kit/transition_densities.hpp
     include/td_kit/unrestricted_td.hpp
     include/td_kit/xc_kernel_generator.hpp)
 
@@ -39,6 +40,7 @@ set (SRCS
     src/tdks_linear_dressed_rpa.cpp
     src/tdks_linear_dressed_tda.cpp
     src/tdks_rpa.cpp
+    src/transition_densities.cpp
     src/xc_excitation_terms.cpp
     src/xc_multi_kernel_generator.cpp
     src/xc_multi_kernel_generator_factory.cpp)

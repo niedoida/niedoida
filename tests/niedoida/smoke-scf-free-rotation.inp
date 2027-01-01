@@ -1,0 +1,23 @@
+# the OH radical, a 2Pi state, without symmetry, its axis tilted: the hole in
+# the pi orbitals can turn about the axis, and the integration grid turns it
+title: OH, PBE
+
+run_type: single_point
+basis_set: def2-svp
+theory: pbe
+use_input_coords: true
+multiplicity: 2
+
+scf:
+  method: uhf
+  max_no_iterations: 25
+  energy_threshold: 1e-9
+  density_threshold: 1e-7
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O  0  0  0
+ - H  0.2592434042  0.5184868084  0.7777302126

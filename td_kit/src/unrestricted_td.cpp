@@ -137,31 +137,32 @@ namespace niedoida {
                     const Eigen::Index no_vectors = b.cols();
                     const Eigen::Index n = m_C_occ[0].rows();
 
-                    std::vector<la::Tensor3> P(2), symmetrized_P(2);
+                    // (P + P^T) / 2 for the kernel is C_o X C_v^T + its
+                    // transpose
+                    std::vector<la::Tensor3> P(2), X(2);
                     for (int s = 0; s < 2; ++s) {
                         P[s].resize(n, n, no_vectors);
-                        if (m_kernel)
-                            symmetrized_P[s].resize(n, n, no_vectors);
+                        X[s].resize(m_no_occ[s], m_no_virt[s], no_vectors);
                     }
 
                     for (Eigen::Index k = 0; k < no_vectors; ++k)
                         for (int s = 0; s < 2; ++s) {
-                            const Eigen::MatrixXd fP = m_C_occ[s] *
-                                                       block(b, k, s) *
-                                                       m_C_virt[s].transpose();
-                            la::slice(P[s], k) = fP;
-                            if (m_kernel)
-                                la::slice(symmetrized_P[s], k) =
-                                    0.5 * (fP + fP.transpose());
+                            const Eigen::MatrixXd B = block(b, k, s);
+                            la::slice(P[s], k) =
+                                m_C_occ[s] * B * m_C_virt[s].transpose();
+                            la::slice(X[s], k) = 0.5 * B;
                         }
 
                     m_fock_generator->set_density_matrix(P);
 
+                    std::vector<la::Tensor3> xc;
                     if (m_kernel)
-                        m_kernel->set_density_matrix(
+                        xc = m_kernel->response(
                             m_ground_state_density[0],
                             m_ground_state_density[1],
-                            symmetrized_P,
+                            {{m_C_occ[0], m_C_virt[0]},
+                             {m_C_occ[1], m_C_virt[1]}},
+                            X,
                             XCMultiKernelGenerator::Perturbation::SPIN_RESOLVED);
 
                     std::vector<Terms> t(static_cast<std::size_t>(no_vectors));
@@ -174,13 +175,10 @@ namespace niedoida {
                             const core::Spin spin = core::Spin(s);
                             Terms& tk = t[std::size_t(k)];
 
-                            Eigen::MatrixXd F = J;
-                            if (m_kernel)
-                                F += m_kernel->response_potential(
-                                    std::size_t(k), spin);
-
                             tk.coulomb_xc[s] =
-                                m_C_occ[s].transpose() * F * m_C_virt[s];
+                                m_C_occ[s].transpose() * J * m_C_virt[s];
+                            if (m_kernel)
+                                tk.coulomb_xc[s] += la::slice(xc[s], k);
 
                             if (m_hf_x_contrib != 0) {
                                 const Eigen::MatrixXd K =

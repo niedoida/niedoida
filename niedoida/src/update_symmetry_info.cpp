@@ -68,6 +68,25 @@ namespace {
 }
 
 namespace niedoida {
+    symmetry::SymmetryInfo
+    detect_symmetry(const core::System& system,
+                    const symmetry::SymmetryTolerances& tol,
+                    const symmetry::SymmetryGroup* requested,
+                    symmetry::SymmetryInfo::FrameChoice frame)
+    {
+        const std::size_t n = system.atoms.size();
+
+        Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(3, n);
+        std::vector<unsigned> q(n);
+
+        for (unsigned i = 0; i < n; ++i) {
+            coords.col(i) = system.atoms[i]->coords;
+            q[i] = system.atoms[i]->isotope->element->atomic_number;
+        }
+
+        return symmetry::SymmetryInfo(coords, q, tol, requested, frame);
+    }
+
     void update_symmetry_info(core::System& system,
                               double eps,
                               const symmetry::SymmetryGroup* requested,
@@ -84,23 +103,12 @@ namespace niedoida {
     {
         io::Log::Section s("symmetry");
 
-        const std::size_t n = system.atoms.size();
-
-        Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(3, n);
-        std::vector<unsigned> q(n);
-
-        for (unsigned i = 0; i < n; ++i) {
-            for (unsigned j = 0; j < 3; ++j)
-                coords(j, i) = system.atoms[i]->coords[j];
-            q[i] = system.atoms[i]->isotope->element->atomic_number;
-        }
-
-        system.symmetry_info.reset(
-            new symmetry::SymmetryInfo(coords, q, tol, requested, frame));
+        system.symmetry_info.reset(new symmetry::SymmetryInfo(
+            detect_symmetry(system, tol, requested, frame)));
 
         write_symmetry_info(system);
 
-        for (unsigned i = 0; i < n; ++i)
+        for (unsigned i = 0; i < system.atoms.size(); ++i)
             for (unsigned j = 0; j < 3; ++j)
                 system.atoms[i]->coords[j] =
                     system.symmetry_info->symmetrized_coords()(i, j);

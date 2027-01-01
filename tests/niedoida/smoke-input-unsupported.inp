@@ -1,0 +1,22 @@
+# Combinations which are rejected before the SCF, because their results
+# would be wrong or the program would crash; the test replaces the lines of
+# the variants.
+title: water cation hf
+
+run_type: single_point
+basis_set: sto-3g
+theory: hf
+charge: 1
+multiplicity: 2
+
+scf:
+  method: uhf
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O  0.0000  0.0000  0.0000
+ - H  0.0000  0.7570  0.5870
+ - H  0.0000 -0.7570  0.5870

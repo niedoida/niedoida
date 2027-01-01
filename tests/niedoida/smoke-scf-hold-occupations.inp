@@ -1,0 +1,23 @@
+# the OH radical, a 2Pi state, without symmetry, its axis tilted: with PBE and
+# ROHF the singly occupied pi orbital is lower than the doubly occupied one
+title: OH, ROHF, PBE
+
+run_type: single_point
+basis_set: def2-svp
+theory: pbe
+use_input_coords: true
+multiplicity: 2
+
+scf:
+  method: rohf
+  max_no_iterations: 100
+  energy_threshold: 1e-9
+  density_threshold: 1e-7
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O  0  0  0
+ - H  0.2565709767  0.5131419534  0.7697129301

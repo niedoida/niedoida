@@ -33,14 +33,18 @@ namespace niedoida {
                 m_shift = first_shift;
         }
 
-        void OccupationHold::shift(Eigen::MatrixXd& F,
-                                   const Eigen::MatrixXd& S,
-                                   const std::vector<Occupied>& spaces) const
+        Eigen::MatrixXd
+        OccupationHold::shift(const Eigen::MatrixXd& S,
+                              const std::vector<Occupied>& spaces) const
         {
+            Eigen::MatrixXd shift = Eigen::MatrixXd::Zero(S.rows(), S.cols());
+
             // S - S P S is the projector on the orbitals empty in P
             if (held())
                 for (const Occupied& space : spaces)
-                    F += m_shift * (S - S * space.P * S);
+                    shift += m_shift * (S - S * space.P * S);
+
+            return shift;
         }
 
         bool OccupationHold::next(const Eigen::MatrixXd& S,
@@ -66,7 +70,10 @@ namespace niedoida {
                 return false;
 
             if (held()) {
-                // the shift is still too small
+                // The shift is still too small. The convergence accelerator
+                // keeps the iterations with the smaller one: orbitals may be
+                // swapped in several iterations in a row, and the SCF would
+                // have to do without the accelerator in all of them.
                 m_shift *= 2;
                 return false;
             }

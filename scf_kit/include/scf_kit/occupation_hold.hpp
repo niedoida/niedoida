@@ -35,6 +35,15 @@ namespace niedoida {
          * orbitals are given without this shift, the occupied ones first,
          * so they are not in ascending order when an empty orbital has a
          * lower energy than an occupied one.
+         *
+         * The convergence accelerator has to combine the Fock matrices with
+         * the shifts of their own densities. If the shift of the last density
+         * were added to the extrapolated matrix F instead, it would hold the
+         * mixing of an occupied and an empty orbital at that of the last
+         * density, x. With the mixing y that F alone would give, and the
+         * energy of the empty orbital relative to the occupied one, d, the
+         * next density would have x + (y - x) d / (d + shift). For a negative
+         * d this is a step away from y.
          */
         class OccupationHold {
         public:
@@ -54,18 +63,18 @@ namespace niedoida {
             bool held() const { return m_shift != 0; }
 
             /**
-             * @brief Raises the empty orbitals before a diagonalization,
-             * if the occupied ones are held.
+             * @brief The level shift to add to the Fock matrix: it raises
+             * the empty orbitals if the occupied ones are held, and is 0
+             * otherwise. It commutes with the density, so it does not change
+             * the error that DIIS minimizes.
              *
-             * @param F      Fock matrix
              * @param S      overlap matrix
              * @param spaces the occupied orbitals, each space within the
              *               one before it: that of a spin for UHF, those of
              *               alpha and beta for ROHF
              */
-            void shift(Eigen::MatrixXd& F,
-                       const Eigen::MatrixXd& S,
-                       const std::vector<Occupied>& spaces) const;
+            Eigen::MatrixXd shift(const Eigen::MatrixXd& S,
+                                  const std::vector<Occupied>& spaces) const;
 
             /**
              * @brief Takes the shift out of the orbital energies after the
@@ -90,9 +99,7 @@ namespace niedoida {
             // the SCFs that converge swap orbitals in up to 11 iterations (NiO
             // with PBE/3-21G), the others go on until they are stopped
             static constexpr unsigned max_no_swaps = 12;
-            // hartree; doubled each time orbitals are swapped in spite of it.
-            // A larger one makes the density lag behind the extrapolated Fock
-            // matrix: with 0.1 the SCFs take up to 5 iterations more
+            // hartree; doubled each time orbitals are swapped in spite of it
             static constexpr double first_shift = 0.03;
 
             bool m_enabled;

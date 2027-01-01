@@ -168,7 +168,7 @@ namespace niedoida {
             for (const core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA}) {
                 const std::vector<OccupationHold::Occupied> occupied = {
                     {m_prev_P[s], m_system->no_electrons(s)}};
-                m_occupation_hold[s].shift(m_F[s], m_S, occupied);
+                m_F[s] += m_occupation_hold[s].shift(m_S, occupied);
                 (*m_diagonalize_fock_matrix)(m_F[s], m_C[s], m_epsilons[s]);
                 m_mo_irreps[s] = m_diagonalize_fock_matrix->mo_blocks();
                 if (m_occupation_hold[s].next(
@@ -239,16 +239,22 @@ namespace niedoida {
             m_E = m_fock_matrix_generator->energy();
 
             if (!is_converged()) {
-                std::pair<Eigen::MatrixXd, Eigen::MatrixXd> new_F =
-                    m_convergence_accelerator->apply(m_S,
-                                                     m_h,
-                                                     m_g[core::SPIN_ALPHA],
-                                                     m_P[core::SPIN_ALPHA],
-                                                     m_g[core::SPIN_BETA],
-                                                     m_P[core::SPIN_BETA],
-                                                     m_E);
-                m_F[core::SPIN_ALPHA] = new_F.first;
-                m_F[core::SPIN_BETA] = new_F.second;
+                // the next iteration adds these shifts again
+                Eigen::MatrixXd shift[2];
+                for (const core::Spin s : {core::SPIN_ALPHA, core::SPIN_BETA})
+                    shift[s] = m_occupation_hold[s].shift(
+                        m_S, {{m_P[s], m_system->no_electrons(s)}});
+                const std::pair<Eigen::MatrixXd, Eigen::MatrixXd> new_F =
+                    m_convergence_accelerator->apply(
+                        m_S,
+                        m_h,
+                        m_g[core::SPIN_ALPHA] + shift[core::SPIN_ALPHA],
+                        m_P[core::SPIN_ALPHA],
+                        m_g[core::SPIN_BETA] + shift[core::SPIN_BETA],
+                        m_P[core::SPIN_BETA],
+                        m_E);
+                m_F[core::SPIN_ALPHA] = new_F.first - shift[core::SPIN_ALPHA];
+                m_F[core::SPIN_BETA] = new_F.second - shift[core::SPIN_BETA];
             }
 
             return is_converged();

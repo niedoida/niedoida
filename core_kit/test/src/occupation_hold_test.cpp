@@ -8,6 +8,7 @@
 #include <boost/test/unit_test.hpp>
 
 #include "misc_kit/linear_algebra.hpp"
+#include "scf_kit/convergence_accelerators.hpp"
 #include "scf_kit/occupation_hold.hpp"
 
 #include <cmath>
@@ -35,7 +36,7 @@ namespace {
         {
             Eigen::MatrixXd F = levels.asDiagonal();
             F.diagonal() += P.diagonal();
-            hold.shift(F, S, {{P, 1}});
+            F += hold.shift(S, {{P, 1}});
             la::eig_sym(epsilons, C, F);
             hold.next(S, {{P, 1}}, C, epsilons);
 
@@ -110,7 +111,7 @@ namespace {
         scf::OccupationHold hold(true);
         for (int i = 0; i < 50 && !hold.held(); ++i) {
             Eigen::MatrixXd F = F_0;
-            hold.shift(F, S, {{P_alpha, 2}, {P_swapped, 1}});
+            F += hold.shift(S, {{P_alpha, 2}, {P_swapped, 1}});
             BOOST_TEST((F == F_0));
             Eigen::VectorXd epsilons = F.diagonal();
             hold.next(S, {{P_alpha, 2}, {P_swapped, 1}}, S, epsilons);
@@ -119,7 +120,7 @@ namespace {
         BOOST_TEST(hold.held());
 
         Eigen::MatrixXd F = F_0;
-        hold.shift(F, S, {{P_alpha, 2}, {P_beta, 1}});
+        F += hold.shift(S, {{P_alpha, 2}, {P_beta, 1}});
         const Eigen::VectorXd shifts = (F - F_0).diagonal();
         BOOST_TEST(shifts(0) == 0);
         BOOST_TEST(shifts(1) > 0);
@@ -129,6 +130,52 @@ namespace {
         hold.next(S, {{P_alpha, 2}, {P_beta, 1}}, S, epsilons);
         BOOST_TEST((epsilons - F_0.diagonal()).norm() < 1e-12);
     }
+
+    // Two nearly equal levels, like the pi orbitals of a radical: any
+    // combination of the two rises when it is filled, so the energy hardly
+    // depends on how they are mixed. The SCF, with DIIS, has to find the
+    // lowest one. With only the shift of the last density it goes away from it.
+    void test_diis()
+    {
+        const double rise = 0.025; // less than the first shift
+        const Eigen::MatrixXd S = Eigen::MatrixXd::Identity(2, 2);
+        const Eigen::MatrixXd h = Eigen::Vector2d(0, 1e-3).asDiagonal();
+
+        const Eigen::Vector2d mixed(std::cos(0.1), std::sin(0.1));
+        Eigen::MatrixXd P = mixed * mixed.transpose();
+        Eigen::MatrixXd g = rise * P;
+        Eigen::MatrixXd F = h + g;
+        scf::OccupationHold hold(true);
+        hold.hold();
+        scf::DIIS diis(1);
+
+        double change = 1;
+        for (int i = 0; i < 20 && change > 1e-10; ++i) {
+            F += hold.shift(S, {{P, 1}});
+            Eigen::VectorXd epsilons;
+            Eigen::MatrixXd C;
+            la::eig_sym(epsilons, C, F);
+            if (hold.next(S, {{P, 1}}, C, epsilons))
+                diis.reset();
+
+            const Eigen::MatrixXd P_0 = P;
+            P = C.col(0) * C.col(0).transpose();
+            change = (P - P_0).cwiseAbs().maxCoeff();
+
+            g = rise * P;
+            const Eigen::MatrixXd shift = hold.shift(S, {{P, 1}});
+            const Eigen::MatrixXd FPS = (h + g) * P * S;
+            const Eigen::MatrixXd FPS_shift = (h + g + shift) * P * S;
+            // the shift does not change the error of DIIS
+            BOOST_TEST(((FPS - FPS.transpose()) -
+                        (FPS_shift - FPS_shift.transpose()))
+                           .norm() < 1e-12);
+            F = diis.apply(S, h, g + shift, P, g + shift, P, 0).first - shift;
+        }
+
+        BOOST_TEST(change <= 1e-10);
+        BOOST_TEST(std::abs(P(0, 0) - 1) < 1e-9);
+    }
 }
 
 test_suite* test_occupation_hold_suite()
@@ -137,5 +184,6 @@ test_suite* test_occupation_hold_suite()
     suite->add(BOOST_TEST_CASE(&test_swaps));
     suite->add(BOOST_TEST_CASE(&test_no_swaps));
     suite->add(BOOST_TEST_CASE(&test_nested_spaces));
+    suite->add(BOOST_TEST_CASE(&test_diis));
     return suite;
 }

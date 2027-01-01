@@ -159,7 +159,7 @@ namespace niedoida {
                  m_system->no_electrons(core::SPIN_ALPHA)},
                 {m_prev_P[core::SPIN_BETA],
                  m_system->no_electrons(core::SPIN_BETA)}};
-            m_occupation_hold.shift(m_F, m_S, occupied);
+            m_F += m_occupation_hold.shift(m_S, occupied);
             (*m_diagonalize_fock_matrix)(m_F, m_C, m_epsilons);
             m_mo_irreps = m_diagonalize_fock_matrix->mo_blocks();
             if (m_occupation_hold.next(m_S, occupied, m_C, m_epsilons))
@@ -215,16 +215,20 @@ namespace niedoida {
 
             m_E = m_fock_matrix_generator->energy();
 
-            if (!is_converged())
+            if (!is_converged()) {
+                // the next iteration adds this shift again
+                const Eigen::MatrixXd shift = m_occupation_hold.shift(
+                    m_S,
+                    {{m_P[core::SPIN_ALPHA],
+                      m_system->no_electrons(core::SPIN_ALPHA)},
+                     {m_P[core::SPIN_BETA],
+                      m_system->no_electrons(core::SPIN_BETA)}});
+                const Eigen::MatrixXd g = m_g + shift;
                 m_F = m_convergence_accelerator
-                          ->apply(m_S,
-                                  m_h,
-                                  m_g,
-                                  P,
-                                  m_g,
-                                  P,
-                                  m_E)
-                          .first;
+                          ->apply(m_S, m_h, g, P, g, P, m_E)
+                          .first -
+                      shift;
+            }
 
             return is_converged();
         }

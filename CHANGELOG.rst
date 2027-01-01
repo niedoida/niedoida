@@ -837,7 +837,20 @@ Other fixes
   converge in 100 iterations either, converge in 27 to 48. SCFs with fewer
   than 12 such swaps do not change, among them all the older ones of the test
   suite and 220 others of small molecules and atoms, 146 of them with a 3d
-  metal. A Cu atom with PBE/3-21G still does not converge.
+  metal.
+
+  The level shifts are part of the Fock matrices that DIIS combines. With the
+  shift of the last density added to the combined matrix instead, as at first,
+  the density went away from that of the combined matrix where the empty
+  orbital is the lower one: it converged to about 1e-6, and then the changes
+  grew by up to five times in each iteration. This happened mostly with *rohf*,
+  where the empty orbital is 10 to 30 millihartree lower, and without symmetry,
+  e.g. in OH, CH3O and CH3S (ROHF, PBE/def2-SVP), CuCl2 (UHF, PBE/3-21G) and
+  an Fe atom. Of 72 SCFs of compounds of 3d metals, ClO and S2, 20 did not
+  converge in 100 iterations, and 4 do not now: CoO and CuO, mostly with ROHF.
+  The energies of those that converged before are the same but for singlet NiCl2
+  at one of eight bond lengths, 36 millihartree higher; a Cu atom with
+  symmetry is 1.3 millihartree higher, and now converges without it, too.
 * **SCFs in which DIIS goes from one saddle point to another.** The SCFs of
   CuCl2, MnO and CoO with HF/def2-SVP did not converge in 150 iterations,
   although no orbitals were swapped: the energy went up and down 30 to 100

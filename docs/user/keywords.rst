@@ -492,7 +492,11 @@ SCF
       orbitals are then listed first, although an empty one may have a lower
       energy. The result is a stationary point of the energy, but not
       necessarily the lowest one: compare it with that of another
-      :yml:item:`initial_guess` when in doubt. Fractional occupations
+      :yml:item:`initial_guess` when in doubt. With *rohf* and PBE this
+      happens also in light radicals and atoms with a partly filled degenerate
+      level, such as OH, NO or F. Their SCF takes about 30 iterations, and that
+      of CH\ :sub:`3`\ O 60, more than the default
+      :yml:item:`max_no_iterations`. Fractional occupations
       (:yml:item:`degeneracy_threshold`, *fermi*) avoid the swaps in another
       way and give another density, which keeps the symmetry of the molecule,
       and another energy (0.3 millihartree lower for CuCl\ :sub:`2`).

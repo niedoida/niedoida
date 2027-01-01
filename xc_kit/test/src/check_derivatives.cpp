@@ -117,7 +117,7 @@ namespace {
                                        << ": analytic " << analytic
                                        << ", finite difference " << fd
                                        << ", tolerance " << tolerance);
-                BOOST_TEST((is_finite(analytic) && is_finite(fd) &&
+                BOOST_TEST((std::isfinite(analytic) && std::isfinite(fd) &&
                             std::abs(analytic - fd) <= tolerance));
             }
         }

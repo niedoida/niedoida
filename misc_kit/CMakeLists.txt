@@ -7,6 +7,7 @@ set (HDRS
 	include/misc_kit/blackbox.hpp
 	include/misc_kit/blas_buffers.hpp
 	include/misc_kit/dispatcher.hpp
+	include/misc_kit/is_finite.hpp
 	include/misc_kit/subspace_linear_solver.hpp
 	include/misc_kit/misc_utils.hpp
 	include/misc_kit/phys_consts.hpp
@@ -22,6 +23,7 @@ set (SRCS
 	src/boys.cpp
 	src/gauss_chebyshev_0_quadrature.cpp
 	src/gauss_legendre_quadrature.cpp
+	src/is_finite.cpp
 	src/subspace_linear_solver.cpp
 	src/lambert_w.cpp
 	src/simple_quadrature.cpp
@@ -39,6 +41,15 @@ add_library (misc_kit ${SRCS} ${HDRS})
 
 target_include_directories (misc_kit PUBLIC include)
 target_link_libraries (misc_kit io_kit)
+
+# with -ffast-math the compiler may assume that every number is finite
+if (MSVC)
+	set_source_files_properties (src/is_finite.cpp PROPERTIES
+		COMPILE_OPTIONS /fp:precise)
+else ()
+	set_source_files_properties (src/is_finite.cpp PROPERTIES
+		COMPILE_OPTIONS -fno-fast-math)
+endif ()
 
 # blas_buffers.cpp calls two functions of OpenBLAS that are not in its headers;
 # shared libraries may not export them.  Conan's targets have their libraries

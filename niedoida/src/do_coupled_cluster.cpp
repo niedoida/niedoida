@@ -58,7 +58,8 @@ namespace niedoida {
         log.write(
             io::Logger::NORMAL, "no_ccsd_iterations", cc.no_ccsd_iterations());
         // The job fails, as when its SCF does not converge.  The iterations
-        // also stop, before the limit, when the energy is no longer finite
+        // also stop, before the limit, when the energy or the amplitudes are
+        // no longer finite
         if (!converged)
             throw std::runtime_error(
                 "CCSD did not converge in " +

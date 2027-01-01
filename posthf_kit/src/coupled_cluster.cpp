@@ -19,6 +19,7 @@
 #include "cc_tensor.hpp"
 #include "cc_triples.hpp"
 #include "io_kit/log.hpp"
+#include "misc_kit/is_finite.hpp"
 
 namespace niedoida {
 
@@ -133,7 +134,8 @@ namespace niedoida {
                     // the solution of nearly dependent equations magnifies
                     // the rounding, which may differ between the processes
                     boost::mpi::broadcast(m_comm, c.data(), int(c.size()), 0);
-                    if (!c.allFinite())
+                    if (!std::all_of(
+                            c.data(), c.data() + c.size(), misc::is_finite))
                         return;
                     x.set_zero();
                     for (std::size_t i = 0; i < n; ++i)
@@ -782,9 +784,13 @@ namespace niedoida {
                 log.write(io::Logger::NORMAL, "energy_change", dE, "% .3e");
                 log.write(io::Logger::NORMAL, "amplitude_change", dT, "% .3e");
 
-                d.converged = std::abs(dE) < d.options.energy_threshold &&
+                // without the test for finite numbers the iterations would
+                // count as converged when the energy is not a number
+                const bool finite = misc::is_finite(E) && misc::is_finite(dT);
+                d.converged = finite &&
+                              std::abs(dE) < d.options.energy_threshold &&
                               dT < d.options.amplitude_threshold;
-                bool stop = d.converged || !std::isfinite(E);
+                bool stop = d.converged || !finite;
                 // the processes have to stop after the same iteration
                 boost::mpi::broadcast(d.comm, d.converged, 0);
                 boost::mpi::broadcast(d.comm, stop, 0);

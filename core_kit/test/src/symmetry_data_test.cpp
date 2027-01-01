@@ -40,6 +40,8 @@
 //   a degenerate irrep.
 // - core::GradientSymmetry finds the operations that leave the density of
 //   a state unchanged, and gives the gradient on all the atoms.
+// - the two-electron gradients of the ground and of excited states from one
+//   quartet of each orbit equal those of all the quartets.
 
 #include <boost/test/unit_test.hpp>
 
@@ -83,6 +85,7 @@
 #include "scf_kit/rhf.hpp"
 #include "scf_kit/uhf.hpp"
 #include "symmetry_kit/symmetry_info.hpp"
+#include "td_kit/excited_state_gradient.hpp"
 #include "test_systems.hpp"
 #include "xc_kit/xc_methods.hpp"
 
@@ -90,9 +93,9 @@ using namespace boost::unit_test;
 using namespace niedoida;
 
 namespace {
-    // s, sp, d and f shells (and g, with_g) on the heavy atoms, s and p
+    // s, sp and d to max_l (f or g) shells on the heavy atoms, s and p
     // on hydrogen
-    std::string basis_entry(const std::string& symbol, bool with_g = false)
+    std::string basis_entry(const std::string& symbol, unsigned max_l = 3)
     {
         std::ostringstream b;
         b << symbol << "     0 \n";
@@ -112,10 +115,11 @@ namespace {
               << "SP   1   1.00 \n"
               << "      0.6000000              1.0000000              1.0000000 \n"
               << "D   1   1.00 \n"
-              << "      0.9000000              1.0000000 \n"
-              << "F   1   1.00 \n"
-              << "      1.1000000              1.0000000 \n";
-            if (with_g)
+              << "      0.9000000              1.0000000 \n";
+            if (max_l >= 3)
+                b << "F   1   1.00 \n"
+                  << "      1.1000000              1.0000000 \n";
+            if (max_l >= 4)
                 b << "G   1   1.00 \n"
                   << "      1.3000000              1.0000000 \n";
         }
@@ -227,14 +231,14 @@ namespace {
 
     // the system in the standard frame of its point group, as
     // niedoida::update_symmetry_info leaves it
-    std::shared_ptr<core::System> create_system(const Molecule& m, bool with_g = false)
+    std::shared_ptr<core::System> create_system(const Molecule& m, unsigned max_l = 3)
     {
         std::stringstream basis;
         basis << "BASIS=\"test\" \n";
         std::vector<std::string> done;
         for (const std::string& s : m.symbols)
             if (std::find(done.begin(), done.end(), s) == done.end()) {
-                basis << basis_entry(s, with_g);
+                basis << basis_entry(s, max_l);
                 done.push_back(s);
             }
         std::vector<std::string> labels;
@@ -394,7 +398,7 @@ namespace {
                 BOOST_REQUIRE(sd);
                 BOOST_TEST(sd->subgroup().same_shells_on_images(system->basis_set));
                 // with g shells
-                const std::shared_ptr<core::System> other = create_system(m, true);
+                const std::shared_ptr<core::System> other = create_system(m, 4);
                 BOOST_TEST(sd->subgroup().same_shells_on_images(other->basis_set));
                 const std::optional<core::BasisSetSymmetry> s =
                     sd->basis_set_symmetry(*system, other->basis_set);
@@ -996,9 +1000,10 @@ namespace {
     // the system of m with its Schwarz estimates, and with the symmetry of
     // the SCF if symmetric
     std::shared_ptr<core::System> create_scf_system(const Molecule& m,
-                                                    bool symmetric)
+                                                    bool symmetric,
+                                                    unsigned max_l = 3)
     {
-        std::shared_ptr<core::System> system = create_system(m);
+        std::shared_ptr<core::System> system = create_system(m, max_l);
         system->basis_set.schwartz_estimator.reset(new core::SchwartzEstimator(
             *system, *ie_factory()->make(system)));
         if (symmetric)
@@ -1107,6 +1112,27 @@ namespace {
             fixed += no_fixed * (no_fixed + 1) / 2 + no_swapped;
         }
         BOOST_TEST(fixed == order * no_distinct);
+
+        // operator+= goes where as many increments go, and stops at the end
+        for (const bool distinct : {true, false}) {
+            std::vector<core::ShellQuartetIndex> quartets;
+            const core::DistinctShellQuartetIndexGenerator first(pairs, distinct);
+            const core::DistinctShellQuartetIndexGenerator last = first.make_end();
+            for (core::DistinctShellQuartetIndexGenerator a = first; a != last; ++a)
+                quartets.push_back(*a);
+            const std::size_t n = quartets.size();
+            BOOST_TEST(n == first.count());
+            for (std::size_t start : {std::size_t(0), n / 2, n - 1})
+                for (std::size_t step : {std::size_t(0), std::size_t(1), n / 3, n, 2 * n}) {
+                    core::DistinctShellQuartetIndexGenerator a = first;
+                    a += start;
+                    a += step;
+                    if (start + step < n)
+                        BOOST_TEST((a != last && *a == quartets[start + step]));
+                    else
+                        BOOST_TEST((a == last));
+                }
+        }
 
         // all the quartets of the list, with weight 1
         std::size_t no_all = 0;
@@ -1546,7 +1572,7 @@ namespace {
         for (const Molecule& m : ms) {
             BOOST_TEST_CONTEXT(m.name)
             {
-                const std::shared_ptr<core::System> system = create_system(m, true);
+                const std::shared_ptr<core::System> system = create_system(m, 4);
                 std::string why;
                 const std::shared_ptr<const core::SymmetryData> sd =
                     core::SymmetryData::create(*system, core::SymmetryData::Level::full, &why);
@@ -1806,6 +1832,141 @@ namespace {
                        .cwiseAbs().maxCoeff() < 1e-12);
     }
 
+    // The two-electron gradients of the ground state and of excited states
+    // from one quartet of each orbit against those of all the quartets: for
+    // densities invariant under G, under H and under neither, and for those
+    // of a state like one component of a degenerate one, whose transition
+    // densities change like z under the operations that take the z axis to
+    // itself.
+    void test_symmetric_two_electron_gradient()
+    {
+        const core::TwoElectronOperator cam(0.19, 0.46, 0.33);
+        std::mt19937 rng(23);
+
+        std::vector<Molecule> ms = molecules();
+        ms.push_back(more_molecules()[0]); // SF6
+        ms.push_back(more_molecules()[1]); // ethane
+        for (const Molecule& m : ms) {
+            if (m.name == "benzene" || m.name == "BF3")
+                continue;
+            BOOST_TEST_CONTEXT(m.name)
+            {
+                // the kernels of the derivatives end with the d functions
+                const auto sys = create_scf_system(m, true, 2);
+                const auto sys_c1 = create_scf_system(m, false, 2);
+                // (kept when that of the system changes below)
+                const std::shared_ptr<const core::SymmetryData> full = sys->scf_symmetry;
+                const core::SymmetryData& sd = *full;
+                const core::AOGroupAction& H = sd.subgroup();
+                const core::AOGroupAction& G = sd.full_group() ? *sd.full_group() : H;
+                const std::size_t n = sys->basis_set.real_size();
+
+                std::vector<unsigned> all(sys->atoms.size());
+                std::iota(all.begin(), all.end(), 0u);
+                const std::vector<unsigned> some = {unsigned(all.size() - 1), 0u};
+                const auto rows = [](const Eigen::MatrixXd& g, const std::vector<unsigned>& atoms) {
+                    return Eigen::MatrixXd(g(atoms, Eigen::all));
+                };
+
+                for (const core::AOGroupAction* group :
+                     {&G, &H, static_cast<const core::AOGroupAction*>(nullptr)}) {
+                    Eigen::MatrixXd Pa = 0.1 * random_symmetric(n, rng);
+                    Eigen::MatrixXd Pb = 0.1 * random_symmetric(n, rng);
+                    if (group) {
+                        Pa = group->symmetrize(Pa);
+                        Pb = group->symmetrize(Pb);
+                    }
+                    BOOST_TEST((core::reduction_group(
+                                    &sd, core::choose_reduction(
+                                             &sd, {&Pa, &Pb}, boost::mpi::communicator())) ==
+                                group));
+                    BOOST_TEST_CONTEXT((group ? group->name() : "C1"))
+                        for (const core::TwoElectronOperator& op :
+                             {core::TwoElectronOperator(0.25), cam}) {
+                            const Eigen::MatrixXd g =
+                                core::two_electron_energy_gradient(sys_c1, Pa, Pb, op, all);
+                            BOOST_TEST(max_difference(core::two_electron_energy_gradient(
+                                                          sys, Pa, Pb, op, all),
+                                                      g) < 1e-8);
+                            BOOST_TEST(max_difference(core::two_electron_energy_gradient(
+                                                          sys, Pa, Pb, op, some),
+                                                      rows(g, some)) < 1e-8);
+                        }
+                }
+
+                // the operations that take the z axis to itself, and what
+                // they do to z
+                const std::vector<Eigen::MatrixXd>& M =
+                    sys->symmetry_info->finite_symmetry_group().elements();
+                std::vector<std::pair<std::size_t, double>> axial;
+                for (std::size_t g = 0; g < G.order(); ++g) {
+                    const double zz = M[G.element(g)](2, 2);
+                    if (std::abs(std::abs(zz) - 1) < 1e-8)
+                        axial.emplace_back(g, zz);
+                }
+                const auto average = [&](const Eigen::MatrixXd& A, bool like_z) {
+                    Eigen::MatrixXd sum = Eigen::MatrixXd::Zero(n, n);
+                    for (const auto& [g, zz] : axial)
+                        sum += (like_z ? zz : 1) * G.apply(g, A);
+                    return Eigen::MatrixXd(sum / double(axial.size()));
+                };
+                const Eigen::MatrixXd D = average(random_symmetric(n, rng), false);
+                const Eigen::MatrixXd P = average(random_symmetric(n, rng), false);
+                // not symmetric
+                const Eigen::MatrixXd X = average(Eigen::MatrixXd::Random(n, n), true);
+                const Eigen::MatrixXd Y = average(Eigen::MatrixXd::Random(n, n), true);
+
+                const core::GradientSymmetry gs(*sys, {&D, &P}, {{&X, &Y}});
+                const auto group = gs.scf_group(*sys);
+                BOOST_REQUIRE(group);
+                BOOST_TEST(group->order() == axial.size());
+                BOOST_TEST((group->name() == G.name()) == (axial.size() == G.order()));
+
+                using td::DensityProduct;
+                const std::vector<DensityProduct> terms = {
+                    {DensityProduct::COULOMB, 1, D, P},
+                    {DensityProduct::EXCHANGE, -0.5, D, P},
+                    {DensityProduct::COULOMB, 2, X, X},
+                    {DensityProduct::EXCHANGE, -0.7, X, Y}};
+                for (const core::TwoElectronOperator& op :
+                     {core::TwoElectronOperator(), core::TwoElectronOperator::long_range(0.33)}) {
+                    const Eigen::MatrixXd g =
+                        td::two_electron_gradient(sys, all, terms, 1e-13, op);
+                    BOOST_TEST(g.cwiseAbs().maxCoeff() > 1e-3);
+                    BOOST_TEST(max_difference(td::two_electron_gradient(
+                                                  sys, all, terms, 1e-13, op, group.get()),
+                                              g) < 1e-10);
+                    BOOST_TEST(max_difference(td::two_electron_gradient(
+                                                  sys, some, terms, 1e-13, op, group.get()),
+                                              rows(g, some)) < 1e-10);
+                }
+
+                // only the operations of the symmetry of the SCF
+                BOOST_TEST(!gs.scf_group(*sys_c1));
+                sys->scf_symmetry =
+                    core::SymmetryData::create(*sys, core::SymmetryData::Level::abelian);
+                const auto abelian = gs.scf_group(*sys);
+                BOOST_REQUIRE(abelian);
+                BOOST_TEST(abelian->order() == sys->scf_symmetry->order());
+                BOOST_TEST(abelian->name() == m.abelian_subgroup);
+                const Eigen::MatrixXd R = random_symmetric(n, rng);
+                BOOST_TEST(!core::GradientSymmetry(*sys, {&R}).scf_group(*sys));
+
+                // the errors of matrices with the symmetry, or that change
+                // their signs, are removed
+                const Eigen::MatrixXd noise = 1e-6 * Eigen::MatrixXd::Random(n, n);
+                Eigen::MatrixXd X1 = X + noise;
+                Eigen::MatrixXd Y1 = Y - noise;
+                core::restore_symmetry(*group, {&X1, &Y1});
+                BOOST_TEST(max_difference(X1, X + average(noise, true)) < 1e-13);
+                BOOST_TEST(max_difference(Y1, Y - average(noise, true)) < 1e-13);
+                Eigen::MatrixXd D1 = D + noise;
+                core::restore_symmetry(*group, {&D1});
+                BOOST_TEST(max_difference(D1, D + average(noise, false)) < 1e-13);
+            }
+        }
+    }
+
     void test_gradient_symmetry()
     {
         std::mt19937 rng(17);
@@ -1908,6 +2069,7 @@ test_suite* test_symmetry_data_suite()
     ts->add(BOOST_TEST_CASE(&test_restore_symmetry));
     ts->add(BOOST_TEST_CASE(&test_symmetric_shell_pairs));
     ts->add(BOOST_TEST_CASE(&test_skeleton_jk));
+    ts->add(BOOST_TEST_CASE(&test_symmetric_two_electron_gradient));
     ts->add(BOOST_TEST_CASE(&test_full_group));
     ts->add(BOOST_TEST_CASE(&test_mo_irreps));
     ts->add(BOOST_TEST_CASE(&test_irreps));

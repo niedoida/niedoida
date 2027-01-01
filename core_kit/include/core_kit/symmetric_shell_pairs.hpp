@@ -264,6 +264,11 @@ namespace niedoida {
                 return t;
             }
 
+            /// The same as n increments, which stop at the end, but without
+            /// the quartets in between: in one step for each bra when these
+            /// are all the quartets
+            DistinctShellQuartetIndexGenerator& operator+=(std::size_t n);
+
             DistinctShellQuartetIndexGenerator make_end() const
             {
                 DistinctShellQuartetIndexGenerator t(*this);
@@ -282,6 +287,7 @@ namespace niedoida {
             }
 
             void inc();
+            bool next();
             void set();
 
             const SymmetricShellPairs* _pairs;
@@ -295,10 +301,11 @@ namespace niedoida {
             double _weight;
         };
 
-        inline void DistinctShellQuartetIndexGenerator::inc()
+        // goes to the next quartet, without set(); false at the end
+        inline bool DistinctShellQuartetIndexGenerator::next()
         {
             if (_r == _no_bras)
-                return;
+                return false;
 
             for (;;) {
                 if (_j + 1 < _no_pairs)
@@ -307,17 +314,46 @@ namespace niedoida {
                     _r += 1;
                     if (_r == _no_bras) {
                         _j = 0;
-                        return;
+                        return false;
                     }
                     _i = bra(_r);
                     _j = _i;
-                    break;
+                    return true;
                 }
                 if (!_distinct || _pairs->is_distinct(_i, _j))
-                    break;
+                    return true;
+            }
+        }
+
+        inline void DistinctShellQuartetIndexGenerator::inc()
+        {
+            if (next())
+                set();
+        }
+
+        inline DistinctShellQuartetIndexGenerator&
+        DistinctShellQuartetIndexGenerator::operator+=(std::size_t n)
+        {
+            if (_distinct) {
+                while (n > 0 && next())
+                    n -= 1;
+            } else {
+                // the bra _r = _i has the kets _i, ..., _no_pairs - 1
+                while (_r < _no_bras && n >= _no_pairs - _j) {
+                    n -= _no_pairs - _j;
+                    _r += 1;
+                    _i = _r;
+                    _j = _r;
+                }
+                if (_r < _no_bras)
+                    _j += n;
+                else
+                    _j = 0;
             }
 
-            set();
+            if (_r < _no_bras)
+                set();
+            return *this;
         }
 
         inline void DistinctShellQuartetIndexGenerator::set()

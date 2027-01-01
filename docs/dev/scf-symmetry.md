@@ -38,6 +38,8 @@ the same order.
 | the exchange-correlation kernel and the gradient of an excited state from them | `td_kit/xc_kernel_generator.hpp`, `td_kit/transition_densities.hpp` |
 | the shell pairs in orbits and the distinct quartets, for H and G; the choice of the group per build | `core_kit/symmetric_shell_pairs.hpp` (`ReducedShellPairs`), `core::choose_reduction` |
 | the skeleton J and K | `StandardJMatrixGenerator`, `StandardKMatrixGenerator`, `CombinedJKMatrixGenerator` |
+| the two-electron part of the gradients from the distinct quartets | `core_kit/gradient_quartets.hpp` |
+| the operations that leave a state unchanged, for its gradient | `core_kit/gradient_symmetry.hpp` |
 | the initial guess averaged over H | `niedoida::initial_density_matrices` |
 | the rounding errors of each new density averaged out | `core::restore_symmetry`, called by `scf::RHF`, `UHF` and `ROHF` |
 | the degenerate levels of the orbitals, for MP2 and (T) | `posthf_kit/src/levels.hpp` |
@@ -439,12 +441,84 @@ state. `core::GradientSymmetry` finds them, from the densities and the
 transition densities (which may change sign). When they are not all of G the
 forces distort the molecule; if the input fixes the group with
 `symmetry_group`, the gradient is averaged over it. None of this depends on
-`scf: symmetry`.
+`scf: symmetry`, unlike the parts of the gradient below.
 
 Matrices in the AO basis belong to one standard frame, and the frame may turn
 by 90 degrees from one step of an optimization to the next.
 `core::ao_rotation` turns them; `evaluate_gradient` uses it for the density
 and the excited state that it takes from the last step.
+
+#### The two-electron part
+
+The derivatives of the integrals come from the [distinct quartets](#the-distinct-quartets)
+(`core::GradientQuartets`). If the densities are invariant under a group, the
+quartet g q gives atom g a what q gives atom a, rotated by g, so (Dupuis and King,
+J. Chem. Phys. 68, 3998 (1978))
+
+    g_b = 1/|G| Σ_g g g'_a, a = g^-1 b,    g'_a = Σ_q w_q f_a(q),
+
+where q runs over one quartet of each orbit and f_a(q) is the derivative of its
+energy with respect to atom a (`core::average_gradient`). g' is needed on all the
+atoms of the distinct quartets, also when the gradient is wanted on the unique
+ones only. Before, those were the only saving: all the quartets with a centre on
+a unique atom were calculated, half of them all for benzene and adamantane.
+
+| | Group |
+|---|---|
+| ground state, `core::two_electron_energy_gradient` and `exchange_energy_gradient` (also the exchange with density fitting) | G, H or none, as for J and K (`choose_reduction`) |
+| excited state, `td::two_electron_gradient` | S, the operations of G (of H with `abelian`) that leave the state unchanged |
+
+For an excited state the integrals are multiplied with products of two
+matrices: the density of the ground state and the relaxed difference density,
+the transition density and itself, and for a dressed state the matrices of its
+couplings. An operation may be used if it leaves both unchanged or turns both
+into their negatives. `GradientSymmetry` finds these operations in
+`excitation_energy_gradient`, and `scf_group()` makes them a group that acts on the
+AOs. That is G for a state that is not degenerate. One component of a degenerate
+state has a smaller group, at least H: D2d in methane, D2h in benzene.
+
+The amplitudes have the symmetry of H, because each irrep is solved
+separately, but that of G only to the error of their convergence, and so do the
+densities made of them. `restore_symmetry` averages these errors out, with the
+signs of the transition densities, before any term of the gradient is
+calculated. The whole gradient is then the average over S of that without
+symmetry, but for terms quadratic in the errors. Averaging the two-electron part
+alone would spoil the cancellation of the errors between the terms.
+
+The section `two-electron gradient` of the log gives the group, as `symmetry`, and
+the `number of shell quartets`.
+
+Times against all the quartets with a centre on a unique atom, on the same kind
+of node (Xeon Silver 4310) with 4 cores; 6-31G*, the first step of an
+optimization. The run has the SCF and, for an excited state, the excitation
+energies:
+
+| Ground state | Group | Quartets, times fewer | Run, s |
+|---|---|---|---|
+| adamantane HF | Td | 10.7 | 7.4 → 2.0 |
+| adamantane PBE | Td | 10.7 | 7.7 → 2.6 |
+| SF6 HF | Oh | 9.9 | 1.5 → 0.5 |
+| coronene HF | D6h | 4.6 | 29.5 → 14.0 |
+| coronene B3LYP | D6h | 4.6 | 35.3 → 20.2 |
+| benzene B3LYP | D6h | 4.9 | 1.45 → 1.00 |
+| the same, optimization in 4 steps | D6h | 4.9 | 4.8 → 3.2 |
+| decane B3LYP | C2h | 3.0 | 11.1 → 8.3 |
+
+| Excited state | Group | Excited part, s | Run, s |
+|---|---|---|---|
+| adamantane TDA-PBE, degenerate | D2d | 22.2 → 14.8 | 40.1 → 25.5 |
+| adamantane CIS/6-31G, degenerate | D2d | 6.1 → 4.0 | 13.2 → 7.4 |
+| benzene TD-CAM-B3LYP | D6h | 2.22 → 1.36 | 6.1 → 3.8 |
+| benzene CIS | D6h | 1.03 → 0.48 | 2.5 → 1.5 |
+| benzene CIS, E1u | D2h | 1.47 → 0.77 | 3.5 → 2.1 |
+
+The second column counts the quartets by the numbers of shells of the atoms,
+without the screening. The energies are the same. The gradients agree to
+4e-8 hartree/bohr, in coronene to 1.3e-7, and in the optimization of benzene to
+8e-8. That is less than the error of the screening, 3e-7 in adamantane: with a
+threshold of 1e-13 instead of 1e-10 both ways give the same digits there.
+
+#### The exchange-correlation part
 
 The exchange-correlation part comes from the
 [unique points of the grid](#the-integration-grid). A point u adds a vector
@@ -733,8 +807,9 @@ the pair energies become faster, 0.36 → 0.22 s of 1.5 s for coronene.
 
 ## Not done
 
-* The gradient (`*CoreGradientGenerator`) and the density-fitted J use all
-  the quartets.
+* The derivatives of J and K that the analytic Hessian needs
+  (`*CoreGradientGenerator`), and the density-fitted J and its gradient, use
+  all the quartets.
 * The older implementations of MP2 (`conventional`, `imp` and `minmem`) do
   not use symmetry.
 * The integrals of MP2 and coupled cluster are computed for one shell pair of

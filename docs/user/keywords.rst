@@ -594,6 +594,12 @@ SCF
       section ``vv10`` of the log gives its ``number of points`` with a density
       and the ``number of unique points`` among them.
 
+      The two-electron part of the gradient in a geometry optimization is also
+      calculated from the distinct shell quartets: with *full* those of the whole
+      group, or of the operations that leave the excited state unchanged if it is
+      degenerate. The group and the ``number of shell quartets`` are in the section
+      ``two-electron gradient`` of the log.
+
       With *abelian* or *full* the excited states (:yml:section:`td`) and the
       coupled-perturbed equations of the polarizabilities are solved for each
       irreducible representation of the subgroup separately, with the shell
@@ -1289,9 +1295,9 @@ Excited states
         with all the single excitations. One diagonalization gives all the
         states, each consistent with its own energy, and one state more for
         each configuration, or two if its four orbitals are different. The state
-        on which the iterations converge is one of them. The configuration is that of two electrons moved from the highest
-        occupied to the lowest unoccupied orbital, or those of
-        :yml:item:`dress_double`.
+        on which the iterations converge is one of them. The configuration is
+        that of two electrons moved from the highest occupied to the lowest
+        unoccupied orbital, or those of :yml:item:`dress_double`.
 
         In full linear response, TDDFT or TDHF (*type* *rpa*), :math:`A` is
         extended in the same way and :math:`B` is not, as in second RPA. This

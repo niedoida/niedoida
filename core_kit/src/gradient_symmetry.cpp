@@ -6,6 +6,7 @@
 
 #include "core_kit/ao_group_action.hpp"
 #include "core_kit/basis_set.hpp"
+#include "core_kit/symmetry_data.hpp"
 #include "core_kit/system.hpp"
 #include "symmetry_kit/symmetry_info.hpp"
 
@@ -14,7 +15,9 @@
 #include <boost/mpi/operations.hpp>
 
 #include <algorithm>
+#include <cassert>
 #include <stdexcept>
+#include <string>
 
 namespace niedoida {
     namespace core {
@@ -93,7 +96,7 @@ namespace niedoida {
             const std::size_t n = group.order();
 
             for (std::size_t g = 0; g < n; ++g) {
-                Operation operation{M[group.element(g)], {}};
+                Operation operation{group.element(g), M[group.element(g)], {}};
                 for (std::size_t a = 0; a < m_no_atoms; ++a)
                     operation.atom_image.push_back(group.atom_image(g, a));
                 m_operations.push_back(std::move(operation));
@@ -178,6 +181,83 @@ namespace niedoida {
                     sum.row(operation.atom_image[a]) +=
                         gradient.row(a) * operation.matrix.transpose();
             return sum / double(m_operations.size());
+        }
+
+        std::unique_ptr<const AOGroupAction>
+        GradientSymmetry::scf_group(const System& system) const
+        {
+            const SymmetryData* const symmetry = system.scf_symmetry.get();
+            if (!symmetry)
+                return nullptr;
+
+            const AOGroupAction& allowed =
+                symmetry->full_group() ? *symmetry->full_group() : symmetry->subgroup();
+
+            std::vector<std::size_t> elements;
+            for (const std::size_t g : m_state_operations)
+                for (std::size_t i = 0; i < allowed.order(); ++i)
+                    if (allowed.element(i) == m_operations[g].element)
+                        elements.push_back(allowed.element(i));
+
+            if (elements.size() < 2)
+                return nullptr;
+
+            const AOGroupAction& H = symmetry->subgroup();
+            bool is_H = elements.size() == H.order();
+            for (std::size_t h = 0; h < H.order() && is_H; ++h)
+                is_H = std::find(elements.begin(), elements.end(), H.element(h)) !=
+                       elements.end();
+
+            return std::make_unique<AOGroupAction>(
+                system,
+                elements,
+                elements.size() == allowed.order() ? allowed.name()
+                : is_H                             ? H.name()
+                                                   : std::to_string(elements.size()) +
+                                                         " operations of " + allowed.name());
+        }
+
+        Eigen::MatrixXd average_gradient(const System& system,
+                                         const AOGroupAction& group,
+                                         const Eigen::MatrixXd& gradient)
+        {
+            assert(std::size_t(gradient.rows()) == group.no_atoms() && gradient.cols() == 3);
+
+            const std::vector<Eigen::MatrixXd>& M =
+                system.symmetry_info->finite_symmetry_group().elements();
+
+            Eigen::MatrixXd sum = Eigen::MatrixXd::Zero(gradient.rows(), 3);
+            for (std::size_t g = 0; g < group.order(); ++g)
+                for (std::size_t a = 0; a < group.no_atoms(); ++a)
+                    sum.row(Eigen::Index(group.atom_image(g, a))) +=
+                        gradient.row(Eigen::Index(a)) * M[group.element(g)].transpose();
+            return sum / double(group.order());
+        }
+
+        void restore_symmetry(const AOGroupAction& group,
+                              const std::vector<Eigen::MatrixXd*>& matrices)
+        {
+            std::vector<Eigen::MatrixXd> sum;
+            for (const Eigen::MatrixXd* A : matrices)
+                sum.push_back(*A);
+
+            // the element 0 is the identity
+            for (std::size_t g = 1; g < group.order(); ++g) {
+                std::vector<Eigen::MatrixXd> gA;
+                double overlap = 0;
+                for (const Eigen::MatrixXd* A : matrices) {
+                    gA.push_back(group.apply(g, *A));
+                    overlap += gA.back().cwiseProduct(*A).sum();
+                }
+                for (std::size_t i = 0; i < matrices.size(); ++i)
+                    if (overlap < 0)
+                        sum[i] -= gA[i];
+                    else
+                        sum[i] += gA[i];
+            }
+
+            for (std::size_t i = 0; i < matrices.size(); ++i)
+                *matrices[i] = sum[i] / double(group.order());
         }
     }
 }

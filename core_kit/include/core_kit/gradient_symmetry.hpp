@@ -8,11 +8,13 @@
 #include <Eigen/Dense>
 
 #include <cstddef>
+#include <memory>
 #include <vector>
 
 namespace niedoida {
     namespace core {
 
+        class AOGroupAction;
         class System;
 
         /**
@@ -81,8 +83,16 @@ namespace niedoida {
             /// totally symmetric part
             Eigen::MatrixXd average(const Eigen::MatrixXd& gradient) const;
 
+            /// The operations of S that the symmetry of the SCF of the
+            /// system (System::scf_symmetry) allows: all of them with its
+            /// full group, otherwise those of its abelian subgroup. nullptr
+            /// if the identity only, or if the SCF uses no symmetry.
+            std::unique_ptr<const AOGroupAction> scf_group(const System& system) const;
+
         private:
             struct Operation {
+                // the index in the finite symmetry group
+                std::size_t element;
                 Eigen::Matrix3d matrix;
                 std::vector<std::size_t> atom_image;
             };
@@ -94,6 +104,20 @@ namespace niedoida {
             std::vector<std::size_t> m_state_operations;
             std::vector<unsigned> m_unique_atoms;
         };
+
+        /// The average over the group of a gradient on all the atoms, one row
+        /// per atom, the columns x, y, z of the standard frame
+        Eigen::MatrixXd average_gradient(const System& system,
+                                         const AOGroupAction& group,
+                                         const Eigen::MatrixXd& gradient);
+
+        /// Removes the errors of convergence and rounding from matrices in
+        /// the AO basis that each operation of the group either leaves as
+        /// they are or turns all into their negatives, like the
+        /// transition_densities of one state in GradientSymmetry: replaces
+        /// them by their averages over the group, with these signs
+        void restore_symmetry(const AOGroupAction& group,
+                              const std::vector<Eigen::MatrixXd*>& matrices);
     }
 }
 

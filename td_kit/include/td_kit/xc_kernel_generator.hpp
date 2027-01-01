@@ -91,8 +91,8 @@ namespace niedoida {
         // elements between functions of the right irreps are those of the
         // whole grid, and the others are zero. Where a density of a call
         // belongs to no irrep, or the ground state is not invariant, all of
-        // them are integrated over the whole grid. excitation_gradient always
-        // is.
+        // them are integrated over the whole grid. excitation_potential and
+        // excitation_gradient make the same choice.
         class XCMultiKernelGenerator: 
             private grid::GridIntegralImplementation {
         public:

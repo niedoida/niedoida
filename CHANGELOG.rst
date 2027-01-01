@@ -703,6 +703,17 @@ New features
   instead of 5.6 s and that of adamantane (B97M-V/6-31G*, 8 cores) 3.3 s
   instead of 13 s. The log has the ``number of unique points`` in the section
   ``vv10``.
+* **Fewer integrals for gradients**: the two-electron part of the gradient comes
+  from one shell quartet of each set of equivalent ones, under the whole point
+  group for the ground state, and under the operations that leave the state
+  unchanged for an excited one. Before, all the quartets with a centre on one of
+  the unique atoms were calculated, 3 (C2h) to 11 (Td) times more. The gradients
+  agree to 1e-7 hartree/bohr, the error of the neglected integrals. One step
+  of an optimization with 4 cores and 6-31G* takes 2.0 s instead of 7.4 s for
+  adamantane (HF), 14 s instead of 30 s for coronene (HF) and 26 s instead of
+  40 s for an excited state of adamantane (TDA-PBE), with the SCF. The group and
+  the ``number of shell quartets`` are in the section ``two-electron gradient``
+  of the log.
 * **Symmetry is on by default**: ``scf: symmetry`` defaults to ``full``.
   The orbitals then keep the symmetry of the abelian subgroup, so a
   solution of lower symmetry, such as a symmetry-broken UHF state, needs

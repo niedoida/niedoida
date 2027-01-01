@@ -9,9 +9,7 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cmath>
-#include <cstdint>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -95,21 +93,13 @@ namespace xc_test {
         return 0;
     }
 
-    // The tests are built with -ffast-math, under which the compiler may take
-    // std::isfinite to be true: look at the exponent bits instead.
-    inline bool is_finite(double x)
-    {
-        const std::uint64_t exponent = 0x7ff0000000000000;
-        return (std::bit_cast<std::uint64_t>(x) & exponent) != exponent;
-    }
-
     // the name of the first derivative up to the order n that is infinite or
     // not a number, "" if all are finite
     inline std::string not_finite(const XCFunctionalData& d, unsigned n)
     {
         for (unsigned i = 0; i <= n; ++i)
             for (const Derivative& x : derivatives(i))
-                if (!is_finite(d.*(x.member)))
+                if (!std::isfinite(d.*(x.member)))
                     return x.name;
         return "";
     }

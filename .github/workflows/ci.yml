@@ -60,11 +60,9 @@ jobs:
       NIEDOIDA_REGRESSION_SUITE: ${{ (github.event_name == 'schedule' || inputs.suite == 'all') && 'all' || 'smoke' }}
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_MAXSIZE: 400M
-      # Tests that already failed when the CI was set up, left out so that a
-      # red build means a new failure.  Remove an entry once its test is fixed.
-      #   test31, test33      niedoida exits with an error on these inputs
-      # (The legacy testNN cases are only registered by the full suite.)
-      KNOWN_FAILURES: '^(regression\.test(31|33))$'
+      # Tests that are known to fail, left out so that a red build means a new
+      # failure: none now ('^$' matches no test)
+      KNOWN_FAILURES: '^$'
 
     steps:
       - uses: actions/checkout@v4

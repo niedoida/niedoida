@@ -43,13 +43,19 @@ namespace niedoida {
          * The sum of the terms, differentiated with respect to the
          * coordinates of each of the atoms (indices into system->atoms):
          * one row per atom, the columns x, y, z.
+         *
+         * With a group only one shell quartet of each of its orbits is
+         * calculated (core::GradientQuartets). Each of its operations has to
+         * leave every product of a and b as it is: either both matrices, or
+         * the negatives of both.
          */
         Eigen::MatrixXd
         two_electron_gradient(std::shared_ptr<const core::System> system,
                               const std::vector<unsigned>& atoms,
                               const std::vector<DensityProduct>& terms,
                               double threshold,
-                              const core::TwoElectronOperator& op = {});
+                              const core::TwoElectronOperator& op = {},
+                              const core::AOGroupAction* group = nullptr);
 
         /**
          * An excitation energy of a closed-shell molecule as a function of

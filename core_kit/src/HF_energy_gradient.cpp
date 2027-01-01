@@ -9,10 +9,10 @@
 #include <cmath>
 
 #include "core_kit/basis_set_info.hpp"
-#include "core_kit/parallel_shell_quartets.hpp"
+#include "core_kit/gradient_quartets.hpp"
 #include "core_kit/shell_quartet.hpp"
-#include "core_kit/significant_shell_pairs_generator.hpp"
-#include "core_kit/significant_shell_quartet_index_generator.hpp"
+#include "core_kit/symmetry_data.hpp"
+#include "io_kit/log.hpp"
 #include "misc_kit/linear_algebra.hpp"
 
 namespace la = niedoida::la;
@@ -160,7 +160,7 @@ namespace niedoida {
         // 0, c = exchange_factor, (ij|kl) the integrals of the operator op,
         // differentiated at fixed density matrices over the unique shell
         // quartets (the eight permutations of (ij|kl) give the factors 4
-        // and 2 below).
+        // and 2 below), one of each orbit of the symmetry of the SCF.
         Eigen::MatrixXd
         quartets_energy_gradient(std::shared_ptr<const System> system,
                                  const Eigen::MatrixXd& P_alpha,
@@ -170,21 +170,26 @@ namespace niedoida {
                                  const TwoElectronOperator& op,
                                  const std::vector<unsigned>& atoms)
         {
-            const std::size_t n = atoms.size();
+            io::Log::Section section("two-electron gradient");
 
-            OS1TwoElectronIntegralGradientEngine gradient_engine2(system, op);
+            const OS1TwoElectronIntegralGradientEngine gradient_engine2(system, op);
 
             const double threshold = 1e-10;
             const BasisSetInfo bs_info(system->basis_set);
-            const SchwartzEstimator& schwartz =
-                *(system->basis_set.schwartz_estimator);
-            const SignificantShellPairsGenerator sspg(
-                bs_info.m_shell_sizes.size(), schwartz, threshold * 0.01);
-            const SignificantShellQuartetIndexGenerator sq_begin(sspg);
 
-            const Eigen::MatrixXd& Pa = P_alpha;
-            const Eigen::MatrixXd& Pb = P_beta;
-            const Eigen::MatrixXd P = P_alpha + P_beta;
+            // one quartet of each orbit of the group that leaves the
+            // densities unchanged
+            const SymmetryData* const symmetry = system->scf_symmetry.get();
+            const AOGroupAction* const group = reduction_group(
+                symmetry,
+                choose_reduction(
+                    symmetry, {&P_alpha, &P_beta}, boost::mpi::communicator()));
+            const GradientQuartets quartets(
+                system, bs_info, threshold * 0.01, group, atoms);
+
+            const Eigen::MatrixXd Pa = group ? group->symmetrize(P_alpha) : P_alpha;
+            const Eigen::MatrixXd Pb = group ? group->symmetrize(P_beta) : P_beta;
+            const Eigen::MatrixXd P = Pa + Pb;
 
             const double c = exchange_factor;
 
@@ -226,35 +231,16 @@ namespace niedoida {
                     max_P_shells(j, i) = max;
                 }
 
-            const std::size_t no_atoms = system->atoms.size();
-            std::vector<std::size_t> shell_atom;
-            for (std::size_t A = 0; A < no_atoms; ++A) {
-                const AtomicBasisSet& Abs =
-                    *system->basis_set.atomic_basis_sets()[A];
-                for (std::size_t Asi = 0; Asi < Abs.valence_shells().size();
-                     ++Asi) {
-                    shell_atom.push_back(A);
-                }
-            }
+            quartets.orbit_max(max_P_shells);
 
-            const SignificantShellQuartetIndexGenerator sq_end =
-                sq_begin.make_end();
-
-            // each process goes through its share of the quartets, and each
-            // of its tasks adds to a sum of its own
-            const boost::mpi::communicator comm;
-            std::vector<Eigen::MatrixXd> task_gradient(
-                no_shell_quartet_tasks(), Eigen::MatrixXd::Zero(n, 3));
-
-            for_each_shell_quartet(sq_begin, sq_end, [&](const ShellQuartetIndex& sq,
-                                                         const std::size_t t) {
-                Eigen::MatrixXd& e_gradient = task_gradient[t];
+            return quartets.sum([&](const GradientQuartets::Quartet& quartet,
+                                    Eigen::MatrixXd& e_gradient) {
                 thread_local std::vector<double> g2x, g2y, g2z, g2;
 
+                const ShellQuartetIndex& sq = quartet.shells;
                 const double max_P = max_P2(sq, max_P_shells, coulomb);
-                const double max_integral = schwartz.max_integral(sq);
 
-                if (max_P * max_integral < threshold)
+                if (max_P * quartet.max_integral < threshold)
                     return;
 
                 const double current_threshold =
@@ -265,11 +251,6 @@ namespace niedoida {
                 const std::size_t J = sq[1];
                 const std::size_t K = sq[2];
                 const std::size_t L = sq[3];
-
-                const std::size_t A = shell_atom[I];
-                const std::size_t B = shell_atom[J];
-                const std::size_t C = shell_atom[K];
-                const std::size_t D = shell_atom[L];
 
                 const std::size_t bI = bs_info.m_first_contraction_in_shell[I];
                 const std::size_t bJ = bs_info.m_first_contraction_in_shell[J];
@@ -283,39 +264,18 @@ namespace niedoida {
 
                 const ShellQuartetType type = shell_quartet_type(I, J, K, L);
 
-                std::vector<unsigned> unique;
-                std::vector<unsigned>::const_iterator it;
-
-                it = std::find(atoms.begin(), atoms.end(), A);
-                if (it != atoms.end())
-                    unique.push_back(std::distance(atoms.begin(), it));
-
-                it = std::find(atoms.begin(), atoms.end(), B);
-                if (it != atoms.end() && B != A)
-                    unique.push_back(std::distance(atoms.begin(), it));
-
-                it = std::find(atoms.begin(), atoms.end(), C);
-                if (it != atoms.end() && C != B && C != A)
-                    unique.push_back(std::distance(atoms.begin(), it));
-
-                it = std::find(atoms.begin(), atoms.end(), D);
-                if (it != atoms.end() && D != C && D != B && D != A)
-                    unique.push_back(std::distance(atoms.begin(), it));
-
                 // the derivatives with respect to all four centres at once
-                if (!unique.empty()) {
-                    g2.resize(12 * nI * nJ * nK * nL);
-                    gradient_engine2.calc(I, J, K, L, g2.data());
-                }
+                g2.resize(12 * nI * nJ * nK * nL);
+                gradient_engine2.calc(I, J, K, L, g2.data());
 
-                for (std::size_t u = 0; u < unique.size(); ++u) {
-                    const std::size_t a = unique[u];
+                for (std::size_t u = 0; u < quartet.no_atoms; ++u) {
+                    const std::size_t a = quartet.atoms[u];
                     g2x.assign(nI * nJ * nK * nL, 0);
                     g2y.assign(nI * nJ * nK * nL, 0);
                     g2z.assign(nI * nJ * nK * nL, 0);
 
                     gradient_engine2.atom_gradient(
-                        atoms[a], I, J, K, L, g2.data(), g2x.data(), g2y.data(), g2z.data());
+                        a, I, J, K, L, g2.data(), g2x.data(), g2y.data(), g2z.data());
 
                     // summed here and added once to e_gradient, whose elements
                     // may share cache lines with those of the other tasks
@@ -402,11 +362,9 @@ namespace niedoida {
                     }
 
                     for (int x = 0; x < 3; ++x)
-                        e_gradient(a, x) += sum[x];
+                        e_gradient(a, x) += quartet.weight * sum[x];
                 }
-            }, shell_quartet_share(comm));
-
-            return sum_shares(comm, task_gradient);
+            });
         }
         }
 

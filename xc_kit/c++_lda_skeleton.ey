@@ -27,9 +27,9 @@ namespace niedoida {
             // the densities is below eps
 
 <?
-    XC'DAG'Write(XC'Outputs0, "            ");
-    ForEach(o, XC'LDA'Limits)
-        XC'DAG'WriteBlock(o, "            ");
+    CodeWriter'Write(writer, outputs[1], "            ");
+    ForEach(o, limits)
+        CodeWriter'WriteBlock(writer, o, "            ");
 ?>
 
             if (n < 1)
@@ -37,21 +37,21 @@ namespace niedoida {
 
             // First derivatives
 
-<? XC'DAG'Write(XC'Outputs1, "            "); ?>
+<? CodeWriter'Write(writer, outputs[2], "            "); ?>
 
             if (n < 2)
                 return result;
 
             // Second derivatives
 
-<? XC'DAG'Write(XC'Outputs2, "            "); ?>
+<? CodeWriter'Write(writer, outputs[3], "            "); ?>
 
             if (n < 3)
                 return result;
 
             // Third derivatives
 
-<? XC'DAG'Write(XC'Outputs3, "            "); ?>
+<? CodeWriter'Write(writer, outputs[4], "            "); ?>
 
             return result;
         }

@@ -22,581 +22,124 @@ void kinetic_gradient_12(double ae,
                          std::size_t Ai,
                          std::size_t Bi)
 {
-    const double C2656 = ae + be;
-    const double C2658 = Pi / C2656;
-    const double C2659 = std::sqrt(C2658);
-    const double C2666 = be * xAB;
-    const double C2665 = ae * xAB;
-    const double C2664 = 2. * C2656;
-    const double C2667 = C2659 * C2666;
-    const double C2677 = be * yAB;
-    const double C2676 = ae * yAB;
-    const double C2678 = C2659 * C2677;
-    const double C2682 = be * zAB;
-    const double C2681 = ae * zAB;
-    const double C2683 = C2659 * C2682;
-    const double C2693 = C2681 * C2683;
-    const double C2692 = C2676 * C2678;
-    const double C2691 = ae * zAB;
-    const double C2690 = ae * yAB;
-    const double C2689 = C2659 * C2665;
-    const double C2688 = C2659 / C2664;
-    const double C2687 = std::pow(C2656, 2);
-    const double C2686 = be * xAB;
-    const double C2696 = C2693 / C2687;
-    const double C2695 = C2692 / C2687;
-    const double C2694 = C2689 / C2656;
-    const double C2698 = C2688 - C2696;
-    const double C2697 = C2688 - C2695;
-    const double C2214 = std::sqrt(Pi / (ae + be));
-    const double C2215 = -(std::sqrt(Pi / C2656) * C2686) / C2656;
-    const double C2216 =
-        C2659 / (2. * C2656) - (ae * xAB * C2659 * C2686) / C2687;
-    const double C2219 = -(C2659 * be * yAB) / C2656;
-    const double C2220 = ((C2688 - (C2665 * C2667) / C2687) * C2665) / C2656 +
-                         (C2694 - C2667 / C2656) / C2664;
-    const double C2221 = -(C2659 * be * zAB) / C2656;
-    const double C2357 = (C2659 * std::pow(C2690, 2)) / C2687 + C2688;
-    const double C2358 = (C2659 * C2690) / C2656;
-    const double C2417 = (C2659 * std::pow(C2691, 2)) / C2687 + C2688;
-    const double C2418 = (C2659 * C2691) / C2656;
-    const double C2484 = (C2659 * std::pow(C2665, 2)) / C2687 + C2688;
-    const double C2516 = (C2697 * C2676) / C2656 +
-                         ((C2659 * C2676) / C2656 - C2678 / C2656) / C2664;
-    const double C2593 = (C2698 * C2681) / C2656 +
-                         ((C2659 * C2681) / C2656 - C2683 / C2656) / C2664;
-    const double C2233 = ae * C2221;
-    const double C2232 = ae * C2219;
-    const double C2231 = be * zAB;
-    const double C2230 = be * yAB;
-    const double C2229 = std::pow(ae, 2);
-    const double C2228 = ae * C2216;
-    const double C2227 = ae * C2214;
-    const double C2226 = ae * xAB;
-    const double C2225 = be * xAB;
-    const double C2224 = ae * C2215;
-    const double C2223 = ae + be;
-    const double C2222 = be * C2214;
-    const double C2248 = 2 * C2233;
-    const double C2247 = 2 * C2232;
-    const double C2246 = C2225 / C2223;
-    const double C2245 = std::pow(C2223, 2);
-    const double C2244 = C2231 / C2223;
-    const double C2243 = 2 * C2224;
-    const double C2242 = Pi / C2223;
-    const double C2241 = C2230 / C2223;
-    const double C2240 = 2 * C2228;
-    const double C2239 = 2. * C2227;
-    const double C2238 = C2224 * C2226;
-    const double C2237 = 4. * C2224;
-    const double C2236 = C2224 * C2225;
-    const double C2235 = 2. * C2223;
-    const double C2234 = 2 * C2222;
-    const double C2259 = std::pow(C2246, 2);
-    const double C2258 = std::pow(C2244, 2);
-    const double C2257 = be * C2243;
-    const double C2256 = std::sqrt(C2242);
-    const double C2255 = 1 / C2235;
-    const double C2254 = std::pow(C2241, 2);
-    const double C2253 = C2239 / C2235;
-    const double C2252 = 2 * C2238;
-    const double C2251 = C2237 / C2235;
-    const double C2250 = 2 * C2236;
-    const double C2249 = -C2234;
-    const double C2269 = C2256 * C2226;
-    const double C2268 = C2256 / C2235;
-    const double C2267 = C2259 + C2255;
-    const double C2266 = C2256 * C2225;
-    const double C2265 = C2258 + C2255;
-    const double C2264 = 4 * C2257;
-    const double C2263 = C2254 + C2255;
-    const double C2262 = C2252 / C2223;
-    const double C2261 = C2250 / C2223;
-    const double C2260 = C2249 / C2235;
-    const double C2280 = C2266 / C2223;
-    const double C2279 = C2269 / C2223;
-    const double C2278 = be * C2269;
-    const double C2277 = C2226 * C2266;
-    const double C2276 = C2229 * C2267;
-    const double C2275 = ae * C2266;
-    const double C2274 = C2229 * C2265;
-    const double C2273 = -C2264;
-    const double C2272 = C2229 * C2263;
-    const double C2271 = C2262 + C2253;
-    const double C2270 = C2260 - C2261;
-    const double C2291 = C2279 - C2280;
-    const double C2290 = 2 * C2278;
-    const double C2289 = C2277 / C2245;
-    const double C2288 = 2 * C2276;
-    const double C2287 = -2 * C2275;
-    const double C2286 = 2 * C2274;
-    const double C2285 = C2273 / C2235;
-    const double C2284 = ae * C2270;
-    const double C2283 = 2 * C2272;
-    const double C2282 = C2271 + C2270;
-    const double C2281 = C2270 * C2226;
-    const double C2302 = C2291 / C2235;
-    const double C2301 = ae * C2290;
-    const double C2300 = C2268 - C2289;
-    const double C2299 = ae - C2288;
-    const double C2298 = be * C2287;
-    const double C2297 = ae - C2286;
-    const double C2296 = C2284 * C2225;
-    const double C2295 = 2 * C2284;
-    const double C2294 = ae - C2283;
-    const double C2293 = C2282 + C2240;
-    const double C2292 = C2281 / C2223;
-    const double C2313 = C2300 * C2226;
-    const double C2312 = C2301 / C2245;
-    const double C2311 = be * C2300;
-    const double C2310 = C2299 * C2256;
-    const double C2309 = C2298 / C2245;
-    const double C2308 = C2297 * C2256;
-    const double C2307 = 2 * C2296;
-    const double C2306 = be * C2295;
-    const double C2305 = C2294 * C2256;
-    const double C2304 = C2293 / C2235;
-    const double C2303 = C2292 + C2251;
-    const double C2321 = C2313 / C2223;
-    const double C2320 = C2310 * C2226;
-    const double C2319 = C2311 * ae;
-    const double C2318 = C2310 / C2235;
-    const double C2317 = C2310 * C2225;
-    const double C2316 = C2307 / C2223;
-    const double C2315 = 6 * C2306;
-    const double C2314 = C2303 * C2226;
-    const double C2328 = C2321 + C2302;
-    const double C2327 = C2320 / C2223;
-    const double C2326 = 2 * C2319;
-    const double C2325 = C2317 / C2223;
-    const double C2324 = C2285 - C2316;
-    const double C2323 = -C2315;
-    const double C2322 = C2314 / C2223;
-    const double C2335 = be * C2328;
-    const double C2334 = C2327 + C2312;
-    const double C2333 = C2326 / C2223;
-    const double C2332 = C2309 - C2325;
-    const double C2331 = ae * C2324;
-    const double C2330 = C2323 / C2235;
-    const double C2329 = C2322 + C2304;
-    const double C2339 = 2 * C2335;
-    const double C2338 = C2334 + C2332;
-    const double C2337 = C2332 * C2226;
-    const double C2336 = C2331 * C2225;
-    const double C2343 = C2339 + C2280;
-    const double C2342 = C2338 / C2235;
-    const double C2341 = C2337 / C2223;
-    const double C2340 = 2 * C2336;
-    const double C2346 = C2343 * ae;
-    const double C2345 = C2341 + C2318;
-    const double C2344 = C2340 / C2223;
-    const double C2349 = C2346 / C2223;
-    const double C2348 = C2345 + C2333;
-    const double C2347 = C2330 - C2344;
-    const double C2350 = C2348 * C2226;
-    const double C2351 = C2350 / C2223;
-    const double C2352 = C2351 + C2342;
-    const double C2353 = C2352 + C2349;
-    const double C2365 = C2232 * C2230;
-    const double C2364 = be * C2659;
-    const double C2363 = be * C2247;
-    const double C2362 = ae * C2358;
-    const double C2361 = ae * C2659;
-    const double C2360 = C2305 / C2235;
-    const double C2359 = ae * yAB;
-    const double C2374 = 2 * C2365;
-    const double C2373 = 2 * C2364;
-    const double C2372 = 4 * C2363;
-    const double C2371 = 2 * C2362;
-    const double C2370 = 2. * C2361;
-    const double C2369 = C2232 * C2359;
-    const double C2368 = std::pow(C2359, 2);
-    const double C2367 = C2256 * C2359;
-    const double C2366 = C2305 * C2359;
-    const double C2383 = C2374 / C2223;
-    const double C2382 = -C2373;
-    const double C2381 = -C2372;
-    const double C2380 = C2247 + C2371;
-    const double C2379 = C2370 / C2235;
-    const double C2378 = 2 * C2369;
-    const double C2377 = C2256 * C2368;
-    const double C2376 = be * C2367;
-    const double C2375 = C2366 / C2223;
-    const double C2389 = C2382 / C2235;
-    const double C2388 = C2381 / C2235;
-    const double C2387 = C2380 / C2235;
-    const double C2386 = C2378 / C2223;
-    const double C2385 = C2377 / C2245;
-    const double C2384 = 2 * C2376;
-    const double C2393 = C2389 - C2383;
-    const double C2392 = C2386 + C2379;
-    const double C2391 = C2385 + C2268;
-    const double C2390 = ae * C2384;
-    const double C2397 = ae * C2393;
-    const double C2396 = C2392 * C2359;
-    const double C2395 = be * C2391;
-    const double C2394 = C2390 / C2245;
-    const double C2401 = C2397 * C2230;
-    const double C2400 = C2396 / C2223;
-    const double C2399 = 2 * C2395;
-    const double C2398 = C2375 + C2394;
-    const double C2405 = 2 * C2401;
-    const double C2404 = C2400 + C2387;
-    const double C2403 = C2399 - C2256;
-    const double C2402 = C2398 * C2359;
-    const double C2408 = C2405 / C2223;
-    const double C2407 = C2403 * ae;
-    const double C2406 = C2402 / C2223;
-    const double C2411 = C2388 - C2408;
-    const double C2410 = C2407 / C2223;
-    const double C2409 = C2406 + C2360;
-    const double C2413 = ae * C2411;
-    const double C2412 = C2409 + C2410;
-    const double C2425 = C2233 * C2231;
-    const double C2424 = be * C2659;
-    const double C2423 = be * C2248;
-    const double C2422 = ae * C2418;
-    const double C2421 = ae * C2659;
-    const double C2420 = C2308 / C2235;
-    const double C2419 = ae * zAB;
-    const double C2434 = 2 * C2425;
-    const double C2433 = 2 * C2424;
-    const double C2432 = 4 * C2423;
-    const double C2431 = 2 * C2422;
-    const double C2430 = 2. * C2421;
-    const double C2429 = C2233 * C2419;
-    const double C2428 = std::pow(C2419, 2);
-    const double C2427 = C2256 * C2419;
-    const double C2426 = C2308 * C2419;
-    const double C2443 = C2434 / C2223;
-    const double C2442 = -C2433;
-    const double C2441 = -C2432;
-    const double C2440 = C2248 + C2431;
-    const double C2439 = C2430 / C2235;
-    const double C2438 = 2 * C2429;
-    const double C2437 = C2256 * C2428;
-    const double C2436 = be * C2427;
-    const double C2435 = C2426 / C2223;
-    const double C2449 = C2442 / C2235;
-    const double C2448 = C2441 / C2235;
-    const double C2447 = C2440 / C2235;
-    const double C2446 = C2438 / C2223;
-    const double C2445 = C2437 / C2245;
-    const double C2444 = 2 * C2436;
-    const double C2453 = C2449 - C2443;
-    const double C2452 = C2446 + C2439;
-    const double C2451 = C2445 + C2268;
-    const double C2450 = ae * C2444;
-    const double C2457 = ae * C2453;
-    const double C2456 = C2452 * C2419;
-    const double C2455 = be * C2451;
-    const double C2454 = C2450 / C2245;
-    const double C2461 = C2457 * C2231;
-    const double C2460 = C2456 / C2223;
-    const double C2459 = 2 * C2455;
-    const double C2458 = C2435 + C2454;
-    const double C2465 = 2 * C2461;
-    const double C2464 = C2460 + C2447;
-    const double C2463 = C2459 - C2256;
-    const double C2462 = C2458 * C2419;
-    const double C2468 = C2465 / C2223;
-    const double C2467 = C2463 * ae;
-    const double C2466 = C2462 / C2223;
-    const double C2471 = C2448 - C2468;
-    const double C2470 = C2467 / C2223;
-    const double C2469 = C2466 + C2420;
-    const double C2473 = ae * C2471;
-    const double C2472 = C2469 + C2470;
-    const double C2490 = std::pow(C2226, 2);
-    const double C2489 = C2334 * C2226;
-    const double C2488 = C2305 * C2230;
-    const double C2487 = C2256 * C2230;
-    const double C2486 = ae * C2694;
-    const double C2485 = C2271 * C2226;
-    const double C2496 = C2256 * C2490;
-    const double C2495 = C2489 / C2223;
-    const double C2494 = C2488 / C2223;
-    const double C2493 = ae * C2487;
-    const double C2492 = 2 * C2486;
-    const double C2491 = C2485 / C2223;
-    const double C2500 = C2496 / C2245;
-    const double C2499 = C2495 + C2318;
-    const double C2498 = -2 * C2493;
-    const double C2497 = C2243 + C2492;
-    const double C2503 = C2500 + C2268;
-    const double C2502 = be * C2498;
-    const double C2501 = C2497 / C2235;
-    const double C2506 = be * C2503;
-    const double C2505 = C2502 / C2245;
-    const double C2504 = C2491 + C2501;
-    const double C2508 = 2 * C2506;
-    const double C2507 = C2505 - C2494;
-    const double C2509 = C2508 - C2256;
-    const double C2510 = C2509 * ae;
-    const double C2511 = C2510 / C2223;
-    const double C2512 = C2499 + C2511;
-    const double C2528 = C2413 * C2230;
-    const double C2527 = 2 * C2397;
-    const double C2526 = ae * C2697;
-    const double C2525 = C2392 + C2393;
-    const double C2524 = 4. * C2232;
-    const double C2523 = C2393 * C2359;
-    const double C2522 = C2487 / C2223;
-    const double C2521 = C2367 / C2223;
-    const double C2520 = C2398 + C2507;
-    const double C2519 = C2359 * C2487;
-    const double C2518 = C2507 * C2359;
-    const double C2537 = 2 * C2528;
-    const double C2536 = be * C2527;
-    const double C2535 = 2 * C2526;
-    const double C2534 = C2524 / C2235;
-    const double C2533 = C2523 / C2223;
-    const double C2532 = C2521 - C2522;
-    const double C2531 = C2520 / C2235;
-    const double C2530 = C2519 / C2245;
-    const double C2529 = C2518 / C2223;
-    const double C2544 = C2537 / C2223;
-    const double C2543 = 6 * C2536;
-    const double C2542 = C2525 + C2535;
-    const double C2541 = C2533 + C2534;
-    const double C2540 = C2532 / C2235;
-    const double C2539 = C2268 - C2530;
-    const double C2538 = C2529 + C2360;
-    const double C2549 = -C2543;
-    const double C2548 = C2542 / C2235;
-    const double C2547 = C2541 * C2359;
-    const double C2546 = C2539 * C2359;
-    const double C2545 = be * C2539;
-    const double C2553 = C2549 / C2235;
-    const double C2552 = C2547 / C2223;
-    const double C2551 = C2546 / C2223;
-    const double C2550 = C2545 * ae;
-    const double C2557 = C2553 - C2544;
-    const double C2556 = C2552 + C2548;
-    const double C2555 = C2551 + C2540;
-    const double C2554 = 2 * C2550;
-    const double C2559 = be * C2555;
-    const double C2558 = C2554 / C2223;
-    const double C2561 = 2 * C2559;
-    const double C2560 = C2538 + C2558;
-    const double C2563 = C2561 + C2522;
-    const double C2562 = C2560 * C2359;
-    const double C2565 = C2563 * ae;
-    const double C2564 = C2562 / C2223;
-    const double C2567 = C2565 / C2223;
-    const double C2566 = C2564 + C2531;
-    const double C2568 = C2566 + C2567;
-    const double C2581 = C2308 * C2231;
-    const double C2580 = C2256 * C2231;
-    const double C2583 = C2581 / C2223;
-    const double C2582 = ae * C2580;
-    const double C2584 = -2 * C2582;
-    const double C2585 = be * C2584;
-    const double C2586 = C2585 / C2245;
-    const double C2587 = C2586 - C2583;
-    const double C2605 = C2473 * C2231;
-    const double C2604 = 2 * C2457;
-    const double C2603 = ae * C2698;
-    const double C2602 = C2452 + C2453;
-    const double C2601 = 4. * C2233;
-    const double C2600 = C2453 * C2419;
-    const double C2599 = C2580 / C2223;
-    const double C2598 = C2427 / C2223;
-    const double C2597 = C2458 + C2587;
-    const double C2596 = C2419 * C2580;
-    const double C2595 = C2587 * C2419;
-    const double C2614 = 2 * C2605;
-    const double C2613 = be * C2604;
-    const double C2612 = 2 * C2603;
-    const double C2611 = C2601 / C2235;
-    const double C2610 = C2600 / C2223;
-    const double C2609 = C2598 - C2599;
-    const double C2608 = C2597 / C2235;
-    const double C2607 = C2596 / C2245;
-    const double C2606 = C2595 / C2223;
-    const double C2621 = C2614 / C2223;
-    const double C2620 = 6 * C2613;
-    const double C2619 = C2602 + C2612;
-    const double C2618 = C2610 + C2611;
-    const double C2617 = C2609 / C2235;
-    const double C2616 = C2268 - C2607;
-    const double C2615 = C2606 + C2420;
-    const double C2626 = -C2620;
-    const double C2625 = C2619 / C2235;
-    const double C2624 = C2618 * C2419;
-    const double C2623 = C2616 * C2419;
-    const double C2622 = be * C2616;
-    const double C2630 = C2626 / C2235;
-    const double C2629 = C2624 / C2223;
-    const double C2628 = C2623 / C2223;
-    const double C2627 = C2622 * ae;
-    const double C2634 = C2630 - C2621;
-    const double C2633 = C2629 + C2625;
-    const double C2632 = C2628 + C2617;
-    const double C2631 = 2 * C2627;
-    const double C2636 = be * C2632;
-    const double C2635 = C2631 / C2223;
-    const double C2638 = 2 * C2636;
-    const double C2637 = C2615 + C2635;
-    const double C2640 = C2638 + C2599;
-    const double C2639 = C2637 * C2419;
-    const double C2642 = C2640 * ae;
-    const double C2641 = C2639 / C2223;
-    const double C2644 = C2642 / C2223;
-    const double C2643 = C2641 + C2608;
-    const double C2645 = C2643 + C2644;
-    const double C2730 = 8. * C2473;
-    const double C2729 = C2634 * C2419;
-    const double C2728 = C2621 - C2630;
-    const double C2727 = 8. * C2413;
-    const double C2726 = C2557 * C2359;
-    const double C2725 = -2 * C2331;
-    const double C2724 = C2544 - C2553;
-    const double C2723 = ae * C2243;
-    const double C2722 = C2284 * C2226;
-    const double C2721 = 2 * C2331;
-    const double C2720 = -2 * C2473;
-    const double C2719 = ae * C2248;
-    const double C2718 = C2457 * C2419;
-    const double C2717 = 2 * C2473;
-    const double C2716 = ae * C2604;
-    const double C2715 = C2473 * C2419;
-    const double C2714 = ae * C2247;
-    const double C2713 = C2397 * C2359;
-    const double C2712 = 2 * C2413;
-    const double C2711 = ae * C2527;
-    const double C2710 = C2413 * C2359;
-    const double C2709 = C2344 - C2330;
-    const double C2708 = C2389 - C2443;
-    const double C2707 = -2 * C2413;
-    const double C2706 = ae * C2295;
-    const double C2705 = C2331 * C2226;
-    const double C2704 = 8. * C2331;
-    const double C2703 = C2347 * C2226;
-    const double C2749 = C2730 / C2235;
-    const double C2748 = C2729 / C2223;
-    const double C2747 = C2727 / C2235;
-    const double C2746 = C2726 / C2223;
-    const double C2745 = 4. * C2723;
-    const double C2744 = 2 * C2722;
-    const double C2743 = 4. * C2719;
-    const double C2742 = 2 * C2718;
-    const double C2741 = 6. * C2716;
-    const double C2740 = 2 * C2715;
-    const double C2739 = 4. * C2714;
-    const double C2738 = 2 * C2713;
-    const double C2737 = 6. * C2711;
-    const double C2736 = 2 * C2710;
-    const double C2735 = ae * C2708;
-    const double C2734 = 6. * C2706;
-    const double C2733 = 2 * C2705;
-    const double C2732 = C2704 / C2235;
-    const double C2731 = C2703 / C2223;
-    const double C2765 = C2748 + C2749;
-    const double C2764 = C2746 + C2747;
-    const double C2763 = C2745 / C2235;
-    const double C2762 = C2744 / C2223;
-    const double C2761 = C2743 / C2235;
-    const double C2760 = C2742 / C2223;
-    const double C2759 = C2741 / C2235;
-    const double C2758 = C2740 / C2223;
-    const double C2757 = C2739 / C2235;
-    const double C2756 = C2738 / C2223;
-    const double C2755 = C2737 / C2235;
-    const double C2754 = C2736 / C2223;
-    const double C2753 = C2735 * C2231;
-    const double C2752 = C2734 / C2235;
-    const double C2751 = C2733 / C2223;
-    const double C2750 = C2731 + C2732;
-    const double C2772 = C2762 + C2763;
-    const double C2771 = C2760 + C2761;
-    const double C2770 = C2758 + C2759;
-    const double C2769 = C2756 + C2757;
-    const double C2768 = C2754 + C2755;
-    const double C2767 = 2 * C2753;
-    const double C2766 = C2751 + C2752;
-    const double C2779 = ae * C2772;
-    const double C2778 = C2766 * C2226;
-    const double C2777 = ae * C2771;
-    const double C2776 = C2770 * C2419;
-    const double C2775 = ae * C2769;
-    const double C2774 = C2768 * C2359;
-    const double C2773 = C2767 / C2223;
-    const double C2786 = 6 * C2779;
-    const double C2785 = C2778 / C2223;
-    const double C2784 = 6 * C2777;
-    const double C2783 = C2776 / C2223;
-    const double C2782 = 6 * C2775;
-    const double C2781 = C2774 / C2223;
-    const double C2780 = C2448 - C2773;
-    const double C2790 = C2721 + C2786;
-    const double C2789 = C2717 + C2784;
-    const double C2788 = C2712 + C2782;
-    const double C2787 = ae * C2780;
-    const double C2794 = C2790 / C2235;
-    const double C2793 = C2789 / C2235;
-    const double C2792 = C2788 / C2235;
-    const double C2791 = -2 * C2787;
-    const double C2797 = C2785 + C2794;
-    const double C2796 = C2783 + C2793;
-    const double C2795 = C2781 + C2792;
+    const double c1 = ae + be;
+    const double c2 = std::sqrt(Pi / c1);
+    const double c3 = 2. * c1;
+    const double c4 = (-2. * be * c2) / c3;
+    const double c5 = be * xAB;
+    const double c6 = c2 * c5;
+    const double c7 = ae * c6;
+    const double c8 = std::pow(c1, 2);
+    const double c9 = c4 - (-2. * c7 * c5) / c8;
+    const double c10 = ae * c9;
+    const double c11 = 2. * c10;
+    const double c12 = -2. * c7;
+    const double c13 = be * c12;
+    const double c14 = (-(4. * c13) / c1) / c3 - (2. * c10 * c5) / c1;
+    const double c15 = ae * c14;
+    const double c16 = (-6. * be * c11) / c3 - (2. * c15 * c5) / c1;
+    const double c17 = ae * xAB;
+    const double c18 = (c16 * c17) / c1 + (8. * c15) / c3;
+    const double c19 = (2. * c15 * c17) / c1 + (6. * ae * c11) / c3;
+    const double c20 = 2. * c8;
+    const double c21 = (c9 * c17) / c1 + (-4. * c7) / c20;
+    const double c22 = (2. * ae * c2) / c3;
+    const double c23 = (c17 * c12) / c8 + c22;
+    const double c24 = c2 / c3;
+    const double c25 = c24 - (c17 * c6) / c8;
+    const double c26 = (c21 * c17) / c1 + (c23 + c9 + 2. * ae * c25) / c3;
+    const double c27 = std::pow(ae, 2);
+    const double c28 = be * yAB;
+    const double c29 = 2. * c1;
+    const double c30 = 1. / c29;
+    const double c31 = ae - 2. * c27 * (std::pow(c28 / c1, 2) + c30);
+    const double c32 = c31 * c2;
+    const double c33 = be * zAB;
+    const double c34 = (ae - 2. * c27 * (std::pow(c33 / c1, 2) + c30)) * c2;
+    const double c35 = ae * yAB;
+    const double c36 = (c2 * std::pow(c35, 2)) / c8 + c24;
+    const double c37 = c2 * c35;
+    const double c38 = (c32 * c35) / c1 + (ae * 2. * be * c37) / c8;
+    const double c39 = c32 / c29;
+    const double c40 =
+        (c38 * c35) / c1 + c39 + ((2. * be * c36 - c2) * ae) / c1;
+    const double c41 = ae * zAB;
+    const double c42 = (c2 * std::pow(c41, 2)) / c8 + c24;
+    const double c43 = c2 * c41;
+    const double c44 = (c34 * c41) / c1 + (ae * 2. * be * c43) / c8;
+    const double c45 = c34 / c29;
+    const double c46 =
+        (c44 * c41) / c1 + c45 + ((2. * be * c42 - c2) * ae) / c1;
+    const double c47 =
+        (c19 * c17) / c1 +
+        (2. * c15 + 6. * ae * ((2. * c10 * c17) / c1 + (4. * ae * c12) / c20)) /
+            c3;
+    const double c48 = c2 * c28;
+    const double c49 = c2 * c17;
+    const double c50 = (c23 * c17) / c1 + (c12 + 2. * ae * c49) / c20;
+    const double c51 = ae * c48;
+    const double c52 = -2. * c51;
+    const double c53 = be * c52;
+    const double c54 = c53 / c8 - (c32 * c28) / c1;
+    const double c55 = c24 - (c35 * c48) / c8;
+    const double c56 = (c54 * c35) / c1 + c39 + (2. * be * c55 * ae) / c1;
+    const double c57 = c48 / c1;
+    const double c58 = (c55 * c35) / c1 + (c37 / c1 - c57) / c3;
+    const double c59 = (c56 * c35) / c1 + (c38 + c54) / c29 +
+                       ((2. * be * c58 + c57) * ae) / c1;
+    const double c60 = c2 * c33;
+    const double c61 = ae * c60;
+    const double c62 = -2. * c61;
+    const double c63 = be * c62;
+    const double c64 = c63 / c8 - (c34 * c33) / c1;
+    const double c65 = c24 - (c41 * c60) / c8;
+    const double c66 = c60 / c1;
+    const double c67 = (c65 * c41) / c1 + (c43 / c1 - c66) / c3;
+    const double c68 = (c64 * c41) / c1 + c45 + (2. * be * c65 * ae) / c1;
+    const double c69 = (c68 * c41) / c1 + (c44 + c64) / c29 +
+                       ((2. * be * c67 + c66) * ae) / c1;
     const double gx100200 =
-        C2329 * C2305 * C2659 -
-        (((C2750 * C2226) / C2223 +
-          (C2766 + C2347 +
-           6 * ae * ((C2324 * C2226) / C2223 + (6. * C2284) / C2235)) /
-              C2235) *
-         std::pow(C2659, 2)) /
-            2.0 +
-        C2329 * C2659 * C2308;
-    const double gx100020 = (C2659 * C2357 * C2709) / 2.0 +
-                            C2270 * C2412 * C2659 + C2270 * C2357 * C2308;
-    const double gx100002 = (C2417 * C2659 * C2709) / 2.0 +
-                            C2270 * C2305 * C2417 + C2270 * C2659 * C2472;
-    const double gx100110 = C2303 * C2398 * C2659 -
-                            (C2659 * C2358 * C2750) / 2.0 +
-                            C2303 * C2358 * C2308;
-    const double gx100101 = C2303 * C2305 * C2418 -
-                            (C2418 * C2659 * C2750) / 2.0 +
-                            C2303 * C2659 * C2458;
-    const double gx100011 = (C2418 * C2358 * C2709) / 2.0 +
-                            C2270 * C2398 * C2418 + C2270 * C2358 * C2458;
-    const double gx010200 = C2504 * C2507 * C2659 -
-                            (C2659 * C2219 * C2797) / 2.0 +
-                            C2504 * C2219 * C2308;
-    const double gx010020 = (C2659 * C2516 * C2725) / 2.0 +
-                            2 * C2224 * C2568 * C2659 +
-                            2 * C2224 * C2516 * C2308;
-    const double gx010002 = (C2417 * C2219 * C2725) / 2.0 +
-                            2 * C2224 * C2507 * C2417 +
-                            2 * C2224 * C2219 * C2472;
-    const double gx010110 = C2271 * C2560 * C2659 -
-                            (C2659 * C2697 * C2766) / 2.0 +
-                            C2271 * C2697 * C2308;
-    const double gx010101 = C2271 * C2507 * C2418 -
-                            (C2418 * C2219 * C2766) / 2.0 +
-                            C2271 * C2219 * C2458;
-    const double gx010011 = (C2418 * C2697 * C2725) / 2.0 +
-                            2 * C2224 * C2560 * C2418 +
-                            2 * C2224 * C2697 * C2458;
-    const double gx001200 = C2504 * C2305 * C2221 -
-                            (C2221 * C2659 * C2797) / 2.0 +
-                            C2504 * C2659 * C2587;
-    const double gx001020 = (C2221 * C2357 * C2725) / 2.0 +
-                            2 * C2224 * C2412 * C2221 +
-                            2 * C2224 * C2357 * C2587;
-    const double gx001002 = (C2593 * C2659 * C2725) / 2.0 +
-                            2 * C2224 * C2305 * C2593 +
-                            2 * C2224 * C2659 * C2645;
-    const double gx001110 = C2271 * C2398 * C2221 -
-                            (C2221 * C2358 * C2766) / 2.0 +
-                            C2271 * C2358 * C2587;
-    const double gx001101 = C2271 * C2305 * C2698 -
-                            (C2698 * C2659 * C2766) / 2.0 +
-                            C2271 * C2659 * C2637;
-    const double gx001011 = (C2698 * C2358 * C2725) / 2.0 +
-                            2 * C2224 * C2398 * C2698 +
-                            2 * C2224 * C2358 * C2637;
+        (-0.5 *
+         ((c18 * c17) / c1 +
+          (c19 + c16 + 6. * ae * ((c14 * c17) / c1 + (6. * c10) / c3)) / c3) *
+         Pi) /
+            c1 +
+        c26 * c32 * c2 + c26 * c2 * c34;
+    const double gx100020 =
+        -0.5 * c16 * c36 * c2 + c9 * c40 * c2 + c9 * c36 * c34;
+    const double gx100002 =
+        -0.5 * c16 * c2 * c42 + c9 * c32 * c42 + c9 * c2 * c46;
+    const double gx100110 =
+        (c2 * -0.5 * c18 * c37) / c1 + c21 * c38 * c2 + (c34 * c21 * c37) / c1;
+    const double gx100101 =
+        (-0.5 * c18 * c2 * c43 + c21 * c32 * c43) / c1 + c21 * c2 * c44;
+    const double gx100011 = (-0.5 * c16 * c37 * c43) / c8 +
+                            (c9 * c38 * c43) / c1 + (c44 * c9 * c37) / c1;
+    const double gx010200 =
+        (c2 * 0.5 * c47 * c48) / c1 + c50 * c54 * c2 - (c34 * c50 * c48) / c1;
+    const double gx010020 =
+        (c2 * c59 * c12) / c1 - c15 * c58 * c2 + (c34 * c58 * c12) / c1;
+    const double gx010002 =
+        (c42 * c15 * c48 + c42 * c54 * c12) / c1 - (c46 * -2. * c7 * c48) / c8;
+    const double gx010110 =
+        -0.5 * c19 * c55 * c2 + c23 * c56 * c2 + c23 * c55 * c34;
+    const double gx010101 = (0.5 * c19 * c48 * c43) / c8 +
+                            (c23 * c54 * c43) / c1 - (c44 * c23 * c48) / c1;
+    const double gx010011 = (c56 * c12 * c43) / c8 - (c15 * c55 * c43) / c1 +
+                            (c44 * c55 * c12) / c1;
+    const double gx001200 =
+        (0.5 * c47 * c2 * c60) / c1 - (c50 * c32 * c60) / c1 + c50 * c2 * c64;
+    const double gx001020 = (c15 * c36 * c60) / c1 - (c40 * c12 * c60) / c8 +
+                            (c64 * c36 * c12) / c1;
+    const double gx001002 =
+        (c67 * c32 * c12) / c1 - c15 * c2 * c67 + (c69 * c2 * c12) / c1;
+    const double gx001110 =
+        (c64 * c23 * c37) / c1 -
+        ((c23 * c38 * c60) / c1 + (-0.5 * c19 * c37 * c60) / c8);
+    const double gx001101 =
+        -0.5 * c19 * c2 * c65 + c23 * c32 * c65 + c23 * c2 * c68;
+    const double gx001011 = (c65 * c38 * c12) / c1 - (c65 * c15 * c37) / c1 +
+                            (c68 * -2. * c7 * c37) / c8;
     gx[(Ai + 0) * matrix_size + Bi + 0] += cc * std::sqrt(3.0) * gx100110;
     gx[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(3.0) * gx100011;
     gx[(Ai + 0) * matrix_size + Bi + 2] +=
@@ -618,66 +161,77 @@ void kinetic_gradient_12(double ae,
     gx[(Ai + 2) * matrix_size + Bi + 3] += cc * std::sqrt(3.0) * gx001101;
     gx[(Ai + 2) * matrix_size + Bi + 4] +=
         cc * (std::sqrt(0.75) * gx001200 - std::sqrt(0.75) * gx001020);
-    const double gy100200 = C2353 * C2247 * C2659 +
-                            (C2659 * C2220 * C2707) / 2.0 +
-                            C2220 * C2247 * C2308;
-    const double gy100020 = C2332 * C2404 * C2659 -
-                            (C2659 * C2215 * C2795) / 2.0 +
-                            C2215 * C2404 * C2308;
-    const double gy100002 = C2332 * C2247 * C2417 +
-                            (C2417 * C2215 * C2707) / 2.0 +
-                            C2215 * C2247 * C2472;
-    const double gy100110 = C2348 * C2392 * C2659 -
-                            (C2659 * C2216 * C2768) / 2.0 +
-                            C2216 * C2392 * C2308;
-    const double gy100101 = C2348 * C2247 * C2418 +
-                            (C2418 * C2216 * C2707) / 2.0 +
-                            C2216 * C2247 * C2458;
-    const double gy100011 = C2332 * C2392 * C2418 -
-                            (C2418 * C2215 * C2768) / 2.0 +
-                            C2215 * C2392 * C2458;
-    const double gy010200 = C2512 * C2393 * C2659 +
-                            (C2659 * C2484 * C2724) / 2.0 +
-                            C2484 * C2393 * C2308;
+    const double c70 = ae - 2. * c27 * (std::pow(c5 / c1, 2) + c30);
+    const double c71 = c70 * c2;
+    const double c72 = c13 / c8 - (c71 * c5) / c1;
+    const double c73 = c71 / c29;
+    const double c74 = (c72 * c17) / c1 + c73 + (2. * be * c25 * ae) / c1;
+    const double c75 = (c71 * c17) / c1 + (ae * 2. * be * c49) / c8;
+    const double c76 = c6 / c1;
+    const double c77 = (c25 * c17) / c1 + (c49 / c1 - c76) / c3;
+    const double c78 = (c74 * c17) / c1 + (c75 + c72) / c29 +
+                       ((2. * be * c77 + c76) * ae) / c1;
+    const double c79 = c4 - (-2. * c51 * c28) / c8;
+    const double c80 = ae * c79;
+    const double c81 = (-(4. * c53) / c1) / c3 - (2. * c80 * c28) / c1;
+    const double c82 = ae * c81;
+    const double c83 = (c35 * c52) / c8 + c22;
+    const double c84 = (c83 * c35) / c1 + (c52 + 2. * ae * c37) / c20;
+    const double c85 = 2. * c80;
+    const double c86 = (2. * c82 * c35) / c1 + (6. * ae * c85) / c3;
+    const double c87 =
+        (c86 * c35) / c1 +
+        (2. * c82 + 6. * ae * ((2. * c80 * c35) / c1 + (4. * ae * c52) / c20)) /
+            c3;
+    const double c88 = -0.5 * c86;
+    const double c89 = (c2 * std::pow(c17, 2)) / c8 + c24;
+    const double c90 =
+        (c75 * c17) / c1 + c73 + ((2. * be * c89 - c2) * ae) / c1;
+    const double c91 = (-6. * be * c85) / c3 - (2. * c82 * c28) / c1;
+    const double c92 = -0.5 * c91;
+    const double c93 = (c79 * c35) / c1 + (-4. * c51) / c20;
+    const double c94 = (c93 * c35) / c1 + (c83 + c79 + 2. * ae * c55) / c3;
+    const double c95 = (c91 * c35) / c1 + (8. * c82) / c3;
+    const double gy100200 =
+        (c2 * c78 * c52) / c1 - c77 * c82 * c2 + (c34 * c77 * c52) / c1;
+    const double gy100020 =
+        c72 * c84 * c2 - (c2 * -0.5 * c87 * c6) / c1 - (c34 * c84 * c6) / c1;
+    const double gy100002 =
+        (c42 * c72 * c52 + c42 * c82 * c6) / c1 - (c46 * -2. * c51 * c6) / c8;
+    const double gy100110 = c74 * c83 * c2 + c25 * c88 * c2 + c25 * c83 * c34;
+    const double gy100101 = (c74 * c52 * c43) / c8 - (c25 * c82 * c43) / c1 +
+                            (c44 * c25 * c52) / c1;
+    const double gy100011 = (c72 * c83 * c43) / c1 -
+                            (c43 * -0.5 * c86 * c6) / c8 -
+                            (c44 * c83 * c6) / c1;
+    const double gy010200 = c90 * c79 * c2 + c89 * c92 * c2 + c89 * c79 * c34;
     const double gy010020 =
-        C2310 * C2556 * C2659 -
-        (C2659 * C2214 *
-         ((C2764 * C2359) / C2223 +
-          (C2768 + C2557 +
-           6 * ae * ((C2411 * C2359) / C2223 + (6. * C2397) / C2235)) /
-              C2235)) /
-            2.0 +
-        C2214 * C2556 * C2308;
-    const double gy010002 = C2310 * C2393 * C2417 +
-                            (C2417 * C2214 * C2724) / 2.0 +
-                            C2214 * C2393 * C2472;
-    const double gy010110 = C2334 * C2541 * C2659 -
-                            (C2659 * C2694 * C2764) / 2.0 +
-                            C2694 * C2541 * C2308;
-    const double gy010101 = C2334 * C2393 * C2418 +
-                            (C2418 * C2694 * C2724) / 2.0 +
-                            C2694 * C2393 * C2458;
-    const double gy010011 = C2310 * C2541 * C2418 -
-                            (C2418 * C2214 * C2764) / 2.0 +
-                            C2214 * C2541 * C2458;
-    const double gy001200 = C2512 * C2247 * C2221 +
-                            (C2221 * C2484 * C2707) / 2.0 +
-                            C2484 * C2247 * C2587;
-    const double gy001020 = C2310 * C2404 * C2221 -
-                            (C2221 * C2214 * C2795) / 2.0 +
-                            C2214 * C2404 * C2587;
-    const double gy001002 = C2310 * C2247 * C2593 +
-                            (C2593 * C2214 * C2707) / 2.0 +
-                            C2214 * C2247 * C2645;
-    const double gy001110 = C2334 * C2392 * C2221 -
-                            (C2221 * C2694 * C2768) / 2.0 +
-                            C2694 * C2392 * C2587;
-    const double gy001101 = C2334 * C2247 * C2698 +
-                            (C2698 * C2694 * C2707) / 2.0 +
-                            C2694 * C2247 * C2637;
-    const double gy001011 = C2310 * C2392 * C2698 -
-                            (C2698 * C2214 * C2768) / 2.0 +
-                            C2214 * C2392 * C2637;
+        c71 * c94 * c2 +
+        (-0.5 *
+         ((c95 * c35) / c1 +
+          (c86 + c91 + 6. * ae * ((c81 * c35) / c1 + (6. * c80) / c3)) / c3) *
+         Pi) /
+            c1 +
+        c2 * c94 * c34;
+    const double gy010002 = c71 * c79 * c42 + c2 * c92 * c42 + c2 * c79 * c46;
+    const double gy010110 =
+        c75 * c93 * c2 + (c2 * -0.5 * c95 * c49) / c1 + (c34 * c93 * c49) / c1;
+    const double gy010101 = (c75 * c79 * c43) / c1 +
+                            (-0.5 * c91 * c49 * c43) / c8 +
+                            (c44 * c79 * c49) / c1;
+    const double gy010011 =
+        (c71 * c93 * c43 + c2 * -0.5 * c95 * c43) / c1 + c2 * c93 * c44;
+    const double gy001200 = (c89 * c82 * c60) / c1 - (c90 * c52 * c60) / c8 +
+                            (c64 * c89 * c52) / c1;
+    const double gy001020 =
+        c2 * c84 * c64 - (c2 * -0.5 * c87 * c60 + c71 * c84 * c60) / c1;
+    const double gy001002 =
+        (c67 * c71 * c52) / c1 - c2 * c82 * c67 + (c69 * c2 * c52) / c1;
+    const double gy001110 = (-(-0.5 * c86 * c49 * c60) / c1) / c1 -
+                            (c75 * c83 * c60) / c1 + (c64 * c83 * c49) / c1;
+    const double gy001101 = (c65 * c75 * c52) / c1 - (c65 * c82 * c49) / c1 +
+                            (c68 * c49 * c52) / c8;
+    const double gy001011 = c71 * c83 * c65 + c2 * c88 * c65 + c2 * c83 * c68;
     gy[(Ai + 0) * matrix_size + Bi + 0] += cc * std::sqrt(3.0) * gy100110;
     gy[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(3.0) * gy100011;
     gy[(Ai + 0) * matrix_size + Bi + 2] +=
@@ -699,48 +253,65 @@ void kinetic_gradient_12(double ae,
     gy[(Ai + 2) * matrix_size + Bi + 3] += cc * std::sqrt(3.0) * gy001101;
     gy[(Ai + 2) * matrix_size + Bi + 4] +=
         cc * (std::sqrt(0.75) * gy001200 - std::sqrt(0.75) * gy001020);
-    const double gz100200 = C2353 * C2659 * C2248 + C2220 * C2305 * C2248 +
-                            (C2220 * C2659 * C2791) / 2.0;
-    const double gz100020 = C2332 * C2357 * C2248 + C2215 * C2412 * C2248 +
-                            (C2215 * C2357 * C2791) / 2.0;
-    const double gz100002 = C2332 * C2659 * C2464 + C2215 * C2305 * C2464 -
-                            (C2215 * C2659 * C2796) / 2.0;
-    const double gz100110 = C2348 * C2358 * C2248 + C2216 * C2398 * C2248 +
-                            (C2216 * C2358 * C2720) / 2.0;
-    const double gz100101 = C2348 * C2659 * C2452 + C2216 * C2305 * C2452 -
-                            (C2216 * C2659 * C2770) / 2.0;
-    const double gz100011 = C2332 * C2358 * C2452 + C2215 * C2398 * C2452 -
-                            (C2215 * C2358 * C2770) / 2.0;
-    const double gz010200 = C2512 * C2219 * C2248 + C2484 * C2507 * C2248 +
-                            (C2484 * C2219 * C2720) / 2.0;
-    const double gz010020 = C2310 * C2516 * C2248 + C2214 * C2568 * C2248 +
-                            (C2214 * C2516 * C2720) / 2.0;
-    const double gz010002 = C2310 * C2219 * C2464 + C2214 * C2507 * C2464 -
-                            (C2214 * C2219 * C2796) / 2.0;
-    const double gz010110 = C2334 * C2697 * C2248 + C2694 * C2560 * C2248 +
-                            (C2694 * C2697 * C2720) / 2.0;
-    const double gz010101 = C2334 * C2219 * C2452 + C2694 * C2507 * C2452 -
-                            (C2694 * C2219 * C2770) / 2.0;
-    const double gz010011 = C2310 * C2697 * C2452 + C2214 * C2560 * C2452 -
-                            (C2214 * C2697 * C2770) / 2.0;
-    const double gz001200 = C2512 * C2659 * C2453 + C2484 * C2305 * C2453 +
-                            (C2484 * C2659 * C2728) / 2.0;
-    const double gz001020 = C2310 * C2357 * C2453 + C2214 * C2412 * C2453 +
-                            (C2214 * C2357 * C2728) / 2.0;
+    const double c96 = c4 - (-2. * c61 * c33) / c8;
+    const double c97 = ae * c96;
+    const double c98 = (-(4. * c63) / c1) / c3 - (2. * c97 * c33) / c1;
+    const double c99 = ae * c98;
+    const double c100 = (c41 * c62) / c8 + c22;
+    const double c101 = (c100 * c41) / c1 + (c62 + 2. * ae * c43) / c20;
+    const double c102 = 2. * c97;
+    const double c103 = (2. * c99 * c41) / c1 + (6. * ae * c102) / c3;
+    const double c104 =
+        (c103 * c41) / c1 +
+        (2. * c99 + 6. * ae * ((2. * c97 * c41) / c1 + (4. * ae * c62) / c20)) /
+            c3;
+    const double c105 = -0.5 * c103;
+    const double c106 = (-6. * be * c102) / c3 - (2. * c99 * c33) / c1;
+    const double c107 = -0.5 * c106;
+    const double c108 = (c96 * c41) / c1 + (-4. * c61) / c20;
+    const double c109 = (c108 * c41) / c1 + (c100 + c96 + 2. * ae * c65) / c3;
+    const double c110 = (c106 * c41) / c1 + (8. * c99) / c3;
+    const double gz100200 =
+        (c78 * c2 * c62 + c77 * c32 * c62) / c1 - c77 * c2 * c99;
+    const double gz100020 = (c72 * c36 * c62) / c1 -
+                            (-2. * c61 * c40 * c6) / c8 + (c99 * c36 * c6) / c1;
+    const double gz100002 =
+        c72 * c2 * c101 - (c101 * c32 * c6) / c1 - (-0.5 * c104 * c5 * Pi) / c8;
+    const double gz100110 = (c74 * c37 * c62) / c8 + (c25 * c38 * c62) / c1 -
+                            (c99 * c25 * c37) / c1;
+    const double gz100101 =
+        c74 * c2 * c100 + c25 * c32 * c100 + c25 * c2 * c105;
+    const double gz100011 = (c100 * c72 * c37) / c1 - (c100 * c38 * c6) / c1 +
+                            (0.5 * c103 * c37 * c6) / c8;
+    const double gz010200 = (c89 * c54 * c62) / c1 -
+                            (-2. * c61 * c90 * c48) / c8 +
+                            (c99 * c89 * c48) / c1;
+    const double gz010020 =
+        (c71 * c58 * c62 + c2 * c59 * c62) / c1 - c2 * c58 * c99;
+    const double gz010002 = c2 * c54 * c101 - (c101 * c71 * c48) / c1 -
+                            (-0.5 * c104 * c28 * Pi) / c8;
+    const double gz010110 = (c75 * c55 * c62) / c1 + (c56 * c49 * c62) / c8 -
+                            (c99 * c55 * c49) / c1;
+    const double gz010101 = (c100 * c54 * c49) / c1 - (c100 * c75 * c48) / c1 +
+                            (0.5 * c103 * c49 * c48) / c8;
+    const double gz010011 =
+        c71 * c55 * c100 + c2 * c56 * c100 + c2 * c55 * c105;
+    const double gz001200 = c90 * c2 * c96 + c89 * c32 * c96 + c89 * c2 * c107;
+    const double gz001020 = c71 * c36 * c96 + c2 * c40 * c96 + c2 * c36 * c107;
     const double gz001002 =
-        C2310 * C2659 * C2633 + C2214 * C2305 * C2633 -
-        (C2214 * C2659 *
-         ((C2765 * C2419) / C2223 +
-          (C2770 + C2634 +
-           6 * ae * ((C2471 * C2419) / C2223 + (6. * C2457) / C2235)) /
-              C2235)) /
-            2.0;
-    const double gz001110 = C2334 * C2358 * C2453 + C2694 * C2398 * C2453 +
-                            (C2694 * C2358 * C2728) / 2.0;
-    const double gz001101 = C2334 * C2659 * C2618 + C2694 * C2305 * C2618 -
-                            (C2694 * C2659 * C2765) / 2.0;
-    const double gz001011 = C2310 * C2358 * C2618 + C2214 * C2398 * C2618 -
-                            (C2214 * C2358 * C2765) / 2.0;
+        (c109 * c70 * Pi + c109 * c31 * Pi -
+         0.5 *
+             ((c110 * c41) / c1 +
+              (c103 + c106 + 6. * ae * ((c98 * c41) / c1 + (6. * c97) / c3)) /
+                  c3) *
+             Pi) /
+        c1;
+    const double gz001110 = (c96 * c75 * c37 + c96 * c38 * c49) / c1 +
+                            (-0.5 * c106 * c49 * c37) / c8;
+    const double gz001101 = c75 * c2 * c108 + (c108 * c32 * c49) / c1 +
+                            (-0.5 * c110 * c17 * Pi) / c8;
+    const double gz001011 = (c108 * c71 * c37) / c1 + c2 * c38 * c108 +
+                            (-0.5 * c110 * c35 * Pi) / c8;
     gz[(Ai + 0) * matrix_size + Bi + 0] += cc * std::sqrt(3.0) * gz100110;
     gz[(Ai + 0) * matrix_size + Bi + 1] += cc * std::sqrt(3.0) * gz100011;
     gz[(Ai + 0) * matrix_size + Bi + 2] +=

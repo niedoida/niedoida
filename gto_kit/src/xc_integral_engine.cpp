@@ -118,10 +118,12 @@ namespace niedoida {
             const xc::XCFunctional& xc_functional,
             std::size_t max_cache_size,
             bool grid_response,
-            std::unique_ptr<core::QuasiOneElectronIntegralEngine> non_local) :
+            std::unique_ptr<core::QuasiOneElectronIntegralEngine> non_local,
+            std::shared_ptr<const grid::GridSymmetry> grid_symmetry) :
             m_system(system),
             m_bs_info(system->basis_set),
             m_grid(std::move(grid)),
+            m_grid_symmetry(std::move(grid_symmetry)),
             m_xc_functional(xc_functional),
             m_polarized(false),
             m_grid_response(grid_response),
@@ -138,10 +140,12 @@ namespace niedoida {
                 ao_value_engine_factory,
             std::unique_ptr<PointData> point_data,
             std::size_t max_cache_size,
-            bool grid_response) :
+            bool grid_response,
+            std::shared_ptr<const grid::GridSymmetry> grid_symmetry) :
             m_system(system),
             m_bs_info(system->basis_set),
             m_grid(std::move(grid)),
+            m_grid_symmetry(std::move(grid_symmetry)),
             m_polarized(false),
             m_grid_response(grid_response),
             m_point_data(std::move(point_data)),
@@ -1525,6 +1529,13 @@ namespace niedoida {
                                    static_cast<int>(partial_gradient.size()),
                                    m_result.energy_gradient.data(),
                                    std::plus<double>());
+
+            // A point and its image give the same to an atom and to its
+            // image, also through the movement of the points and the
+            // derivatives of their weights.
+            if (m_grid_symmetry)
+                m_result.energy_gradient =
+                    m_grid_symmetry->average_gradient(m_result.energy_gradient);
 
             Eigen::MatrixXd gradient(3, atoms.size());
             for (std::size_t a = 0; a < atoms.size(); ++a)

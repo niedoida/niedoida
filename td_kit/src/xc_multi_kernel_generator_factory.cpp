@@ -28,7 +28,7 @@ namespace niedoida {
             std::unique_ptr<XCMultiKernelGenerator> p;
 
             p.reset(new XCMultiKernelGenerator(system,
-                                               _grid_factory->make(system),
+                                               _grid_factory,
                                                _ao_value_engine_factory,
                                                _xc_functional,
                                                _max_cache_size,

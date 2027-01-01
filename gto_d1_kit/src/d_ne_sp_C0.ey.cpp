@@ -28,77 +28,48 @@ void vne_gradient_01_3(double ae,
                        std::size_t Ai,
                        std::size_t Bi)
 {
-    const double C125 = ae + be;
-    const double C52 =
-        (bs[1] *
-         std::exp(-((std::pow(xA - xB, 2) + std::pow(yA - yB, 2) +
-                     std::pow(zA - zB, 2)) *
-                    ae * be) /
-                  C125) *
-         2. * Pi) /
-        C125;
-    const double C65 = be * zB;
-    const double C64 = ae * zA;
-    const double C63 = be * yB;
-    const double C62 = ae * yA;
-    const double C61 = bs[2];
-    const double C60 = ae * be;
-    const double C59 = zA - zB;
-    const double C58 = yA - yB;
-    const double C57 = xA - xB;
-    const double C56 = bs[1];
-    const double C55 = ae + be;
-    const double C54 = be * xB;
-    const double C53 = ae * xA;
-    const double C71 = C64 + C65;
-    const double C70 = C62 + C63;
-    const double C69 = std::pow(C59, 2);
-    const double C68 = std::pow(C58, 2);
-    const double C67 = std::pow(C57, 2);
-    const double C66 = C53 + C54;
-    const double C75 = C71 / C55;
-    const double C74 = C70 / C55;
-    const double C73 = C67 + C68;
-    const double C72 = C66 / C55;
-    const double C80 = C75 - zC;
-    const double C79 = C74 - yC;
-    const double C78 = C72 - xC;
-    const double C77 = C73 + C69;
-    const double C76 = C72 - xB;
-    const double C81 = C77 * C60;
-    const double C82 = C81 / C55;
-    const double C83 = -C82;
-    const double C84 = std::exp(C83);
-    const double C85 = Pi * C84;
-    const double C88 = C85 * C80;
-    const double C87 = C85 * C79;
-    const double C86 = C85 * C78;
-    const double C91 = 4 * C88;
-    const double C90 = 4 * C87;
-    const double C89 = 4 * C86;
-    const double C106 = C74 - yB;
-    const double C121 = C75 - zB;
-    const double C135 = C61 * C91;
-    const double C134 = C56 * C91;
-    const double C133 = C61 * C90;
-    const double C132 = C56 * C90;
-    const double C131 = C61 * C89;
-    const double C130 = C56 * C89;
-    const double gx000100 = C76 * C130 + C52 - C78 * C131;
-    const double gx000010 = C106 * C130 - C79 * C131;
-    const double gx000001 = C121 * C130 - C80 * C131;
+    const double c1 = ae + be;
+    const double c2 = (ae * xA + be * xB) / c1;
+    const double c3 = c2 - xB;
+    const double c4 = bs[1];
+    const double c5 = std::exp(
+        -((std::pow(xA - xB, 2) + std::pow(yA - yB, 2) + std::pow(zA - zB, 2)) *
+          ae * be) /
+        c1);
+    const double c6 = Pi * c5;
+    const double c7 = c2 - xC;
+    const double c8 = 4. * c6 * c7;
+    const double c9 = c4 * c8;
+    const double c10 = (c4 * c5 * 2. * Pi) / c1;
+    const double c11 = bs[2];
+    const double c12 = c11 * c8;
+    const double c13 = (ae * yA + be * yB) / c1;
+    const double c14 = c13 - yB;
+    const double c15 = c13 - yC;
+    const double c16 = (ae * zA + be * zB) / c1;
+    const double c17 = c16 - zB;
+    const double c18 = c16 - zC;
+    const double gx000100 = c3 * c9 + c10 - c7 * c12;
+    const double gx000010 = c14 * c9 - c15 * c12;
+    const double gx000001 = c17 * c9 - c18 * c12;
     gx[(Ai + 0) * matrix_size + Bi + 0] += gx000100;
     gx[(Ai + 0) * matrix_size + Bi + 1] += gx000010;
     gx[(Ai + 0) * matrix_size + Bi + 2] += gx000001;
-    const double gy000100 = C76 * C132 - C78 * C133;
-    const double gy000010 = C106 * C132 + C52 - C79 * C133;
-    const double gy000001 = C121 * C132 - C80 * C133;
+    const double c19 = 4. * c6 * c15;
+    const double c20 = c4 * c19;
+    const double c21 = c11 * c19;
+    const double gy000100 = c3 * c20 - c7 * c21;
+    const double gy000010 = c14 * c20 + c10 - c15 * c21;
+    const double gy000001 = c17 * c20 - c18 * c21;
     gy[(Ai + 0) * matrix_size + Bi + 0] += gy000100;
     gy[(Ai + 0) * matrix_size + Bi + 1] += gy000010;
     gy[(Ai + 0) * matrix_size + Bi + 2] += gy000001;
-    const double gz000100 = C76 * C134 - C78 * C135;
-    const double gz000010 = C106 * C134 - C79 * C135;
-    const double gz000001 = C121 * C134 + C52 - C80 * C135;
+    const double c22 = 4. * c6 * c18;
+    const double c23 = c4 * c22;
+    const double c24 = c11 * c22;
+    const double gz000100 = c3 * c23 - c7 * c24;
+    const double gz000010 = c14 * c23 - c15 * c24;
+    const double gz000001 = c17 * c23 + c10 - c18 * c24;
     gz[(Ai + 0) * matrix_size + Bi + 0] += gz000100;
     gz[(Ai + 0) * matrix_size + Bi + 1] += gz000010;
     gz[(Ai + 0) * matrix_size + Bi + 2] += gz000001;

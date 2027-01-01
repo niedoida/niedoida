@@ -36,7 +36,7 @@ class YacasConan(ConanFile):
 
     def validate(self):
         if self.settings.compiler.get_safe("cppstd"):
-            check_min_cppstd(self, 17)
+            check_min_cppstd(self, 23)
 
     def source(self):
         git = Git(self)
@@ -50,7 +50,6 @@ class YacasConan(ConanFile):
         tc = CMakeToolchain(self)
         tc.cache_variables["ENABLE_CYACAS_CONSOLE"] = True
         tc.cache_variables["ENABLE_CYACAS_GUI"] = False
-        tc.cache_variables["ENABLE_CYACAS_KERNEL"] = False
         tc.cache_variables["ENABLE_CYACAS_XEUS"] = False
         tc.cache_variables["ENABLE_CYACAS_UNIT_TESTS"] = False
         tc.cache_variables["ENABLE_CYACAS_BENCHMARKS"] = False

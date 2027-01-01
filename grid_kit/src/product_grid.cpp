@@ -68,6 +68,12 @@ namespace niedoida {
             }
         }
 
+        void ProductGrid::image_of_atom(std::size_t a, std::size_t b) const
+        {
+            if (_layout)
+                _layout->angular_indices[a] = _layout->angular_indices[b];
+        }
+
         void ProductGrid::grid_built() const
         {
             if (_layout && !_replay)

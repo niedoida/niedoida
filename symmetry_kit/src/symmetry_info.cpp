@@ -1382,6 +1382,11 @@ namespace niedoida {
             return std::unique_ptr<AbstractSymmetryInfo>(new SymmetryInfo(*this));
         }
 
+        void SymmetryInfo::continue_from(const AbstractSymmetryInfo& previous)
+        {
+            compose(previous, _rotation_to_std_frame, _translation_to_std_frame);
+        }
+
         const SymmetryGroup& SymmetryInfo::detected_symmetry_group() const
         {
             return *_detected_group;

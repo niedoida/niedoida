@@ -38,16 +38,10 @@ CartesianToSpherical(l1, l2, prefix) := [
                 For(j := 0, j < (l2 + 1) * (l2 + 2) / 2, j++) [
                     m2 := Shells[l2 + 1][j + 1];
 
-                    Local(index, t, n, s, tag, aa);
-                    index := Concat(m1, m2);
-                    t := 10^Length(index);
-                    For(n := 1, n <= Length(index), n++)
-                        t := t + Reverse(index)[n] * 10^(n-1);
-                    v := ToString() Write(t);
-                    tag := prefix : v[Length(v) - 5 .. Length(v)];
+                    Local(aa);
                     aa := A1[i'+1][i+1] * A2[j'+1][j+1];
                     If (Not IsZero(aa),
-                        v'[i'+1][j'+1] := v'[i'+1][j'+1] + aa * Atom(tag));
+                        v'[i'+1][j'+1] := v'[i'+1][j'+1] + aa * Atom(prefix : ShellTag(m1, m2)));
                 ];
             ];
         ];

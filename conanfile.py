@@ -19,7 +19,7 @@ packages to install.
 
 Typical use:
 
-    conan create conan/recipes/yacas --version 1.8.0 -s compiler.cppstd=23
+    conan create conan/recipes/yacas --version 26.12.0 -s compiler.cppstd=23
     conan create conan/recipes/libdlfind --version 0.0.3 -s compiler.cppstd=23
     conan create conan/recipes/libint --version 2.12.0 -s compiler.cppstd=23  # only for with_libint
     conan create conan/recipes/libxc --version 7.2.1                          # only for with_libxc
@@ -105,7 +105,7 @@ class NiedoidaConan(ConanFile):
             self.requires("libxc/7.2.1")
 
     def build_requirements(self):
-        self.tool_requires("yacas/1.8.0")
+        self.tool_requires("yacas/26.12.0")
 
     def generate(self):
         deps = CMakeDeps(self)

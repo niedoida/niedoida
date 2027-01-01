@@ -374,6 +374,27 @@ namespace niedoida {
             }
         }
 
+        void TransitionDensities::add_matrices(const la::Tensor3& matrices,
+                                               std::size_t s,
+                                               la::Tensor3& result) const
+        {
+            for (const Group& group : m_groups)
+                for (const Eigen::Index k : group.densities) {
+                    // the elements in all the irreps
+                    const Eigen::MatrixXd V =
+                        m_spaces[s].occ.transpose() *
+                        la::symmatl(la::slice(matrices, k)) *
+                        m_spaces[s].virt;
+                    for (const Block& b : group.blocks)
+                        if (b.spin == s)
+                            for (const Eigen::Index a :
+                                 m_orbitals[s][b.virt_irrep].virt)
+                                for (const Eigen::Index i :
+                                     m_orbitals[s][b.occ_irrep].occ)
+                                    result(i, a, k) += V(i, a);
+                }
+        }
+
         TransitionDensityIntegrator::TransitionDensityIntegrator(
             const TransitionDensities& densities, unsigned order) :
             m_densities(densities),

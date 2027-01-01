@@ -139,8 +139,8 @@ Molecule
    interaction energy with the nuclei, with the external electric field and
    with one another is included in the total energy. The charges are not taken
    into account when the symmetry of the molecule is detected (see
-   :yml:item:`tol_dist`). A geometry optimization takes neither them nor the
-   external electric field into account.
+   :yml:item:`tol_dist`). A geometry optimization with them or with an external
+   electric field is rejected.
 
 .. yml:item:: tol_dist:value
 
@@ -369,7 +369,7 @@ Method and basis set
    Specifies the auxiliary basis set of density fitting in the MP2 calculation,
    e.g. *cc-pvdz-ri* for *cc-pvdz*. If it is not specified, no density fitting
    is performed. MP2 with density fitting needs a closed-shell *rhf* reference;
-   with a *uhf* one the calculation crashes.
+   a *uhf* one is rejected.
 
 .. yml:item:: poisson_basis_set:name
 
@@ -435,6 +435,19 @@ SCF
       * *diis* (default) - Pulay’s direct inversion in the iterative subspace
         :cite:`pulay1982`
 
+      DIIS looks for any stationary point of the energy, also a saddle point. In
+      molecules of transition metals with *hf* it may go from one to another
+      for ever, far above the ground state. So after 25 iterations with an
+      energy more than 1 millihartree above the lowest one so far, *diis* goes
+      back to the density of the lowest energy, and goes on with ADIIS
+      :cite:`hu2010`, which makes the energy small, until the SCF is close to
+      convergence; the log says ``convergence accelerator: ADIIS``. This takes
+      about 50 iterations altogether, so set :yml:item:`max_no_iterations` to
+      *100* or more. The result need not be the state of the lowest energy: for
+      CuCl\ :sub:`2` with HF/def2-SVP it is 8 millihartree above it. ADIIS is
+      not used with *rohf*, a :yml:item:`degeneracy_threshold`, nor
+      :yml:item:`occupations` other than *aufbau*.
+
    .. yml:item:: shift_1:value
 
       Level shift: a positive *value*, in hartree, added to the energies of some
@@ -443,17 +456,9 @@ SCF
       may be that of another state, see :ref:`scf-convergence`. In
       RHF calculations it raises the virtual orbitals over the occupied ones, in
       UHF calculations it does so for spin α, and in ROHF calculations it raises
-      the singly occupied orbitals over the doubly occupied ones. By default
-      there is no shift.
-
-      .. warning::
-
-         The energies of the raised orbitals keep the shift after the SCF, in
-         the log and in everything calculated from them. MP2 and
-         coupled-cluster energies, excitation energies and polarizabilities
-         are wrong with a level shift: *0.5* moves the lowest singlets of water
-         up by 13.6 eV. Use it only for the SCF energy and what is calculated
-         from the density, and for optimizations of the ground state.
+      the singly occupied orbitals over the doubly occupied ones. The orbital
+      energies after the SCF do not contain the shift. By default there is no
+      shift.
 
    .. yml:item:: shift_2:value
 
@@ -512,6 +517,17 @@ SCF
       empty ones. Such a state may not converge with a level shift
       (:yml:item:`shift_1`).
 
+      The SCF of such a state may also need hundreds of iterations, if it
+      converges at all; with the default :yml:item:`max_no_iterations` it then
+      ends with an error. With more iterations the result can depend on the
+      rounding errors, which differ from run to run: **the same input may
+      converge in one run and not in the next one, or to a state with another
+      energy.** For instance, in 68 runs of up to 400 iterations from
+      *core_hamiltonian* (HF/6-31G) the SCF of H\ :sub:`2`\ CO converged in 28,
+      and that of triplet HCN (ROHF) in 19, in one of them to a state 4.1
+      hartree below that of the other 18. So do not rely on a single run if it
+      took many more than 50 iterations: repeat it and compare the energies.
+
       Geometry optimizations are rejected with *maximum_overlap*: the SCF of
       every step would compare with orbitals of its own, so the configuration
       could change from one step to the next.
@@ -566,14 +582,26 @@ SCF
         a molecule whose point group is abelian, *full* is the same as
         *abelian*.
 
+      With a functional and *abelian* or *full* the exchange-correlation
+      energy, potential and gradient are computed only at the grid points
+      that are distinct under the operations of the group that permute or
+      reverse the axes of the standard frame (all of those of the subgroup, and
+      the whole group for methane or SF6). The results are the same as from
+      the whole grid. The log gives the number of these operations as
+      ``no_symmetry_operations``, that of the distinct points as
+      ``no_unique_points`` and the size of the whole grid as ``no_points``.
+      The grid of the non-local correlation VV10 is treated in the same way; the
+      section ``vv10`` of the log gives its ``number of points`` with a density
+      and the ``number of unique points`` among them.
+
       With *abelian* or *full* the excited states (:yml:section:`td`) and the
       coupled-perturbed equations of the polarizabilities are solved for each
       irreducible representation of the subgroup separately, with the shell
-      quartets that are distinct under it, and MP2 and coupled-cluster
-      calculations leave out the integrals and amplitudes that are zero by
-      symmetry. The orbitals keep the symmetry of the subgroup, so a solution of
-      lower symmetry, such as a symmetry-broken UHF state, cannot be reached; use
-      *none* for it. When an orbital level of the point group is partly
+      quartets and the grid points that are distinct under it, and MP2 and
+      coupled-cluster calculations leave out the integrals and amplitudes that
+      are zero by symmetry. The orbitals keep the symmetry of the subgroup, so a
+      solution of lower symmetry, such as a symmetry-broken UHF state, cannot be
+      reached; use *none* for it. When an orbital level of the point group is partly
       filled, the orbitals occupied are the components of the level that
       come first in the blocks. Symmetry is not used, and a note in the
       log says why, when the molecule is kept in the input frame
@@ -843,9 +871,12 @@ DFT grid
       is *64*, which holds a small part of them for a molecule of a few dozen
       atoms. All the values of C10H22 with B3LYP/def2-SVP take about 1.7 GB, and
       with them the grid integration of the SCF takes 26% less time and the
-      whole calculation 14% less; for benzene it is 0.5 GB, 23% and 16%. The
-      grid of VV10 has a cache of its own, of the same size, and so have the
-      coupled-perturbed equations of the polarizabilities.
+      whole calculation 14% less; for benzene it is 0.5 GB, 23% and 16%. These
+      are figures for the whole grid: with symmetry (:yml:item:`scf.symmetry`)
+      only the values at the distinct points are needed, an eighth for benzene
+      and a quarter for C10H22. The grid of VV10 has a cache of its own, of the
+      same size, and so have the coupled-perturbed equations of the
+      polarizabilities.
 
    .. yml:item:: vv10_max_no_radial_points:value
 
@@ -857,7 +888,9 @@ DFT grid
       increase both numbers: with 50 shells of 302 points that of benzene is
       5e-6 hartree off. The time of VV10 grows with the square of the number of
       points: the SCF calculation of C10H22 with def2-SVP takes twice as long
-      with ωB97X-V as with ωB97X.
+      with ωB97X-V as with ωB97X, both without symmetry. With it
+      (:yml:item:`scf.symmetry`) the time of VV10 falls by about the number of
+      the operations used.
 
    .. yml:item:: vv10_max_no_angular_points:value
 
@@ -877,9 +910,8 @@ Møller-Plesset
    correlation energy and ``total_mp2_energy``, the sum of it and of the SCF
    energy, in hartree.
 
-   The reference should be a closed-shell *rhf* or a *uhf* one. An *rohf*
-   reference is accepted, but the unpaired electrons are then counted as pairs
-   and the MP2 energy is wrong.
+   The reference is a closed-shell *rhf* or a *uhf* one. An open-shell *rohf*
+   reference is rejected, also with a double hybrid.
 
    If the SCF uses symmetry (:yml:item:`scf.symmetry`), so do MP2 with density
    fitting, the default *sec_imp* and MP2 with a *uhf* reference: the
@@ -955,10 +987,8 @@ Møller-Plesset
       with a *uhf* reference, which have one implementation each.
 
       Laplace-transformed MP2 is not available. Its types *laplace_mo*,
-      *laplace_ao*, *laplace_ao_ls* and *laplace_cholesky_df* are still
-      accepted: with density fitting they are ignored like the others, so the
-      result is that of the usual density-fitted MP2, and without it the
-      calculation crashes.
+      *laplace_ao*, *laplace_ao_ls* and *laplace_cholesky_df* are rejected,
+      except where the type is ignored: there they give the usual MP2 energy.
 
    .. yml:item:: memory_pool:value
 
@@ -1437,7 +1467,8 @@ Geometry optimization
    The analytic gradient needs an RHF or a UHF reference (with DFT, RKS or
    UKS); an ROHF reference, whose energy in the Longuet-Higgins and Pople
    approximation is not stationary in all orbital rotations, is rejected. So
-   is :yml:item:`scf.occupations` *maximum_overlap*.
+   are :yml:item:`scf.occupations` *maximum_overlap*,
+   :yml:item:`external_charges` and :yml:item:`external_electric_field`.
    Basis sets with f or higher functions, such as *cc-pvtz*, stop the
    optimization with an error; :ref:`basis-sets` lists those without them.
 
@@ -1454,8 +1485,7 @@ Geometry optimization
      :yml:item:`dispersion` correction are left out of the forces. They are
      only added to the energy at the optimized geometry. The log has a warning
      about the dispersion correction, but none about MP2.
-   * :yml:item:`external_charges`, :yml:item:`external_electric_field` and
-     :yml:item:`threshold_linear_independence` are ignored in the whole run,
+   * :yml:item:`threshold_linear_independence` is ignored in the whole run,
      the final single-point calculation included, without a warning.
 
    The density of one component of a degenerate excited state, or of an open
@@ -1559,8 +1589,20 @@ Properties
       *standard frame*, in which the calculations are carried out, has its
       origin at the centre of the nuclear charge and its axes in the standard
       orientation found when the symmetry of the molecule is detected (see
-      :yml:item:`tol_dist`). Quadrupole moments are printed both as raw second
-      moments and in traceless form.
+      :yml:item:`tol_dist`). With :yml:item:`use_input_coords` the calculation
+      is carried out in the input frame, but the properties in the standard
+      frame are still those in the frame described here; the section
+      ``el-stat-prop`` of the log then starts with ``rotation_to_std_frame``,
+      *R*, and ``translation_to_std_frame``, *t* (in bohr), which take a
+      position *r* in the input frame to *R* (*r* - *t*).
+
+      After a geometry optimization the properties are those of the optimized
+      molecule, and its standard frame is that of the optimized geometry. Without
+      :yml:item:`use_input_coords` the log gives the transformation from the
+      input frame to it, in the same form, after the optimized coordinates.
+
+      Quadrupole moments are printed both as raw second moments and in
+      traceless form.
 
       .. yml:item:: charge:logical_value
 
@@ -1745,7 +1787,7 @@ Output
       If *true*, the basis set, the geometry and the molecular orbitals are
       written to ``<input_file>.molden``, in the format of `MOLDEN
       <https://www.theochem.ru.nl/molden/>`_, which many visualization programs
-      read. Default is *false*.
+      read, Avogadro among them (see :doc:`avogadro`). Default is *false*.
 
    The keywords below write matrices and other data to text files, named
    ``<input_file>.<suffix>`` after the input file (see :doc:`running`).
@@ -1827,4 +1869,4 @@ Keywords of missing features
 .. yml:section:: cdft:
 
    Accepted and ignored: there is no constrained DFT. The *fragments* section is
-   not available either, and an input with it crashes the program.
+   not available either, and an input with it is rejected.

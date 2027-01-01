@@ -9,6 +9,7 @@
 
 #include <io_kit/log.hpp>
 #include <misc_kit/linear_algebra.hpp>
+#include <misc_kit/phys_consts.hpp>
 #include <niedoida/niedoida.hpp>
 
 #include <core_kit/integral_engine_factory.hpp>
@@ -94,9 +95,78 @@ namespace {
 namespace {
     using namespace niedoida;
 
+    bool any_in_std_frame(const InputData& input_data)
+    {
+        const auto& electric = input_data.properties.electric;
+        return electric.dipole_in_std_frame ||
+               electric.quadrupole_in_std_frame ||
+               electric.atomic_partial_mulliken_dipoles_in_std_frame ||
+               electric.atomic_partial_lowdin_dipoles_in_std_frame ||
+               electric.atomic_partial_mulliken_quadrupoles_in_std_frame ||
+               electric.atomic_partial_lowdin_quadrupoles_in_std_frame;
+    }
+
+    // The standard frame of a molecule that use_input_coords keeps in the
+    // frame of the input: the one it is moved to without use_input_coords.
+    symmetry::SymmetryInfo find_std_frame(const InputData& input_data,
+                                          const core::System& system)
+    {
+        // tol_dist is given in the input's length unit
+        const double to_bohr = (input_data.units.length_unit ==
+                                InputData::Units::LENGTH_UNIT_ANGSTROM)
+                                   ? misc::angstrom_to_bohr
+                                   : 1.0;
+
+        return detect_symmetry(
+            system,
+            symmetry::SymmetryTolerances::uniform(input_data.tol_dist)
+                .scaled(to_bohr),
+            input_data.symmetry_group.empty()
+                ? nullptr
+                : &symmetry::SymmetryGroups::instance().find(
+                      input_data.symmetry_group));
+    }
+
+    // Moves the atoms (in columns) and the matrices of the components of r and
+    // of r r^T to the frame of r' = R (r - t); S is the overlap matrix.
+    void change_frame(const Eigen::Matrix3d& R,
+                      const Eigen::Vector3d& t,
+                      const Eigen::MatrixXd& S,
+                      Eigen::MatrixXd& coords,
+                      std::vector<Eigen::MatrixXd>& r,
+                      la::Field<Eigen::MatrixXd>& rr)
+    {
+        coords = (R * (coords.colwise() - t)).eval();
+
+        // to the new origin; those of r r^T need the old ones of r
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                rr(i, j) += t(i) * t(j) * S - t(i) * r[j] - t(j) * r[i];
+        for (int i = 0; i < 3; ++i)
+            r[i] -= t(i) * S;
+
+        // to the new axes
+        const std::vector<Eigen::MatrixXd> r0 = r;
+        const la::Field<Eigen::MatrixXd> rr0 = rr;
+        for (int i = 0; i < 3; ++i) {
+            r[i].setZero();
+            for (int k = 0; k < 3; ++k)
+                r[i] += R(i, k) * r0[k];
+            for (int j = 0; j < 3; ++j) {
+                rr(i, j).setZero();
+                for (int k = 0; k < 3; ++k)
+                    for (int l = 0; l < 3; ++l)
+                        rr(i, j) += R(i, k) * R(j, l) * rr0(k, l);
+            }
+        }
+    }
+
+    // std_frame: the standard frame of a system that is in the frame of the
+    // input, or nullptr for a system in its standard frame
     el_stat_prop::SimpleSystemAdapter
     make_el_stat_prop_system(const std::shared_ptr<const core::System> system,
-                             const scf::SCF& scf)
+                             const scf::SCF& scf,
+                             const symmetry::AbstractSymmetryInfo* std_frame)
     {
 
         const unsigned n_atoms = system->atoms.size();
@@ -104,8 +174,10 @@ namespace {
         for (unsigned atom = 0; atom < n_atoms; ++atom)
             atom_coords_std_frame.col(atom) = system->atoms[atom]->coords;
 
-        const Eigen::MatrixXd rotation_to_std_frame = system->symmetry_info->rotation_to_std_frame();
-        const Eigen::VectorXd translation_to_std_frame = system->symmetry_info->translation_to_std_frame();
+        const symmetry::AbstractSymmetryInfo& symmetry_info =
+            std_frame ? *std_frame : *system->symmetry_info;
+        const Eigen::MatrixXd rotation_to_std_frame = symmetry_info.rotation_to_std_frame();
+        const Eigen::VectorXd translation_to_std_frame = symmetry_info.translation_to_std_frame();
         const unsigned n_basis = system->basis_set.real_size();
         std::vector<unsigned> atomic_basis_sizes(n_atoms);
         for (unsigned atom = 0; atom < n_atoms; ++atom) {
@@ -114,8 +186,15 @@ namespace {
         }
         const Eigen::MatrixXd& overlap_matrix = *(system->basis_set.overlap_matrix);
         const gto::OS1MultipoleIntegralEngine mie(*system);
-        const auto r = mie.dipole_matrices();
-        const auto rr = mie.quadrupole_matrices();
+        auto r = mie.dipole_matrices();
+        auto rr = mie.quadrupole_matrices();
+        if (std_frame)
+            change_frame(rotation_to_std_frame,
+                         translation_to_std_frame,
+                         overlap_matrix,
+                         atom_coords_std_frame,
+                         r,
+                         rr);
         Eigen::MatrixXd density_operator_alpha =
             scf::density_matrix(scf.mo_coefficients(core::SPIN_ALPHA),
                                 scf.mo_occupations(core::SPIN_ALPHA));
@@ -171,7 +250,7 @@ namespace {
 
         const auto kernel = std::make_shared<td::XCMultiKernelGenerator>(
             system,
-            grid_factory->make(system),
+            grid_factory,
             ao_value_engine_factory,
             method.functional,
             input_data.grid_params.cache_size *
@@ -247,8 +326,20 @@ namespace niedoida {
         // ****** preparation ************************************************
         // *******************************************************************
 
+        std::unique_ptr<const symmetry::SymmetryInfo> std_frame;
+        if (input_data.use_input_coords && any_in_std_frame(input_data)) {
+            std_frame = std::make_unique<const symmetry::SymmetryInfo>(
+                find_std_frame(input_data, *system));
+            io::Log::instance().write(io::Logger::TERSE,
+                                      "rotation_to_std_frame",
+                                      std_frame->rotation_to_std_frame());
+            io::Log::instance().write(io::Logger::TERSE,
+                                      "translation_to_std_frame",
+                                      std_frame->translation_to_std_frame());
+        }
+
         el_stat_prop::SimpleSystemAdapter el_stat_prop_system =
-            make_el_stat_prop_system(system, scf);
+            make_el_stat_prop_system(system, scf, std_frame.get());
         const unsigned n_atoms = system->atoms.size();
 
         const auto make_cphf_linear_response = [&] {
@@ -294,6 +385,8 @@ namespace niedoida {
                 el_stat_prop::transform_bit_collection_to_values(bits.begin(),
                                                                  bits.end());
             const Eigen::VectorXd& value_electrons = values.value_electron();
+            // the total: the origin is at the centre of the nuclear charge,
+            // where the nuclei contribute nothing
             io::Log::instance().write(
                 io::Logger::TERSE,
                 "dipoles (in std-frame) [total, electrons contribution]",

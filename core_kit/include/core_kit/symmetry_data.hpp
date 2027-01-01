@@ -248,22 +248,6 @@ namespace niedoida {
 
         /// the action of the group of the reduction: nullptr for none
         const AOGroupAction* reduction_group(const SymmetryData* symmetry, Reduction r);
-
-        /**
-         * Replaces the exchange-correlation matrices V[0] and V[1] (alpha,
-         * beta) by their averages over G or H, the group choose_reduction
-         * gives for both spin densities on this process; does nothing
-         * without symmetry or when they are not invariant under H.
-         *
-         * The integration grid is not invariant under G, so neither is
-         * V_xc, by about the grid error. Its average is the gradient of
-         * E_xc with respect to the invariant densities, which keeps an SCF
-         * in the symmetry blocks variational.
-         */
-        void symmetrize_xc(const SymmetryData* symmetry,
-                           const Eigen::MatrixXd& P_alpha,
-                           const Eigen::MatrixXd& P_beta,
-                           Eigen::MatrixXd V[2]);
     }
 }
 

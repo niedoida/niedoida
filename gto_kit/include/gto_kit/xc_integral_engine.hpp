@@ -9,6 +9,7 @@
 #include "core_kit/ao_value_engine_factory.hpp"
 
 #include "grid_kit/grid_integral_implementation.hpp"
+#include "grid_kit/grid_symmetry.hpp"
 #include "grid_kit/vv10.hpp"
 #include "core_kit/system.hpp"
 #include "core_kit/grid.hpp"
@@ -29,8 +30,13 @@ namespace niedoida {
         class XCIntegralEngine: 
             public core::QuasiOneElectronIntegralEngine {
         public:
-            // The energies and matrices of non_local, a VV10IntegralEngine,
-            // are added to those of the functional.
+            // The energies, matrices and gradients of non_local, a
+            // VV10IntegralEngine, are added to those of the functional.
+            //
+            // The grid may be the unique points of grid_symmetry. The
+            // densities then need its symmetry, and the energies and
+            // gradients are those of the whole grid, but the matrices have
+            // yet to be averaged over the group (SymmetricXCIntegralEngine).
             XCIntegralEngine(
                 std::shared_ptr<const core::System> system,
                 std::unique_ptr<core::Grid> grid,
@@ -38,7 +44,8 @@ namespace niedoida {
                 const xc::XCFunctional& xc_functional,
                 std::size_t max_cache_size,
                 bool grid_response = true,
-                std::unique_ptr<core::QuasiOneElectronIntegralEngine> non_local = nullptr);
+                std::unique_ptr<core::QuasiOneElectronIntegralEngine> non_local = nullptr,
+                std::shared_ptr<const grid::GridSymmetry> grid_symmetry = nullptr);
 
             void set_density_matrix(
                 const Eigen::MatrixXd&,
@@ -144,7 +151,8 @@ namespace niedoida {
                 std::shared_ptr<const core::AOValueEngineFactory> ao_value_engine_factory,
                 std::unique_ptr<PointData> point_data,
                 std::size_t max_cache_size,
-                bool grid_response);
+                bool grid_response,
+                std::shared_ptr<const grid::GridSymmetry> grid_symmetry);
 
             class Integrator;
 
@@ -171,6 +179,8 @@ namespace niedoida {
             std::shared_ptr<const core::System> m_system;
             core::BasisSetInfo m_bs_info;
             std::unique_ptr<core::Grid> m_grid;
+            // that of m_grid if this has only its unique points, or null
+            std::shared_ptr<const grid::GridSymmetry> m_grid_symmetry;
             const xc::XCFunctional m_xc_functional;
 
             Eigen::MatrixXd m_P[2];

@@ -33,7 +33,9 @@ the same order.
 | a group of point operations acting on the AOs (H by signed permutations, G by Wigner blocks per shell) | `core_kit/ao_group_action.hpp` |
 | the orthonormal basis in symmetry blocks | `core_kit/orthonormal_basis.hpp`, `niedoida::prepare_scf_basis` |
 | the blocked diagonalization | `scf_kit/diagonalize_fock_matrix.hpp` (`LinIndDiagonalizeFockMatrix`) |
-| the exchange-correlation potential averaged over H | `core::symmetrize_xc`, called by the Kohn-Sham Fock builders |
+| the unique points of the integration grid | `grid_kit/grid_symmetry.hpp`, `grid::GridFactory::symmetry` |
+| the exchange-correlation energy, potential and gradient from them | `gto_kit/symmetric_xc_integral_engine.hpp`, made by `gto::XCIntegralEngineFactory` |
+| the exchange-correlation kernel and the gradient of an excited state from them | `td_kit/xc_kernel_generator.hpp`, `td_kit/transition_densities.hpp` |
 | the shell pairs in orbits and the distinct quartets, for H and G; the choice of the group per build | `core_kit/symmetric_shell_pairs.hpp` (`ReducedShellPairs`), `core::choose_reduction` |
 | the skeleton J and K | `StandardJMatrixGenerator`, `StandardKMatrixGenerator`, `CombinedJKMatrixGenerator` |
 | the initial guess averaged over H | `niedoida::initial_density_matrices` |
@@ -198,10 +200,10 @@ quartet once, for C3v, D3h, Td, D3d, D5h, D6h, D4h, Oh and Ih.
 `ReducedShellPairs` holds the pairs of H and of G. Each build takes G if
 its densities (and their changes) are invariant under G, H if they are
 invariant under H only, and all the quartets otherwise. The exchange-
-correlation potential is averaged the same way (`symmetrize_xc`), and the
-initial guess over G: a potential averaged only over H would break G by
-the grid error, about 1e-6, and every build from the second on would
-fall back to H.
+correlation potential is averaged over the same group (see [The integration
+grid](#the-integration-grid)), and the initial guess over G: a potential
+averaged only over H would break G by the grid error, about 1e-6, and every
+build from the second on would fall back to H.
 
 The orbitals are made in the blocks of H, and the members of a level of G
 come from different blocks, so the density has the symmetry of G only up to
@@ -225,6 +227,100 @@ blocks of H) is occupied, the alpha density is invariant under D2h only,
 and the builds from the second on use D2h. The SCF is the same as with
 `abelian` then, except for the first build.
 
+## The integration grid
+
+The angular grids are all oriented along the axes of the standard frame, and
+the weights of the partitioning depend on distances only. An operation of
+the molecule that takes the angular grids into themselves therefore takes
+the points of each atom to those of its image, with the same weights. The
+Lebedev grids have the symmetry of the cube, so these are the operations
+that only permute the axes and reverse some of them: all of H, and of G the
+subgroup K = G ∩ Oh, with Oh along the axes of the frame. K is all of Td, Oh
+and D4h (24, 48 and 16 elements), Th in Ih (24 of 120), D2h in D6h (8 of 24)
+and H in the groups with an axis of odd order, such as C3v and D5d. The
+Gauss-Legendre grids allow only the reversals, so there K is H.
+
+`GridSymmetry` holds these operations and gives the points a multiplicity:
+the size of the orbit for one point of each orbit, 0 for the others. For
+densities invariant under G,
+
+    E_xc = Σ_u m_u w_u e(u),    V_xc = Π_G( Σ_u m_u w_u v(u) ),
+
+with u over the unique points. The points of K give the average of the
+whole grid's V over K, and the average over G ⊇ K of that is the average
+over G of V itself. So the energy and the potential are those that the
+whole grid gave, to rounding: no result depends on whether the grid is
+reduced. With all of G in place of K they would: the elements outside K do
+not take the grid into itself, and the energy would change by the error of
+the grid.
+
+`SymmetricXCIntegralEngine` chooses the group in each iteration as the J and
+K builders do, with `core::choose_reduction`:
+
+| The densities are invariant under | Points | V averaged over |
+|---|---|---|
+| G | unique under K | G |
+| H only | unique under H | H |
+| neither | all | nothing |
+
+It averages the densities over the group first, so that the unique points see
+exactly symmetric ones, and makes a new grid only when the operations change
+(H and K are often the same).
+
+What else to know about the grids:
+
+* Points are left out for their small weights by the same rule as in the
+  whole grid, before the multiplication with m, so the unique points are
+  those of the same grid.
+* The types that adapt the angular grids choose them for the unique atoms
+  only, and the other atoms get those of their unique atom.
+* Later geometries use the angular grids of the first one again. If the
+  first geometry had less symmetry, equivalent atoms may have different
+  angular grids. The operations that relate such atoms are left out.
+* `angular_s_adaptive` compares norms of the lower triangle of the overlap
+  matrix, which depend on the order of the atoms, so its first grid is not
+  reduced.
+* The grid of VV10 has a symmetry of its own, found in the same way. Its
+  double sum goes over pairs of a unique point and any point (see
+  [below](#vv10)).
+* The kernel of the excited states and polarizabilities uses the points
+  unique under H (see [below](#the-exchange-correlation-kernel)).
+* The gradients use the unique points, too (see
+  [below](#the-gradient)). The properties use the whole grid.
+
+The section `molecular grid construction` of the log has the number of
+points of the whole grid (`no_points`), and for a reduced one the number of
+operations (`no_symmetry_operations`) and of the points left
+(`no_unique_points`).
+
+### VV10
+
+The non-local correlation is a double sum over the points of its own grid,
+
+    E = Σ_i w_i ρ_i (β + F_i/2),    F_i = Σ_j w_j ρ_j Φ_ij
+
+F_i is the same for a point and its images, so the sum over i takes the unique
+points with the weights m w, as any other functional does. The sum over j needs
+all the points, but nothing has to be computed for them: `VV10IntegralEngine`
+evaluates the density at the unique points only, and `grid::VV10` gives each of
+their images (`GridSymmetry::other_images`) the same ρ, ω and κ and an equal
+part of the weight. The time falls by the number of operations, not by its
+square.
+
+The derivatives of E with respect to the density, the weight and the
+coordinates of a point include both sums. They are those of the point in the
+whole grid, so the potential and the gradient follow from the unique points
+like those of the rest of the functional, with the same averages. The average
+of the gradient is over the operations of the grid of VV10. They may differ
+from those of the main grid: after a less symmetric first geometry, equivalent
+atoms may have different angular grids in one of the two only.
+`SymmetricXCIntegralEngine` therefore makes its engine again when the
+operations of either grid change.
+
+The section `vv10` of the log has the number of points with a density
+(`number of points`) and of the unique ones among them
+(`number of unique points`).
+
 ## What it gains
 
 The quartets fall by up to |H|, but a symmetry plane that holds the whole
@@ -242,8 +338,8 @@ printed and the same number of iterations:
 | adamantane B3LYP/cc-pVDZ | D2 | 8.3 → 2.1 (4.0×) | 12.3 → 6.6 |
 | C60 HF/6-31G*, 5 iterations | D2h | 177.9 → 25.9 (6.9×) | 179.9 → 27.4 |
 
-The exchange-correlation part is unchanged: its grid is not symmetric, so
-the potential is computed on the whole grid and averaged over H.
+These times are from before the grid was reduced; for the exchange-
+correlation part see the end of this section.
 
 With `full` the quartets fall by up to |G| (by up to |G|/2 for planar
 molecules), and fewer quartets also find more of their integrals in the
@@ -269,6 +365,42 @@ were separate jobs on the same node. The
 checks of invariance cost 0.03-0.3 s and the projections 0.15-2.9 s
 (C60) over a whole SCF. Naphthalene has no symmetry beyond D2h, so `full`
 is `abelian` there.
+
+The unique points of the grid, against the whole grid with the potential
+averaged, both with `full`: 6-31G* on 4 cores (Xeon X3460), the same
+energies to 1e-8 hartree and the same iterations. The time of the
+exchange-correlation part includes the construction of the grid.
+
+| Molecule | Operations | Points | Exchange-correlation, s | SCF, s |
+|---|---|---|---|---|
+| water B3LYP | 4 | 63631 → 17131 | 0.7 → 0.3 (2.6×) | 1.1 → 0.8 |
+| ammonia B3LYP | 2 | 74004 → 38143 | 0.8 → 0.5 (1.5×) | 1.3 → 0.9 |
+| methane TPSS | 24 | 98554 → 5393 | 2.1 → 0.2 (9.5×) | 2.5 → 0.7 |
+| SF6 PBE | 48 | 142824 → 4072 | 4.7 → 0.2 (20.6×) | 5.4 → 1.0 |
+| benzene B3LYP | 8 | 224364 → 30145 | 7.2 → 1.0 (7.5×) | 8.2 → 1.8 |
+| adamantane B3LYP | 24 | 502658 → 23783 | 39.2 → 2.0 (19.6×) | 41.3 → 4.0 |
+| coronene B3LYP | 8 | 704190 → 92952 | 90.5 → 12.7 (7.1×) | 109.2 → 31.8 |
+| ferrocene (D5d) B3LYP | 4 | 408260 → 103543 | 39.6 → 10.5 (3.8×) | 42.6 → 13.1 |
+| C60 PBE | 24 | 1073244 → 45286 | 438.4 → 22.1 (19.9×) | 514.1 → 100.8 |
+
+VV10 on the unique points, against VV10 on its whole grid with the rest of
+the functional on the unique points in both: 6-31G* on 4 cores of a Xeon Silver
+4310 (8 cores for the last four molecules), `full`. The energies are the same to
+all the digits printed.
+
+| Molecule | Operations | Points | VV10, s | Run, s |
+|---|---|---|---|---|
+| water ωB97X-V | 4 | 9883 → 2837 | 0.37 → 0.14 (2.6×) | 1.3 → 1.1 |
+| ammonia B97M-V | 2 | 12761 → 6734 | 0.49 → 0.25 (2.0×) | 1.6 → 1.3 |
+| methane ωB97M-V | 24 | 15636 → 1029 | 0.75 → 0.08 (9.4×) | 1.6 → 1.0 |
+| SF6 ωB97X-V | 48 | 21556 → 796 | 1.96 → 0.17 (11.5×) | 3.0 → 1.4 |
+| benzene ωB97X-V | 8 | 38928 → 5557 | 4.2 → 0.7 (6.3×) | 5.6 → 2.1 |
+| ferrocene (D5d) ωB97X-V | 4 | 69262 → 17807 | 11.4 → 3.1 (3.7×) | 16.5 → 8.1 |
+| adamantane B97M-V | 24 | 76894 → 4094 | 10.5 → 0.8 (13.9×) | 13.1 → 3.3 |
+| decane B97M-V | 4 | 99316 → 25882 | 17.8 → 4.7 (3.8×) | 24.3 → 11.5 |
+| coronene B97M-V | 8 | 113984 → 15890 | 21.5 → 3.1 (6.9×) | 34.2 → 15.2 |
+
+Only the points with a density are counted.
 
 ## After the SCF
 
@@ -298,6 +430,8 @@ excitations i -> a of different irreps Gamma_i x Gamma_a of H:
 * The label of an excited state is the irrep of G of its transition density
   (`core::MatrixSymmetry`), also for a component of a degenerate state.
 
+### The gradient
+
 The gradient is computed on one atom of each orbit and copied to the
 others. The operations that may copy it are those that leave the density of
 the state unchanged, which are fewer than G for a component of a degenerate
@@ -312,6 +446,57 @@ by 90 degrees from one step of an optimization to the next.
 `core::ao_rotation` turns them; `evaluate_gradient` uses it for the density
 and the excited state that it takes from the last step.
 
+The exchange-correlation part comes from the
+[unique points of the grid](#the-integration-grid). A point u adds a vector
+f_a(u) to the gradient on every atom a: through the functions of a, through
+the point itself, which moves with its atom, and through the derivatives of
+its weight. The image k u adds k f_a(u) to the image of a. So the gradient of
+the whole grid is the average
+
+    g_b = 1/|K| Σ_k k g'_a, a = k^-1 b,    g'_a = Σ_u m_u w_u f_a(u)
+
+(`GridSymmetry::average_gradient`), and g' is needed on all the atoms, also
+when the gradient is wanted on the unique ones only.
+
+| | Points |
+|---|---|
+| ground state, `SymmetricXCIntegralEngine::energy_gradient` | as for the potential: unique under K or H, or all |
+| excited state, `XCMultiKernelGenerator::excitation_gradient` | unique under H if the ground state and the relaxed difference density are invariant and the transition density belongs to an irrep, else all |
+
+The average is over the operations of the grid only. The potential is averaged
+over G, but the gradient of the whole grid does not have the rest of G, and the
+one from the unique points is to be the same. The terms of an excited state are
+quadratic in its transition density, so they are invariant under H also for
+one component of a degenerate state.
+
+Time of the grid part of the gradient and of the whole run, against the
+gradient over the whole grid, on the same node with 4 cores: the first step of
+an optimization, or all of them where the number is given. For an excited state
+the time is that of the excited part of the gradient with all its integrals.
+
+| Ground state | Operations | Grid part, s | Run, s |
+|---|---|---|---|
+| benzene B3LYP/6-31G* | 8 | 0.76 → 0.07 | 2.6 → 1.9 |
+| the same, optimization in 4 steps | 8 | 7.84 → 0.85 | 17.1 → 9.5 |
+| benzene cation B3LYP/6-31G* | 8 | 2.89 → 0.34 | 8.2 → 5.0 |
+| benzene ωB97X-V/6-31G*, with VV10 | 8 | 1.44 → 0.19 | 8.9 → 3.3 |
+| adamantane PBE/6-31G* | 24 | 3.44 → 0.14 | 10.5 → 6.6 |
+| SF6 PBE/6-31G* | 48 | 1.27 → 0.04 | 5.1 → 3.4 |
+| coronene PBE/6-31G* | 8 | 6.53 → 0.83 | 39.6 → 33.2 |
+| ferrocene (D5d) B3LYP/3-21G | 4 | 4.94 → 1.00 | 15.7 → 11.6 |
+
+| Excited state | Operations | Excited part, s | Run, s |
+|---|---|---|---|
+| benzene TD-B3LYP/6-31G* | 8 | 2.98 → 1.68 | 7.1 → 4.8 |
+| ethylene TD-B3LYP/6-31G* | 8 | 1.27 → 0.47 | 3.2 → 2.2 |
+| adamantane TDA-PBE/6-31G* | 4 | 52.8 → 40.3 | 91.5 → 71.1 |
+| decane TD-B3LYP/6-31G* | 4 | 39.2 → 29.3 | 90.5 → 74.5 |
+
+The grid part falls by more than the number of operations when the whole grid
+had to be made for the gradient alone. What is left of the excited part is
+mostly the derivatives of the two-electron integrals. The gradients and
+energies are the same in all the digits printed.
+
 ### The exchange-correlation kernel
 
 The solvers above need the potentials of densities between occupied and virtual
@@ -323,10 +508,34 @@ occupied orbitals, chi_m the SOs at a point of the grid and Y = C_v X^T,
     rho = 2 sum_i phi_i A_i,    A_i = sum_m chi_m Y_mi.
 
 If the density has the irrep Gamma, phi_i meets only the SOs of the irrep
-Gamma_i x Gamma, which divides the work by about |H|. The grid does not have to
-be symmetric for this. What is left out are the elements of the potential
-in other irreps, which come from the errors of the grid and which the solvers
-did not use.
+Gamma_i x Gamma, which divides the work by about |H|.
+
+The potential of such a density belongs to Gamma as well, when the ground state
+is invariant under H: V(h r) = chi_Gamma(h) V(r). So phi_i V phi_a has the same
+value at all the points of an orbit if Gamma_i x Gamma_a = Gamma, and adds up to
+zero over the orbit otherwise. The [unique points of the grid](#the-integration-grid)
+under H therefore give the elements in Gamma that the whole grid gives, and the
+others are zero. G is of no use here: a density may be one component of a
+degenerate irrep of G, and then V(g r) is not plus or minus V(r).
+`XCMultiKernelGenerator` chooses in each call:
+
+| The densities | Points | Elements in other irreps |
+|---|---|---|
+| the ground state is invariant under H, and each of the others belongs to an irrep | unique under H | zero |
+| otherwise | all | computed |
+
+The densities of the solvers of the excited states and of the coupled-perturbed
+equations belong to irreps, and so do those of the gradient of an excited state (the
+relaxed density and the Z-vector), which `set_density_matrix` takes as matrices
+in the AO basis. The potential with the third derivatives of the functional in
+the equations for the Z-vector (`excitation_potential`) is quadratic in the
+transition density, so it is invariant under H. The choice is made on all the
+MPI processes together.
+
+A block of the grid drops the functions that are negligible at its points
+(`xc_kernel_ao_error`). The blocks of the unique points are smaller and drop
+more, which changes the elements by up to 4e-8 of the largest one, within what
+the threshold allows; with nothing dropped they agree to 1e-11.
 
 A block of the grid is integrated in the way with the fewest operations, as
 estimated in `TransitionDensityIntegrator::set_block`. Multiplications in
@@ -361,6 +570,29 @@ before and after:
 | benzene, 12 + 12 TD-B3LYP states, 6-31G* | none | 50.0 → 31.8 | 62.0 → 43.6 |
 | decane, 2 + 2 TD-B3LYP states, 6-31G* | C2h | 38.3 → 34.1 | 62.2 → 58.5 |
 | the same | none | 73.7 → 73.4 | 174.9 → 174.1 |
+
+These times are from before the grid was reduced. With the unique points, against
+the whole grid, on the same node with 4 cores (Xeon Silver 4310, or X3460 where
+marked with *), both with the orbitals blocked by irreps:
+
+| | H | kernel | whole calculation |
+|---|---|---|---|
+| benzene, 6 + 6 TD-B3LYP states, 6-31G* (*) | D2h | 24.7 → 3.4 (7.3×) | 29.1 → 7.7 |
+| benzene, 6 + 6 TDA states, TPSS/6-31G* | D2h | 6.1 → 0.9 (6.8×) | 8.7 → 3.3 |
+| benzene, 10N matrix, PBE0/6-31G* | D2h | 8.1 → 1.1 (7.4×) | 10.6 → 3.5 |
+| benzene, polarizability, PBE/aug-cc-pVDZ | D2h | 3.0 → 0.4 (7.5×) | 8.5 → 5.9 |
+| benzene cation, 6 TDA states, PBE0/6-31G* | D2h | 4.5 → 0.6 (7.5×) | 6.9 → 2.8 |
+| adamantane, 6 + 6 TDA states, PBE/6-31G* | D2 | 26.5 → 7.2 (3.7×) | 39.8 → 21.5 |
+| coronene, 4 + 4 TDA states, PBE/6-31G* (*) | D2h | 222.3 → 31.9 (7.0×) | 375.2 → 184.2 |
+| ferrocene (D5d), 4 + 4 TDA states, B3LYP/6-31G* (*) | C2h | 73.7 → 18.7 (3.9×) | 114.7 → 59.6 |
+| decane, 2 + 2 TD-B3LYP states, 6-31G* (*) | C2h | 32.7 → 8.2 (4.0×) | 49.9 → 25.4 |
+| benzene, gradient of a TD-B3LYP state, 6-31G* (*) | D2h | 18.4 → 2.5 (7.3×) | 35.4 → 16.6 |
+
+In the last row the kernel is that of the excitation energies (11.1 → 1.5 s) and
+of the equations for the Z-vector. The energies, oscillator strengths,
+gradients and polarizabilities are the same in all the digits printed, except
+for components of a gradient that are zero by symmetry: formaldehyde (PBE0) had
+forces of 4e-6 out of its plane, which are now zero.
 
 ### Coupled cluster
 
@@ -503,8 +735,6 @@ the pair energies become faster, 0.36 → 0.22 s of 1.5 s for coronene.
 
 * The gradient (`*CoreGradientGenerator`) and the density-fitted J use all
   the quartets.
-* The exchange-correlation kernel of TD and CPHF is integrated on the whole
-  grid, though with symmetry-adapted functions.
 * The older implementations of MP2 (`conventional`, `imp` and `minmem`) do
   not use symmetry.
 * The integrals of MP2 and coupled cluster are computed for one shell pair of
@@ -521,5 +751,3 @@ the pair energies become faster, 0.36 → 0.22 s of 1.5 s for coronene.
 * The elements that map a shell onto itself, such as the plane of a
   planar molecule, save nothing: that needs integrals over symmetry
   orbitals within the shells.
-* The grid of the exchange-correlation potential is not reduced to its
-  symmetry-unique part.

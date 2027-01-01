@@ -52,40 +52,37 @@ namespace niedoida {
 
             // Value of the functional itself
 
-            const double c1 = 4. / 3.;
-            const double c2 = std::pow(rhoa, c1);
-            const double c3 = -8. / 3.;
-            const double c4 = std::pow(rhoa, c3);
-            const double c5 = gammaaa * c4;
-            const double c6 = 0.004 * c5 + 1;
-            const double c7 = std::pow(c6, -1);
-            const double c8 = 0.004 * c5 * c7;
-            const double c9 = horner(c8, -0.192212, 4.73936, -0.266188e2, 22.4891);
-            const double c10 = -5. / 3.;
-            const double c11 = std::pow(rhoa, c10);
-            const double c12 = taua * c11;
-            const double c13 = 4.5577998723455969 - c12;
-            const double c14 = c12 + 4.5577998723455969;
-            const double c15 = std::pow(c14, -1);
-            const double c16 = c13 * c15;
-            const double c17 = horner(c16, 0, 1, 0, -2, 0, 1);
-            const double c18 = horner(c8, 0.474302, 2.77701, -0.11423e2, 11.7167) + c9 * c17;
-            const double c19 = std::pow(rhob, c1);
-            const double c20 = std::pow(rhob, c3);
-            const double c21 = gammabb * c20;
-            const double c22 = 0.004 * c21 + 1;
-            const double c23 = std::pow(c22, -1);
-            const double c24 = 0.004 * c21 * c23;
-            const double c25 = horner(c24, -0.192212, 4.73936, -0.266188e2, 22.4891);
-            const double c26 = std::pow(rhob, c10);
-            const double c27 = taub * c26;
-            const double c28 = 4.5577998723455969 - c27;
-            const double c29 = c27 + 4.5577998723455969;
-            const double c30 = std::pow(c29, -1);
-            const double c31 = c28 * c30;
-            const double c32 = horner(c31, 0, 1, 0, -2, 0, 1);
-            const double c33 = horner(c24, 0.474302, 2.77701, -0.11423e2, 11.7167) + c25 * c32;
-            result.e = (rhoa >= eps ? -0.9305257363491 * c2 * c18 : 0.) + (rhob >= eps ? -0.9305257363491 * c19 * c33 : 0.);
+            const double c1 = std::pow(rhoa, 1.33333333333333333333);
+            const double c2 = std::pow(rhoa, -2.66666666666666666666);
+            const double c3 = gammaaa * c2;
+            const double c4 = 0.004 * c3 + 1.;
+            const double c5 = std::pow(c4, -1);
+            const double c6 = 0.004 * c3 * c5;
+            const double c7 = horner(c6, -0.192212, 4.73936, -26.6188, 22.4891);
+            const double c8 = std::pow(rhoa, -1.66666666666666666666);
+            const double c9 = taua * c8;
+            const double c10 = 4.55779987234559713728 - c9;
+            const double c11 = c9 + 4.55779987234559713728;
+            const double c12 = std::pow(c11, -1);
+            const double c13 = c10 * c12;
+            const double c14 = horner(c13, 0, 1, 0, -2, 0, 1);
+            const double c15 = horner(c6, 0.474302, 2.77701, -11.423, 11.7167) + c7 * c14;
+            const double c16 = std::pow(rhob, 1.33333333333333333333);
+            const double c17 = std::pow(rhob, -2.66666666666666666666);
+            const double c18 = gammabb * c17;
+            const double c19 = 0.004 * c18 + 1.;
+            const double c20 = std::pow(c19, -1);
+            const double c21 = 0.004 * c18 * c20;
+            const double c22 = horner(c21, -0.192212, 4.73936, -26.6188, 22.4891);
+            const double c23 = std::pow(rhob, -1.66666666666666666666);
+            const double c24 = taub * c23;
+            const double c25 = 4.55779987234559713728 - c24;
+            const double c26 = c24 + 4.55779987234559713728;
+            const double c27 = std::pow(c26, -1);
+            const double c28 = c25 * c27;
+            const double c29 = horner(c28, 0, 1, 0, -2, 0, 1);
+            const double c30 = horner(c21, 0.474302, 2.77701, -11.423, 11.7167) + c22 * c29;
+            result.e = (rhoa >= eps ? -0.930525736349100025 * c1 * c15 : 0.) + (rhob >= eps ? -0.930525736349100025 * c16 * c30 : 0.);
 
 
             if (n < 1)
@@ -93,79 +90,76 @@ namespace niedoida {
 
             // First derivatives
 
-            const double c34 = c1 - 1;
-            const double c35 = c1 * std::pow(rhoa, c34);
-            const double c36 = horner(c8, 2.77701, -0.22846e2, 0.351501e2);
-            const double c37 = c3 - 1;
-            const double c38 = c3 * std::pow(rhoa, c37);
-            const double c39 = gammaaa * c38;
-            const double c40 = std::pow(c6, -2);
-            const double c41 = 0.004 * c39;
-            const double c42 =  - c40 * c41;
-            const double c43 = 0.004 * ( c7 * c39 + c5 * c42) ;
-            const double c44 = horner(c8, 4.73936, -0.532376e2, 0.674673e2);
-            const double c45 = c44 * c43;
-            const double c46 = horner(c16, 1, 0, -6, 0, 5);
-            const double c47 = c10 - 1;
-            const double c48 = c10 * std::pow(rhoa, c47);
-            const double c49 = taua * c48;
-            const double c50 =  - c49;
-            const double c51 = std::pow(c14, -2);
-            const double c52 =  - c51 * c49;
-            const double c53 = c15 * c50 + c13 * c52;
-            const double c54 = c46 * c53;
-            const double c55 = c36 * c43 + c17 * c45 + c9 * c54;
-            const double c56 = c1 * std::pow(rhob, c34);
-            const double c57 = horner(c24, 2.77701, -0.22846e2, 0.351501e2);
-            const double c58 = c3 * std::pow(rhob, c37);
-            const double c59 = gammabb * c58;
-            const double c60 = std::pow(c22, -2);
-            const double c61 = 0.004 * c59;
-            const double c62 =  - c60 * c61;
-            const double c63 = 0.004 * ( c23 * c59 + c21 * c62) ;
-            const double c64 = horner(c24, 4.73936, -0.532376e2, 0.674673e2);
-            const double c65 = c64 * c63;
-            const double c66 = horner(c31, 1, 0, -6, 0, 5);
-            const double c67 = c10 * std::pow(rhob, c47);
-            const double c68 = taub * c67;
-            const double c69 =  - c68;
-            const double c70 = std::pow(c29, -2);
-            const double c71 =  - c70 * c68;
-            const double c72 = c30 * c69 + c28 * c71;
-            const double c73 = c66 * c72;
-            const double c74 = c57 * c63 + c32 * c65 + c25 * c73;
-            const double c75 = 0.004 * c4;
-            const double c76 =  - c40 * c75;
-            const double c77 = 0.004 * ( c7 * c4 + c5 * c76) ;
-            const double c78 = c44 * c77;
-            const double c79 = c36 * c77 + c17 * c78;
-            const double c80 = 0.004 * c20;
-            const double c81 =  - c60 * c80;
-            const double c82 = 0.004 * ( c23 * c20 + c21 * c81) ;
-            const double c83 = c64 * c82;
-            const double c84 = c57 * c82 + c32 * c83;
-            const double c85 =  - c11;
-            const double c86 =  - c51 * c11;
-            const double c87 = c15 * c85 + c13 * c86;
-            const double c88 = c46 * c87;
-            const double c89 = c9 * c88;
-            const double c90 =  - c26;
-            const double c91 =  - c70 * c26;
-            const double c92 = c30 * c90 + c28 * c91;
-            const double c93 = c66 * c92;
-            const double c94 = c25 * c93;
+            const double c31 = 1.33333333333333333333 * std::pow(rhoa, 0.33333333333333333333);
+            const double c32 = horner(c6, 2.77701, -22.846, 35.1501);
+            const double c33 = -2.66666666666666666666 * std::pow(rhoa, -3.66666666666666666666);
+            const double c34 = gammaaa * c33;
+            const double c35 = std::pow(c4, -2);
+            const double c36 = 0.004 * c34;
+            const double c37 =  - c35 * c36;
+            const double c38 = 0.004 * ( c5 * c34 + c3 * c37) ;
+            const double c39 = horner(c6, 4.73936, -53.2376, 67.4673);
+            const double c40 = c39 * c38;
+            const double c41 = horner(c13, 1, 0, -6, 0, 5);
+            const double c42 = -1.66666666666666666666 * c2;
+            const double c43 = taua * c42;
+            const double c44 =  - c43;
+            const double c45 = std::pow(c11, -2);
+            const double c46 =  - c45 * c43;
+            const double c47 = c12 * c44 + c10 * c46;
+            const double c48 = c41 * c47;
+            const double c49 = c32 * c38 + c14 * c40 + c7 * c48;
+            const double c50 = 1.33333333333333333333 * std::pow(rhob, 0.33333333333333333333);
+            const double c51 = horner(c21, 2.77701, -22.846, 35.1501);
+            const double c52 = -2.66666666666666666666 * std::pow(rhob, -3.66666666666666666666);
+            const double c53 = gammabb * c52;
+            const double c54 = std::pow(c19, -2);
+            const double c55 = 0.004 * c53;
+            const double c56 =  - c54 * c55;
+            const double c57 = 0.004 * ( c20 * c53 + c18 * c56) ;
+            const double c58 = horner(c21, 4.73936, -53.2376, 67.4673);
+            const double c59 = c58 * c57;
+            const double c60 = horner(c28, 1, 0, -6, 0, 5);
+            const double c61 = -1.66666666666666666666 * c17;
+            const double c62 = taub * c61;
+            const double c63 =  - c62;
+            const double c64 = std::pow(c26, -2);
+            const double c65 =  - c64 * c62;
+            const double c66 = c27 * c63 + c25 * c65;
+            const double c67 = c60 * c66;
+            const double c68 = c51 * c57 + c29 * c59 + c22 * c67;
+            const double c69 = 0.004 * c2;
+            const double c70 =  - c35 * c69;
+            const double c71 = 0.004 * ( c5 * c2 + c3 * c70) ;
+            const double c72 = c39 * c71;
+            const double c73 = c32 * c71 + c14 * c72;
+            const double c74 = 0.004 * c17;
+            const double c75 =  - c54 * c74;
+            const double c76 = 0.004 * ( c20 * c17 + c18 * c75) ;
+            const double c77 = c58 * c76;
+            const double c78 = c51 * c76 + c29 * c77;
+            const double c79 =  - c8;
+            const double c80 =  - c45 * c8;
+            const double c81 = c12 * c79 + c10 * c80;
+            const double c82 = c41 * c81;
+            const double c83 = c7 * c82;
+            const double c84 =  - c23;
+            const double c85 =  - c64 * c23;
+            const double c86 = c27 * c84 + c25 * c85;
+            const double c87 = c60 * c86;
+            const double c88 = c22 * c87;
             if (rhoa >= eps)
-                result.de_dra = (rhoa >= eps ? -0.9305257363491 * ( c18 * c35 + c2 * c55)  : 0.);
+                result.de_dra = (rhoa >= eps ? -0.930525736349100025 * ( c15 * c31 + c1 * c49)  : 0.);
             if (rhob >= eps)
-                result.de_drb = (rhob >= eps ? -0.9305257363491 * ( c33 * c56 + c19 * c74)  : 0.);
+                result.de_drb = (rhob >= eps ? -0.930525736349100025 * ( c30 * c50 + c16 * c68)  : 0.);
             if (gammaaa >= eps_gamma)
-                result.de_dgaa = (rhoa >= eps ? -0.9305257363491 * c2 * c79 : 0.);
+                result.de_dgaa = (rhoa >= eps ? -0.930525736349100025 * c1 * c73 : 0.);
             if (gammabb >= eps_gamma)
-                result.de_dgbb = (rhob >= eps ? -0.9305257363491 * c19 * c84 : 0.);
+                result.de_dgbb = (rhob >= eps ? -0.930525736349100025 * c16 * c78 : 0.);
             if (tau_a)
-                result.de_dta = (rhoa >= eps ? -0.9305257363491 * c2 * c89 : 0.);
+                result.de_dta = (rhoa >= eps ? -0.930525736349100025 * c1 * c83 : 0.);
             if (tau_b)
-                result.de_dtb = (rhob >= eps ? -0.9305257363491 * c19 * c94 : 0.);
+                result.de_dtb = (rhob >= eps ? -0.930525736349100025 * c16 * c88 : 0.);
 
 
             if (n < 2)
@@ -173,63 +167,60 @@ namespace niedoida {
 
             // Second derivatives
 
-            const double c95 = c34 - 1;
-            const double c96 = horner(c8, -0.22846e2, 0.703002e2);
-            const double c97 = c37 - 1;
-            const double c98 = gammaaa * c3 * c37 * std::pow(rhoa, c97);
-            const double c99 = std::pow(c6, -3);
-            const double c100 = 0.004 * ( c39 * c42 + c7 * c98 + c42 * c39 + c5 * (  - ( c41 * -2 * c99 * c41 + c40 * 0.004 * c98) ) ) ;
-            const double c101 = horner(c8, -0.532376e2, 0.1349346e3);
-            const double c102 = horner(c16, 0, -12, 0, 20);
-            const double c103 = c47 - 1;
-            const double c104 = taua * c10 * c47 * std::pow(rhoa, c103);
-            const double c105 = std::pow(c14, -3);
-            const double c106 = c96 * c77;
-            const double c107 = -2 * c99 * c75;
-            const double c108 = 0.004 * ( c39 * c76 + c7 * c38 + c42 * c4 + c5 * (  - ( c41 * c107 + c40 * 0.004 * c38) ) ) ;
-            const double c109 = c101 * c77;
-            const double c110 = c102 * c87;
-            const double c111 = -2 * c105 * c11;
-            const double c112 = horner(c24, -0.22846e2, 0.703002e2);
-            const double c113 = gammabb * c3 * c37 * std::pow(rhob, c97);
-            const double c114 = std::pow(c22, -3);
-            const double c115 = 0.004 * ( c59 * c62 + c23 * c113 + c62 * c59 + c21 * (  - ( c61 * -2 * c114 * c61 + c60 * 0.004 * c113) ) ) ;
-            const double c116 = horner(c24, -0.532376e2, 0.1349346e3);
-            const double c117 = horner(c31, 0, -12, 0, 20);
-            const double c118 = taub * c10 * c47 * std::pow(rhob, c103);
-            const double c119 = std::pow(c29, -3);
-            const double c120 = c112 * c82;
-            const double c121 = -2 * c114 * c80;
-            const double c122 = 0.004 * ( c59 * c81 + c23 * c58 + c62 * c20 + c21 * (  - ( c61 * c121 + c60 * 0.004 * c58) ) ) ;
-            const double c123 = c116 * c82;
-            const double c124 = c117 * c92;
-            const double c125 = -2 * c119 * c26;
-            const double c126 = 0.004 * ( c4 * c76 + c76 * c4 + c5 * (  - c75 * c107) ) ;
-            const double c127 = 0.004 * ( c20 * c81 + c81 * c20 + c21 * (  - c80 * c121) ) ;
+            const double c89 = horner(c6, -22.846, 70.3002);
+            const double c90 = gammaaa * -2.66666666666666666666 * -3.66666666666666666666 * std::pow(rhoa, -4.66666666666666666666);
+            const double c91 = std::pow(c4, -3);
+            const double c92 = 0.004 * ( c34 * c37 + c5 * c90 + c37 * c34 + c3 * (  - ( c36 * -2. * c91 * c36 + c35 * 0.004 * c90) ) ) ;
+            const double c93 = horner(c6, -53.2376, 134.9346);
+            const double c94 = horner(c13, 0, -12, 0, 20);
+            const double c95 = taua * -1.66666666666666666666 * c33;
+            const double c96 = std::pow(c11, -3);
+            const double c97 = c89 * c71;
+            const double c98 = -2. * c91 * c69;
+            const double c99 = 0.004 * ( c34 * c70 + c5 * c33 + c37 * c2 + c3 * (  - ( c36 * c98 + c35 * 0.004 * c33) ) ) ;
+            const double c100 = c93 * c71;
+            const double c101 = c94 * c81;
+            const double c102 = -2. * c96 * c8;
+            const double c103 = horner(c21, -22.846, 70.3002);
+            const double c104 = gammabb * -2.66666666666666666666 * -3.66666666666666666666 * std::pow(rhob, -4.66666666666666666666);
+            const double c105 = std::pow(c19, -3);
+            const double c106 = 0.004 * ( c53 * c56 + c20 * c104 + c56 * c53 + c18 * (  - ( c55 * -2. * c105 * c55 + c54 * 0.004 * c104) ) ) ;
+            const double c107 = horner(c21, -53.2376, 134.9346);
+            const double c108 = horner(c28, 0, -12, 0, 20);
+            const double c109 = taub * -1.66666666666666666666 * c52;
+            const double c110 = std::pow(c26, -3);
+            const double c111 = c103 * c76;
+            const double c112 = -2. * c105 * c74;
+            const double c113 = 0.004 * ( c53 * c75 + c20 * c52 + c56 * c17 + c18 * (  - ( c55 * c112 + c54 * 0.004 * c52) ) ) ;
+            const double c114 = c107 * c76;
+            const double c115 = c108 * c86;
+            const double c116 = -2. * c110 * c23;
+            const double c117 = 0.004 * ( c2 * c70 + c70 * c2 + c3 * (  - c69 * c98) ) ;
+            const double c118 = 0.004 * ( c17 * c75 + c75 * c17 + c18 * (  - c74 * c112) ) ;
             if (rhoa >= eps)
-                result.d2e_drara = (rhoa >= eps ? -0.9305257363491 * ( c35 * c55 + c18 * c1 * c34 * std::pow(rhoa, c95) + c55 * c35 + c2 * ( c43 * c96 * c43 + c36 * c100 + c45 * c54 + c17 * ( c43 * c101 * c43 + c44 * c100)  + c54 * c45 + c9 * ( c53 * c102 * c53 + c46 * ( c50 * c52 + c15 * (  - c104)  + c52 * c50 + c13 * (  - ( c49 * -2 * c105 * c49 + c51 * c104) ) ) ) ) )  : 0.);
+                result.d2e_drara = (rhoa >= eps ? -0.930525736349100025 * ( c31 * c49 + c15 * 1.33333333333333333333 * 0.33333333333333333333 * std::pow(rhoa, -0.66666666666666666666) + c49 * c31 + c1 * ( c38 * c89 * c38 + c32 * c92 + c40 * c48 + c14 * ( c38 * c93 * c38 + c39 * c92)  + c48 * c40 + c7 * ( c47 * c94 * c47 + c41 * ( c44 * c46 + c12 * (  - c95)  + c46 * c44 + c10 * (  - ( c43 * -2. * c96 * c43 + c45 * c95) ) ) ) ) )  : 0.);
             if (rhoa >= eps && gammaaa >= eps_gamma)
-                result.d2e_dragaa = (rhoa >= eps ? -0.9305257363491 * ( c35 * c79 + c2 * ( c43 * c106 + c36 * c108 + c17 * ( c43 * c109 + c44 * c108)  + c54 * c78) )  : 0.);
+                result.d2e_dragaa = (rhoa >= eps ? -0.930525736349100025 * ( c31 * c73 + c1 * ( c38 * c97 + c32 * c99 + c14 * ( c38 * c100 + c39 * c99)  + c48 * c72) )  : 0.);
             if (rhoa >= eps && tau_a)
-                result.d2e_drata = (rhoa >= eps ? -0.9305257363491 * ( c35 * c89 + c2 * ( c45 * c88 + c9 * ( c53 * c110 + c46 * ( c50 * c86 + c15 * (  - c48)  + c52 * c85 + c13 * (  - ( c49 * c111 + c51 * c48) ) ) ) ) )  : 0.);
+                result.d2e_drata = (rhoa >= eps ? -0.930525736349100025 * ( c31 * c83 + c1 * ( c40 * c82 + c7 * ( c47 * c101 + c41 * ( c44 * c80 + c12 * (  - c42)  + c46 * c79 + c10 * (  - ( c43 * c102 + c45 * c42) ) ) ) ) )  : 0.);
             if (rhob >= eps)
-                result.d2e_drbrb = (rhob >= eps ? -0.9305257363491 * ( c56 * c74 + c33 * c1 * c34 * std::pow(rhob, c95) + c74 * c56 + c19 * ( c63 * c112 * c63 + c57 * c115 + c65 * c73 + c32 * ( c63 * c116 * c63 + c64 * c115)  + c73 * c65 + c25 * ( c72 * c117 * c72 + c66 * ( c69 * c71 + c30 * (  - c118)  + c71 * c69 + c28 * (  - ( c68 * -2 * c119 * c68 + c70 * c118) ) ) ) ) )  : 0.);
+                result.d2e_drbrb = (rhob >= eps ? -0.930525736349100025 * ( c50 * c68 + c30 * 1.33333333333333333333 * 0.33333333333333333333 * std::pow(rhob, -0.66666666666666666666) + c68 * c50 + c16 * ( c57 * c103 * c57 + c51 * c106 + c59 * c67 + c29 * ( c57 * c107 * c57 + c58 * c106)  + c67 * c59 + c22 * ( c66 * c108 * c66 + c60 * ( c63 * c65 + c27 * (  - c109)  + c65 * c63 + c25 * (  - ( c62 * -2. * c110 * c62 + c64 * c109) ) ) ) ) )  : 0.);
             if (rhob >= eps && gammabb >= eps_gamma)
-                result.d2e_drbgbb = (rhob >= eps ? -0.9305257363491 * ( c56 * c84 + c19 * ( c63 * c120 + c57 * c122 + c32 * ( c63 * c123 + c64 * c122)  + c73 * c83) )  : 0.);
+                result.d2e_drbgbb = (rhob >= eps ? -0.930525736349100025 * ( c50 * c78 + c16 * ( c57 * c111 + c51 * c113 + c29 * ( c57 * c114 + c58 * c113)  + c67 * c77) )  : 0.);
             if (rhob >= eps && tau_b)
-                result.d2e_drbtb = (rhob >= eps ? -0.9305257363491 * ( c56 * c94 + c19 * ( c65 * c93 + c25 * ( c72 * c124 + c66 * ( c69 * c91 + c30 * (  - c67)  + c71 * c90 + c28 * (  - ( c68 * c125 + c70 * c67) ) ) ) ) )  : 0.);
+                result.d2e_drbtb = (rhob >= eps ? -0.930525736349100025 * ( c50 * c88 + c16 * ( c59 * c87 + c22 * ( c66 * c115 + c60 * ( c63 * c85 + c27 * (  - c61)  + c65 * c84 + c25 * (  - ( c62 * c116 + c64 * c61) ) ) ) ) )  : 0.);
             if (gammaaa >= eps_gamma)
-                result.d2e_dgaagaa = (rhoa >= eps ? -0.9305257363491 * c2 * ( c77 * c106 + c36 * c126 + c17 * ( c77 * c109 + c44 * c126) )  : 0.);
+                result.d2e_dgaagaa = (rhoa >= eps ? -0.930525736349100025 * c1 * ( c71 * c97 + c32 * c117 + c14 * ( c71 * c100 + c39 * c117) )  : 0.);
             if (gammaaa >= eps_gamma && tau_a)
-                result.d2e_dgaata = (rhoa >= eps ? -0.9305257363491 * c2 * c78 * c88 : 0.);
+                result.d2e_dgaata = (rhoa >= eps ? -0.930525736349100025 * c1 * c72 * c82 : 0.);
             if (gammabb >= eps_gamma)
-                result.d2e_dgbbgbb = (rhob >= eps ? -0.9305257363491 * c19 * ( c82 * c120 + c57 * c127 + c32 * ( c82 * c123 + c64 * c127) )  : 0.);
+                result.d2e_dgbbgbb = (rhob >= eps ? -0.930525736349100025 * c16 * ( c76 * c111 + c51 * c118 + c29 * ( c76 * c114 + c58 * c118) )  : 0.);
             if (gammabb >= eps_gamma && tau_b)
-                result.d2e_dgbbtb = (rhob >= eps ? -0.9305257363491 * c19 * c83 * c93 : 0.);
+                result.d2e_dgbbtb = (rhob >= eps ? -0.930525736349100025 * c16 * c77 * c87 : 0.);
             if (tau_a)
-                result.d2e_dtata = (rhoa >= eps ? -0.9305257363491 * c2 * c9 * ( c87 * c110 + c46 * ( c85 * c86 + c86 * c85 + c13 * (  - c11 * c111) ) )  : 0.);
+                result.d2e_dtata = (rhoa >= eps ? -0.930525736349100025 * c1 * c7 * ( c81 * c101 + c41 * ( c79 * c80 + c80 * c79 + c10 * (  - c8 * c102) ) )  : 0.);
             if (tau_b)
-                result.d2e_dtbtb = (rhob >= eps ? -0.9305257363491 * c19 * c25 * ( c92 * c124 + c66 * ( c90 * c91 + c91 * c90 + c28 * (  - c26 * c125) ) )  : 0.);
+                result.d2e_dtbtb = (rhob >= eps ? -0.930525736349100025 * c16 * c22 * ( c86 * c115 + c60 * ( c84 * c85 + c85 * c84 + c25 * (  - c23 * c116) ) )  : 0.);
 
 
             return result;

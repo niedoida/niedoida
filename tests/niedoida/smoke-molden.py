@@ -30,6 +30,11 @@ class Molden:
                 elif line.strip():
                     lines.append(line.split())
 
+        with open(fname) as f:
+            self.header = [next(f).rstrip('\n') for _ in range(2)]
+
+        self.keywords = sections.keys()
+
         coords = [np.array(line[3:], float) for line in sections['Atoms']]
 
         self.functions = []
@@ -48,7 +53,7 @@ class Molden:
         self.occupations = {'Alpha': [], 'Beta': []}
         self.coefficients = {'Alpha': [], 'Beta': []}
         for line in sections['MO']:
-            key, _, value = line[0].partition('=')
+            key, _, value = ' '.join(line).partition('= ')
             if key == 'Ene':
                 energy = float(value)
             elif key == 'Spin':
@@ -57,7 +62,7 @@ class Molden:
                 self.coefficients[spin].append([])
             elif key == 'Occup':
                 self.occupations[spin].append(float(value))
-            elif key != 'Sym':
+            elif key != 'Sym':  # the number of a function and its coefficient
                 self.coefficients[spin][-1].append(float(line[1]))
 
     @staticmethod
@@ -146,6 +151,18 @@ class NiedoidaSmokeCaseMolden(NiedoidaTestCase):
 
     def test_rohf(self):
         self.check_orbitals("-rohf", {'Alpha': [2] * 4 + [1] * 2})
+
+    # What Avogadro 2 needs: the unit in capitals, without which it takes
+    # angstroms, [5D7F] and not [5D], with which it has 10 f functions, and no
+    # primitives with the coefficient 0, since it takes the extent of a
+    # contraction from the first one.
+    def test_avogadro(self):
+        for suffix, molden in self.molden.items():
+            self.assertEqual(
+                molden.header, ["[Molden Format]", "[Atoms] AU"], suffix)
+            self.assertIn("5D7F", molden.keywords, suffix)
+            for _, _, coeffs, _ in molden.functions:
+                self.assertTrue(np.all(coeffs != 0), suffix)
 
     # The orbitals are orthonormal only if their coefficients match the basis
     # functions of the file, in the order and in the normalization.

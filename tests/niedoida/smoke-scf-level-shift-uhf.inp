@@ -1,0 +1,30 @@
+title: NH2 radical, UHF, UMP2 and UCIS with level shifts
+
+run_type: single_point
+basis_set: 6-31g
+theory: hf
+multiplicity: 2
+
+units:
+  length: angstrom
+  energy: hartree
+
+scf:
+  method: uhf
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+  shift_1: 0.5
+  shift_2: 0.3
+
+moller_plesset:
+  order: 2
+
+td:
+  type: tda
+  no_states: 3
+  diagonalization_threshold: 1e-7
+
+atoms:
+ - N  0.0000000   0.0000000   0.0000000
+ - H  0.0000000   0.8036000  -0.6345000
+ - H  0.0000000  -0.8036000  -0.6345000

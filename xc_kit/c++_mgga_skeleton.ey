@@ -45,21 +45,21 @@ namespace niedoida {
 
             // Value of the functional itself
 
-<? XC'DAG'Write(XC'Outputs0, "            "); ?>
+<? CodeWriter'Write(writer, outputs[1], "            "); ?>
 
             if (n < 1)
                 return result;
 
             // First derivatives
 
-<? XC'DAG'Write(XC'Outputs1, "            "); ?>
+<? CodeWriter'Write(writer, outputs[2], "            "); ?>
 
             if (n < 2)
                 return result;
 
             // Second derivatives
 
-<? XC'DAG'Write(XC'Outputs2, "            "); ?>
+<? CodeWriter'Write(writer, outputs[3], "            "); ?>
 
             return result;
         }

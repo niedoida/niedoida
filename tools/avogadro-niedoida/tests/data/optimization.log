@@ -1,0 +1,431 @@
+begin niedoida
+version: 26.12.0
+integral engine: OS1
+xc functionals: built-in
+begin input
+end input
+timing: 0.01000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 3.05527 MB 
+
+begin job info
+job name: water-opt
+job title: water opt
+basis set: def2-svp
+charge: 0
+multiplicity: 1
+theory: PBE0
+run type: geometry optimization
+length unit: angstrom
+energy unit: hartree
+end job info
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 3.0574 MB 
+
+begin symmetry
+finite_group: C2v
+rank: 4
+character table: 4x4, 4
+                      C1           C2z         S1vxz         S1vyz
+        A1    1.00000000    1.00000000    1.00000000    1.00000000
+        A2    1.00000000    1.00000000   -1.00000000   -1.00000000
+        B1    1.00000000   -1.00000000    1.00000000   -1.00000000
+        B2    1.00000000   -1.00000000   -1.00000000    1.00000000
+
+largest_abelian_subgroup: C2v
+rank: 4
+end symmetry
+timing: 0.21000s wall, 0.21000s user + 0.00000s system = 0.21000s CPU (100.0%)
+memory: 3.55267 MB 
+
+coordinates: 3x3, 4
+                       x             y             z
+         O    0.00000000    0.00000000    0.20186054
+         H    0.00000000    1.48381295   -0.80744218
+         H   -0.00000000   -1.48381295   -0.80744218
+
+external_charges_coords_and_charge_value: 0x4, 1
+rotation_to_std_frame: 3x3, 4
+                 1             2             3
+   1    1.00000000    0.00000000    0.00000000
+   2    0.00000000    1.00000000    0.00000000
+   3    0.00000000    0.00000000    1.00000000
+
+translation_to_std_frame: 3, 5
+             1             2             3
+    0.94486306    0.56691784   -0.00003779
+Initial guess: will be constructed from promolecular fragments
+begin Geometry optimization
+coordinate_system: cartesian
+gradient_tolerance: 4.500000e-04
+max_no_steps: 100
+geometry step: 0
+energy:   -76.27457491
+gradient norm:     0.03627618
+begin symmetry
+finite_group: C2v
+rank: 4
+character table: 4x4, 4
+                      C1           C2z         S1vxz         S1vyz
+        A1    1.00000000    1.00000000    1.00000000    1.00000000
+        A2    1.00000000    1.00000000   -1.00000000   -1.00000000
+        B1    1.00000000   -1.00000000    1.00000000   -1.00000000
+        B2    1.00000000   -1.00000000   -1.00000000    1.00000000
+
+largest_abelian_subgroup: C2v
+rank: 4
+end symmetry
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 10.0423 MB 
+
+coordinates: 3x3, 4
+                       x             y             z
+         O    0.00000000    0.00000000    0.20186054
+         H    0.00000000    1.48381295   -0.80744218
+         H   -0.00000000   -1.48381295   -0.80744218
+
+gradient: 3x3, 4
+                       x             y             z
+         O   -0.00000000    0.00000000   -0.02955640
+         H   -0.00000000   -0.00167187    0.01477820
+         H    0.00000000    0.00167187    0.01477820
+
+geometry step: 1
+energy:   -76.27516074
+gradient norm:     0.02351708
+begin symmetry
+finite_group: C2v
+rank: 4
+character table: 4x4, 4
+                      C1           C2z         S1vxz         S1vyz
+        A1    1.00000000    1.00000000    1.00000000    1.00000000
+        A2    1.00000000    1.00000000   -1.00000000   -1.00000000
+        B1    1.00000000   -1.00000000    1.00000000   -1.00000000
+        B2    1.00000000   -1.00000000   -1.00000000    1.00000000
+
+largest_abelian_subgroup: C2v
+rank: 4
+end symmetry
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 12.1691 MB 
+
+coordinates: 3x3, 4
+                       x             y             z
+         O   -0.00000000    0.00000000    0.20674911
+         H    0.00000000    1.48473470   -0.82699643
+         H   -0.00000000   -1.48473470   -0.82699643
+
+gradient: 3x3, 4
+                       x             y             z
+         O    0.00000000    0.00000000   -0.01858886
+         H   -0.00000000    0.00416738    0.00929443
+         H    0.00000000   -0.00416738    0.00929443
+
+geometry step: 2
+energy:   -76.27586936
+gradient norm:     0.01417011
+begin symmetry
+finite_group: C2v
+rank: 4
+character table: 4x4, 4
+                      C1           C2z         S1vxz         S1vyz
+        A1    1.00000000    1.00000000    1.00000000    1.00000000
+        A2    1.00000000    1.00000000   -1.00000000   -1.00000000
+        B1    1.00000000   -1.00000000    1.00000000   -1.00000000
+        B2    1.00000000   -1.00000000   -1.00000000    1.00000000
+
+largest_abelian_subgroup: C2v
+rank: 4
+end symmetry
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 14.0798 MB 
+
+coordinates: 3x3, 4
+                       x             y             z
+         O   -0.00000000    0.00000000    0.21769830
+         H    0.00000000    1.47156972   -0.87079321
+         H   -0.00000000   -1.47156972   -0.87079321
+
+gradient: 3x3, 4
+                       x             y             z
+         O    0.00000000    0.00000000   -0.00030792
+         H   -0.00000000    0.01001623    0.00015396
+         H    0.00000000   -0.01001623    0.00015396
+
+geometry step: 3
+energy:   -76.27616612
+gradient norm:     0.01210685
+begin symmetry
+finite_group: C2v
+rank: 4
+character table: 4x4, 4
+                      C1           C2z         S1vxz         S1vyz
+        A1    1.00000000    1.00000000    1.00000000    1.00000000
+        A2    1.00000000    1.00000000   -1.00000000   -1.00000000
+        B1    1.00000000   -1.00000000    1.00000000   -1.00000000
+        B2    1.00000000   -1.00000000   -1.00000000    1.00000000
+
+largest_abelian_subgroup: C2v
+rank: 4
+end symmetry
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 16.0648 MB 
+
+coordinates: 3x3, 4
+                       x             y             z
+         O   -0.00000000    0.00000000    0.22330648
+         H    0.00000000    1.45173428   -0.89322592
+         H   -0.00000000   -1.45173428   -0.89322592
+
+gradient: 3x3, 4
+                       x             y             z
+         O    0.00000000    0.00000000    0.00427615
+         H    0.00000000    0.00771841   -0.00213807
+         H   -0.00000000   -0.00771841   -0.00213807
+
+geometry step: 4
+energy:   -76.27634123
+gradient norm:     0.00029859
+begin symmetry
+finite_group: C2v
+rank: 4
+character table: 4x4, 4
+                      C1           C2z         S1vxz         S1vyz
+        A1    1.00000000    1.00000000    1.00000000    1.00000000
+        A2    1.00000000    1.00000000   -1.00000000   -1.00000000
+        B1    1.00000000   -1.00000000    1.00000000   -1.00000000
+        B2    1.00000000   -1.00000000   -1.00000000    1.00000000
+
+largest_abelian_subgroup: C2v
+rank: 4
+end symmetry
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 13.7509 MB 
+
+coordinates: 3x3, 4
+                       x             y             z
+         O   -0.00000000    0.00000000    0.22616364
+         H    0.00000000    1.42544798   -0.90465455
+         H   -0.00000000   -1.42544798   -0.90465455
+
+gradient: 3x3, 4
+                       x             y             z
+         O   -0.00000000   -0.00000000    0.00018158
+         H   -0.00000000    0.00014089   -0.00009079
+         H    0.00000000   -0.00014089   -0.00009079
+
+geometry step: 5
+energy:   -76.27634128
+gradient norm:     0.00000404
+begin symmetry
+finite_group: C2v
+rank: 4
+character table: 4x4, 4
+                      C1           C2z         S1vxz         S1vyz
+        A1    1.00000000    1.00000000    1.00000000    1.00000000
+        A2    1.00000000    1.00000000   -1.00000000   -1.00000000
+        B1    1.00000000   -1.00000000    1.00000000   -1.00000000
+        B2    1.00000000   -1.00000000   -1.00000000    1.00000000
+
+largest_abelian_subgroup: C2v
+rank: 4
+end symmetry
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 13.7547 MB 
+
+coordinates: 3x3, 4
+                       x             y             z
+         O   -0.00000000    0.00000000    0.22613868
+         H    0.00000000    1.42516410   -0.90455473
+         H   -0.00000000   -1.42516410   -0.90455473
+
+gradient: 3x3, 4
+                       x             y             z
+         O    0.00000000   -0.00000000    0.00000326
+         H   -0.00000000   -0.00000045   -0.00000163
+         H    0.00000000    0.00000045   -0.00000163
+
+status: converged
+begin symmetry
+finite_group: C2v
+rank: 4
+character table: 4x4, 4
+                      C1           C2z         S1vxz         S1vyz
+        A1    1.00000000    1.00000000    1.00000000    1.00000000
+        A2    1.00000000    1.00000000   -1.00000000   -1.00000000
+        B1    1.00000000   -1.00000000    1.00000000   -1.00000000
+        B2    1.00000000   -1.00000000   -1.00000000    1.00000000
+
+largest_abelian_subgroup: C2v
+rank: 4
+end symmetry
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 13.7576 MB 
+
+optimized coordinates: 3x3, 4
+                       x             y             z
+         O   -0.00000000    0.00000000    0.22613868
+         H    0.00000000    1.42516410   -0.90455473
+         H   -0.00000000   -1.42516410   -0.90455473
+
+blocks: 1: 11, x: 4, y: 7, xy: 2
+radial grid generator: gc-logm
+max_no_radial_points: 110
+spherical grid generator: Lebedev-Laikov
+max_no_angular_points: 974
+largest angular grid: 974
+grid type: angular-rho0-adaptive
+requested_accuracy:     7.00000000
+angular grids: those of the first geometry
+begin scf
+target_dE: 1.000000e-06
+target_dPRMS: 1.000000e-08
+target_dPMax: 1.000000e-06
+scf converged: 1
+begin results
+total_energy:   -76.27634128
+ground state symmetry: A1
+alpha_orbital_energies: 24, 5
+        1 - a1        2 - a1        3 - b2        4 - a1        5 - b1
+  -19.19293367   -1.00712509   -0.52641769   -0.38260944   -0.30541338
+        6 - a1        7 - b2        8 - b2        9 - a1       10 - a1
+    0.06381923    0.14268803    0.57603071    0.64382853    0.94148581
+       11 - b1       12 - b2       13 - a1       14 - a2       15 - a1
+    0.94778863    1.03111022    1.11203481    1.35774181    1.40849159
+       16 - b1       17 - b2       18 - b2       19 - a1       20 - b1
+    1.55401004    1.80421522    2.22933010    2.27514180    2.97825845
+       21 - a2       22 - a1       23 - a1       24 - b2
+    3.01533227    3.20576529    3.51014461    3.84818061
+alpha_orbital_occupations: 24, 5
+        1 - a1        2 - a1        3 - b2        4 - a1        5 - b1
+    1.00000000    1.00000000    1.00000000    1.00000000    1.00000000
+        6 - a1        7 - b2        8 - b2        9 - a1       10 - a1
+    0.00000000    0.00000000    0.00000000    0.00000000    0.00000000
+       11 - b1       12 - b2       13 - a1       14 - a2       15 - a1
+    0.00000000    0.00000000    0.00000000    0.00000000    0.00000000
+       16 - b1       17 - b2       18 - b2       19 - a1       20 - b1
+    0.00000000    0.00000000    0.00000000    0.00000000    0.00000000
+       21 - a2       22 - a1       23 - a1       24 - b2
+    0.00000000    0.00000000    0.00000000    0.00000000
+begin Mulliken analysis
+Mulliken orbital populations: 24, 5
+             1             2             3             4             5
+    1.98909907    1.06662303    0.63311073    1.13449220    0.79368843
+             6             7             8             9            10
+    0.93071500    0.82297591    0.35926937    0.56678187    0.00000000
+            11            12            13            14            15
+    0.00723394    0.00160687    0.00125814    0.00069283    0.69460558
+            16            17            18            19            20
+    0.07818916    0.02063688    0.02982088    0.02297380    0.69460558
+            21            22            23            24
+    0.07818916    0.02063688    0.02982088    0.02297380
+Mulliken atomic populations: 3, 5
+             1             2             3
+    8.30754738    0.84622631    0.84622631
+Mulliken atomic charges: 3, 5
+             1             2             3
+   -0.30754738    0.15377369    0.15377369
+Mulliken overlap populations: 3x3, 4
+                 1             2             3
+   1    7.64738162    0.33008288    0.33008288
+   2    0.33008288    0.54609985   -0.02995643
+   3    0.33008288   -0.02995643    0.54609985
+
+end Mulliken analysis
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 133.467 MB 
+
+begin Lowdin analysis
+Lowdin orbital populations: 24, 5
+             1             2             3             4             5
+    1.97311848    0.87944284    0.65867853    0.99871466    0.66131051
+             6             7             8             9            10
+    0.80585901    0.88200298    0.69431393    0.82171207    0.00000000
+            11            12            13            14            15
+    0.02441680    0.00118309    0.00032848    0.00524120    0.40451899
+            16            17            18            19            20
+    0.20993113    0.05947694    0.06159302    0.06131863    0.40451899
+            21            22            23            24
+    0.20993113    0.05947694    0.06159302    0.06131863
+Lowdin atomic populations: 3, 5
+             1             2             3
+    8.40632258    0.79683871    0.79683871
+Lowdin atomic charges: 3, 5
+             1             2             3
+   -0.40632258    0.20316129    0.20316129
+end Lowdin analysis
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 133.467 MB 
+
+begin Mayer analysis
+bond order threshold:     0.05000000
+bond orders: 2, 5
+           1 2           1 3
+    1.00761496    1.00761496
+Vtotal: 3, 5
+             1             2             3
+    2.01522992    1.01442990    1.01442990
+Vfree: 3, 5
+             1             2             3
+    0.00000000    0.00000000    0.00000000
+end Mayer analysis
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 133.463 MB 
+
+begin Gopinathan-Jug analysis
+bond order threshold:     0.05000000
+bond orders: 2, 5
+           1 2           1 3
+    0.54800448    0.54800448
+end Gopinathan-Jug analysis
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 133.463 MB 
+
+begin Nalewajski-Mrozek analysis
+bond order threshold:     0.05000000
+bond orders: 3, 5
+           1 2           1 3           2 3
+    1.33633177    1.33633177    0.05563101
+Vab: 3x3, 4
+                 1             2             3
+   1    0.00000000    0.54800448    0.54800448
+   2    0.54800448    0.00000000    0.02510155
+   3    0.54800448    0.02510155    0.00000000
+
+Vi: 3, 5
+             1             2             3
+    0.32049998    0.20137508    0.20137508
+Vc: 3, 5
+             1             2             3
+    0.58965080    0.14714154    0.14714154
+end Nalewajski-Mrozek analysis
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 133.463 MB 
+
+end results
+
+end scf
+timing: 0.27000s wall, 0.84000s user + 0.00000s system = 0.84000s CPU (311.1%)
+memory: 133.441 MB 
+
+begin el-stat-prop
+dipoles (in std-frame) [total, electrons contribution]: 3, 5
+           p_x           p_y           p_z
+    0.00000000    0.00000000   -0.79910537
+dipole (in inp-frame) [total]: 3, 5
+           p_x           p_y           p_z
+    0.00000000    0.00000000   -0.79910537
+end el-stat-prop
+timing: 0.00000s wall, 0.00000s user + 0.00000s system = 0.00000s CPU (n/a%)
+memory: 133.44 MB 
+
+end Geometry optimization
+timing: 2.33000s wall, 7.47000s user + 0.10000s system = 7.57000s CPU (324.9%)
+memory: 14.0716 MB 
+
+integral cache searches:  14753.00000000
+integral cache hit ratio:     0.88449807
+termination: normal
+end niedoida
+timing: 2.63000s wall, 7.79000s user + 0.14000s system = 7.93000s CPU (301.5%)
+memory: 5.49005 MB 
+

@@ -9,6 +9,7 @@ set (CTEST_PROJECT_NAME "misc_kit_test")
 add_executable (misc_kit_test
     src/misc_kit_test_suite.cpp
     src/davidson_rpa_test.cpp
+    src/is_finite_test.cpp
     src/subspace_linear_solver_test.cpp
     src/threadpool_test.cpp)
 

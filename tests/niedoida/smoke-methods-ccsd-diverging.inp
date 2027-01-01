@@ -1,0 +1,16 @@
+title: N2 stretched to 3 angstrom, ccsd without diis, which diverges
+
+run_type: single_point
+basis_set: 6-31g
+
+units:
+  length: angstrom
+  energy: hartree
+
+coupled_cluster:
+  method: ccsd
+  diis_size: 0
+
+atoms:
+-  N   0.0000000000   0.0000000000   0.0000000000
+-  N   0.0000000000   0.0000000000   3.0000000000

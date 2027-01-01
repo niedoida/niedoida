@@ -384,7 +384,9 @@ namespace niedoida {
                 // below what the uncertain ones can become
                 unsigned converged(const std::vector<Root>& uncertain, double eps)
                 {
-                    double limit = std::numeric_limits<double>::infinity();
+                    // not infinity: with -ffast-math the compiler may assume
+                    // that there is none, and with Clang no value was below it
+                    double limit = std::numeric_limits<double>::max();
                     for (const Root& r : uncertain) {
                         const bool known = r.k < m_subspaces[r.block].size();
                         limit = std::min(

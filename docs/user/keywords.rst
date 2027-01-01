@@ -1295,9 +1295,9 @@ Excited states
         with all the single excitations. One diagonalization gives all the
         states, each consistent with its own energy, and one state more for
         each configuration, or two if its four orbitals are different. The state
-        on which the iterations converge is one of them. The configuration is that of two electrons moved from the highest
-        occupied to the lowest unoccupied orbital, or those of
-        :yml:item:`dress_double`.
+        on which the iterations converge is one of them. The configuration is
+        that of two electrons moved from the highest occupied to the lowest
+        unoccupied orbital, or those of :yml:item:`dress_double`.
 
         In full linear response, TDDFT or TDHF (*type* *rpa*), :math:`A` is
         extended in the same way and :math:`B` is not, as in second RPA. This

@@ -783,6 +783,18 @@ New features
   symmetric geometry than the 1e-3 bohr within which it keeps it: otherwise
   hydrogen peroxide (HF/6-31G*) went in and out of C2 until it ran out of
   steps. ``threshold`` of the same section is still ignored.
+* **Geometry optimization with f and g functions**, i.e. with *def2-tzvp*,
+  *cc-pvtz*, *cc-pvqz* and the other large basis sets. They used to stop with
+  "geometry optimization for systems with orbitals f or higher not yet
+  implemented". All the optimizations can use them: of closed and open shells,
+  with functionals and density fitting, and of excited states. The gradients
+  agree with PySCF within 4e-8 hartree/bohr for HF and CIS, and with finite
+  differences of the energies within 7e-7 for B3LYP, density-fitted PBE and a
+  TDDFT state.
+* **Faster gradients with the cc basis sets**: the two-electron part no longer
+  does the primitive functions with zero contraction coefficients, of which
+  these sets are full. With exact exchange it takes a quarter of the time in
+  *cc-pvdz* (water, HF: 0.05 s instead of 0.19 s on one core).
 
 Other fixes
 ~~~~~~~~~~~

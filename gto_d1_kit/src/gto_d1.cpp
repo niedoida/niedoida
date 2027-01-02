@@ -5,6 +5,7 @@
 #include "gto_d1_kit/gto_d1.hpp"
 #include "gto_d1_kit/gto_d1_kit.hpp"
 #include "gto_d1_kit/eri_gradient.hpp"
+#include "one_electron_general.hpp"
 
 #include <vector>
 
@@ -114,6 +115,11 @@ void gto_overlap_gradient(const unsigned Al,
                           std::size_t Ai,
                           std::size_t Bi)
 {
+    if (Al > 3 || Bl > 3) {
+        niedoida::gto_d1::general_overlap_gradient(
+            Al, Bl, ae, be, cc, xAB, yAB, zAB, gx, gy, gz, matrix_size, Ai, Bi);
+        return;
+    }
     ogs[Al][Bl](ae, be, cc, xAB, yAB, zAB, gx, gy, gz, matrix_size, Ai, Bi);
 }
 
@@ -132,6 +138,11 @@ void gto_kinetic_gradient(const unsigned Al,
                           std::size_t Ai,
                           std::size_t Bi)
 {
+    if (Al > 3 || Bl > 3) {
+        niedoida::gto_d1::general_kinetic_gradient(
+            Al, Bl, ae, be, cc, xAB, yAB, zAB, gx, gy, gz, matrix_size, Ai, Bi);
+        return;
+    }
     kgs[Al][Bl](ae, be, cc, xAB, yAB, zAB, gx, gy, gz, matrix_size, Ai, Bi);
 }
 
@@ -204,6 +215,14 @@ void gto_vne_gradient(const std::size_t atom,
                       std::size_t Ai,
                       std::size_t Bi)
 {
+    if (Al > 2 || Bl > 2) {
+        const double A[3] = {xA, yA, zA};
+        const double B[3] = {xB, yB, zB};
+        const double C[3] = {xC, yC, zC};
+        niedoida::gto_d1::general_vne_gradient(
+            atom, Al, Bl, ae, be, A, B, C, bs, gx, gy, gz, matrix_size, Ai, Bi);
+        return;
+    }
     vnegs[atom][Al][Bl](ae,
                         be,
                         xA,

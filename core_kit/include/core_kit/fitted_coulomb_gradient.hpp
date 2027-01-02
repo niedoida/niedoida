@@ -28,9 +28,7 @@ namespace niedoida {
          * coefficients, sum_B (A|B) d_B = sum_ij (A|ij) P_ij, and is then
          * the Coulomb energy 1/2 sum_ij P_ij J_ij of the fitted J.
          *
-         * The shells may have any angular momenta (auxiliary basis sets go
-         * beyond the d functions, where the kernels of
-         * OS1TwoElectronIntegralGradientEngine end), as long as those of a
+         * The shells may have any angular momenta, as long as those of a
          * pair of regular shells and an auxiliary one add up to less than
          * 20.
          *

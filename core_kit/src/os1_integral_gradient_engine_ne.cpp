@@ -90,6 +90,10 @@ namespace niedoida {
                                                 const double ccc =
                                                     charge * ac * bc;
 
+                                                // in general contractions
+                                                if (ccc == 0)
+                                                    continue;
+
                                                 const double gamma = ae + be;
 
                                                 const double rp[3] = {

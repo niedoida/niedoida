@@ -192,10 +192,6 @@ The optimization of a weakly bound complex ends after one or a few steps
 ``gradient_tolerance has to be larger than 0``
    Give a positive :yml:item:`gradient_tolerance`, such as *1e-5*.
 
-``geometry optimization for systems with orbitals f or higher not yet implemented``
-   Use a basis set without f functions, such as *def2-svp*; :ref:`basis-sets` lists
-   them.
-
 ``geometry optimization needs an rhf or uhf reference, not rohf``
    Set :yml:item:`scf.method` to *uhf*.
 

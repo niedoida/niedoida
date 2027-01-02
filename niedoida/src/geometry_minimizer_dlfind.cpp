@@ -8,9 +8,9 @@
 // library.  This is the only file that knows DL-FIND.
 //
 // DL-FIND minimizes with L-BFGS and an energy-based trust radius, in
-// Cartesian or delocalized internal coordinates.  It is driven through
-// callbacks: it asks for its parameters, then for the energy and gradient at
-// each point it visits, until it converges or reaches its limit of cycles.
+// Cartesian or internal coordinates.  It is driven through callbacks: it asks
+// for its parameters, then for the energy and gradient at each point it
+// visits, until it converges or reaches its limit of cycles.
 //
 // The callbacks below follow the Fortran interfaces in libdlfind's
 // mod_api.f90, which pass some integers and reals by value; libdlfind.h
@@ -21,10 +21,14 @@
 
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <csetjmp>
 #include <exception>
+#include <numeric>
 #include <stdexcept>
 #include <string>
+
+#include "io_kit/log.hpp"
 
 extern "C" {
 #include <libdlfind.h>
@@ -34,6 +38,65 @@ namespace niedoida {
     namespace geometry_minimizer {
         namespace {
 
+            // The coordinates DL-FIND works in, with its numbers for them
+            // (icoord).
+            enum CoordinateSystem {
+                CARTESIAN = 0,
+                // Delocalized internal coordinates.  DL-FIND always takes
+                // 3N-6 of them.  A linear molecule needs 3N-5, and the one
+                // left out can be a stretch: DL-FIND then neither sees the
+                // force along it nor misses it when it tests convergence.
+                DELOCALIZED_INTERNAL = 3,
+                // Hybrid delocalized internal coordinates: made of the
+                // internal and the Cartesian ones, 3N of them, so that
+                // nothing is left out.
+                HYBRID_INTERNAL = 1
+            };
+
+            // Whether the atoms lie on a line, or in a chain whose angles are
+            // all above 150 degrees.  Delocalized internal coordinates are
+            // too few from 175 degrees on, and a molecule which gets there
+            // during the minimization can make DL-FIND fail, so they are left
+            // well before that.
+            bool nearly_linear(const Eigen::VectorXd& x)
+            {
+                const double min_cos = std::sqrt(0.75); // cos(180 - 150)
+
+                const Eigen::Map<const Eigen::Matrix3Xd> atoms(
+                    x.data(), 3, x.size() / 3);
+
+                // the atoms in their order along the line from one end of
+                // the molecule to the other
+                Eigen::Index end, other_end;
+                (atoms.colwise() - atoms.col(0))
+                    .colwise()
+                    .squaredNorm()
+                    .maxCoeff(&end);
+                (atoms.colwise() - atoms.col(end))
+                    .colwise()
+                    .squaredNorm()
+                    .maxCoeff(&other_end);
+                const Eigen::VectorXd position =
+                    atoms.transpose() * (atoms.col(other_end) - atoms.col(end));
+                std::vector<Eigen::Index> order(atoms.cols());
+                std::iota(order.begin(), order.end(), 0);
+                std::sort(order.begin(),
+                          order.end(),
+                          [&position](Eigen::Index a, Eigen::Index b) {
+                              return position[a] < position[b];
+                          });
+
+                for (std::size_t i = 2; i < order.size(); ++i) {
+                    const Eigen::Vector3d u =
+                        atoms.col(order[i - 1]) - atoms.col(order[i - 2]);
+                    const Eigen::Vector3d v =
+                        atoms.col(order[i]) - atoms.col(order[i - 1]);
+                    if (u.dot(v) < min_cos * u.norm() * v.norm())
+                        return false;
+                }
+                return true;
+            }
+
             // DL-FIND's callbacks get no pointer to user data, and DL-FIND
             // keeps its own state in Fortran module variables, so there is
             // only ever one run, reached through `run`.
@@ -42,7 +105,10 @@ namespace niedoida {
                 const Eigen::VectorXd& start;
                 const EnergyAndGradient& energy_and_gradient;
                 const Options& options;
-                bool internal;
+                CoordinateSystem coordinate_system;
+                // the molecule is about to become linear at x, and DL-FIND
+                // has to go on from there in other coordinates
+                bool left = false;
 
                 std::size_t evaluations = 0;
                 // the last geometry evaluated, its energy and gradient
@@ -83,18 +149,29 @@ namespace niedoida {
                                                       int* status)
             {
                 try {
+                    const Eigen::Map<const Eigen::VectorXd> x(coords, nvar);
+
+                    // No energy is needed when DL-FIND is to stop.  In the
+                    // cycle past the limit (see max_cycles) any numbers will
+                    // do.  A minimum makes it stop before: that is how it
+                    // leaves the coordinates of a run.
                     if (run->evaluations == run->options.max_evaluations)
-                        // the cycle past the limit (see max_cycles): any
-                        // numbers will do, DL-FIND stops after it
                         run->out_of_evaluations = true;
-                    else {
+                    else if (!run->left &&
+                             run->coordinate_system == DELOCALIZED_INTERNAL &&
+                             nearly_linear(x)) {
+                        run->left = true;
+                        run->x = x;
+                        run->g = Eigen::VectorXd::Zero(nvar);
+                    } else if (!run->left) {
                         ++run->evaluations;
-                        run->x = Eigen::Map<const Eigen::VectorXd>(coords, nvar);
+                        run->x = x;
                         run->g.resize(nvar);
                         run->energy = run->energy_and_gradient(run->x, run->g);
                         if (run->g.size() != nvar)
-                            throw std::logic_error("geometry_minimizer: "
-                                                   "gradient of the wrong size");
+                            throw std::logic_error(
+                                "geometry_minimizer: "
+                                "gradient of the wrong size");
                     }
                     *energy = run->energy;
                     Eigen::Map<Eigen::VectorXd>(gradient, nvar) = run->g;
@@ -135,12 +212,13 @@ namespace niedoida {
             // DL-FIND's limit of cycles, each of which evaluates the energy
             // once.  DL-FIND does not say whether it stopped because it
             // converged or because it reached the limit, so it gets one cycle
-            // more than allowed: a run that enters it has not converged.
-            int max_cycles(const Options& options)
+            // more than are left: a run that enters it has not converged.
+            int max_cycles(const Run& run)
             {
-                return int(std::min<std::size_t>(options.max_evaluations,
+                return int(std::min<std::size_t>(run.options.max_evaluations -
+                                                     run.evaluations,
                                                  INT_MAX - 1)) +
-                    1;
+                       1;
             }
 
             // DL-FIND has set most parameters to "use the default" before
@@ -236,11 +314,10 @@ namespace niedoida {
                 Eigen::Map<Eigen::VectorXd>(coords, nvar) = run->start;
 
                 // spec: per atom, the residue (0: Cartesian; 1: all atoms in
-                // one set of delocalized internal coordinates), then the
-                // nuclear charges, then per atom the microiterative region
-                // (unused here)
+                // one set of internal coordinates), then the nuclear charges,
+                // then per atom the microiterative region (unused here)
                 for (int a = 0; a < nat; ++a) {
-                    spec[a] = run->internal ? 1 : 0;
+                    spec[a] = run->coordinate_system == CARTESIAN ? 0 : 1;
                     spec[nat + a] = int(run->atomic_numbers[a]);
                     spec[2 * nat + a] = 0;
                 }
@@ -253,16 +330,16 @@ namespace niedoida {
                 *tsrel = 0;
                 *imicroiter = 0;
 
-                *tatoms = 1;                     // the variables are atoms
-                *icoord = run->internal ? 3 : 0; // DLC or Cartesian
-                *iopt = 3;                       // L-BFGS
+                *tatoms = 1; // the variables are atoms
+                *icoord = run->coordinate_system;
+                *iopt = 3; // L-BFGS
                 *tolerance = run->options.gradient_tolerance;
-                *maxcycle = max_cycles(run->options);
-                *maxene = max_cycles(run->options); // the default is 100000
-                *ntasks = 1; // one task farm
-                *printl = 0; // no output
-                *printf = 0; // no files
-                *dump = 0;   // no checkpoints
+                *maxcycle = max_cycles(*run);
+                *maxene = max_cycles(*run); // the default is 100000
+                *ntasks = 1;                // one task farm
+                *printl = 0;                // no output
+                *printf = 0;                // no files
+                *dump = 0;                  // no checkpoints
                 *restart = 0;
                 *ierr = 0;
             }
@@ -327,15 +404,24 @@ namespace niedoida {
                     "geometry_minimizer: no evaluations allowed");
 
             // a single atom has no internal coordinates
-            const bool internal =
-                options.coordinates == Coordinates::DELOCALIZED_INTERNAL &&
-                nat > 1;
+            const CoordinateSystem first =
+                options.coordinates == Coordinates::CARTESIAN || nat == 1
+                    ? CARTESIAN
+                : nearly_linear(x) ? HYBRID_INTERNAL
+                                   : DELOCALIZED_INTERNAL;
+            if (first == HYBRID_INTERNAL)
+                io::Log::instance().write(
+                    io::Logger::TERSE,
+                    "note",
+                    std::string("linear or nearly linear molecule, hybrid "
+                                "internal coordinates"));
 
             Run r{atomic_numbers,
                   x,
                   energy_and_gradient,
                   options,
-                  internal,
+                  first,
+                  false,
                   0,
                   {},
                   0,
@@ -343,21 +429,55 @@ namespace niedoida {
                   false,
                   {},
                   {}};
-            run = &r;
-            const bool finished = call_dl_find(int(3 * nat), int(3 * nat));
-            run = nullptr;
 
-            if (!finished) {
-                unusable = true;
-                if (r.error)
-                    std::rethrow_exception(r.error);
-                // a failure in the cycle past the limit does not matter
-                if (!r.out_of_evaluations)
-                    throw std::runtime_error("DL-FIND failed: see its message "
-                                             "on the standard output");
+            while (true) {
+                run = &r;
+                const bool finished = call_dl_find(int(3 * nat), int(3 * nat));
+                run = nullptr;
+
+                if (!finished) {
+                    unusable = true;
+                    if (r.error)
+                        std::rethrow_exception(r.error);
+                    // a failure in the cycle past the limit does not matter
+                    if (!r.out_of_evaluations)
+                        throw std::runtime_error(
+                            "DL-FIND failed: see its message on the standard "
+                            "output");
+                }
+
+                x = r.x;
+
+                if (r.out_of_evaluations ||
+                    r.coordinate_system != DELOCALIZED_INTERNAL)
+                    break;
+
+                if (!r.left) {
+                    // DL-FIND tests the gradient in its own coordinates,
+                    // which need not show every force.  Those they show are
+                    // a little above the tolerance at times, as the units
+                    // differ.
+                    if (r.g.cwiseAbs().maxCoeff() <=
+                        5 * options.gradient_tolerance)
+                        break;
+
+                    if (r.evaluations == options.max_evaluations) {
+                        r.out_of_evaluations = true;
+                        break;
+                    }
+                }
+
+                // go on from here
+                io::Log::instance().write(
+                    io::Logger::TERSE,
+                    "note",
+                    std::string(r.left
+                                    ? "nearly linear molecule"
+                                    : "forces left in cartesian coordinates") +
+                        ", continued in hybrid internal coordinates");
+                r.coordinate_system = HYBRID_INTERNAL;
+                r.left = false;
             }
-
-            x = r.x;
 
             return {!r.out_of_evaluations, r.evaluations};
         }

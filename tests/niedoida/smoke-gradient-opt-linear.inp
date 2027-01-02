@@ -1,0 +1,19 @@
+# A linear molecule in delocalized internal coordinates; the test also runs it
+# in cartesian ones, from a bent start, and a molecule of two atoms.
+title: hcn hf optimization
+
+run_type: geometry_optimization
+basis_set: sto-3g
+theory: hf
+
+geometry_optimization:
+  coords: delocalized_internal
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - H  0.0  0.0 -1.1
+ - C  0.0  0.0  0.0
+ - N  0.0  0.0  1.2

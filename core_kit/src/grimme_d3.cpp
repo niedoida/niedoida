@@ -41098,11 +41098,12 @@ namespace niedoida {
             static const struct Init {
                 Init()
                 {
-                    std::memcpy(&r0ab(0, 0),
-                                r0ab_data,
-                                (NO_ELEMENTS * (NO_ELEMENTS + 1)) / 2 *
-                                    sizeof(double));
-                    r0ab *= niedoida::misc::angstrom_to_bohr;
+                    // r0ab_data has the lower triangle, row by row
+                    for (unsigned i = 0, ij = 0; i < NO_ELEMENTS; ++i)
+                        for (unsigned j = 0; j <= i; ++j, ++ij)
+                            r0ab(i, j) = r0ab(j, i) =
+                                r0ab_data[ij] *
+                                niedoida::misc::angstrom_to_bohr;
 
                     for (unsigned i = 0; i < NO_ELEMENTS; ++i)
                         r2r4[i] = std::sqrt(0.5 * r2r4[i] * std::sqrt(i + 1.0));
@@ -41219,8 +41220,7 @@ namespace niedoida {
                          double alpha6,
                          double alpha8,
                          double s6,
-                         double s8,
-                         double threshold = 2000)
+                         double s8)
         {
             const std::vector<double> cn = coordination_numbers(coords, z, 16);
 
@@ -41237,9 +41237,6 @@ namespace niedoida {
                     const double dz = coords(b, 2) - coords(a, 2);
 
                     const double r2 = dx * dx + dy * dy + dz * dz;
-
-                    if (r2 > threshold)
-                        continue;
 
                     const double r = std::sqrt(r2);
 
@@ -41269,8 +41266,7 @@ namespace niedoida {
                          double alpha6,
                          double alpha8,
                          double s6,
-                         double s8,
-                         double threshold)
+                         double s8)
         {
             const std::size_t no_atoms = system.atoms.size();
 
@@ -41289,7 +41285,7 @@ namespace niedoida {
             }
 
             return grimme_d3(
-                coords, z, rs6, rs8, alpha6, alpha8, s6, s8, threshold);
+                coords, z, rs6, rs8, alpha6, alpha8, s6, s8);
         }
     }
 }

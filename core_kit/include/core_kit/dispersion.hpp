@@ -14,8 +14,7 @@ namespace niedoida {
             const System& system, 
             double rs6, double rs8,
             double alpha6, double alpha8,
-            double s6, double s8,
-            double threshold = 2000);
+            double s6, double s8);
     }
 }
 

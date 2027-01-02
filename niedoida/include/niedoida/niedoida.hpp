@@ -137,6 +137,25 @@ namespace niedoida {
         const scf::SCF& scf,
         std::shared_ptr<const core::TwoElectronIntegralEngineFactory> two_e_ie_factory);
     
+    // The symmetry of the steps of a geometry optimization. A geometry close to
+    // a more symmetric one is made symmetric, see update_coords(), and the
+    // forces jump there. So as not to go in and out of a symmetry, a step gains
+    // it only if it is closer than gain, but keeps that of the step before as
+    // long as it is closer than keep.
+    struct StepSymmetry {
+        static constexpr double keep = 1e-3; // bohr
+
+        double gain; // bohr
+        // the order of the finite group of the last step, at first that of the
+        // start
+        std::size_t order;
+        // what update_coords() needs at the last geometry
+        double tolerance = keep;
+
+        // sets order and tolerance for the next geometry of the system
+        void next( const core::System& system, const Eigen::VectorXd& coords );
+    };
+
     struct GeometryOptimizationContext {
         GeometryOptimizationType gType;
         // the excited state whose energy is minimized; null for the ground
@@ -154,6 +173,7 @@ namespace niedoida {
         // of the dispersion correction, if there is one
         std::optional<xc::D3Parameters> d3;
         double energy_unit;
+        StepSymmetry symmetry;
         // the rotation from the coordinates of the optimizer to the frame of
         // P: none for the initial guess, then the standard frame of the last
         // geometry
@@ -175,6 +195,7 @@ namespace niedoida {
                   const Eigen::VectorXd& coords,
                   double energy,
                   const Eigen::VectorXd& gradient,
+                  double symmetry_tolerance,
                   const GeometryOptimizationMonitorContext& ctx );
 
     // Returns the energy (hartree) at coords, the Cartesian coordinates of
@@ -294,8 +315,11 @@ namespace niedoida {
     // moves the atoms to coords and on to the standard orientation nearest
     // to the frame of coords: the steps of a geometry optimization, whose
     // coordinates are in the standard orientation of the start, stay in it,
-    // and the density of the step before suits as the guess
-    void update_coords( core::System& system, const Eigen::VectorXd& coords );
+    // and the density of the step before suits as the guess. A molecule closer
+    // than symmetry_tolerance (bohr) to a more symmetric geometry is moved
+    // there.
+    void update_coords( core::System& system, const Eigen::VectorXd& coords,
+                        double symmetry_tolerance );
     void update_center_of_mass( core::System& system );
     std::shared_ptr<core::System> deep_copy( const core::System& old_system );
 }

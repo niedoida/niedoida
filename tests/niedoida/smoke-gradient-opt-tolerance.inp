@@ -1,0 +1,19 @@
+# A complex held together only by the dispersion interaction: with the default
+# gradient_tolerance, 4.5e-4, its optimization ends at the first step
+title: ar2 hf-d3 optimization
+
+run_type: geometry_optimization
+basis_set: 6-31g*
+theory: hf
+dispersion: d3
+
+geometry_optimization:
+  gradient_tolerance: 1e-5
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - Ar 0.0 0.0 0.0
+ - Ar 0.0 0.0 4.2

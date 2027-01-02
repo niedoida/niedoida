@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Sun Dec 27 20:38:59 2026
+ * File generation date: Sat Jan  2 14:00:33 2027
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -310,6 +310,7 @@ namespace niedoida {
             Coords coords=CARTESIAN_COORDS; // fill-strategy: optional-scalar, yaml-key: "coords"
             double threshold=1e-5; // fill-strategy: optional-scalar, yaml-key: "threshold"
             unsigned max_no_steps=100; // fill-strategy: optional-scalar, yaml-key: "max_no_steps"
+            double gradient_tolerance=4.5e-4; // fill-strategy: optional-scalar, yaml-key: "gradient_tolerance"
         };
         struct GridParams {
             GridType grid_type=ANGULAR_RHO0_ADAPTIVE_GRID; // fill-strategy: optional-scalar, yaml-key: "type"

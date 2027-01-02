@@ -762,6 +762,16 @@ New features
   and opens the logs: the geometry, the steps of an optimization, the energies,
   the charges, the dipole moment and the spectrum. The new chapter *Avogadro* of
   the manual tells how to install and use it.
+* **The accuracy of geometry optimizations** (``geometry_optimization:
+  gradient_tolerance``): the largest component of the gradient, in
+  hartree/bohr, at which an optimization ends. It was always 4.5e-4, still the
+  default, which is too large for complexes held together only by dispersion:
+  the optimization of two argon atoms (B3LYP-D3/6-31G*) from 4.2 Å ended at the
+  first step; with 1e-5 it finds the minimum at 3.71 Å. With a tolerance below
+  the default a step gains symmetry only within a smaller distance of the
+  symmetric geometry than the 1e-3 bohr within which it keeps it: otherwise
+  hydrogen peroxide (HF/6-31G*) went in and out of C2 until it ran out of
+  steps. ``threshold`` of the same section is still ignored.
 
 Other fixes
 ~~~~~~~~~~~

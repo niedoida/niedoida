@@ -4,7 +4,7 @@
 
 /* Header file generated automatically by yaml-inputter-tk-code-generator.
  * The header content is based on the provided input-data-specification file.
- * File generation date: Fri Dec 25 23:40:01 2026
+ * File generation date: Sat Jan  2 14:00:33 2027
  * WARNING: Do not modify this file!
  * (Regenerate it with translate_input_data_specification_to_hpp_files.sh
  *  after changing input_data_specification.yaml.)
@@ -289,8 +289,9 @@ namespace niedoida {
         filler.target(instance.coords).fill_optional_scalar(std::forward<Ts>(keys)..., "coords");
         filler.target(instance.threshold).fill_optional_scalar(std::forward<Ts>(keys)..., "threshold");
         filler.target(instance.max_no_steps).fill_optional_scalar(std::forward<Ts>(keys)..., "max_no_steps");
+        filler.target(instance.gradient_tolerance).fill_optional_scalar(std::forward<Ts>(keys)..., "gradient_tolerance");
         {  // check-stray-fields block
-            std::set<std::string> correct_fields = {"method", "coords", "threshold", "max_no_steps"};
+            std::set<std::string> correct_fields = {"method", "coords", "threshold", "max_no_steps", "gradient_tolerance"};
             filler.check_stray_fields(correct_fields, std::forward<Ts>(keys)...);
         } // end of check-stray-fields block
     } // end of fill function

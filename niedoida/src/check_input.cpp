@@ -286,6 +286,8 @@ namespace {
             true,
             "geometry optimization is not available with external_charges "
             "or external_electric_field"};
+        static const ErrorInfo tolerance = {
+            true, "gradient_tolerance has to be larger than 0"};
 
         if (id.run_type != niedoida::InputData::RUN_TYPE_GEOMETRY_OPTIMIZATION)
             return 0;
@@ -297,6 +299,8 @@ namespace {
             return &maximum_overlap;
         if (!id.ext_chrgs.empty() || !id.external_electric_field.isZero(0))
             return &external_field;
+        if (!(id.geometry_optimization_params.gradient_tolerance > 0))
+            return &tolerance;
 
         return 0;
     }

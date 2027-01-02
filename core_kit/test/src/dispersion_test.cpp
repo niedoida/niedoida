@@ -4,7 +4,7 @@
 
 // The D3 dispersion correction with zero damping, against the program of the
 // group that made it (the Python package dftd3 1.7.0, without the three-body
-// term, s9 = 0).
+// term, s9 = 0), and its gradient against central differences.
 
 #include <boost/test/unit_test.hpp>
 
@@ -14,6 +14,7 @@
 #include "core_kit/system.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -34,7 +35,9 @@ namespace {
     // not those of a functional: all four different from 1
     const Parameters other{1.394, 1.094, 0.84, 0.748};
 
-    double energy(const Molecule& molecule, const Parameters& p)
+    double energy(const Molecule& molecule,
+                  const Parameters& p,
+                  Eigen::MatrixXd* gradient = nullptr)
     {
         core::System system;
         for (const Nucleus& n : molecule)
@@ -43,7 +46,7 @@ namespace {
                                n.coords,
                                n.symbol));
         return core::grimme_d3(
-            system, p.rs6, p.rs8, 14, 16, p.s6, p.s8);
+            system, p.rs6, p.rs8, 14, 16, p.s6, p.s8, gradient);
     }
 
     // The elements in all parts of the periodic table, for the tables of the
@@ -126,6 +129,47 @@ namespace {
                 }
             }
     }
+
+    void test_gradient()
+    {
+        // No symmetry, with atoms from several rows, and three distances,
+        // C-H, C-Cl and Cu-O, between a bond and none, where the coordination
+        // numbers, and with them the C6 coefficients, change the most
+        const Molecule molecule = {{"C", {0.1, -0.2, 0.3}},
+                                   {"H", {2.1, 0.1, 0.2}},
+                                   {"H", {-0.9, 2.2, 0.4}},
+                                   {"Cl", {-1.5, -2.4, 3.2}},
+                                   {"Cu", {0.4, 1.0, -5.1}},
+                                   {"O", {3.9, 1.3, -6.9}},
+                                   {"Xe", {6.5, -4.0, 1.5}}};
+
+        for (const Parameters& p : {b3lyp, other}) {
+            Eigen::MatrixXd gradient;
+            BOOST_CHECK_EQUAL(energy(molecule, p, &gradient),
+                              energy(molecule, p));
+            BOOST_REQUIRE_EQUAL(std::size_t(gradient.rows()), molecule.size());
+            BOOST_REQUIRE_EQUAL(gradient.cols(), 3);
+
+            for (std::size_t a = 0; a < molecule.size(); ++a)
+                for (int i = 0; i < 3; ++i)
+                    BOOST_TEST_CONTEXT(molecule[a].symbol << ", " << i)
+                    {
+                        const double h = 1e-3;
+                        const auto shifted = [&](double d) {
+                            Molecule m = molecule;
+                            m[a].coords(i) += d;
+                            return energy(m, p);
+                        };
+                        const double numerical =
+                            (8 * (shifted(h) - shifted(-h)) -
+                             (shifted(2 * h) - shifted(-2 * h))) /
+                            (12 * h);
+                        BOOST_CHECK_SMALL(gradient(a, i) - numerical, 1e-11);
+                    }
+
+            BOOST_CHECK_SMALL(gradient.colwise().sum().norm(), 1e-15);
+        }
+    }
 }
 
 test_suite* test_dispersion_suite()
@@ -133,5 +177,6 @@ test_suite* test_dispersion_suite()
     test_suite* ts = BOOST_TEST_SUITE("dispersion");
     ts->add(BOOST_TEST_CASE(&test_pairs));
     ts->add(BOOST_TEST_CASE(&test_molecules));
+    ts->add(BOOST_TEST_CASE(&test_gradient));
     return ts;
 }

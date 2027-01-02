@@ -424,6 +424,12 @@ noted.
   farther than 24 Å apart were left out, 1.5e-3 kcal/mol in a chain of 100
   carbon atoms; now all pairs count. The energies of all pairs of elements up to
   radon agree with those of the dftd3 package to 6e-9 (relative).
+* **D3 in geometry optimizations.** With ``dispersion: d3`` the energies of the
+  steps and the forces include the correction, for ground and excited states;
+  it was only added to the energy at the end, and the geometry was that
+  without it. The gradient is analytic, with the derivatives of the
+  coordination numbers, and agrees with that of the dftd3 package to 5e-8
+  (relative). The warning about the forces is gone.
 * **D3 dispersion correction.** ``total_energy`` left out the correction:
   the log gave ``dispersion_energy`` and the uncorrected total. It is now the
   sum of the two, as is ``total_mp2_energy`` of a double hybrid. With a

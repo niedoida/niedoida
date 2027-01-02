@@ -8,6 +8,7 @@
 #include <array>
 #include <exception>
 #include <memory>
+#include <optional>
 
 #include <Eigen/Dense>
 
@@ -25,6 +26,7 @@
 #include "scf_kit/convergence_accelerator_factory.hpp"
 #include "scf_kit/scf_factory.hpp"
 #include "td_kit/xc_kernel_generator.hpp"
+#include "xc_kit/xc_methods.hpp"
 
 #include "config.hpp"
 #include "excited_state_follower.hpp"
@@ -75,6 +77,17 @@ namespace niedoida {
     // the operator of the exact exchange of the method: that of its fraction at
     // short range and, for a range-separated hybrid, what is added at long range
     core::TwoElectronOperator exact_exchange_operator(const xc::XCMethod&);
+
+    // The parameters of the D3 dispersion correction, if the input asks for
+    // it
+    std::optional<xc::D3Parameters> d3_parameters(const InputData&);
+
+    // The energy of the D3 dispersion correction (hartree), and, with
+    // gradient, its derivatives with respect to the coordinates of the atoms
+    // (hartree/bohr, a row for each atom)
+    double d3_energy(const xc::D3Parameters&,
+                     const core::System&,
+                     Eigen::MatrixXd* gradient = nullptr);
 
     std::shared_ptr<const core::FockMatrixGeneratorFactory> create_fm_gen_factory(
         const Config&,
@@ -138,6 +151,8 @@ namespace niedoida {
         std::shared_ptr<const core::System> system;
         Eigen::MatrixXd P[2];
         InputData::SCFParams scf_params;
+        // of the dispersion correction, if there is one
+        std::optional<xc::D3Parameters> d3;
         double energy_unit;
         // the rotation from the coordinates of the optimizer to the frame of
         // P: none for the initial guess, then the standard frame of the last

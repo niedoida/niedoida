@@ -6,6 +6,11 @@
 
 #include "misc_kit/phys_consts.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <vector>
+
 namespace niedoida {
 
     namespace core {
@@ -41152,112 +41157,76 @@ namespace niedoida {
                 }
             } _init;
 
-            std::vector<double>
-            coordination_numbers(const Eigen::MatrixXd& coords,
-                                 const std::vector<unsigned>& z,
-                                 const double k)
+            // What two atoms at the distance r add to the coordination numbers
+            // of each other, and its derivative
+            struct Coordination {
+                double value;
+                double d_r;
+            };
+
+            Coordination coordination(unsigned z1, unsigned z2, double r)
             {
-                const std::size_t no_atoms = coords.rows();
-                std::vector<double> cn(no_atoms, 0);
+                const double k = 16;
+                const double r0 = rcov[z1 - 1] + rcov[z2 - 1];
+                const double x = std::exp(-k * (r0 / r - 1));
+                const double f = 1 / (1 + x);
 
-                for (std::size_t a = 0; a < no_atoms; ++a) {
-                    for (std::size_t b = 0; b < no_atoms; ++b) {
-                        if (a == b)
-                            continue;
-
-                        const double dx = coords(b, 0) - coords(a, 0);
-                        const double dy = coords(b, 1) - coords(a, 1);
-                        const double dz = coords(b, 2) - coords(a, 2);
-
-                        const double r = std::sqrt(dx * dx + dy * dy + dz * dz);
-                        const double rr = (rcov[z[a] - 1] + rcov[z[b] - 1]) / r;
-                        const double damp =
-                            1.0 / (1.0 + std::exp(-k * (rr - 1)));
-                        cn[a] += damp;
-                    }
-                }
-
-                return cn;
+                return {f, -f * f * x * k * r0 / (r * r)};
             }
 
-            double
-            get_c6(std::size_t z1, std::size_t z2, double cn1, double cn2)
+            // The C6 coefficient of two atoms with the coordination numbers
+            // cn1 and cn2, and its derivatives with respect to them
+            struct C6Coefficient {
+                double value;
+                double d_cn1;
+                double d_cn2;
+            };
+
+            C6Coefficient
+            get_c6(unsigned z1, unsigned z2, double cn1, double cn2)
             {
-                const double k3 = -4;
+                const double k = 4;
+                const unsigned n1 = no_C6_entries[z1 - 1];
+                const unsigned n2 = no_C6_entries[z2 - 1];
 
-                double c6 = -1e99;
-                double rsum = 0;
-                double csum = 0;
+                // the average over the reference molecules, the closer their
+                // coordination numbers the larger their weight, that of the
+                // closest being 1, so that not all of them can vanish
+                double min_distance = std::numeric_limits<double>::max();
+                for (unsigned i = 0; i < n1; ++i)
+                    for (unsigned j = 0; j < n2; ++j) {
+                        const double* const ref = C6[z1 - 1][z2 - 1][i][j];
+                        if (ref[0] > 0)
+                            min_distance =
+                                std::min(min_distance,
+                                         (ref[1] - cn1) * (ref[1] - cn1) +
+                                             (ref[2] - cn2) * (ref[2] - cn2));
+                    }
 
-                for (std::size_t i = 0; i < no_C6_entries[z1 - 1]; ++i) {
-                    for (std::size_t j = 0; j < no_C6_entries[z2 - 1]; ++j) {
-
-                        if (C6[z1 - 1][z2 - 1][i][j][0] > 0) {
-
-                            c6 = C6[z1 - 1][z2 - 1][i][j][0];
-
-                            const double c61 = C6[z1 - 1][z2 - 1][i][j][1];
-                            const double c62 = C6[z1 - 1][z2 - 1][i][j][2];
-                            const double r =
-                                std::pow(c61 - cn1, 2) + std::pow(c62 - cn2, 2);
-                            rsum += std::exp(k3 * r);
-                            csum += c6 * std::exp(k3 * r);
+                double w = 0, w_1 = 0, w_2 = 0;
+                double s = 0, s_1 = 0, s_2 = 0;
+                for (unsigned i = 0; i < n1; ++i)
+                    for (unsigned j = 0; j < n2; ++j) {
+                        const double* const ref = C6[z1 - 1][z2 - 1][i][j];
+                        if (ref[0] > 0) {
+                            const double d1 = ref[1] - cn1;
+                            const double d2 = ref[2] - cn2;
+                            const double v = std::exp(
+                                -k * (d1 * d1 + d2 * d2 - min_distance));
+                            const double v_1 = 2 * k * d1 * v;
+                            const double v_2 = 2 * k * d2 * v;
+                            w += v;
+                            w_1 += v_1;
+                            w_2 += v_2;
+                            s += ref[0] * v;
+                            s_1 += ref[0] * v_1;
+                            s_2 += ref[0] * v_2;
                         }
                     }
-                }
 
-                if (rsum > 0)
-                    return csum / rsum;
-
-                return c6;
+                const double c6 = s / w;
+                return {c6, (s_1 - c6 * w_1) / w, (s_2 - c6 * w_2) / w};
             }
-        }
-
-        double grimme_d3(const Eigen::MatrixXd& coords,
-                         const std::vector<unsigned> z,
-                         double rs6,
-                         double rs8,
-                         double alpha6,
-                         double alpha8,
-                         double s6,
-                         double s8)
-        {
-            const std::vector<double> cn = coordination_numbers(coords, z, 16);
-
-            const std::size_t no_atoms = coords.rows();
-
-            double e6 = 0;
-            double e8 = 0;
-            double e63 = 0;
-
-            for (std::size_t a = 0; a + 1 < no_atoms; ++a) {
-                for (std::size_t b = a + 1; b < no_atoms; ++b) {
-                    const double dx = coords(b, 0) - coords(a, 0);
-                    const double dy = coords(b, 1) - coords(a, 1);
-                    const double dz = coords(b, 2) - coords(a, 2);
-
-                    const double r2 = dx * dx + dy * dy + dz * dz;
-
-                    const double r = std::sqrt(r2);
-
-                    const double rr = r0ab(z[a] - 1, z[b] - 1) / r;
-
-                    const double damp6 =
-                        1 / (1 + 6 * std::pow(rs6 * rr, alpha6));
-                    const double damp8 =
-                        1 / (1 + 6 * std::pow(rs8 * rr, alpha8));
-
-                    const double c6 = get_c6(z[a], z[b], cn[a], cn[b]);
-                    const double c8 = 3 * c6 * r2r4[z[a] - 1] * r2r4[z[b] - 1];
-
-                    const double r6 = std::pow(r2, 3);
-                    const double r8 = r6 * r2;
-
-                    e6 += c6 * damp6 / r6;
-                    e8 += c8 * damp8 / r8;
-                }
-            }
-            return -(e6 + e63) * s6 - e8 * s8;
         }
 
         double grimme_d3(const System& system,
@@ -41266,26 +41235,81 @@ namespace niedoida {
                          double alpha6,
                          double alpha8,
                          double s6,
-                         double s8)
+                         double s8,
+                         Eigen::MatrixXd* gradient)
         {
             const std::size_t no_atoms = system.atoms.size();
 
-            std::vector<unsigned> present(94, 0);
-
-            Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(no_atoms, 3);
             std::vector<unsigned> z(no_atoms);
-
-            for (std::size_t a = 0; a < no_atoms; ++a) {
+            for (std::size_t a = 0; a < no_atoms; ++a)
                 z[a] = system.atoms[a]->isotope->element->atomic_number;
-                coords(a, 0) = system.atoms[a]->coords[0];
-                coords(a, 1) = system.atoms[a]->coords[1];
-                coords(a, 2) = system.atoms[a]->coords[2];
 
-                present[z[a] - 1] += 1;
-            }
+            std::vector<double> cn(no_atoms, 0);
+            for (std::size_t a = 0; a < no_atoms; ++a)
+                for (std::size_t b = a + 1; b < no_atoms; ++b) {
+                    const double r =
+                        (system.atoms[b]->coords - system.atoms[a]->coords)
+                            .norm();
+                    const double c = coordination(z[a], z[b], r).value;
+                    cn[a] += c;
+                    cn[b] += c;
+                }
 
-            return grimme_d3(
-                coords, z, rs6, rs8, alpha6, alpha8, s6, s8);
+            double energy = 0;
+            // the derivatives of the energy: with respect to the coordinates
+            // with the coordination numbers fixed, and with respect to the
+            // coordination numbers
+            Eigen::MatrixXd g = Eigen::MatrixXd::Zero(no_atoms, 3);
+            std::vector<double> g_cn(no_atoms, 0);
+
+            for (std::size_t a = 0; a < no_atoms; ++a)
+                for (std::size_t b = a + 1; b < no_atoms; ++b) {
+                    const Eigen::Vector3d d =
+                        system.atoms[b]->coords - system.atoms[a]->coords;
+                    const double r = d.norm();
+                    const double rr = r0ab(z[a] - 1, z[b] - 1) / r;
+
+                    const double x6 = 6 * std::pow(rs6 * rr, alpha6);
+                    const double x8 = 6 * std::pow(rs8 * rr, alpha8);
+                    const double damp6 = 1 / (1 + x6);
+                    const double damp8 = 1 / (1 + x8);
+
+                    // C8 = c8_c6 * C6
+                    const double c8_c6 = 3 * r2r4[z[a] - 1] * r2r4[z[b] - 1];
+
+                    const double r6 = std::pow(r, 6);
+                    const double e6 = -s6 * damp6 / r6;
+                    const double e8 = -s8 * c8_c6 * damp8 / (r6 * r * r);
+
+                    const C6Coefficient c6 = get_c6(z[a], z[b], cn[a], cn[b]);
+                    energy += c6.value * (e6 + e8);
+
+                    const double d_r = c6.value *
+                                       (e6 * (alpha6 * x6 * damp6 - 6) +
+                                        e8 * (alpha8 * x8 * damp8 - 8)) /
+                                       r;
+                    g.row(a) -= d_r / r * d.transpose();
+                    g.row(b) += d_r / r * d.transpose();
+                    g_cn[a] += c6.d_cn1 * (e6 + e8);
+                    g_cn[b] += c6.d_cn2 * (e6 + e8);
+                }
+
+            if (!gradient)
+                return energy;
+
+            for (std::size_t a = 0; a < no_atoms; ++a)
+                for (std::size_t b = a + 1; b < no_atoms; ++b) {
+                    const Eigen::Vector3d d =
+                        system.atoms[b]->coords - system.atoms[a]->coords;
+                    const double r = d.norm();
+                    const double d_r =
+                        (g_cn[a] + g_cn[b]) * coordination(z[a], z[b], r).d_r;
+                    g.row(a) -= d_r / r * d.transpose();
+                    g.row(b) += d_r / r * d.transpose();
+                }
+
+            *gradient = g;
+            return energy;
         }
     }
 }

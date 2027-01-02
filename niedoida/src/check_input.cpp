@@ -108,10 +108,6 @@ namespace {
         static const ErrorInfo no_parameters = {
             true,
             "no parameters of the d3 dispersion correction for this theory"};
-        static const ErrorInfo optimization = {
-            false,
-            "the dispersion correction does not enter the forces of the "
-            "geometry optimization"};
 
         if (id.dispersion_correction !=
             niedoida::InputData::DISPERSION_CORRECTION_GRIMME_D3)
@@ -119,9 +115,6 @@ namespace {
 
         if (id.theory.is_extended_hueckel() || !id.theory.method().d3)
             return &no_parameters;
-
-        if (id.run_type == niedoida::InputData::RUN_TYPE_GEOMETRY_OPTIMIZATION)
-            return &optimization;
 
         return 0;
     }

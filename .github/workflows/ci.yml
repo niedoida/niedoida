@@ -18,6 +18,19 @@
 # it also keeps the caches alive, since GitHub drops a cache unused for 7 days.
 # Scheduled runs only happen on the default branch.
 #
+# The Linux job runs twice, with GCC and with Clang, as the macOS packages are
+# built with Apple's Clang.  With -ffast-math Clang takes it that there is no
+# infinity and no NaN, and code that uses them can give wrong results, so with
+# Clang their use is an error here; misc::is_finite tests a number, and
+# std::numeric_limits<double>::max() serves as a bound.  Not every version
+# goes wrong in the same place: what broke the excited states on macOS also
+# broke them with Clang 19 and 20 on Linux, but not with 18, the default of
+# Ubuntu 24.04.
+#
+# Clang compiles niedoida only; its dependencies are those built with GCC, so
+# both use the same cache.  Clang always runs the smoke tests, never the full
+# suite.
+#
 # A second job compiles and links everything with Visual C++, which rejects
 # code that GCC accepts, so that this shows before a release.  It runs nothing
 # (packages.yml tests the Windows build) and takes about 45 minutes, so it
@@ -53,11 +66,23 @@ defaults:
 
 jobs:
   linux:
-    name: Ubuntu 24.04, GCC 13
+    name: Ubuntu 24.04, ${{ matrix.name }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: GCC 13
+            compiler: gcc
+            cxx: g++
+            cxxflags: ""
+          - name: Clang 20
+            compiler: clang
+            cxx: clang++-20
+            cxxflags: -Werror=nan-infinity-disabled
     timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.suite == 'all') && 345 || 180 }}
     env:
-      NIEDOIDA_REGRESSION_SUITE: ${{ (github.event_name == 'schedule' || inputs.suite == 'all') && 'all' || 'smoke' }}
+      NIEDOIDA_REGRESSION_SUITE: ${{ matrix.compiler == 'gcc' && (github.event_name == 'schedule' || inputs.suite == 'all') && 'all' || 'smoke' }}
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_MAXSIZE: 400M
       # Tests that are known to fail, left out so that a red build means a new
@@ -73,8 +98,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential gfortran libopenmpi-dev openmpi-bin pkg-config \
-            ninja-build ccache
+            ninja-build ccache ${{ matrix.compiler == 'clang' && 'clang-20' || '' }}
           echo "gcc=$(gcc -dumpversion | cut -d. -f1)" >> "$GITHUB_OUTPUT"
+          # the compiler of niedoida itself, for the ccache key
+          version=$(${{ matrix.cxx }} -dumpversion | cut -d. -f1)
+          echo "compiler=${{ matrix.compiler }}$version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v5
         with:
@@ -138,12 +166,15 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-ubuntu-24.04-gcc${{ steps.system.outputs.gcc }}-${{ github.sha }}
-          restore-keys: ccache-ubuntu-24.04-gcc${{ steps.system.outputs.gcc }}-
+          key: ccache-ubuntu-24.04-${{ steps.system.outputs.compiler }}-${{ github.sha }}
+          restore-keys: ccache-ubuntu-24.04-${{ steps.system.outputs.compiler }}-
 
       - name: Configure
+        env:
+          CXXFLAGS: ${{ matrix.cxxflags }}
         run: |
           cmake --preset conan-release \
+            -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DPython3_EXECUTABLE="$(command -v python)" \
             -DNIEDOIDA_REGRESSION_SUITE="$NIEDOIDA_REGRESSION_SUITE"
@@ -175,7 +206,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-outputs
+          name: test-outputs-${{ matrix.compiler }}
           retention-days: 14
           if-no-files-found: ignore
           path: |

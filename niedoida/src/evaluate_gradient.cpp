@@ -177,6 +177,16 @@ namespace niedoida {
             energy += excited_state->energy;
         }
 
+        Eigen::MatrixXd dispersion_gradient;
+        if (ctx->d3) {
+            const double dispersion_energy =
+                d3_energy(*ctx->d3, *new_system, &dispersion_gradient);
+            io::Log::instance().write(
+                io::Logger::NORMAL, "dispersion_energy", dispersion_energy);
+
+            energy += dispersion_energy;
+        }
+
         // the atoms that the symmetry of the state does not relate; that of
         // one component of a degenerate state is lower than the molecule's
         std::vector<const Eigen::MatrixXd*> densities = {
@@ -256,6 +266,9 @@ namespace niedoida {
             gradient_symmetry.all_atoms(unique_atoms_gradient);
         if (keep_group && !gradient_symmetry.is_complete())
             all_atoms_gradient = gradient_symmetry.average(all_atoms_gradient);
+
+        if (ctx->d3)
+            all_atoms_gradient += dispersion_gradient;
 
         // transform gradient to input coordinates
         Eigen::MatrixXd A = Eigen::MatrixXd::Zero(3, 3);

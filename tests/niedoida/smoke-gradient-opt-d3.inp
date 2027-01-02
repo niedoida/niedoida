@@ -1,0 +1,21 @@
+# A geometry optimization with the D3 dispersion correction, to the end
+title: ammonia borane hf-d3 optimization
+
+run_type: geometry_optimization
+basis_set: 6-31g*
+theory: hf
+dispersion: d3
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - N  0.1000  0.2000  0.7300
+ - B  0.1000  0.2000 -0.9300
+ - H  0.1000  1.1500  1.1000
+ - H  0.9227 -0.2750  1.1000
+ - H -0.7227 -0.2750  1.1000
+ - H  0.1000 -0.9700 -1.2400
+ - H  1.1133  0.7850 -1.2400
+ - H -0.9133  0.7850 -1.2400

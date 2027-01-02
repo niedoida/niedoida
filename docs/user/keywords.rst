@@ -334,9 +334,8 @@ Method and basis set
      functional, which those marked [d3] in the list of :yml:item:`theory`
      have; with others the calculation stops with an error. ``total_energy``
      includes the correction, as does ``total_mp2_energy`` of a double hybrid;
-     ``dispersion_energy`` in the log is the correction itself, in hartree. The
-     forces of a geometry optimization do not include it, so the optimized
-     geometry is that without the correction.
+     ``dispersion_energy`` in the log is the correction itself, in hartree. In a
+     geometry optimization it is in the energies of the steps and in the forces.
 
 .. yml:item:: basis_set:name
 
@@ -1468,7 +1467,10 @@ Geometry optimization
    with an energy-based trust radius. The optimization has converged when
    the largest component of the gradient is below 4.5e-4 hartree/bohr and
    the gradient, the step and the energy change meet the criteria DL-FIND
-   derives from it.
+   derives from it. This is not enough for molecules held together only by
+   weak forces, such as the dispersion interaction. Two argon atoms (B3LYP-D3,
+   6-31G*), with the minimum at 3.8 Å, have smaller forces at all distances
+   above 3.6 Å, so the optimization ends where it began.
 
    The analytic gradient needs an RHF or a UHF reference (with DFT, RKS or
    UKS); an ROHF reference, whose energy in the Longuet-Higgins and Pople
@@ -1484,13 +1486,13 @@ Geometry optimization
    bohr.
 
    The forces are those of the SCF energy, or of the energy of the excited state
-   chosen with :yml:item:`state_of_interest`. The following does not change the
+   chosen with :yml:item:`state_of_interest`, with the :yml:item:`dispersion`
+   correction if the input asks for it. The following does not change the
    geometry:
 
-   * The MP2 correlation energy, also that of double hybrids, and the
-     :yml:item:`dispersion` correction are left out of the forces. They are
-     only added to the energy at the optimized geometry. The log has a warning
-     about the dispersion correction, but none about MP2.
+   * The MP2 correlation energy, also that of double hybrids, is left out of
+     the forces. It is only added to the energy at the optimized geometry,
+     without a warning.
    * :yml:item:`threshold_linear_independence` is ignored in the whole run,
      the final single-point calculation included, without a warning.
 

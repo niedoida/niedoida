@@ -209,8 +209,7 @@ What depends on the theory:
 .. [1] Without the kernel of VV10, see :yml:item:`theory`.
 
 Double hybrids are like global hybrids, but the forces of a geometry optimization
-and the excitation energies are those without the MP2 part. The forces do not
-include the *d3* correction either.
+and the excitation energies are those without the MP2 part.
 
 What depends on the reference:
 

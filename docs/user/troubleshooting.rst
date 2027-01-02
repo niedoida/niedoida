@@ -204,8 +204,8 @@ The result is planar or linear, or has another symmetry you do not expect
    distorted one, as in step 4 of the :doc:`tutorial`. A distortion smaller than
    :yml:item:`tol_dist` is removed before the calculation.
 
-Dispersion or MP2 do not change the geometry
-   They do not enter the forces, see :yml:section:`geometry_optimization`.
+MP2 does not change the geometry
+   It does not enter the forces, see :yml:section:`geometry_optimization`.
 
 Excited states
 --------------

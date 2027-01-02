@@ -15,7 +15,6 @@
 #include <boost/mpi/collectives.hpp>
 #include <boost/mpi/communicator.hpp>
 
-#include "core_kit/dispersion.hpp"
 #include "core_kit/schwartz_estimator.hpp"
 #include "gto_kit/default_integral_engines.hpp"
 #include "io_kit/log.hpp"
@@ -92,6 +91,7 @@ namespace niedoida {
                 system,
                 {P0[0], P0[1]},
                 input_data.scf_params,
+                d3_parameters(input_data),
                 energy_unit,
             };
 
@@ -118,6 +118,7 @@ namespace niedoida {
                    system,
                    {P0[0], P0[1]},
                    input_data.scf_params,
+                   d3_parameters(input_data),
                    energy_unit};
         }
 

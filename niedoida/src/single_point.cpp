@@ -5,7 +5,6 @@
 #include "niedoida/niedoida.hpp"
 
 #include "core_kit/ao_symmetry.hpp"
-#include "core_kit/dispersion.hpp"
 #include "core_kit/mo_symmetry.hpp"
 #include "io_kit/log.hpp"
 #include "misc_kit/phys_consts.hpp"
@@ -82,22 +81,9 @@ namespace niedoida {
             {
                 io::Log::Section section("results");
 
-                if (input_data.dispersion_correction ==
-                    InputData::DISPERSION_CORRECTION_GRIMME_D3) {
-                    // check_input makes sure there are parameters
-                    const xc::D3Parameters& d3 =
-                        input_data.theory.method().d3.value();
-
-                    const double alpha6 = 14.0;
-                    const double alpha8 = alpha6 + 2;
-
-                    dispersion_energy = core::grimme_d3(*system,
-                                                        d3.rs6,
-                                                        d3.rs8,
-                                                        alpha6,
-                                                        alpha8,
-                                                        d3.s6,
-                                                        d3.s8);
+                if (const std::optional<xc::D3Parameters> d3 =
+                        d3_parameters(input_data)) {
+                    dispersion_energy = d3_energy(*d3, *system);
 
                     io::Log::instance().write(io::Logger::TERSE,
                                               "dispersion_energy",

@@ -6,9 +6,12 @@
 #define GTO_D1_KIT_ERI_GRADIENT_HPP
 
 #include <cstddef>
+#include <memory>
 #include <vector>
 
 namespace niedoida::gto_d1 {
+    class GeneralEriGradient;
+
     // The first derivatives of the electron-repulsion integrals (ab|cd)
     // over a contracted quartet of shells of spherical Gaussians, with
     // respect to the coordinates of the four centres:
@@ -35,9 +38,10 @@ namespace niedoida::gto_d1 {
     class EriGradient {
     public:
         // the highest angular momentum of the shells
-        static constexpr unsigned max_l = 2;
+        static constexpr unsigned max_l = 4;
 
         EriGradient();
+        ~EriGradient();
 
         // A to D are read until get(); throws std::invalid_argument for
         // angular momenta above max_l
@@ -54,7 +58,10 @@ namespace niedoida::gto_d1 {
         std::size_t size() const { return m_n; }
 
     private:
-        const void* m_class;   // the canonical class (see eri_gradient.cpp)
+        // the canonical class (see eri_gradient.cpp), or null for the shells
+        // above d, which have no generated kernels: m_general does them
+        const void* m_class;
+        std::unique_ptr<GeneralEriGradient> m_general;
         unsigned m_perm[4];    // canonical centre k is centre m_perm[k]
         const double* m_r[4];  // the centres in the canonical order
         std::size_t m_n;

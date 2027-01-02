@@ -9,7 +9,11 @@ set (HDRS
     include/gto_d1_kit/eri_gradient.hpp
     include/gto_d1_kit/gto_d1.hpp
     include/gto_d1_kit/gto_d1_kit.hpp
-    src/eri_gradient_kernels.hpp)
+    include/gto_d1_kit/hermite.hpp
+    src/eri_gradient_general.hpp
+    src/eri_gradient_kernels.hpp
+    src/one_electron_general.hpp
+    src/shell_pair_expansion.hpp)
 
 # the kernels for the derivatives of the electron-repulsion integrals,
 # ERI_GRADIENT_SRCS, made by generator/generate_eri_gradient.py
@@ -97,8 +101,12 @@ set (SRCS
     src/d_overlap15.ey.cpp
     src/d_ne_sd_A0.ey.cpp
     src/eri_gradient.cpp
+    src/eri_gradient_general.cpp
     src/gto_d1.cpp
-    src/gto_d1_driver.cpp)
+    src/gto_d1_driver.cpp
+    src/hermite.cpp
+    src/one_electron_general.cpp
+    src/shell_pair_expansion.cpp)
 
 add_library (gto_d1_kit ${SRCS} ${ERI_GRADIENT_SRCS} ${HDRS})
 

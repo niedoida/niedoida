@@ -1851,9 +1851,12 @@ namespace {
                 continue;
             BOOST_TEST_CONTEXT(m.name)
             {
-                // the kernels of the derivatives end with the d functions
-                const auto sys = create_scf_system(m, true, 2);
-                const auto sys_c1 = create_scf_system(m, false, 2);
+                // f functions only on the small molecules, for the time it
+                // takes without symmetry
+                const bool large = m.name == "SF6" || m.name == "ethane";
+                const unsigned max_l = large ? 2 : 3;
+                const auto sys = create_scf_system(m, true, max_l);
+                const auto sys_c1 = create_scf_system(m, false, max_l);
                 // (kept when that of the system changes below)
                 const std::shared_ptr<const core::SymmetryData> full = sys->scf_symmetry;
                 const core::SymmetryData& sd = *full;

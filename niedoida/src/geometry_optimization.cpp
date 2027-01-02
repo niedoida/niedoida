@@ -43,17 +43,6 @@ namespace niedoida {
     {
         io::Log::Section geometry_optimization_section("Geometry optimization");
 
-        unsigned max_l = 0;
-        for (const core::AtomicBasisSet* const abs :
-             system->basis_set.atomic_basis_sets())
-            for (const core::Shell* const s : abs->valence_shells())
-                max_l = std::max(max_l, s->l_max());
-
-        if (max_l > 2)
-            throw std::runtime_error(
-                "geometry optimization for systems with orbitals f or higher "
-                "not yet implemented");
-
         // Cartesian coordinates (bohr) of all atoms, x1 y1 z1 x2 ...
         Eigen::VectorXd coords(3 * system->atoms.size());
         std::vector<unsigned> atomic_numbers;

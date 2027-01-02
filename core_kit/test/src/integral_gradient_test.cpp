@@ -8,8 +8,7 @@
 // OS1TwoElectronIntegralEngine, and the overlap, kinetic-energy and
 // nuclear-attraction derivatives of OS1OneElectronIntegralGradientEngine
 // against OS1OneElectronIntegralEngine, for every atom of a small system with
-// s, p and d shells, and the overlap and kinetic-energy derivatives for one
-// with f shells too (gto_d1_kit has no f functions in the others).
+// s, p and d shells, and of two with f and g shells too.
 
 #include <boost/test/unit_test.hpp>
 
@@ -150,6 +149,39 @@ namespace {
         return create_simple_system(symbols, coords, labels, basis);
     }
 
+    // s, p, d, f and g shells, one of each, those of d, f and g functions on
+    // different atoms, and a contracted one of f functions
+    std::shared_ptr<core::System> create_system_with_g()
+    {
+        std::vector<std::string> symbols{"N", "C", "H"};
+        std::vector<Eigen::VectorXd> coords{Eigen::VectorXd{{0.1, -0.2, 0.3}},
+                                            Eigen::VectorXd{{1.7, 0.4, -0.5}},
+                                            Eigen::VectorXd{{-0.6, 1.5, 0.9}}};
+        std::vector<std::string> labels{"N1", "C1", "H1"};
+        std::stringstream basis;
+
+        basis << "BASIS=\"test\" \n"
+              << "N     0 \n"
+              << "S   1   1.00 \n"
+              << "      1.3000000              1.0000000 \n"
+              << "F   2   1.00 \n"
+              << "      1.9000000              0.4000000 \n"
+              << "      0.6000000              0.7000000 \n"
+              << "****\n"
+              << "C     0 \n"
+              << "P   1   1.00 \n"
+              << "      0.6000000              1.0000000 \n"
+              << "G   1   1.00 \n"
+              << "      1.2000000              1.0000000 \n"
+              << "****\n"
+              << "H     0 \n"
+              << "D   1   1.00 \n"
+              << "      0.8000000              1.0000000 \n"
+              << "****\n";
+
+        return create_simple_system(symbols, coords, labels, basis);
+    }
+
     // all two-electron integrals, quartet by quartet, in the order of
     // the loops in calc_all
     std::vector<double> calc_all(std::shared_ptr<const core::System> system,
@@ -206,7 +238,7 @@ namespace {
         // failures by the angular momenta of the quartet and the positions
         // in it that sit on the differentiated atom
         std::map<std::string, std::size_t> failed_classes;
-        const char* l_name[] = {"s", "sp", "p", "d"};
+        const char* l_name[] = {"s", "sp", "p", "d", "f", "g"};
         auto shell_kind = [&](std::size_t S) {
             std::size_t first = 0;
             for (std::size_t a = 0; a < no_atoms; ++a) {
@@ -296,13 +328,11 @@ namespace {
         BOOST_CHECK_EQUAL(no_failed, 0u);
     }
 
-    // the overlap, kinetic-energy and, if with_ne, nuclear-attraction
-    // derivative matrices of every atom against central finite differences
-    void check_one_electron_gradient(std::shared_ptr<core::System> system,
-                                     bool with_ne)
+    // the overlap, kinetic-energy and nuclear-attraction derivative
+    // matrices of every atom against central finite differences
+    void check_one_electron_gradient(std::shared_ptr<core::System> system)
     {
         const std::size_t no_atoms = system->atoms.size();
-        const std::size_t no_terms = with_ne ? 3 : 2;
         const double h = 1e-4;
 
         auto matrices = [](std::shared_ptr<const core::System> s) {
@@ -323,8 +353,7 @@ namespace {
             std::array<Eigen::MatrixXd, 3> g[3];
             engine.overlap_gradient(atom, g[0][0], g[0][1], g[0][2]);
             engine.kinetic_gradient(atom, g[1][0], g[1][1], g[1][2]);
-            if (with_ne)
-                engine.ne_gradient(atom, g[2][0], g[2][1], g[2][2]);
+            engine.ne_gradient(atom, g[2][0], g[2][1], g[2][2]);
 
             for (unsigned k = 0; k < 3; ++k) {
                 perturb_system(system, atom, k, h);
@@ -333,7 +362,7 @@ namespace {
                 const auto minus = matrices(system);
                 perturb_system(system, atom, k, h);
 
-                for (unsigned t = 0; t < no_terms; ++t) {
+                for (unsigned t = 0; t < 3; ++t) {
                     const Eigen::MatrixXd fd = (plus[t] - minus[t]) / (2 * h);
                     const double err = (g[t][k] - fd).cwiseAbs().maxCoeff();
                     BOOST_TEST_MESSAGE(names[t] << " derivative, atom " << atom
@@ -347,12 +376,17 @@ namespace {
 
     void test_one_electron_gradient()
     {
-        check_one_electron_gradient(create_system(), true);
+        check_one_electron_gradient(create_system());
     }
 
     void test_one_electron_gradient_f()
     {
-        check_one_electron_gradient(create_system_with_f(), false);
+        check_one_electron_gradient(create_system_with_f());
+    }
+
+    void test_one_electron_gradient_g()
+    {
+        check_one_electron_gradient(create_system_with_g());
     }
 
     void test_two_electron_gradient()
@@ -363,6 +397,13 @@ namespace {
     void test_two_electron_gradient_skewed()
     {
         check_two_electron_gradient(create_system_skewed(), true);
+    }
+
+    void test_two_electron_gradient_g()
+    {
+        check_two_electron_gradient(create_system_with_g(), true);
+        check_two_electron_gradient(
+            create_system_with_g(), true, {0.19, 0.46, 0.33});
     }
 
     // the operators of range-separated hybrid functionals: erf(omega r) / r
@@ -383,7 +424,9 @@ test_suite* test_integral_gradient_suite()
     test_suite* ts = BOOST_TEST_SUITE("integral_gradient");
     ts->add(BOOST_TEST_CASE(&test_one_electron_gradient));
     ts->add(BOOST_TEST_CASE(&test_one_electron_gradient_f));
+    ts->add(BOOST_TEST_CASE(&test_one_electron_gradient_g));
     ts->add(BOOST_TEST_CASE(&test_two_electron_gradient));
+    ts->add(BOOST_TEST_CASE(&test_two_electron_gradient_g));
     ts->add(BOOST_TEST_CASE(&test_two_electron_gradient_skewed));
     ts->add(BOOST_TEST_CASE(&test_two_electron_gradient_attenuated));
     return ts;

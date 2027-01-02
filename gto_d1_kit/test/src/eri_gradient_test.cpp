@@ -11,8 +11,10 @@
 // * eri_contraction: a contracted quartet is the sum of its primitive
 //   quartets (the kernels sum intermediates over them).
 // * eri_centre_order: renaming the centres renames the derivatives (only
-//   21 classes are generated; the others are these with the centres in
-//   another order).
+//   21 classes are generated; the others up to d functions are these with
+//   the centres in another order).
+// * eri_general: the code for f and g functions (GeneralEriGradient) gives
+//   the derivatives of the generated kernels up to d functions.
 // * eri_above_max_l: shells beyond the kernels are refused.
 
 #include <boost/test/unit_test.hpp>
@@ -22,12 +24,14 @@
 #include <stdexcept>
 #include <vector>
 
+#include "eri_gradient_general.hpp"
 #include "gto_d1_kit/eri_gradient.hpp"
 
 BOOST_AUTO_TEST_SUITE(gto_d1_kit_eri_gradient_test)
 
 namespace {
     using niedoida::gto_d1::EriGradient;
+    using niedoida::gto_d1::GeneralEriGradient;
 
     // F_m(T), m = 0 .. n - 1, from the series for the highest m and the
     // downward recursion
@@ -77,7 +81,8 @@ namespace {
     // the derivatives of the quartet of shells l on the centres R[order[k]],
     // with the primitives exps[order[k]]: primitives = 1 for the first
     // primitive of each shell, 2 for both
-    std::vector<double> derivatives(EriGradient& eri, const unsigned (&l)[4],
+    template <class Eri>
+    std::vector<double> derivatives(Eri& eri, const unsigned (&l)[4],
                                     const unsigned (&order)[4], unsigned primitives)
     {
         const double* const r[4] = {R[order[0]], R[order[1]], R[order[2]], R[order[3]]};
@@ -92,7 +97,8 @@ namespace {
                             l, e, r, coeffs[i] * coeffs[j] * coeffs[k] * coeffs[m]);
                         eri.add(e[0], e[1], e[2], e[3], bs.data());
                     }
-        std::vector<double> g(12 * eri.size());
+        std::vector<double> g(12 * (2 * l[0] + 1) * (2 * l[1] + 1) *
+                              (2 * l[2] + 1) * (2 * l[3] + 1));
         eri.get(g.data());
         return g;
     }
@@ -105,12 +111,12 @@ namespace {
         return m;
     }
 
-    template <class F> void for_each_class(F f)
+    template <class F> void for_each_class(F f, unsigned max_l = EriGradient::max_l)
     {
-        for (unsigned la = 0; la <= EriGradient::max_l; ++la)
-            for (unsigned lb = 0; lb <= EriGradient::max_l; ++lb)
-                for (unsigned lc = 0; lc <= EriGradient::max_l; ++lc)
-                    for (unsigned ld = 0; ld <= EriGradient::max_l; ++ld) {
+        for (unsigned la = 0; la <= max_l; ++la)
+            for (unsigned lb = 0; lb <= max_l; ++lb)
+                for (unsigned lc = 0; lc <= max_l; ++lc)
+                    for (unsigned ld = 0; ld <= max_l; ++ld) {
                         const unsigned l[4] = {la, lb, lc, ld};
                         f(l);
                     }
@@ -193,6 +199,28 @@ BOOST_AUTO_TEST_CASE(eri_centre_order)
             BOOST_CHECK_LE(dev, tolerance);
         }
     });
+}
+
+BOOST_AUTO_TEST_CASE(eri_general)
+{
+    EriGradient eri;
+    GeneralEriGradient general;
+    // twice: the second time the general code has the expansions of some of
+    // the pairs of primitives from the quartet before
+    for (int pass = 0; pass < 2; ++pass)
+        for_each_class(
+            [&](const unsigned (&l)[4]) {
+                const unsigned order[4] = {0, 1, 2, 3};
+                const std::vector<double> g = derivatives(eri, l, order, 2);
+                const std::vector<double> h = derivatives(general, l, order, 2);
+                BOOST_REQUIRE_EQUAL(g.size(), 12 * eri.size());
+                double dev = 0;
+                for (std::size_t i = 0; i < g.size(); ++i)
+                    dev = std::max(dev, std::abs(g[i] - h[i]));
+                BOOST_TEST_INFO("(" << l[0] << l[1] << "|" << l[2] << l[3] << ")");
+                BOOST_CHECK_LT(dev, 1e-12 * max_abs(g));
+            },
+            2);
 }
 
 BOOST_AUTO_TEST_CASE(eri_above_max_l)

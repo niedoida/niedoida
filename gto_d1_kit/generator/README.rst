@@ -46,6 +46,12 @@ are generated: ``niedoida::gto_d1::EriGradient`` (``../src/eri_gradient.cpp``)
 maps the other orders of the shells onto them and transforms the results
 to spherical functions.
 
+There are no kernels for f and g functions: those of (dd|dd) alone are
+already 4 MB of source.  ``EriGradient`` does the classes with them in
+loops, from Hermite Gaussians (``../src/eri_gradient_general.cpp``), and so do
+the nuclear attraction with f and g functions and the other one-electron
+integrals with g functions (``../src/one_electron_general.cpp``).
+
 Overlap, kinetic-energy and nuclear-attraction integrals
 --------------------------------------------------------
 

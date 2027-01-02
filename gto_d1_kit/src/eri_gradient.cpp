@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "gto_d1_kit/eri_gradient.hpp"
+#include "eri_gradient_general.hpp"
 #include "eri_gradient_kernels.hpp"
 
 #include <algorithm>
@@ -94,9 +95,22 @@ namespace {
 }
 
 namespace niedoida::gto_d1 {
-    static_assert(EriGradient::max_l <= 2, "the spherical transformation is for l <= 2");
+    static_assert(EriGradient::max_l == general_max_l);
 
-    EriGradient::EriGradient() : m_class(nullptr), m_perm{0, 1, 2, 3}, m_r{}, m_n(0)
+    namespace {
+        // the highest angular momentum of the generated kernels, and of the
+        // spherical transformation above
+        constexpr unsigned generated_max_l = 2;
+    }
+
+    EriGradient::~EriGradient() = default;
+
+    EriGradient::EriGradient() :
+        m_class(nullptr),
+        m_general(std::make_unique<GeneralEriGradient>()),
+        m_perm{0, 1, 2, 3},
+        m_r{},
+        m_n(0)
     {
         const Table& t = table();
         for (int j = 0; j < 4; ++j)
@@ -113,6 +127,13 @@ namespace niedoida::gto_d1 {
         if (std::max({la, lb, lc, ld}) > max_l)
             throw std::invalid_argument(
                 "gto_d1::EriGradient: angular momentum above gto_d1_kit's limit");
+
+        if (std::max({la, lb, lc, ld}) > generated_max_l) {
+            m_class = nullptr;
+            m_n = std::size_t(2 * la + 1) * (2 * lb + 1) * (2 * lc + 1) * (2 * ld + 1);
+            m_general->start(la, lb, lc, ld, A, B, C, D);
+            return;
+        }
 
         // the canonical order of the centres
         const unsigned l[4] = {la, lb, lc, ld};
@@ -142,6 +163,10 @@ namespace niedoida::gto_d1 {
 
     void EriGradient::add(double ae, double be, double ce, double de, const double* bs)
     {
+        if (m_class == nullptr) {
+            m_general->add(ae, be, ce, de, bs);
+            return;
+        }
         const double e[4] = {ae, be, ce, de};
         static_cast<const Class*>(m_class)->prim(
             e[m_perm[0]], m_r[0], e[m_perm[1]], m_r[1], e[m_perm[2]], m_r[2],
@@ -150,6 +175,10 @@ namespace niedoida::gto_d1 {
 
     void EriGradient::get(double* const g)
     {
+        if (m_class == nullptr) {
+            m_general->get(g);
+            return;
+        }
         const Class& k = *static_cast<const Class*>(m_class);
         const unsigned implicit = k.cont(m_r[0], m_r[1], m_r[2], m_r[3], m_w[0].data(),
                                          m_w[1].data(), m_w[2].data(), m_w[3].data(), m_gc.data());

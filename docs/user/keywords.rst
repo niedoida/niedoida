@@ -1473,8 +1473,6 @@ Geometry optimization
    approximation is not stationary in all orbital rotations, is rejected. So
    are :yml:item:`scf.occupations` *maximum_overlap*,
    :yml:item:`external_charges` and :yml:item:`external_electric_field`.
-   Basis sets with f or higher functions, such as *cc-pvtz*, stop the
-   optimization with an error; :ref:`basis-sets` lists those without them.
 
    After the optimization niedoida does a single-point calculation at the
    optimized geometry, with the properties, the excited states and the MP2 or

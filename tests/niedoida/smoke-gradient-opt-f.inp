@@ -1,0 +1,25 @@
+# The gradient with f functions in a basis set with general contractions:
+# step 0 of a geometry optimization of water.  The test also does an excited
+# state and a whole optimization, with def2-tzvp.
+title: water hf/cc-pvtz gradient
+
+run_type: geometry_optimization
+basis_set: cc-pvtz
+theory: hf
+use_input_coords: true
+
+geometry_optimization:
+  max_no_steps: 1
+
+scf:
+  energy_threshold: 1e-10
+  density_threshold: 1e-9
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O  0.0100  0.0200  0.1141
+ - H  0.0500  0.7803 -0.4563
+ - H -0.0600 -0.8203 -0.4263

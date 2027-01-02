@@ -81,7 +81,9 @@ Basis sets
 :ref:`basis-sets` lists the names and the elements. As a rule:
 
 * A double-zeta basis set with polarization functions (*def2-svp*, *6-31g\**,
-  *cc-pvdz*) is enough for geometries and for a first look at excited states.
+  *cc-pvdz*) is enough for most geometries and for a first look at excited
+  states. To refine a geometry, go on from it with a triple-zeta one, such as
+  *def2-tzvp*.
 * Energy differences need a triple-zeta one: *def2-tzvp* for DFT, *cc-pvtz* for
   MP2 and coupled clusters. With wave-function methods the results converge
   slowly, and it is worth to compare *cc-pvdz*, *cc-pvtz* and *cc-pvqz*.
@@ -89,9 +91,6 @@ Basis sets
   diffuse functions: the basis sets with a *d* at the end in the def2 family, with
   *aug-* in the cc family and with *+* in Pople's.
 * Compare only energies calculated in the same basis set.
-
-Geometry optimization needs a basis set without f functions, for example
-*def2-svp*; :ref:`basis-sets` lists the others.
 
 All the electrons are treated explicitly and without relativistic effects, so for
 elements heavier than krypton the results are qualitative at best.

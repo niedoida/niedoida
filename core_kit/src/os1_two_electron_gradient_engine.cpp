@@ -59,20 +59,25 @@ namespace niedoida {
                          subshell < Abs.valence_shells()[Asi]->l().size();
                          ++subshell) {
 
-                        Eigen::VectorXd row = Eigen::VectorXd::Zero(Abs.valence_shells()[Asi]
-                                          ->contraction_coeffs()
-                                          .cols());
-
-                        for (unsigned iterator = 0; iterator < row.size();
-                             ++iterator)
-                            row[iterator] =
-                                Abs.valence_shells()[Asi]->contraction_coeffs()(
-                                    subshell, iterator);
+                        // without the primitives with the coefficient 0, of
+                        // which general contractions are full (each of the
+                        // uncontracted functions of a cc-pVTZ shell has a
+                        // single primitive of its many)
+                        const Eigen::VectorXd exps =
+                            Abs.valence_shells()[Asi]->primitive_exps();
+                        const Eigen::VectorXd coeffs =
+                            Abs.valence_shells()[Asi]
+                                ->contraction_coeffs()
+                                .row(subshell);
+                        std::vector<Eigen::Index> used;
+                        for (Eigen::Index q = 0; q < coeffs.size(); ++q)
+                            if (coeffs[q] != 0)
+                                used.push_back(q);
 
                         Subshell As = {
                             Abs.valence_shells()[Asi]->l()[subshell],
-                            Abs.valence_shells()[Asi]->primitive_exps(),
-                            row,
+                            exps(used),
+                            coeffs(used),
                             A};
 
                         const unsigned l = As.l;

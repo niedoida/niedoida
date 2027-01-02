@@ -16,7 +16,11 @@ add_executable (gto_d1_kit_test src/gto_d1_kit_test.cpp
   src/vne_test.cpp
   src/vee_test.cpp
   src/invariance_test.cpp
-  src/eri_gradient_test.cpp)
+  src/eri_gradient_test.cpp
+  src/one_electron_general_test.cpp)
+
+# the code for f and g functions behind the public functions
+target_include_directories (gto_d1_kit_test PRIVATE ../src)
 
 add_test (NAME gto_d1_kit_test COMMAND gto_d1_kit_test)
 

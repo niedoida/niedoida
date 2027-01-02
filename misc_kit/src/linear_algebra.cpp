@@ -70,10 +70,7 @@ namespace niedoida {
                 {
                     os.put(' ');
                     os.width(24);
-                    if (std::isfinite(x))
-                        os << x;
-                    else
-                        os << (std::isinf(x) ? (x <= 0 ? "-inf" : "inf") : "nan");
+                    os << x;  // the stream writes inf and nan by itself
                 }
             };
 

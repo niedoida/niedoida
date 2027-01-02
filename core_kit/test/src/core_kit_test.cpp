@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include <boost/mpi/environment.hpp>
-#include <boost/test/included/unit_test.hpp>
+#include <boost/test/unit_test.hpp>
 #define BOOST_TEST_IGNORE_NON_ZERO_CHILD_CODE
 
 using namespace boost::unit_test;

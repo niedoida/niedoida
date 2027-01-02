@@ -277,6 +277,7 @@
         - { cpp-type: Coords, cpp-name: coords, cpp-init: =CARTESIAN_COORDS, fill-strategy: optional-scalar}
         - { cpp-type: double, cpp-name: threshold, cpp-init: =1e-5, fill-strategy: optional-scalar}
         - { cpp-type: unsigned, cpp-name: max_no_steps, cpp-init: =100, fill-strategy: optional-scalar}
+        - { cpp-type: double, cpp-name: gradient_tolerance, cpp-init: =4.5e-4, fill-strategy: optional-scalar}
     - name: GridParams
       fields:
         - { cpp-type: GridType, cpp-name: grid_type, cpp-init: =ANGULAR_RHO0_ADAPTIVE_GRID, fill-strategy: optional-scalar, input-key: type}

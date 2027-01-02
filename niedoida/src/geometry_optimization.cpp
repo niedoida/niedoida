@@ -67,6 +67,18 @@ namespace niedoida {
         const std::array<Eigen::MatrixXd, 2> P0 = initial_density_matrices(
             *system, *initial_guess_factory->make(system));
 
+        // The forces jump where a step gains symmetry, by about the distance
+        // times the force constants, so the distance has to fall with the
+        // forces at which the optimization ends.
+        const StepSymmetry symmetry = {
+            std::clamp(StepSymmetry::keep *
+                           (input_data.geometry_optimization_params
+                                .gradient_tolerance /
+                            geometry_minimizer::Options().gradient_tolerance),
+                       1e-6,
+                       StepSymmetry::keep),
+            system->symmetry_info->finite_symmetry_group().rank()};
+
         GeometryOptimizationMonitorContext mctx = {system};
 
         GeometryOptimizationContext ctx;
@@ -93,6 +105,7 @@ namespace niedoida {
                 input_data.scf_params,
                 d3_parameters(input_data),
                 energy_unit,
+                symmetry,
             };
 
         } else {
@@ -119,7 +132,8 @@ namespace niedoida {
                    {P0[0], P0[1]},
                    input_data.scf_params,
                    d3_parameters(input_data),
-                   energy_unit};
+                   energy_unit,
+                   symmetry};
         }
 
         const InputData::GeometryOptimizationParams& params =
@@ -131,6 +145,7 @@ namespace niedoida {
                     InputData::GeometryOptimizationParams::DELOCALIZED_INTERNAL_COORDS
                 ? geometry_minimizer::Coordinates::DELOCALIZED_INTERNAL
                 : geometry_minimizer::Coordinates::CARTESIAN;
+        options.gradient_tolerance = params.gradient_tolerance;
         options.max_evaluations = params.max_no_steps;
 
         io::Log::instance().write(
@@ -169,7 +184,7 @@ namespace niedoida {
                 double energy = evaluate_gradient(x, g, ctx);
                 boost::mpi::broadcast(comm, energy, 0);
                 from_process_0(g);
-                monitor(step++, x, energy, g, mctx);
+                monitor(step++, x, energy, g, ctx.symmetry.tolerance, mctx);
                 return energy;
             },
             options);
@@ -193,7 +208,7 @@ namespace niedoida {
 
         std::shared_ptr<core::System> new_system = deep_copy(*system);
         // zmien wspolrzedne
-        update_coords(*new_system, coords);
+        update_coords(*new_system, coords, ctx.symmetry.tolerance);
 
         // coords are in the standard frame of the start; the properties in
         // the input frame need the transformation from that of the input

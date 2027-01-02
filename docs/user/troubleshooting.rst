@@ -181,8 +181,16 @@ Geometry optimization
 ``geometry optimization did not converge in 100 steps``
    The log has the ``last coordinates``, in bohr. If the energy was still falling,
    start again from them, without *length: angstrom*, or increase
-   :yml:item:`max_no_steps`. If it was not, try the other :yml:item:`coords`. An
+   :yml:item:`max_no_steps`. If it was not, try the other :yml:item:`coords`, or a
+   larger :yml:item:`gradient_tolerance` if you have made it smaller. An
    optimization of an excited state can also fail because two states cross.
+
+The optimization of a weakly bound complex ends after one or a few steps
+   Its forces are smaller than the default :yml:item:`gradient_tolerance`. Set it
+   to *1e-5*.
+
+``gradient_tolerance has to be larger than 0``
+   Give a positive :yml:item:`gradient_tolerance`, such as *1e-5*.
 
 ``geometry optimization for systems with orbitals f or higher not yet implemented``
    Use a basis set without f functions, such as *def2-svp*; :ref:`basis-sets` lists

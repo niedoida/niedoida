@@ -1464,13 +1464,9 @@ Geometry optimization
    process, which :yml:item:`run_type` *geometry_optimization* turns on. The
    energy is minimized with the L-BFGS method of
    `DL-FIND <https://chemshell.org/dl-find/>`_ :cite:`kastner2009:dl-find`,
-   with an energy-based trust radius. The optimization has converged when
-   the largest component of the gradient is below 4.5e-4 hartree/bohr and
-   the gradient, the step and the energy change meet the criteria DL-FIND
-   derives from it. This is not enough for molecules held together only by
-   weak forces, such as the dispersion interaction. Two argon atoms (B3LYP-D3,
-   6-31G*), with the minimum at 3.8 Å, have smaller forces at all distances
-   above 3.6 Å, so the optimization ends where it began.
+   with an energy-based trust radius. It ends when the forces, the last step
+   and the last change of the energy are small enough, see
+   :yml:item:`gradient_tolerance`.
 
    The analytic gradient needs an RHF or a UHF reference (with DFT, RKS or
    UKS); an ROHF reference, whose energy in the Longuet-Higgins and Pople
@@ -1513,6 +1509,35 @@ Geometry optimization
       * *delocalized_internal* - optimization process performed in delocalized
         internal coordinates :cite:`baker1996:delocalized_internal_coordinates`
 
+   .. yml:item:: gradient_tolerance:value
+
+      The optimization has converged when the largest component of the gradient
+      is below *value*, in hartree/bohr whatever the :yml:section:`units`.
+      The other criteria follow from it: the root mean square of the gradient
+      has to be below 2/3 *value*, the largest component of the last step below
+      4 *value* and its root mean square below 8/3 *value* (in bohr), and the
+      last change of the energy below *value*/450 (in hartree). Default is
+      *4.5e-4*.
+
+      The default is enough for most molecules, but not for those held together
+      only by weak forces, such as the dispersion interaction. Two argon atoms
+      (B3LYP-D3, 6-31G*) 4.2 Å apart have forces of 2e-4 hartree/bohr, so the
+      optimization ends where it began; with *1e-5* it goes on to the minimum,
+      at 3.71 Å.
+
+      A smaller *value* takes more steps: 39 with *1e-5* instead of 14 for the
+      water dimer (HF-D3, 6-31G*). The default thresholds of the SCF and the
+      default grid are good enough for *1e-5*. With a functional and *1e-6* the
+      errors of the grid can keep the optimization from converging; that of
+      hydrogen peroxide (B3LYP-D3, 6-31G*) then needs :yml:item:`accuracy` *1e-9*
+      and :yml:item:`max_no_radial_points` *200*.
+
+      The symmetry is found again in every step, and a geometry within 1e-3 bohr
+      of a more symmetric one is made exactly symmetric. With a *value* below
+      the default a step keeps the symmetry of the step before within this
+      distance, but gains a higher one only within a distance smaller in
+      proportion to *value*, not below 1e-6 bohr.
+
    .. yml:item:: max_no_steps:value
 
       Maximum number of energy and gradient evaluations during the
@@ -1528,7 +1553,7 @@ Geometry optimization
 
    .. yml:item:: threshold:value
 
-      Accepted and ignored: DL-FIND has its own criteria, see above. Default is
+      Accepted and ignored, use :yml:item:`gradient_tolerance`. Default is
       *1e-5*.
 
 Properties

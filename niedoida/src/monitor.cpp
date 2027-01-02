@@ -10,6 +10,7 @@ namespace niedoida {
                  const Eigen::VectorXd& x,
                  double energy,
                  const Eigen::VectorXd& g,
+                 double symmetry_tolerance,
                  const GeometryOptimizationMonitorContext& ctx)
     {
         io::Log::instance().write(
@@ -18,7 +19,7 @@ namespace niedoida {
         io::Log::instance().write(io::Logger::NORMAL, "gradient norm", g.norm());
 
         std::shared_ptr<core::System> system = deep_copy(*(ctx.system));
-        update_coords(*system, x);
+        update_coords(*system, x, symmetry_tolerance);
 
         Eigen::MatrixXd coords = Eigen::MatrixXd::Zero(system->atoms.size(), 3);
 

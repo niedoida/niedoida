@@ -42,6 +42,7 @@
     read_field(inp, "geometry_optimization", "coords", id.geometry_optimization_params.coords);
     read_field(inp, "geometry_optimization", "threshold", id.geometry_optimization_params.threshold);
     read_field(inp, "geometry_optimization", "max_no_steps", id.geometry_optimization_params.max_no_steps);
+    read_field(inp, "geometry_optimization", "gradient_tolerance", id.geometry_optimization_params.gradient_tolerance);
 
     read_field(inp, "integration_params", "engine", id.integration_params.engine);
     read_field(inp, "integration_params", "threshold", id.integration_params.threshold);

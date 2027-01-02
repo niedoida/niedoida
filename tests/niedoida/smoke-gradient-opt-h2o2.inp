@@ -1,0 +1,21 @@
+# A molecule that becomes symmetric (C2) only at the end of its optimization,
+# with a small gradient_tolerance
+title: hydrogen peroxide hf optimization
+
+run_type: geometry_optimization
+basis_set: 6-31g*
+theory: hf
+
+geometry_optimization:
+  gradient_tolerance: 1e-5
+  max_no_steps: 50
+
+units:
+  length: angstrom
+  energy: hartree
+
+atoms:
+ - O  0.0  0.72  0.0
+ - O  0.0 -0.72  0.02
+ - H  0.8  0.9   0.5
+ - H -0.7 -0.95  0.5

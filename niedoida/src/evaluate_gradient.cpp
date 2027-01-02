@@ -50,7 +50,8 @@ namespace niedoida {
         const std::size_t no_atoms = old_system->atoms.size();
 
         // change coords
-        update_coords(*new_system, coords);
+        ctx->symmetry.next(*old_system, coords);
+        update_coords(*new_system, coords, ctx->symmetry.tolerance);
 
         // update
         std::shared_ptr<core::TotalEFieldPotentialFactory> ef_potential_factory(

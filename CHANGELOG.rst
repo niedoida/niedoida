@@ -385,6 +385,17 @@ noted.
   single point at the optimized geometry in the frame of the input. The log
   gives the rotation and the translation from that frame to the standard frame
   of the optimized geometry after its coordinates.
+* **Linear molecules in delocalized internal coordinates.** Geometry
+  optimizations with ``coords: delocalized_internal`` could end with
+  *converged* far from the minimum if the molecule was linear or became so:
+  DL-FIND optimizes 3N-6 internal coordinates, one too few then, and did not
+  see the force along the one left out. HCN (HF/STO-3G), started with bonds of
+  1.1 and 1.2 angstrom, ended with 1.130 and 1.170 instead of 1.070 and 1.153,
+  and with forces of 0.05 hartree/bohr. Molecules of two atoms did not run.
+  Such molecules are now optimized in DL-FIND's hybrid coordinates, which add
+  the Cartesian ones, and so are those whose Cartesian gradient is still large
+  when DL-FIND has converged. Others, and optimizations in Cartesian
+  coordinates, the default, do not change.
 * **Missed excited states.** The excited states were sought from the
   configurations with the ``no_roots`` lowest orbital energy differences. In
   a symmetric molecule a state with no share of these could not be found, and

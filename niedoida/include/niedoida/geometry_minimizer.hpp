@@ -22,7 +22,9 @@ namespace niedoida {
 
         enum class Coordinates {
             CARTESIAN,
-            // delocalized internal coordinates of the whole molecule
+            // delocalized internal coordinates of the whole molecule; where
+            // they do not do, as for a linear one, minimize() takes others
+            // and says so in the log
             DELOCALIZED_INTERNAL
         };
 

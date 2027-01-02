@@ -1507,7 +1507,11 @@ Geometry optimization
       * *cartesian* (default) - optimization process performed in Cartesian
         coordinates
       * *delocalized_internal* - optimization process performed in delocalized
-        internal coordinates :cite:`baker1996:delocalized_internal_coordinates`
+        internal coordinates :cite:`baker1996:delocalized_internal_coordinates`.
+        For a molecule which is linear or nearly so, with all angles above 150
+        degrees, or becomes so during the optimization, they are not enough, and
+        niedoida adds the Cartesian coordinates to them. The log then has a
+        ``note`` about it
 
    .. yml:item:: gradient_tolerance:value
 

@@ -43,6 +43,7 @@ add_executable (core_kit_test src/core_kit_test.cpp
     src/density_fitting_test.cpp
     src/symmetry_data_test.cpp
     src/periodic_table_test.cpp
+    src/dispersion_test.cpp
     src/level_shift_test.cpp)
 
 

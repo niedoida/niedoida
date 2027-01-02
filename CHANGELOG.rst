@@ -415,6 +415,15 @@ noted.
   3e-4 au. Hartree-Fock and the sum over states do not change. With an ROHF
   reference of an open shell the equations were not valid, whatever the
   theory, and now stop with an error; use UHF or ``only_sos``.
+* **D3 dispersion energies.** The table of the cut-off radii of the D3
+  correction was read in the wrong order, so that only the pairs H-H and H-He
+  had their own radii, and the energies were wrong in all earlier releases:
+  -1.0 instead of -3.2 kcal/mol for benzene, -4.4 instead of -10.5 for two
+  benzenes stacked at 3.9 Å (B3LYP), and -97 kcal/mol instead of -0.06 for
+  I\ :sub:`2`. They could also depend on the order of the atoms. Besides, pairs
+  farther than 24 Å apart were left out, 1.5e-3 kcal/mol in a chain of 100
+  carbon atoms; now all pairs count. The energies of all pairs of elements up to
+  radon agree with those of the dftd3 package to 6e-9 (relative).
 * **D3 dispersion correction.** ``total_energy`` left out the correction:
   the log gave ``dispersion_energy`` and the uncorrected total. It is now the
   sum of the two, as is ``total_mp2_energy`` of a double hybrid. With a

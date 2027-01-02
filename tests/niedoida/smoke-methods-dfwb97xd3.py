@@ -4,12 +4,12 @@ from niedoida_test_case import NiedoidaTestCase
 
 
 # A range-separated hybrid with density fitting, of the Coulomb part only, and
-# the D3 correction.  PySCF 2.15 gives, without the correction,
+# the D3 correction, that of the dftd3 package.  PySCF 2.15 gives, without the correction,
 # -76.38820189 (density_fit(only_dfj=True), 200 radial shells), as does niedoida
 # with 200 shells of 974 points.  The default grid is 3e-7 off.
 class NiedoidaSmokeCaseMethodsDfwb97xd3(NiedoidaTestCase):
 
-    dispersion = -0.00000145
+    dispersion = -0.00000158
 
     @classmethod
     def setUpClass(cls):
